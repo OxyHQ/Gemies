@@ -41,6 +41,8 @@ struct SettingsPageBody: View {
       NotificationsPage()
     } else if id == "devices" {
       DevicesPage(onOpen: { device in gemiesSettings.show("devices/\(device)") })
+    } else if id == "accounts" {
+      AccountsPage()
     } else if id == "writing-style" {
       WritingStylePage()
     } else if id == "storage" {

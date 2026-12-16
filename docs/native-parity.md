@@ -46,17 +46,17 @@ Hallazgos del inventario que corrigen supuestos (todos comprobados en el código
 
 ## Resumen de una página
 
-536 ítems verificados en 6 áreas: **167 hechos** (31 %), 127 parciales, 19 stubs, **200 faltan**, 23 n/a. Sin veredicto todavía: 0 (rutas o páginas de ajustes enumeradas sin ítem). Ficheros del original sin asignar a ningún ítem: 1 de 817.
+536 ítems verificados en 6 áreas: **170 hechos** (32 %), 131 parciales, 16 stubs, **196 faltan**, 23 n/a. Sin veredicto todavía: 0 (rutas o páginas de ajustes enumeradas sin ítem). Ficheros del original sin asignar a ningún ítem: 1 de 817.
 
 | Área | Ítems | Hecho | Parcial | Stub | Falta | n/a | % hecho |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Gemies (agentes) | 111 | 36 | 21 | 2 | 50 | 2 | 32 % |
 | Chat y conversación | 141 | 45 | 32 | 5 | 54 | 5 | 32 % |
 | Sesión, llamadas, voz, enlaces y plataforma | 84 | 11 | 21 | 1 | 39 | 12 | 13 % |
-| Rutas (una por pantalla del original) | 43 | 7 | 18 | 5 | 11 | 2 | 16 % |
-| Ajustes, facturación y notificaciones | 106 | 58 | 21 | 3 | 22 | 2 | 55 % |
-| Skills, conectores y cuentas | 51 | 10 | 14 | 3 | 24 | 0 | 20 % |
-| **Total** | **536** | **167** | **127** | **19** | **200** | **23** | **31 %** |
+| Rutas (una por pantalla del original) | 43 | 7 | 19 | 4 | 11 | 2 | 16 % |
+| Ajustes, facturación y notificaciones | 106 | 58 | 22 | 2 | 22 | 2 | 55 % |
+| Skills, conectores y cuentas | 51 | 13 | 16 | 2 | 20 | 0 | 25 % |
+| **Total** | **536** | **170** | **131** | **16** | **196** | **23** | **32 %** |
 
 Rastreo en navegador (2026-12-06; 43 URL, móvil 390 px y escritorio 1280 px, sin sesión):
 
@@ -120,17 +120,17 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 
 **Nuevo (Bloom)**
 
-- `packages/native`: 93 ficheros `.bloom`, 10661 líneas; 13 ficheros de prueba (114 pruebas); Kotlin/Swift/JS escrito a mano: 0.
+- `packages/native`: 95 ficheros `.bloom`, 11535 líneas; 14 ficheros de prueba (118 pruebas); Kotlin/Swift/JS escrito a mano: 0.
 - Rutas (los archivos de `app/`): `/*path`, `/@:handle/details`, `/@:handle`, `/:handle`, `/agents/:id`, `/c/:id`, `/connectors`, `/gemies`, `/`, `/notifications`, `/settings/:page`, `/shared/:token`, `/skills/:id`, `/subscribe`.
 - Páginas de ajustes que dibuja de verdad: devices/:id (el resto cae a `SettingsPageScreen`, un aviso con «Abrir en gemies.ai»).
-- Catálogos de cadenas: original en 2350, es 2350; nativo en 549, es 550 claves. Claves del nativo que no existen en el original: 259.
+- Catálogos de cadenas: original en 2350, es 2350; nativo en 607, es 608 claves. Claves del nativo que no existen en el original: 259.
 
 | Módulo nativo (`Sources/*`) | Ficheros | Líneas |
 |---|---:|---:|
 | components/account | 2 | 183 |
 | components/activity | 2 | 326 |
 | components/alia | 1 | 65 |
-| components/assistant | 5 | 1301 |
+| components/assistant | 6 | 1955 |
 | components/billing | 5 | 993 |
 | components/catalog | 6 | 1385 |
 | components/chat | 1 | 79 |
@@ -139,17 +139,17 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 | components/drawer | 7 | 762 |
 | components/notifications | 1 | 299 |
 | components/settings | 6 | 420 |
-| components/settings-pages | 2 | 139 |
+| components/settings-pages | 2 | 141 |
 | components/settings-surfaces | 3 | 126 |
 | components/shell | 5 | 298 |
 | components/skills | 2 | 524 |
-| lib/account-lifecycle | 1 | 30 |
-| lib/app-realtime | 1 | 114 |
+| lib/account-lifecycle | 1 | 31 |
+| lib/app-realtime | 1 | 118 |
 | lib/device-push | 1 | 131 |
 | lib/navigation | 2 | 39 |
 | lib/session | 2 | 248 |
 | state/activity-kit | 2 | 267 |
-| state/assistant-kit | 3 | 313 |
+| state/assistant-kit | 4 | 526 |
 | state/billing-kit | 3 | 491 |
 | state/catalog-kit | 5 | 400 |
 | state/connectors-kit | 2 | 200 |
@@ -179,7 +179,7 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 | `/invite/:code` | `app/app/(app)/invite/[code].tsx:27` | falta | (no existe) | no | crawl | Sin pantalla. |
 | `/org-invite/:token` | `app/app/(app)/org-invite/[token].tsx:8` | n/a | (no existe) | no | crawl | La pantalla original solo dice «no disponible»; no hace falta reproducirla más que como página genérica. |
 | `/reset-password` | `app/app/(app)/reset-password.tsx:16` | falta | (no existe) | no | crawl | Ver /forgot-password. |
-| `/settings/accounts` | `app/app/(app)/settings/accounts.tsx:2` | stub | /settings/accounts | no | crawl | Aviso «aún no está en la app nativa» con «Abrir en gemies.ai». |
+| `/settings/accounts` | `app/app/(app)/settings/accounts.tsx:2` | parcial | /settings/accounts | no | code | Página nativa de cuentas conectadas; falta la marca de WhatsApp y Telegram junto a cada cuenta (hueco sc-brand-mark). |
 | `/settings/connectors` | `app/app/(app)/settings/connectors.tsx:2` | parcial | /settings/connectors | no | crawl | Página nativa; sin probar con cuenta real. |
 | `/settings/devices` | `app/app/(app)/settings/devices.tsx:2` | parcial | /settings/devices | no | crawl | Página nativa. El original en gemies.ai responde «no existe» a esta URL sin sesión. |
 | `/settings/external-agents` | `app/app/(app)/settings/external-agents.tsx:2` | stub | /settings/external-agents | no | crawl | Aviso «aún no nativa». |
@@ -567,7 +567,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 
 ### Ajustes, facturación y notificaciones
 
-106 ítems: 58 hechos, 21 parciales, 3 stubs, 22 faltan, 2 n/a.
+106 ítems: 58 hechos, 22 parciales, 2 stubs, 22 faltan, 2 n/a.
 
 | ID | Ítem | Original | Estado | Tam. | Bloqueo | Sin sesión | Verif. | Nota |
 |---|---|---|---|---|---|---|---|---|
@@ -618,7 +618,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `settings.limits-context-window` | Tarjeta de ventana de contexto de la última conversación (espacio libre) | `app/src/features/settings/ui/usage-section.tsx:1` | hecho | S | ninguno | no | code | El flujo del turno lee alia.context (también dentro de un snapshot) y guarda la última ventana de la sesión, en memoria; se borra al cambiar de cuenta. Sin tamaño de ventana no hay barra, como el original. |
 | `settings.connectors` | Conectados (/settings/connectors): cuentas de conectores con estado, quién las usa, reconectar, renombrar y desconectar | `app/src/features/settings/ui/connectors-section.tsx:12` | parcial | M | ninguno | no | preview | Lista (estado, «Used by») y Desconectar con confirmación. Sin reconectar ni renombrar; conectar abre la web (OAuth). Detalle: otro agente. |
 | `settings.connectors-browse` | Tienda de conectores (/connectors) enlazada desde Conectados («Browse connectors») | `app/src/features/settings/ui/connectors-section.tsx:19` | hecho | S | ninguno | no | preview | Botón que empuja Route.connectors; la tienda tiene búsqueda y categorías. El conectar de verdad es web. |
-| `settings.accounts` | Cuentas conectadas (/settings/accounts): WhatsApp y Telegram, a qué gemies se conceden y quién responde | `app/src/features/settings/ui/accounts-section.tsx:10` | stub | L | ninguno | no | preview | Página «aún no está en la app nativa» + abrir en gemies.ai. Panel del SDK GemieConnectedAccounts, sin equivalente .bloom. |
+| `settings.accounts` | Cuentas conectadas (/settings/accounts): WhatsApp y Telegram, a qué gemies se conceden y quién responde | `app/src/features/settings/ui/accounts-section.tsx:10` | parcial | S | bloom:sc-brand-mark | no | code | Portado de GemieConnectedAccounts fila a fila: lista con estado y último mensaje, quitar, concesiones, quién contesta y a quién, conectar WhatsApp (QR) y Telegram (pasos). Falta solo la marca de cada plataforma: Bloom no tiene el logo de WhatsApp ni de Telegram fuera de SocialButton. Leído en código y probado; no visto con sesión. |
 | `settings.storage` | Almacenamiento (/settings/storage): tabla de archivos de la biblioteca | `app/src/features/settings/ui/storage-section.tsx:55` | parcial | L | ninguno | no | code | La página nativa existe (StoragePage, solo lectura): biblioteca filtrada por tipo, abrir y copiar enlace. Borrar un archivo sigue en la web. |
 | `settings.storage-file-actions` | Acciones por archivo: abrir, copiar enlace y borrar | `app/src/features/settings/ui/storage-section.tsx:39` | falta | S | ninguno | no | code | Borrar con toast de éxito/fallo; enlace al portapapeles. |
 | `settings.storage-signed-out` | Almacenamiento sin sesión: aviso con descripción | `app/src/features/settings/ui/storage-section.tsx:140` | hecho | S | ninguno | sí | web | El aviso genérico «Sign in to manage this» con botón de iniciar sesión; no son los textos del original. |
@@ -680,7 +680,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 
 ### Skills, conectores y cuentas
 
-51 ítems: 10 hechos, 14 parciales, 3 stubs, 24 faltan, 0 n/a.
+51 ítems: 13 hechos, 16 parciales, 2 stubs, 20 faltan, 0 n/a.
 
 | ID | Ítem | Original | Estado | Tam. | Bloqueo | Sin sesión | Verif. | Nota |
 |---|---|---|---|---|---|---|---|---|
@@ -723,11 +723,11 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `connectors.rename` | Poner nombre a una cuenta («Trabajo», correo) para distinguir varias del mismo proveedor | `sdk/src/runtime/connectors.ts:396` | falta | S | session | no | code | Diálogo de una línea; la etiqueta sale en la tienda, en la lista y en el editor de cada gemie. |
 | `connectors.grant-row` | Fila con interruptor para conceder una cuenta o skill a un gemie (logo, nombre, detalle) | `sdk/src/components/connectors/GrantSwitchRow.tsx:7` | falta | S | ninguno | no | code | Pieza común de los editores de gemie (conectores, skills, cuentas); existe GroupedSectionItem con Toggle para componerla. |
 | `connectors.tool-lookup` | Saber a qué conector pertenece una herramienta (logo y nombre en la llamada del chat) | `sdk/src/runtime/connectors.ts:448` | falta | S | session | no | code | Lo usa el chat para dibujar la llamada con el logo del conector; del área de chat, aquí solo el origen de los datos. |
-| `accounts.page` | Ajustes › Cuentas conectadas (WhatsApp y Telegram): pantalla y estados | `sdk/src/components/accounts/GemieConnectedAccounts.tsx:447` | stub | L | session | no | web | /settings/accounts muestra «Aún no» con «Abrir en gemies.ai» (o «inicia sesión»). Es el SettingsPageScreen genérico. |
-| `accounts.connect-whatsapp` | Conectar WhatsApp: código de emparejamiento o QR y espera a que se complete | `sdk/src/components/accounts/GemieConnectedAccounts.tsx:137` | falta | M | bloom:sc-qr, session | no | code | El original encola un enlace y consulta su estado; al expirar avisa. Dibuja un QR (react-native-qrcode-svg) y no existe en Bloom. |
-| `accounts.connect-telegram` | Conectar Telegram: pasos con enlace al bot, y cuenta pendiente que se conserva | `sdk/src/components/accounts/GemieConnectedAccounts.tsx:108` | falta | M | session | no | code | Dos pasos y enlace que abre Telegram (Business); una cuenta a medias queda con sus pasos hasta que se conecte. |
-| `accounts.answering` | Qué gemie contesta una cuenta por su cuenta y a quién (todos, elegidos, nadie), respuestas en grupos y chats elegidos | `sdk/src/components/accounts/GemieConnectedAccounts.tsx:257` | falta | M | session | no | code | Telegram añade «sin permiso para responder»; un chat de grupo se lista como grupo. Cambios con PATCH por cuenta. |
-| `accounts.grants` | Concesión por gemie de cada cuenta (en Ajustes) y vista desde el gemie (en su editor) | `sdk/src/components/accounts/GemieAccountGrants.tsx:15` | falta | S | session | no | code | Misma fila GrantSwitchRow; el gemie que contesta solo aparece como «contesta por su cuenta». El editor lo envuelve en agents.editor-accounts-grants. |
+| `accounts.page` | Ajustes › Cuentas conectadas (WhatsApp y Telegram): pantalla y estados | `sdk/src/components/accounts/GemieConnectedAccounts.tsx:447` | parcial | S | bloom:sc-brand-mark, session | no | code | Lista, esqueleto, fallo con «Reintentar», descripción y quitar con confirmación; el evento connections y un reset la releen. Sin la marca de la plataforma (hueco sc-brand-mark). |
+| `accounts.connect-whatsapp` | Conectar WhatsApp: código de emparejamiento o QR y espera a que se complete | `sdk/src/components/accounts/GemieConnectedAccounts.tsx:137` | hecho | M | session | no | code | POST /me/accounts y el código (QRCodeView de Bloom, 224 con su margen) releído cada 4 s hasta que deja de esperar; al conectar o caducar avisa y relee la lista. Cancelar borra la cuenta a medias. |
+| `accounts.connect-telegram` | Conectar Telegram: pasos con enlace al bot, y cuenta pendiente que se conserva | `sdk/src/components/accounts/GemieConnectedAccounts.tsx:108` | hecho | M | session | no | code | Los dos pasos con «Abrir Telegram» y su código; una cuenta de Telegram a medias conserva sus pasos y se sigue consultando. |
+| `accounts.answering` | Qué gemie contesta una cuenta por su cuenta y a quién (todos, elegidos, nadie), respuestas en grupos y chats elegidos | `sdk/src/components/accounts/GemieConnectedAccounts.tsx:257` | hecho | M | session | no | code | Selects de quién contesta, a quién y en grupos (no en Telegram), chats elegidos con interruptores y el aviso de Telegram sin permiso para responder; PATCH dibujado al momento y deshecho si falla. |
+| `accounts.grants` | Concesión por gemie de cada cuenta (en Ajustes) y vista desde el gemie (en su editor) | `sdk/src/components/accounts/GemieAccountGrants.tsx:15` | parcial | S | session | no | code | En Ajustes, hecho: un interruptor por gemie, «contesta por su cuenta» en el que contesta. Falta la vista desde el editor del gemie (agents.editor-accounts-grants). |
 | `external.page` | Ajustes › Conectar un gemie externo (Claude Code, Codex, OpenCode, ChatGPT) | `app/src/features/settings/ui/external-agents-section.tsx:35` | stub | L | session | no | web | /settings/external-agents es el aviso «Aún no» con enlace a gemies.ai (SettingsPageScreen). |
 | `external.invite` | Código de emparejamiento de un solo uso y el texto que se pega en el agente (caduca; regenerar; reconectar uno existente) | `app/src/features/connections/runtime/use-external-agents.ts:102` | falta | M | session | no | code | ADR 0030 y 0038: el agente no inicia sesión en nada, el código es la autorización. Copia al portapapeles y avisa al caducar. |
 | `external.session` | Abrir una sesión con un agente externo en una carpeta de su ordenador (con carpetas recientes y validación) | `app/src/features/connections/ui/new-session-dialog.tsx:26` | falta | M | session | no | code | ADR 0043: ruta absoluta (/, ~, unidad); el ordenador decide si está permitida. Crea la conversación y abre el hilo /agents/<id>. |
@@ -975,7 +975,7 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `platform.voice-session-messages` | Mensajes de la llamada: avisos de fallo, llamada movida, límite de tiempo y transcripción en el hilo | falta | M | 3 | ninguno |  |
 | `route:/:username/details` | Página de detalles del gemie (acerca de, hilos, reseñas, actividad) | parcial | M | 3 | ninguno |  |
 | `route:/notifications` | Notificaciones (Activity): lista agrupada, no leídas, marcar leídas, abrir destino | parcial | M | 3 | session |  |
-| `route:/settings/accounts` | Ajustes: cuentas conectadas | stub | M | 3 | session |  |
+| `route:/settings/accounts` | Ajustes: cuentas conectadas | parcial | M | 3 | ninguno |  |
 | `route:/settings/connectors` | Ajustes: conectores conectados | parcial | M | 3 | session |  |
 | `route:/settings/memory` | Ajustes: memoria | parcial | M | 3 | session |  |
 | `route:/settings/personalization` | Ajustes: personalización | parcial | M | 3 | session |  |
@@ -1011,6 +1011,7 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 
 | ID | Qué | Estado | Tam. | Impacto | Bloqueo | Rebanadas |
 |---|---|---|---|---:|---|---|
+| `accounts.page` | Ajustes › Cuentas conectadas (WhatsApp y Telegram): pantalla y estados | parcial | S | 2 | bloom:sc-brand-mark, session |  |
 | `agents.detail-identity` | Cabecera de la ficha: retrato, nombre, @handle y autor | parcial | S | 2 | ninguno |  |
 | `agents.detail-reviews-list` | Reseñas de otras personas (usuario, estrellas, comentario) | falta | S | 2 | bloom:ag-rating |  |
 | `agents.detail-stats` | Valoración (estrellas y nº de reseñas), contrataciones y usos del gemie | parcial | S | 2 | ninguno |  |
@@ -1057,6 +1058,7 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `route:/invite/:code` | Canjear un código de invitación (créditos de referido) | falta | S | 2 | session |  |
 | `route:/reset-password` | Restablecer contraseña con token | falta | S | 2 | ninguno |  |
 | `route:/skills/import` | Importar una skill desde GitHub | parcial | S | 2 | session |  |
+| `settings.accounts` | Cuentas conectadas (/settings/accounts): WhatsApp y Telegram, a qué gemies se conceden y quién responde | parcial | S | 2 | bloom:sc-brand-mark |  |
 | `settings.billing-payment-methods` | Gestionar métodos de pago (portal de Stripe) | falta | S | 2 | ninguno |  |
 | `settings.billing-return-polling` | Retorno de pago (?success=true): sondea la suscripción hasta 32 s y avisa sin dar por cobrado | falta | S | 2 | ninguno |  |
 | `settings.credits-fallback-banner` | Banda sobre el compositor cuando responde un modelo ligero por falta de créditos | falta | S | 2 | ninguno |  |
@@ -1118,7 +1120,6 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `settings.personalization-personality` | Personalidad de Alia (7 estilos) con frase de muestra en streaming | parcial | M | 2 | ninguno |  |
 | `settings.security` | Seguridad (/settings/security): registro de amenazas y exportación de auditoría | parcial | M | 2 | ninguno |  |
 | `skills.create` | Crear una skill desde una frase: el modelo redacta SKILL.md, se guarda y se abre en el editor | falta | M | 2 | session |  |
-| `accounts.page` | Ajustes › Cuentas conectadas (WhatsApp y Telegram): pantalla y estados | stub | L | 2 | session | 1. Leer cuentas y dibujar la lista con estado y última actividad 2. Quitar una cuenta con confirmación 3. Interruptores por gemie 4. Quién contesta solo y a quién 5. Conectar WhatsApp 6. Conectar Telegram |
 | `agents.computer-browser` | Navegador en vivo del gemie: captura cada 1-2 s, clic en el punto, texto, teclas, scroll, tomar o devolver el control, barra de dirección | falta | L | 2 | bloom:ag-browser-view, session | 1. Mostrar la captura JPEG que llega del API 2. Convertir un toque en coordenadas de la página 1280x800 y enviarlo 3. Campo de texto, teclas y botones de scroll 4. Tomar y devolver el control, abrir y navegar por URL |
 | `agents.computer-page` | Pantalla «Ordenador del gemie»: estado, aviso de sin permiso, y las tres secciones | falta | L | 2 | session | 1. Ruta y cabecera con estado (running/stopped/asleep), cargando, no disponible y fallo 2. Sección de archivos 3. Sección de actividad 4. Navegador en vivo |
 | `agents.spaces-sidebar` | Espacios: carpetas de gemies con su sala «General» y los gemies dentro | falta | L | 2 | session | 1. Leer los espacios y repartir los gemies (los que están en un espacio no salen en la lista plana) 2. Sección por espacio con sala y plegado persistente 3. Abrir la sala como conversación de grupo 4. Mover un gemie a un espacio desde su menú |
@@ -1129,18 +1130,17 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `platform.voice-system-call-ios` | Llamada integrada en iOS (CallKit y modo de fondo voip) | falta | L | 2 | native:callkit | 1. Extern native Swift con CallKit 2. UIBackgroundModes audio y voip en el manifiesto de iOS |
 | `route:/skills/create` | Crear una skill (con ayuda de Alia) | falta | L | 2 | session | 1. Compositor con borrador generado 2. Formulario de la skill 3. Guardar |
 | `route:/skills/edit/:id` | Editar una skill | falta | L | 2 | session | 1. Formulario 2. Ficheros de la skill 3. Guardar y borrar |
-| `settings.accounts` | Cuentas conectadas (/settings/accounts): WhatsApp y Telegram, a qué gemies se conceden y quién responde | stub | L | 2 | ninguno | 1. Leer cuentas de canal y su estado 2. Conceder y revocar a cada gemie; elegir quién responde 3. Conectar WhatsApp/Telegram (código o enlace) |
 | `settings.billing-credit-packs` | Comprar paquetes de créditos (fijos y cantidad libre) y pedidos recientes | falta | L | 2 | ninguno | 1. Leer GET /billing/credit-packs y pintar paquetes y pedidos 2. Cantidad libre con rango y precio con IVA 3. Gate por plataforma: solo web (tiendas no venden) |
 | `settings.external-agents` | Conectar gemie externo (/settings/external-agents): código de emparejado, ordenadores conectados y sesiones | stub | L | 2 | ninguno | 1. Crear y regenerar código de emparejado con copiar y caducidad 2. Lista de agentes conectados (en línea/fuera de línea, reconectar, quitar) 3. Diálogo de nueva sesión con carpeta (ADR 0043) 4. Relé de ChatGPT (ADR 0047) tras su bandera |
 | `settings.storage` | Almacenamiento (/settings/storage): tabla de archivos de la biblioteca | parcial | L | 2 | ninguno | 1. Leer la biblioteca (archivos, tipo, tamaño, fecha) y pintar la lista 2. Filtro por tipo y orden 3. Menú por archivo: abrir, copiar enlace, borrar con confirmación |
 | `skills.edit` | Editar una skill propia: presentación (nombre, tags, visibilidad) y documento como versión nueva; borrar en dos pulsaciones | falta | L | 2 | session | 1. Ruta, carga y campos (nombre visible, descripción, instrucciones, licencia, compatibilidad, herramientas) 2. Guardar presentación (PATCH) frente a guardar versión (POST, aviso de «sin cambios») 3. Interruptor de pública y borrado con doble confirmación |
 | `route:/agents/computer/:id` | Ordenador del gemie: navegador en vivo, ficheros, actividad | falta | XL | 2 | bloom:rt-webview | 1. Actividad del ordenador (lista) 2. Ficheros del espacio de trabajo 3. Navegador en vivo (WebView) 4. Terminal |
 
-### Ola 4: cola larga (69)
+### Ola 4: cola larga (66)
 
 | ID | Qué | Estado | Tam. | Impacto | Bloqueo | Rebanadas |
 |---|---|---|---|---:|---|---|
-| `accounts.grants` | Concesión por gemie de cada cuenta (en Ajustes) y vista desde el gemie (en su editor) | falta | S | 1 | session |  |
+| `accounts.grants` | Concesión por gemie de cada cuenta (en Ajustes) y vista desde el gemie (en su editor) | parcial | S | 1 | session |  |
 | `agents.avatar-alia` | Alia con su marca de luz (AliaLightMark) en filas y cabeceras | parcial | S | 1 | ninguno |  |
 | `agents.avatar-reactions` | El avatar vivo: reposo, reacción al pulsar y clip de «trabajando» | parcial | S | 1 | ninguno |  |
 | `agents.computer-activity` | Actividad del ordenador: comandos (estado, código de salida) y acciones del navegador (quién, sitio) | falta | S | 1 | session |  |
@@ -1179,9 +1179,6 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `skills.detail-meta` | Compatibilidad y herramientas declaradas (allowedTools como insignias) | falta | S | 1 | ninguno |  |
 | `skills.detail-owner-edit` | Lápiz para editar la skill (solo su dueño) | falta | S | 1 | session |  |
 | `skills.detail-source` | Ver origen: repositorio y commit corto, con enlace | parcial | S | 1 | ninguno |  |
-| `accounts.answering` | Qué gemie contesta una cuenta por su cuenta y a quién (todos, elegidos, nadie), respuestas en grupos y chats elegidos | falta | M | 1 | session |  |
-| `accounts.connect-telegram` | Conectar Telegram: pasos con enlace al bot, y cuenta pendiente que se conserva | falta | M | 1 | session |  |
-| `accounts.connect-whatsapp` | Conectar WhatsApp: código de emparejamiento o QR y espera a que se complete | falta | M | 1 | bloom:sc-qr, session |  |
 | `agents.avatar-photo` | Foto del gemie (JPEG 640 px del avatar) para su bot de Telegram | falta | M | 1 | bloom:ag-snapshot |  |
 | `agents.detail-reviews-write` | Escribir, reescribir y borrar mi reseña (estrellas + comentario; el dueño no puede) | falta | M | 1 | bloom:ag-rating, session |  |
 | `agents.editor-channel-bindings` | Canales de Discord, Slack y WhatsApp enlazados al gemie con código de vinculación; gemie por defecto del bot compartido | falta | M | 1 | session |  |
@@ -1268,7 +1265,7 @@ Lo que el código original necesita y Bloom aún no da. «Hueco» = número en l
 | `settings-display-currency` | Selector de moneda de visualización. El selector USD/EUR/FAIR de Oxy (DisplayCurrencySelector, useDisplayPrice) como nodo o módulo de Bloom. | `app/src/features/billing/ui/subscribe-shared.tsx:89` | `route:/subscribe` |  |
 | `sc-cover-canvas` | Portada generativa de la skill. Dibujo de una cuadrícula de celdas con color por semilla (Canvas o Grid de fondos) y animación opcional, en Kotlin y DOM | `app/src/features/skills/ui/skill-cover.tsx:5` | `skills.cover` |  |
 | `sc-auth-session` | Sesión de autenticación en Android: la vuelta del proveedor en su sitio. Un Browser.openAuthSession(url, returnTo) que espere la vuelta por el esquema y la devuelva a quien la abrió cerrando la Custom Tab, como openAuthSessionAsync de expo-web-browser. Hoy Browser.open abre la Custom Tab desde el contexto de la aplicación (en otra tarea) y gemies://connectors?… llega por Navigation.open, que apila la ruta sobre la pantalla de delante. La web ya hace todo el flujo. | `sdk/src/runtime/connectors.ts:353` | `connectors.connect` `connectors.reconnect` |  |
-| `sc-qr` | Código QR. Nodo o módulo que dibuje un QR a partir de un texto | `sdk/src/components/accounts/GemieConnectedAccounts.tsx:137` | `accounts.connect-whatsapp` |  |
+| `sc-brand-mark` | Marca de WhatsApp y Telegram. Un nodo que dibuje la marca de un proveedor (la de SocialButton: social-marks.ts ya tiene whatsapp y telegram) sin ser un botón, a un tamaño dado (28): la cuenta la lleva delante de su nombre. Hoy solo SocialButton la dibuja. | `sdk/src/components/accounts/account-parts.tsx:25` | `settings.accounts` `accounts.page` `route:/settings/accounts` |  |
 
 ## Rastreo de URLs (abierto con un navegador, sin sesión)
 

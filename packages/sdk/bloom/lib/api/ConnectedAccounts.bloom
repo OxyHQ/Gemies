@@ -1,0 +1,167 @@
+// A person's connected accounts (ADR 0035 as amended; Telegram through Telegram Business, ADR 0037): the WhatsApp and Telegram accounts
+// they connect once, in Settings, and grant to the gemies that may use them; at most one granted gemie answers what arrives on an account,
+// as its replies say. The calls of the original SDK's `runtime/connected-accounts.ts` (`/me/accounts`), each the caller's own.
+
+/// One account, as `GET /me/accounts` lists it. `status` is the gateway's own word: `qr-pending`, `connected`, `disconnected`, `paused`,
+/// `logged-out` or `failed`; `replies` is `everyone`, `chosen` or `nobody`; `groupReplies` is `mentions` or `never`.
+public struct ApiConnectedAccount: Codable, Equatable {
+  public let _id: String
+  public let platform: String
+  public let displayName: String?
+  public let phoneNumber: String?
+  public let status: String
+  /// Whether the platform lets a gemie write from it (Telegram Business); none elsewhere.
+  public let canReply: Bool?
+  public let gemieIds: [String]?
+  public let answeringGemieId: String?
+  public let replies: String?
+  public let replyChatIds: [String]?
+  public let groupReplies: String?
+  public let lastActiveAt: String?
+}
+
+/// A gemie an account can be granted to: Alia, and the person's own.
+public struct ApiGrantableGemie: Codable, Equatable {
+  public let id: String
+  public let name: String
+}
+
+/// `GET /me/accounts`: the accounts with their grants, the gemies to grant and the platforms this deployment can connect now.
+public struct ApiConnectedAccounts: Codable, Equatable {
+  public let accounts: [ApiConnectedAccount]?
+  public let gemies: [ApiGrantableGemie]?
+  public let platforms: [String]?
+}
+
+/// A connection waiting to be finished: WhatsApp's code to scan, or Telegram's t.me link (`POST /me/accounts`).
+public struct ApiAccountLink: Codable, Equatable {
+  public let accountId: String
+  public let qr: String?
+}
+
+/// The code of an account being connected, as its session reports it now (`GET /me/accounts/:id/qr`).
+public struct ApiAccountQr: Codable, Equatable {
+  public let status: String
+  public let qr: String?
+}
+
+/// One chat of an account, to choose which ones it answers; `kind` is `direct` or `group`.
+public struct ApiAccountChat: Codable, Equatable {
+  public let chatId: String
+  public let name: String
+  public let kind: String?
+}
+
+public struct ApiAccountChats: Codable, Equatable {
+  public let chats: [ApiAccountChat]?
+}
+
+/// What can be changed of an account (`PATCH /me/accounts/:id`): only the fields named are sent. `answering` set with `answeringGemieId`
+/// none is "nobody answers on its own".
+public struct AccountPatch: Equatable {
+  public var answering: Bool = false
+  public var answeringGemieId: String? = none
+  public var replies: String? = none
+  public var replyChatIds: [String]? = none
+  public var groupReplies: String? = none
+
+  public init() {}
+
+  /// Who answers on its own: a gemie (granted it on the way), or nobody (none).
+  public static func answeredBy(_ gemieId: String?) -> AccountPatch {
+    var change = AccountPatch()
+    change.answering = true
+    change.answeringGemieId = gemieId
+    return change
+  }
+
+  /// Whom the answering gemie answers: `everyone`, `chosen` or `nobody`.
+  public static func replying(_ replies: String) -> AccountPatch {
+    var change = AccountPatch()
+    change.replies = replies
+    return change
+  }
+
+  /// The chats a `chosen` account answers.
+  public static func chats(_ ids: [String]) -> AccountPatch {
+    var change = AccountPatch()
+    change.replyChatIds = ids
+    return change
+  }
+
+  /// In a group: `mentions` or `never`.
+  public static func groups(_ groupReplies: String) -> AccountPatch {
+    var change = AccountPatch()
+    change.groupReplies = groupReplies
+    return change
+  }
+}
+
+/// The body of an account's patch.
+public func accountPatchBody(_ patch: AccountPatch) -> JSONValue {
+  var fields: [String: JSONValue] = [:]
+  if patch.answering {
+    fields["answeringGemieId"] = patch.answeringGemieId.map { id in String.encode(id) } ??
+      JSONValue.null
+  }
+  if let replies = patch.replies { fields["replies"] = String.encode(replies) }
+  if let chats = patch.replyChatIds {
+    fields["replyChatIds"] = JSON.parse(
+      "[\(chats.map { id in JSON.stringify(String.encode(id)) }.joined(separator: ","))]",
+    )
+  }
+  if let groups = patch.groupReplies { fields["groupReplies"] = String.encode(groups) }
+  return jsonObject(fields)
+}
+
+extension AuthedAPI {
+  /// The person's accounts, the gemies they can grant them to and what can be connected (`GET /me/accounts`).
+  public func connectedAccounts() async throws -> ApiConnectedAccounts {
+    try await decode("me/accounts", [:], ApiConnectedAccounts.self)
+  }
+
+  /// Connects an account on `platform` (`POST /me/accounts`): the code or link that finishes it.
+  public func connectAccount(_ platform: String) async throws -> ApiAccountLink {
+    guard let body = try await write(
+      "me/accounts",
+      jsonObject(["platform": String.encode(platform)]),
+    ) else { throw ApiError.noSession }
+    return try JSON.decode(ApiAccountLink.self, from: JSON.stringify(body))
+  }
+
+  /// The code of an account being connected, as its session reports it now.
+  public func accountQr(_ accountId: String) async throws -> ApiAccountQr {
+    try await decode("me/accounts/\(percentEncoded(accountId))/qr", [:], ApiAccountQr.self)
+  }
+
+  /// An account's recent chats (`GET /me/accounts/:id/chats`); one that has none to list (a 404) has none.
+  public func accountChats(_ accountId: String) async throws -> [ApiAccountChat] {
+    do {
+      return try await decode(
+        "me/accounts/\(percentEncoded(accountId))/chats",
+        [:],
+        ApiAccountChats.self,
+      ).chats ??
+        []
+    } catch let refused as HTTPError {
+      if refused.status == 404 { return [] }
+      throw refused
+    }
+  }
+
+  /// Changes who answers an account and whom (`PATCH /me/accounts/:id`).
+  public func updateAccount(_ accountId: String, _ change: AccountPatch) async throws {
+    _ = try await patch("me/accounts/\(percentEncoded(accountId))", accountPatchBody(change))
+  }
+
+  /// Grants an account to a gemie (`PUT /me/accounts/:id/gemies/:gemieId`) or revokes it (`DELETE`).
+  public func grantAccount(_ accountId: String, gemie gemieId: String, granted: Bool) async throws {
+    let path = "me/accounts/\(percentEncoded(accountId))/gemies/\(percentEncoded(gemieId))"
+    if granted { _ = try await put(path, none) } else { _ = try await remove(path) }
+  }
+
+  /// Removes an account (`DELETE /me/accounts/:id`): its session ends and its grants go.
+  public func removeAccount(_ accountId: String) async throws {
+    _ = try await remove("me/accounts/\(percentEncoded(accountId))")
+  }
+}

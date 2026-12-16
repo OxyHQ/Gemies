@@ -1,0 +1,91 @@
+import Api
+import AssistantKit
+
+// FIXTURE data: invented accounts as `GET /me/accounts` lists them. Never shown by the app.
+func fixtureAccount(_ json: String) -> ApiConnectedAccount {
+  do { return try JSON.decode(ApiConnectedAccount.self, from: json) } catch { fatal("fixture") }
+}
+
+test("an account is named by its platform and its number, else its name") {
+  #expect(
+    accountName(
+      fixtureAccount(
+        "{\"_id\":\"a\",\"platform\":\"whatsapp\",\"phoneNumber\":\"+34 600\",\"displayName\":\"Nate\",\"status\":\"connected\"}",
+      ),
+    ) ==
+      "WhatsApp · +34 600",
+  )
+  #expect(
+    accountName(
+      fixtureAccount(
+        "{\"_id\":\"a\",\"platform\":\"telegram\",\"displayName\":\"Nate\",\"status\":\"connected\"}",
+      ),
+    ) ==
+      "Telegram · Nate",
+  )
+  #expect(
+    accountName(
+      fixtureAccount("{\"_id\":\"a\",\"platform\":\"telegram\",\"status\":\"connected\"}"),
+    ) ==
+      "Telegram",
+  )
+}
+
+test("a status has Telegram's own words when it is Telegram and not connected; an unknown one has none") {
+  #expect(
+    accountStatusKey(
+      fixtureAccount("{\"_id\":\"a\",\"platform\":\"telegram\",\"status\":\"paused\"}"),
+    ) ==
+      "gemie.accounts.telegram.status.paused",
+  )
+  #expect(
+    accountStatusKey(
+      fixtureAccount("{\"_id\":\"a\",\"platform\":\"telegram\",\"status\":\"connected\"}"),
+    ) ==
+      "gemie.accounts.status.connected",
+  )
+  #expect(
+    accountStatusKey(
+      fixtureAccount("{\"_id\":\"a\",\"platform\":\"whatsapp\",\"status\":\"rebooting\"}"),
+    ) ==
+      none,
+  )
+  #expect(
+    accountLive(
+      fixtureAccount("{\"_id\":\"a\",\"platform\":\"whatsapp\",\"status\":\"disconnected\"}"),
+    ),
+  )
+  #expect(
+    !accountLive(
+      fixtureAccount("{\"_id\":\"a\",\"platform\":\"whatsapp\",\"status\":\"qr-pending\"}"),
+    ),
+  )
+}
+
+test("a change and a grant are drawn on the account, and only what they name changes") {
+  let account = fixtureAccount(
+    "{\"_id\":\"a\",\"platform\":\"whatsapp\",\"status\":\"connected\",\"gemieIds\":[\"g1\"],\"answeringGemieId\":\"g1\",\"replies\":\"everyone\"}",
+  )
+  let nobody = applyAccountPatch(account, AccountPatch.answeredBy(none))
+  #expect(nobody.answeringGemieId == none)
+  #expect(nobody.replies == "everyone")
+  #expect(applyAccountPatch(account, AccountPatch.replying("chosen")).answeringGemieId == "g1")
+  #expect(applyAccountGrant(account, gemie: "g2", granted: true).gemieIds == ["g1", "g2"])
+  #expect(applyAccountGrant(account, gemie: "g1", granted: false).gemieIds == [])
+  #expect(toggledChats(["c1"], "c2", on: true) == ["c1", "c2"])
+  #expect(toggledChats(["c1", "c2"], "c1", on: false) == ["c2"])
+}
+
+test("a patch sends only what it names, and nobody answering is null on the wire") {
+  #expect(
+    JSON.stringify(accountPatchBody(AccountPatch.answeredBy(none))) ==
+      "{\"answeringGemieId\":null}",
+  )
+  #expect(
+    JSON.stringify(accountPatchBody(AccountPatch.groups("never"))) ==
+      "{\"groupReplies\":\"never\"}",
+  )
+  #expect(accountWaiting(none))
+  #expect(accountWaiting("qr-pending"))
+  #expect(!accountWaiting("connected"))
+}

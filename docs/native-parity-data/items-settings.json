@@ -826,21 +826,19 @@
       "id": "settings.accounts",
       "item": "Cuentas conectadas (/settings/accounts): WhatsApp y Telegram, a qué gemies se conceden y quién responde",
       "ref": "packages/app/src/features/settings/ui/accounts-section.tsx#AccountsSection",
-      "status": "stub",
+      "status": "partial",
       "covers": ["packages/app/app/(app)/settings/accounts.tsx"],
-      "native": ["packages/native/components/account/SettingsScreens.bloom#SettingsLaterPage"],
-      "size": "L",
-      "blocker": "none",
+      "native": [
+        "packages/native/components/assistant/AccountsPage.bloom#AccountsPage",
+        "packages/sdk/bloom/lib/api/ConnectedAccounts.bloom#connectedAccounts"
+      ],
+      "size": "S",
+      "blocker": ["bloom:sc-brand-mark"],
       "noSession": false,
-      "verified": "preview",
+      "verified": "code",
       "impact": 2,
       "wave": 3,
-      "slices": [
-        "Leer cuentas de canal y su estado",
-        "Conceder y revocar a cada gemie; elegir quién responde",
-        "Conectar WhatsApp/Telegram (código o enlace)"
-      ],
-      "note": "Página «aún no está en la app nativa» + abrir en gemies.ai. Panel del SDK GemieConnectedAccounts, sin equivalente .bloom."
+      "note": "Portado de GemieConnectedAccounts fila a fila: lista con estado y último mensaje, quitar, concesiones, quién contesta y a quién, conectar WhatsApp (QR) y Telegram (pasos). Falta solo la marca de cada plataforma: Bloom no tiene el logo de WhatsApp ni de Telegram fuera de SocialButton. Leído en código y probado; no visto con sesión."
     },
     {
       "id": "settings.storage",

@@ -26,4 +26,5 @@ public func resetAccountSession() {
   ChatHistoryStore.shared.clear()
   ContextUsageStore.shared.clear()
   WritingStyleStore.shared.clear()
+  AccountsStore.shared.clear()
 }

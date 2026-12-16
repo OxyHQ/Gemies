@@ -9,7 +9,7 @@
 // - `presence`: an external gemie's computer came online or went away.
 // - `credits`: the balance as the server settled it, else the credits read again when they are held.
 // - `notification`: the inbox and its badge read again.
-// - `connections`: the connected accounts read again when they are held.
+// - `connections`: the connected accounts (the connectors and the WhatsApp and Telegram accounts) read again when they are held.
 // - back after a disconnection, the signals of the time away (presence) are not replayed: the person's gemies are read again, once.
 // - too far behind to catch up (`reset`): every list the app holds is read again, once.
 //
@@ -19,6 +19,8 @@
 
 import Activity
 import ActivityKit
+import Assistant
+import AssistantKit
 import Billing
 import BillingKit
 import Catalog
@@ -100,6 +102,7 @@ func creditsSettled(_ frame: RealtimeFrame) {
 /// The person's connected accounts or connectors changed: read again when they are held (else when they are next shown).
 func connectionsChanged() {
   if ConnectorsStore.shared.connectedState == .ready { Task { await loadConnected() } }
+  if AccountsStore.shared.answer != none { Task { await loadConnectedAccounts() } }
 }
 
 /// The client fell out of the account's log: every list it holds is read again, once.
@@ -110,4 +113,5 @@ func rereadAfterReset() async {
   if BillingStore.shared.credits != none { await loadAccount() }
   if ActivityStore.shared.state != .signedOut { await startActivity() }
   if ConnectorsStore.shared.connectedState == .ready { await loadConnected() }
+  if AccountsStore.shared.answer != none { await loadConnectedAccounts() }
 }

@@ -1,0 +1,212 @@
+// Settings → Connected accounts' state (the original SDK's `runtime/connected-accounts.ts` and `GemieConnectedAccounts`): the person's
+// WhatsApp and Telegram accounts with their grants, the gemies to grant and the platforms on offer, in memory only (phone numbers and a
+// live code never reach the disk); the account being connected and its code; and the pure rules the page draws by. A change is drawn at
+// once and put back if refused; every write ends with the list read again, as the original's actions `settle`.
+
+import Api
+
+/// Every status an account can report (`GEMIE_ACCOUNT_STATUSES`); another one is shown as the API wrote it.
+public let ACCOUNT_STATUSES: [String] = [
+  "qr-pending",
+  "connected",
+  "disconnected",
+  "paused",
+  "logged-out",
+  "failed",
+]
+
+/// How often a waiting code is read again: WhatsApp rotates its code every few seconds (`QR_REFRESH_MS`).
+public let ACCOUNT_QR_REFRESH_SECONDS = 4.0
+
+/// A platform's product name, the same in every language (`PLATFORM_LABELS`).
+public func platformLabel(_ platform: String) -> String {
+  if platform == "whatsapp" { return "WhatsApp" }
+  if platform == "telegram" { return "Telegram" }
+  return platform
+}
+
+/// Which account it is, as a person reads it: `WhatsApp · +34 600…` (`accountName`).
+public func accountName(_ account: ApiConnectedAccount) -> String {
+  let who = (account.phoneNumber ?? "").isEmpty ? account.displayName ?? "" : account.phoneNumber ??
+    ""
+  let platform = platformLabel(account.platform)
+  return who.isEmpty ? platform : "\(platform) · \(who)"
+}
+
+/// The key of the account's status in words (`statusText`): Telegram's own when it is Telegram and not connected; none for a status the
+/// app does not know, which is shown as it is.
+public func accountStatusKey(_ account: ApiConnectedAccount) -> String? {
+  if !ACCOUNT_STATUSES.contains(account.status) { return none }
+  if account.platform == "telegram" && account.status != "connected" {
+    return "gemie.accounts.telegram.status.\(account.status)"
+  }
+  return "gemie.accounts.status.\(account.status)"
+}
+
+/// Whether the account's session is live: its grants and who answers it are offered.
+public func accountLive(_ account: ApiConnectedAccount) -> Bool {
+  ["connected", "disconnected", "paused"].contains(account.status)
+}
+
+/// Whether a code is still waiting to be used: none read yet, or `qr-pending`.
+public func accountWaiting(_ status: String?) -> Bool { status == none || status == "qr-pending" }
+
+/// The account with a change drawn on it (`updateAccount`'s optimistic layer).
+public func applyAccountPatch(
+  _ account: ApiConnectedAccount,
+  _ change: AccountPatch,
+) -> ApiConnectedAccount {
+  ApiConnectedAccount(
+    _id: account._id,
+    platform: account.platform,
+    displayName: account.displayName,
+    phoneNumber: account.phoneNumber,
+    status: account.status,
+    canReply: account.canReply,
+    gemieIds: account.gemieIds,
+    answeringGemieId: change.answering ? change.answeringGemieId : account.answeringGemieId,
+    replies: change.replies ?? account.replies,
+    replyChatIds: change.replyChatIds ?? account.replyChatIds,
+    groupReplies: change.groupReplies ?? account.groupReplies,
+    lastActiveAt: account.lastActiveAt,
+  )
+}
+
+/// The account with a gemie granted or revoked (`grantAccount`'s optimistic layer).
+public func applyAccountGrant(
+  _ account: ApiConnectedAccount,
+  gemie: String,
+  granted: Bool,
+) -> ApiConnectedAccount {
+  var ids = (account.gemieIds ?? []).filter { id in id != gemie }
+  if granted { ids.append(gemie) }
+  return ApiConnectedAccount(
+    _id: account._id,
+    platform: account.platform,
+    displayName: account.displayName,
+    phoneNumber: account.phoneNumber,
+    status: account.status,
+    canReply: account.canReply,
+    gemieIds: ids,
+    answeringGemieId: account.answeringGemieId,
+    replies: account.replies,
+    replyChatIds: account.replyChatIds,
+    groupReplies: account.groupReplies,
+    lastActiveAt: account.lastActiveAt,
+  )
+}
+
+/// A chat answered or not, among the chosen ones.
+public func toggledChats(_ chosen: [String], _ chat: String, on: Bool) -> [String] {
+  on ? chosen + [chat] : chosen.filter { id in id != chat }
+}
+
+@Observable
+public final class AccountsStore {
+  public static let shared = AccountsStore()
+
+  /// `loading` until the first read, `failed` when nothing could be read.
+  public private(set) var state: AssistantState = .loading
+  public private(set) var answer: ApiConnectedAccounts? = none
+  /// A read is running (the retry spins meanwhile).
+  public private(set) var fetching: Bool = false
+  /// The account being connected: its platform and its link, until the person finishes on their phone.
+  public private(set) var connectingPlatform: String? = none
+  public private(set) var connectingLink: ApiAccountLink? = none
+  /// The code of each account waiting for it, as its session reported it last.
+  public private(set) var codes: [String: ApiAccountQr] = [:]
+  /// The last connection that failed, said with a way to try again: its platform and why.
+  public private(set) var failedPlatform: String? = none
+  public private(set) var failedReason: String = ""
+  /// The platform the last connection asked for (its button spins while it runs).
+  public private(set) var asked: String? = none
+  public private(set) var connectPending: Bool = false
+  public private(set) var updatePending: Bool = false
+  public private(set) var grantPending: Bool = false
+  public private(set) var removePending: Bool = false
+  /// Each account's recent chats, once read.
+  public private(set) var chats: [String: [ApiAccountChat]] = [:]
+
+  public init() {}
+
+  public var accounts: [ApiConnectedAccount] {
+    answer?.accounts ?? []
+  }
+
+  public func setFetching(_ on: Bool) { fetching = on }
+
+  public func loaded(_ next: ApiConnectedAccounts) {
+    answer = next
+    state = .ready
+  }
+
+  /// A read failed: what was read before stays.
+  public func readFailed() { if answer == none { state = .failed } }
+
+  public func draw(_ account: ApiConnectedAccount) {
+    guard let held = answer else { return }
+    answer = ApiConnectedAccounts(
+      accounts: (held.accounts ?? []).map { one in one._id == account._id ? account : one },
+      gemies: held.gemies,
+      platforms: held.platforms,
+    )
+  }
+
+  public func drop(_ accountId: String) {
+    guard let held = answer else { return }
+    answer = ApiConnectedAccounts(
+      accounts: (held.accounts ?? []).filter { one in one._id != accountId },
+      gemies: held.gemies,
+      platforms: held.platforms,
+    )
+  }
+
+  public func restore(_ before: ApiConnectedAccounts?) { if let held = before { answer = held } }
+
+  public func startConnecting(_ platform: String, _ link: ApiAccountLink) {
+    connectingPlatform = platform
+    connectingLink = link
+  }
+
+  public func stopConnecting() {
+    connectingPlatform = none
+    connectingLink = none
+  }
+
+  public func setCode(_ accountId: String, _ code: ApiAccountQr) { codes[accountId] = code }
+
+  public func setFailure(_ platform: String?, _ reason: String) {
+    failedPlatform = platform
+    failedReason = reason
+  }
+
+  public func setAsked(_ platform: String?) { asked = platform }
+
+  public func setConnectPending(_ on: Bool) { connectPending = on }
+
+  public func setUpdatePending(_ on: Bool) { updatePending = on }
+
+  public func setGrantPending(_ on: Bool) { grantPending = on }
+
+  public func setRemovePending(_ on: Bool) { removePending = on }
+
+  public func setChats(_ accountId: String, _ list: [ApiAccountChat]) { chats[accountId] = list }
+
+  /// The account changed: the last person's accounts, codes and chats go.
+  public func clear() {
+    state = .loading
+    answer = none
+    fetching = false
+    connectingPlatform = none
+    connectingLink = none
+    codes = [:]
+    failedPlatform = none
+    failedReason = ""
+    asked = none
+    connectPending = false
+    updatePending = false
+    grantPending = false
+    removePending = false
+    chats = [:]
+  }
+}

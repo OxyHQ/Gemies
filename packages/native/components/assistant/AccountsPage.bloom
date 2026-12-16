@@ -1,0 +1,653 @@
+// Settings → Connected accounts (`/settings/accounts`): the original SDK's `GemieConnectedAccounts` (`components/accounts/`), which the
+// web app's `AccountsSection` draws. The person connects their WhatsApp and Telegram once, here (WhatsApp's code to scan, Telegram's two
+// steps through Telegram Business), chooses which of their gemies may use each account and which one, if any, answers what arrives on
+// it on its own, and whom. Only the platforms this deployment can connect are offered. Drawn without a frame of its own, row after row,
+// a hairline between them.
+
+import Api
+import AssistantKit
+import Session
+import Settings
+
+func accountsText(_ key: String, _ locale: String) -> String {
+  String(localized: "gemie.accounts.\(key)", locale: locale)
+}
+
+func accountsText(_ key: String, _ args: [String: String], _ locale: String) -> String {
+  var text = accountsText(key, locale)
+  for (name, value) in args { text = text.replacingOccurrences(of: "%{\(name)}", with: value) }
+  return text
+}
+
+/// The status of an account in words, or as the API wrote it when it is not one the app knows.
+func accountStatusText(_ account: ApiConnectedAccount, _ locale: String) -> String {
+  guard let key = accountStatusKey(account) else { return account.status }
+  return String(localized: key, locale: locale)
+}
+
+/// One choice of a select: what is stored and what the person reads.
+struct AccountChoice {
+  let value: String
+  let label: String
+}
+
+/// The value the answering select gives "nobody answers on its own".
+let ANSWERING_NOBODY = ""
+
+/// A code's side, its quiet zone in (the original's 200 and 12 around it).
+let ACCOUNT_CODE_SIDE = 224.0
+
+/// The width of the loading lines and of a chat's line (the original's skeleton boxes).
+let ACCOUNTS_LOADING_WIDE = 260.0
+let ACCOUNTS_LOADING_NARROW = 160.0
+let ACCOUNT_CHAT_LINE = 180.0
+let ACCOUNTS_LINE_HEIGHT = 14.0
+
+/// Reads the person's accounts. A read that fails keeps what was read before.
+@MainActor
+public func loadConnectedAccounts() async {
+  let store = AccountsStore.shared
+  if !Session.shared.signedIn { return }
+  store.setFetching(true)
+  do { store.loaded(try await Session.shared.api().connectedAccounts()) } catch {
+    store.readFailed()
+  }
+  store.setFetching(false)
+}
+
+/// One row of the list: the rhythm of a settings row (10 above and below, 10 at its end), a hairline above all but the first.
+struct AccountsRow: View {
+  let first: Bool
+  let content: View
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      if !first { Divider() }
+      VStack(alignment: .leading, spacing: .md) { content }
+      .padding(.vertical, .smPlus)
+      .padding(.trailing, .smPlus)
+      .frame(width: .full)
+    }
+    .frame(width: .full)
+  }
+}
+
+/// A muted line.
+struct AccountsNote: View {
+  let text: String
+
+  var body: some View {
+    Text(text).font(.sm).foregroundStyle(.muted)
+  }
+}
+
+/// A labelled select: its name, muted, over a small select (`Choice`, Bloom's `Select`).
+struct AccountsChoice: View {
+  let label: String
+  let value: String
+  let items: [AccountChoice]
+  let disabled: Bool
+  let onChange: (String) -> Void
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .xs) {
+      AccountsNote(text: label)
+      Picker(Binding(get: value, set: onChange)) {
+        for item in items { Option(item.value, item.label) }
+      }
+      .label(label)
+      .size(.sm)
+      .disabled(disabled)
+    }
+  }
+}
+
+/// A code to scan, black on white whatever the theme so it scans on a dark one too; its own square, shimmering, while it is made.
+struct AccountCode: View {
+  let value: String?
+
+  var body: some View {
+    if let text = value, let code = QRCode.encode(text, correction: .medium) {
+      QRCodeView(code: code, moduleSize: ACCOUNT_CODE_SIDE / Double(code.size + 8))
+    } else {
+      Skeleton("rect").frame(width: ACCOUNT_CODE_SIDE, height: ACCOUNT_CODE_SIDE)
+    }
+  }
+}
+
+/// Telegram's two steps (ADR 0037): open the shared Gemies bot from the link, so Telegram says who the person is, then add it in Telegram
+/// › Settings › Telegram Business › Chatbots. Once Telegram knows who they are, only the second step is left.
+struct TelegramSteps: View {
+  let link: String?
+  @Environment(\.openURL) private var openURL
+  private let prefs = Preferences.shared
+
+  var body: some View {
+    let locale = prefs.locale
+    VStack(alignment: .leading, spacing: .sm) {
+      AccountsNote(text: accountsText("telegram.note", locale))
+      if let address = link {
+        Text(accountsText("telegram.step1", locale)).font(.sm)
+        Text(accountsText("telegram.step2", locale)).font(.sm)
+        HStack(spacing: .none) {
+          Button(accountsText("telegram.open", locale))
+          .size(.sm)
+          .onPress { if let url = URL(string: address) { openURL(url) } }
+        }
+        AccountCode(value: address)
+      } else {
+        Text(accountsText("telegram.waitingBusiness", locale)).font(.sm)
+      }
+    }
+  }
+}
+
+/// Reads an account's code every few seconds while it waits, and the list again once it no longer does (`useConnectedAccountQr`).
+/// `onSettled` is told the status it ended in.
+@MainActor
+func followAccountCode(_ accountId: String, onSettled: (String) -> Void) async {
+  let store = AccountsStore.shared
+  while accountWaiting(store.codes[accountId]?.status) {
+    do { store.setCode(accountId, try await Session.shared.api().accountQr(accountId)) } catch {}
+    if !accountWaiting(store.codes[accountId]?.status) { break }
+    do { try await sleep(for: .seconds(ACCOUNT_QR_REFRESH_SECONDS)) } catch { return }
+  }
+  if let status = store.codes[accountId]?.status {
+    await loadConnectedAccounts()
+    onSettled(status)
+  }
+}
+
+/// The account being connected, until the person finishes on their phone: WhatsApp's code to scan, or Telegram's steps.
+struct ConnectingAccount: View {
+  let platform: String
+  let link: ApiAccountLink
+  let onCancel: () -> Void
+  private let prefs = Preferences.shared
+  private let store = AccountsStore.shared
+
+  func settled(_ status: String) {
+    let locale = prefs.locale
+    let label = platformLabel(platform)
+    // Telegram reports a connection its person turned off as paused: connected all the same.
+    if status == "connected" || status == "paused" {
+      toast.success(accountsText("connected", ["platform": label], locale))
+    } else {
+      toast.error(accountsText("linkExpired", ["platform": label], locale))
+    }
+    store.stopConnecting()
+  }
+
+  var body: some View {
+    let locale = prefs.locale
+    let label = platformLabel(platform)
+    // Until the first read, the code the connection answered.
+    let code = store.codes[link.accountId]?.qr ?? link.qr
+    AccountsRow(
+      first: false,
+      content: VStack(alignment: .leading, spacing: .md) {
+        if platform == "telegram" {
+          Text(accountsText("telegram.linkTitle", locale)).font(.sm).weight(.semibold)
+          TelegramSteps(link: code)
+        } else {
+          Text(accountsText("scanTitle", ["platform": label], locale)).font(.sm).weight(.semibold)
+          AccountsNote(text: accountsText("scan.\(platform)", locale))
+          AccountCode(value: code)
+        }
+        HStack(spacing: .none) {
+          Button(accountsText("cancel", locale))
+          .size(.sm)
+          .style(.outline)
+          .tint(.neutral)
+          .onPress { onCancel() }
+        }
+      },
+    )
+    .task(id: link.accountId) {
+      await followAccountCode(link.accountId, onSettled: { status in settled(status) })
+    }
+  }
+}
+
+/// A Telegram account the person left before finishing: its steps, kept until it is connected.
+struct PendingTelegram: View {
+  let accountId: String
+  private let store = AccountsStore.shared
+
+  var body: some View {
+    TelegramSteps(link: store.codes[accountId]?.qr)
+    .task(id: accountId) { await followAccountCode(accountId, onSettled: { _ in }) }
+  }
+}
+
+/// The chats a `chosen` account answers, picked from its recent ones.
+struct ChosenChats: View {
+  let account: ApiConnectedAccount
+  let saving: Bool
+  let onSave: (AccountPatch) -> Void
+  private let prefs = Preferences.shared
+  private let store = AccountsStore.shared
+
+  func load() async {
+    do {
+      store.setChats(account._id, try await Session.shared.api().accountChats(account._id))
+    } catch { store.setChats(account._id, []) }
+  }
+
+  var body: some View {
+    let locale = prefs.locale
+    let chosen = account.replyChatIds ?? []
+    VStack(alignment: .leading, spacing: .xs) {
+      if let chats = store.chats[account._id] {
+        if chats.isEmpty {
+          AccountsNote(text: accountsText("noChats", locale))
+        } else {
+          for chat in chats {
+            let name = chat.kind == "group" ? accountsText(
+              "groupChat",
+              ["name": chat.name],
+              locale,
+            ) : chat.name
+            HStack(alignment: .center, spacing: .md) {
+              Text(name).font(.sm).lines(1).grow().shrink(.normal)
+              Toggle(
+                Binding(
+                  get: chosen.contains(chat.chatId),
+                  set: {
+                    on in
+                    onSave(AccountPatch.chats(toggledChats(chosen, chat.chatId, on: on)))
+                  },
+                ),
+              )
+              .label(accountsText("answerChat", ["name": chat.name], locale))
+              .disabled(saving)
+            }
+            .padding(.vertical, .xs)
+            .id(chat.chatId)
+          }
+        }
+      } else {
+        VStack(alignment: .leading, spacing: .sm) {
+          for row in [0, 1, 2] {
+            Skeleton("text").frame(width: ACCOUNT_CHAT_LINE, height: ACCOUNTS_LINE_HEIGHT)
+          }
+        }
+      }
+    }
+    .task(id: account._id) { await load() }
+  }
+}
+
+/// Who answers the account on its own (one of the person's gemies, or nobody) and, when one does, whom it answers. Choosing a gemie
+/// grants it the account too.
+struct AccountAnswering: View {
+  let account: ApiConnectedAccount
+  let gemies: [ApiGrantableGemie]
+  let saving: Bool
+  let onSave: (AccountPatch) -> Void
+  private let prefs = Preferences.shared
+
+  /// Nobody, then each of the person's gemies.
+  func answeringChoices(_ locale: String) -> [AccountChoice] {
+    var who: [AccountChoice] = [
+      AccountChoice(value: ANSWERING_NOBODY, label: accountsText("answeringNobody", locale)),
+    ]
+    for gemie in gemies { who.append(AccountChoice(value: gemie.id, label: gemie.name)) }
+    return who
+  }
+
+  var body: some View {
+    let locale = prefs.locale
+    let answering = gemies.first(where: { gemie in gemie.id == account.answeringGemieId })
+    let telegram = account.platform == "telegram"
+    let replies = account.replies ?? "everyone"
+    VStack(alignment: .leading, spacing: .md) {
+      AccountsChoice(
+        label: accountsText("answeringLabel", locale),
+        value: answering?.id ?? ANSWERING_NOBODY,
+        items: answeringChoices(locale),
+        disabled: saving,
+        onChange: { id in onSave(AccountPatch.answeredBy(id == ANSWERING_NOBODY ? none : id)) },
+      )
+      if let gemie = answering {
+        if telegram && account.status == "connected" && account.canReply == false {
+          AccountsNote(text: accountsText("telegram.cannotReply", ["name": gemie.name], locale))
+        }
+        AccountsChoice(
+          label: accountsText("repliesLabel", ["name": gemie.name], locale),
+          value: replies,
+          items: [
+            AccountChoice(value: "everyone", label: accountsText("replies.everyone", locale)),
+            AccountChoice(value: "chosen", label: accountsText("replies.chosen", locale)),
+            AccountChoice(
+              value: "nobody",
+              label: accountsText("replies.nobody", ["name": gemie.name], locale),
+            ),
+          ],
+          disabled: saving,
+          onChange: { value in onSave(AccountPatch.replying(value)) },
+        )
+        if replies == "chosen" { ChosenChats(account: account, saving: saving, onSave: onSave) }
+        // Telegram Business covers private chats only: it has no groups to choose for.
+        if replies != "nobody" && !telegram {
+          AccountsChoice(
+            label: accountsText("groupRepliesLabel", locale),
+            value: account.groupReplies ?? "mentions",
+            items: [
+              AccountChoice(
+                value: "mentions",
+                label: accountsText("groupReplies.mentions", locale),
+              ),
+              AccountChoice(value: "never", label: accountsText("groupReplies.never", locale)),
+            ],
+            disabled: saving,
+            onChange: { value in onSave(AccountPatch.groups(value)) },
+          )
+        }
+      } else {
+        AccountsNote(text: accountsText("answeringNone", locale))
+      }
+    }
+  }
+}
+
+/// One grant of the account to a gemie, as a switch (`GrantSwitchRow`): its name, what it does here, and the switch.
+struct AccountGrantRow: View {
+  let first: Bool
+  let label: String
+  let detail: String?
+  let checked: Bool
+  let disabled: Bool
+  let a11y: String
+  let onChange: (Bool) -> Void
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      if !first { Divider() }
+      HStack(alignment: .center, spacing: .smPlus) {
+        VStack(alignment: .leading, spacing: "2xs") {
+          Text(label).font(.sm).lines(1)
+          if let more = detail { Text(more).font(.sm).foregroundStyle(.muted).lines(1) }
+        }
+        .grow()
+        .shrink(.normal)
+        Toggle(Binding(get: checked, set: onChange)).label(a11y).disabled(disabled)
+      }
+      .padding(.vertical, .smPlus)
+      .padding(.trailing, .smPlus)
+    }
+  }
+}
+
+/// One connected account: its live status, the gemies that may use it, who answers it, removing it.
+struct ConnectedAccountRow: View {
+  let account: ApiConnectedAccount
+  let gemies: [ApiGrantableGemie]
+  private let prefs = Preferences.shared
+  private let store = AccountsStore.shared
+
+  func save(_ change: AccountPatch) {
+    let locale = prefs.locale
+    let before = store.answer
+    store.draw(applyAccountPatch(account, change))
+    store.setUpdatePending(true)
+    Task {
+      do { try await Session.shared.api().updateAccount(account._id, change) } catch {
+        store.restore(before)
+        toast.error(accountsText("saveFailed", locale))
+      }
+      store.setUpdatePending(false)
+      await loadConnectedAccounts()
+    }
+  }
+
+  func setGranted(_ gemie: String, _ granted: Bool) {
+    let locale = prefs.locale
+    let before = store.answer
+    store.draw(applyAccountGrant(account, gemie: gemie, granted: granted))
+    store.setGrantPending(true)
+    Task {
+      do {
+        try await Session.shared.api().grantAccount(account._id, gemie: gemie, granted: granted)
+      } catch {
+        store.restore(before)
+        toast.error(accountsText("saveFailed", locale))
+      }
+      store.setGrantPending(false)
+      await loadConnectedAccounts()
+    }
+  }
+
+  func remove() {
+    let locale = prefs.locale
+    let platform = platformLabel(account.platform)
+    Task {
+      let ok = await confirm(
+        title: accountsText("removeTitle", ["platform": platform], locale),
+        message: account.platform == "telegram" ? accountsText(
+          "telegram.removeDescription",
+          locale,
+        ) : accountsText("removeDescription", ["platform": platform], locale),
+        confirmLabel: accountsText("remove", locale),
+        cancelLabel: accountsText("cancel", locale),
+        destructive: true,
+      )
+      if !ok { return }
+      let before = store.answer
+      store.drop(account._id)
+      store.setRemovePending(true)
+      do {
+        try await Session.shared.api().removeAccount(account._id)
+        toast.success(accountsText("removed", ["platform": platform], locale))
+      } catch {
+        store.restore(before)
+        toast.error(accountsText("removeFailed", locale))
+      }
+      store.setRemovePending(false)
+      await loadConnectedAccounts()
+    }
+  }
+
+  var body: some View {
+    let locale = prefs.locale
+    let name = accountName(account)
+    let saving = store.updatePending || store.grantPending
+    let lastLine = Date
+      .parse(iso8601: account.lastActiveAt ?? "")
+      .map {
+        when in
+        accountsText(
+          "lastMessage",
+          ["when": when.formatted(date: .numeric, time: .standard, locale: locale)],
+          locale,
+        )
+      } ??
+      accountsText("noMessagesYet", locale)
+    AccountsRow(
+      first: false,
+      content: VStack(alignment: .leading, spacing: .md) {
+        HStack(alignment: .center, spacing: .md) {
+          VStack(alignment: .leading, spacing: "2xs") {
+            Text(name).font(.sm).weight(.semibold).lines(1)
+            Text(accountStatusText(account, locale)).font(.sm)
+            AccountsNote(text: lastLine)
+          }
+          .grow()
+          .shrink(.normal)
+          Button(accountsText("remove", locale))
+          .size(.sm)
+          .style(.outline)
+          .tint(.danger)
+          .label(accountsText("removeNamed", ["platform": platformLabel(account.platform)], locale))
+          .disabled(store.removePending)
+          .onPress { remove() }
+        }
+        if account.platform == "telegram" && account.status == "qr-pending" {
+          PendingTelegram(accountId: account._id)
+        }
+        if accountLive(account) {
+          VStack(alignment: .leading, spacing: .none) {
+            Text(accountsText("usedBy", locale)).font(.sm).weight(.semibold)
+            AccountsNote(text: accountsText("usedByHint", locale))
+            for (index, gemie) in gemies.enumerated() {
+              AccountGrantRow(
+                first: index == 0,
+                label: gemie.name,
+                detail: account.answeringGemieId == gemie.id ? accountsText(
+                  "answersOnItsOwn",
+                  locale,
+                ) : none,
+                checked: (account.gemieIds ?? []).contains(gemie.id),
+                disabled: saving,
+                a11y: accountsText("grantLabel", ["gemie": gemie.name, "account": name], locale),
+                onChange: { granted in setGranted(gemie.id, granted) },
+              )
+              .id(gemie.id)
+            }
+          }
+          AccountAnswering(
+            account: account,
+            gemies: gemies,
+            saving: saving,
+            onSave: { change in save(change) },
+          )
+        }
+      },
+    )
+  }
+}
+
+/// Settings → Connected accounts.
+public struct AccountsPage: View {
+  private let prefs = Preferences.shared
+  private let session = Session.shared
+  private let store = AccountsStore.shared
+
+  func connect(_ platform: String) {
+    let locale = prefs.locale
+    store.setFailure(none, "")
+    store.setAsked(platform)
+    store.setConnectPending(true)
+    Task {
+      do {
+        let link = try await session.api().connectAccount(platform)
+        store.startConnecting(platform, link)
+      } catch let refused as HTTPError {
+        store.setFailure(platform, refusalText(refused.body) ?? accountsText("tryAgain", locale))
+      } catch { store.setFailure(platform, accountsText("tryAgain", locale)) }
+      store.setConnectPending(false)
+      await loadConnectedAccounts()
+    }
+  }
+
+  func cancelConnecting() {
+    guard let link = store.connectingLink else { return }
+    store.stopConnecting()
+    Task {
+      try? await session.api().removeAccount(link.accountId)
+      await loadConnectedAccounts()
+    }
+  }
+
+  func connectRow(_ platforms: [String], _ locale: String) -> some View {
+    AccountsRow(
+      first: false,
+      content: VStack(alignment: .leading, spacing: .md) {
+        Text(accountsText("connect", locale)).font(.sm).weight(.semibold)
+        if platforms.isEmpty { AccountsNote(text: accountsText("unavailable", locale)) }
+        if platforms.contains("telegram") {
+          AccountsNote(text: accountsText("telegram.note", locale))
+        }
+        if !platforms.isEmpty {
+          HStack(spacing: .sm) {
+            for platform in platforms {
+              Button(platformLabel(platform))
+              .size(.sm)
+              .style(.outline)
+              .tint(.neutral)
+              .label(accountsText("connectNamed", ["platform": platformLabel(platform)], locale))
+              .loading(store.connectPending && store.asked == platform)
+              .disabled(store.connectPending)
+              .onPress { connect(platform) }
+              .id(platform)
+            }
+          }
+          .wrap()
+        }
+        if let failed = store.failedPlatform {
+          VStack(alignment: .leading, spacing: .sm) {
+            Text(
+              accountsText(
+                "connectFailed",
+                ["platform": platformLabel(failed), "reason": store.failedReason],
+                locale,
+              ),
+            )
+            .font(.sm)
+            .foregroundStyle(.destructive)
+            .role(.alert)
+            HStack(spacing: .none) {
+              Button(accountsText("retry", locale))
+              .size(.sm)
+              .style(.outline)
+              .tint(.neutral)
+              .disabled(store.connectPending)
+              .onPress { connect(failed) }
+            }
+          }
+        }
+      },
+    )
+  }
+
+  public var body: some View {
+    let locale = prefs.locale
+    VStack(alignment: .leading, spacing: .none) {
+      if !session.signedIn {
+        EmptyState(accountsText("title", locale))
+        .icon(.lock)
+        .description(String(localized: "settings.page.signedOut", locale: locale))
+        .action(
+          Button(String(localized: "account.signIn.title", locale: locale)).onPress {
+            session.signIn()
+          },
+        )
+      } else if store.answer == none && store.state == .loading {
+        VStack(alignment: .leading, spacing: .md) {
+          Skeleton("text").frame(width: ACCOUNTS_LOADING_WIDE, height: ACCOUNTS_LINE_HEIGHT)
+          Skeleton("text").frame(width: ACCOUNTS_LOADING_NARROW, height: ACCOUNTS_LINE_HEIGHT)
+        }
+        .padding(.vertical, .smPlus)
+      } else if let held = store.answer {
+        // The account being connected shows as its code, not as a row beside it.
+        let connectingId = store.connectingLink?.accountId ?? ""
+        AccountsRow(first: true, content: AccountsNote(text: accountsText("description", locale)))
+        for account in (held.accounts ?? []).filter({ one in one._id != connectingId }) {
+          ConnectedAccountRow(account: account, gemies: held.gemies ?? []).id(account._id)
+        }
+        if let platform = store.connectingPlatform, let link = store.connectingLink {
+          ConnectingAccount(platform: platform, link: link, onCancel: { cancelConnecting() })
+        } else {
+          connectRow(held.platforms ?? [], locale)
+        }
+      } else {
+        // Nothing could be read: said so, with a retry, and nothing else is offered until it answers.
+        AccountsRow(
+          first: true,
+          content: VStack(alignment: .leading, spacing: .md) {
+            AccountsNote(text: accountsText("loadFailed", locale))
+            HStack(spacing: .none) {
+              Button(accountsText("retry", locale))
+              .size(.sm)
+              .style(.outline)
+              .tint(.neutral)
+              .loading(store.fetching)
+              .onPress { Task { await loadConnectedAccounts() } }
+            }
+          },
+        )
+      }
+    }
+    .task(id: session.accountId ?? "") { await loadConnectedAccounts() }
+  }
+}

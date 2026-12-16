@@ -604,10 +604,10 @@
       "id": "accounts.page",
       "item": "Ajustes › Cuentas conectadas (WhatsApp y Telegram): pantalla y estados",
       "ref": "packages/sdk/src/components/accounts/GemieConnectedAccounts.tsx#GemieConnectedAccounts",
-      "status": "stub",
-      "blocker": ["session"],
+      "status": "partial",
+      "blocker": ["bloom:sc-brand-mark", "session"],
       "noSession": false,
-      "verified": "web",
+      "verified": "code",
       "impact": 2,
       "covers": [
         "packages/app/src/features/settings/ui/accounts-section.tsx",
@@ -615,70 +615,78 @@
         "packages/sdk/src/runtime/connected-accounts.ts",
         "packages/sdk/src/components/accounts/account-parts.tsx"
       ],
-      "native": ["packages/native/components/account/SettingsScreens.bloom#SettingsLaterPage"],
-      "size": "L",
-      "wave": 3,
-      "slices": [
-        "Leer cuentas y dibujar la lista con estado y última actividad",
-        "Quitar una cuenta con confirmación",
-        "Interruptores por gemie",
-        "Quién contesta solo y a quién",
-        "Conectar WhatsApp",
-        "Conectar Telegram"
+      "native": [
+        "packages/native/components/assistant/AccountsPage.bloom#AccountsPage",
+        "packages/native/state/assistant-kit/ConnectedAccounts.bloom#AccountsStore"
       ],
-      "note": "/settings/accounts muestra «Aún no» con «Abrir en gemies.ai» (o «inicia sesión»). Es el SettingsPageScreen genérico."
+      "size": "S",
+      "wave": 3,
+      "note": "Lista, esqueleto, fallo con «Reintentar», descripción y quitar con confirmación; el evento connections y un reset la releen. Sin la marca de la plataforma (hueco sc-brand-mark)."
     },
     {
       "id": "accounts.connect-whatsapp",
       "item": "Conectar WhatsApp: código de emparejamiento o QR y espera a que se complete",
       "ref": "packages/sdk/src/components/accounts/GemieConnectedAccounts.tsx#ConnectingAccount",
-      "status": "missing",
-      "blocker": ["bloom:sc-qr", "session"],
+      "status": "done",
+      "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 1,
       "size": "M",
       "wave": 4,
-      "note": "El original encola un enlace y consulta su estado; al expirar avisa. Dibuja un QR (react-native-qrcode-svg) y no existe en Bloom."
+      "note": "POST /me/accounts y el código (QRCodeView de Bloom, 224 con su margen) releído cada 4 s hasta que deja de esperar; al conectar o caducar avisa y relee la lista. Cancelar borra la cuenta a medias.",
+      "native": [
+        "packages/native/components/assistant/AccountsPage.bloom#ConnectingAccount",
+        "packages/native/components/assistant/AccountsPage.bloom#AccountCode"
+      ]
     },
     {
       "id": "accounts.connect-telegram",
       "item": "Conectar Telegram: pasos con enlace al bot, y cuenta pendiente que se conserva",
       "ref": "packages/sdk/src/components/accounts/GemieConnectedAccounts.tsx#TelegramSteps",
-      "status": "missing",
+      "status": "done",
       "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 1,
       "size": "M",
       "wave": 4,
-      "note": "Dos pasos y enlace que abre Telegram (Business); una cuenta a medias queda con sus pasos hasta que se conecte."
+      "note": "Los dos pasos con «Abrir Telegram» y su código; una cuenta de Telegram a medias conserva sus pasos y se sigue consultando.",
+      "native": [
+        "packages/native/components/assistant/AccountsPage.bloom#TelegramSteps",
+        "packages/native/components/assistant/AccountsPage.bloom#PendingTelegram"
+      ]
     },
     {
       "id": "accounts.answering",
       "item": "Qué gemie contesta una cuenta por su cuenta y a quién (todos, elegidos, nadie), respuestas en grupos y chats elegidos",
       "ref": "packages/sdk/src/components/accounts/GemieConnectedAccounts.tsx#Answering",
-      "status": "missing",
+      "status": "done",
       "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 1,
       "size": "M",
       "wave": 4,
-      "note": "Telegram añade «sin permiso para responder»; un chat de grupo se lista como grupo. Cambios con PATCH por cuenta."
+      "note": "Selects de quién contesta, a quién y en grupos (no en Telegram), chats elegidos con interruptores y el aviso de Telegram sin permiso para responder; PATCH dibujado al momento y deshecho si falla.",
+      "native": [
+        "packages/native/components/assistant/AccountsPage.bloom#AccountAnswering",
+        "packages/native/components/assistant/AccountsPage.bloom#ChosenChats"
+      ]
     },
     {
       "id": "accounts.grants",
       "item": "Concesión por gemie de cada cuenta (en Ajustes) y vista desde el gemie (en su editor)",
       "ref": "packages/sdk/src/components/accounts/GemieAccountGrants.tsx#GemieAccountGrants",
-      "status": "missing",
+      "status": "partial",
       "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 1,
       "size": "S",
       "wave": 4,
-      "note": "Misma fila GrantSwitchRow; el gemie que contesta solo aparece como «contesta por su cuenta». El editor lo envuelve en agents.editor-accounts-grants."
+      "note": "En Ajustes, hecho: un interruptor por gemie, «contesta por su cuenta» en el que contesta. Falta la vista desde el editor del gemie (agents.editor-accounts-grants).",
+      "native": ["packages/native/components/assistant/AccountsPage.bloom#AccountGrantRow"]
     },
     {
       "id": "external.page",
@@ -818,11 +826,11 @@
       "existing": ""
     },
     {
-      "id": "sc-qr",
-      "title": "Código QR",
-      "needs": "Nodo o módulo que dibuje un QR a partir de un texto",
-      "origin": "packages/sdk/src/components/accounts/GemieConnectedAccounts.tsx#ConnectingAccount",
-      "items": ["accounts.connect-whatsapp"],
+      "id": "sc-brand-mark",
+      "title": "Marca de WhatsApp y Telegram",
+      "needs": "Un nodo que dibuje la marca de un proveedor (la de SocialButton: social-marks.ts ya tiene whatsapp y telegram) sin ser un botón, a un tamaño dado (28): la cuenta la lleva delante de su nombre. Hoy solo SocialButton la dibuja.",
+      "origin": "packages/sdk/src/components/accounts/account-parts.tsx#PlatformMark",
+      "items": ["settings.accounts", "accounts.page", "route:/settings/accounts"],
       "existing": ""
     }
   ]
