@@ -754,7 +754,7 @@ jobs:
       # ONLY — there is no `--cache-to` here, so a pull request never writes a
       # scope a production build reads. A miss is just the cold build this was.
       - name: Set up Docker Buildx
-        uses: OxyHQ/oxy/.github/actions/buildx@a590dacb74e89e937905c847c58bc3d1936198f1 # OxyHQ/oxy#2726, moves to @main
+        uses: OxyHQ/oxy/.github/actions/buildx@main
       # buildx's gha cache needs the Actions runtime token and cache URL, which
       # GitHub gives to JavaScript actions and NOT to `run:` steps.
       - name: Expose the Actions cache to buildx
@@ -840,7 +840,7 @@ jobs:
       # the same repository root; whatever does not match is the cold build
       # this was before.
       - name: Set up Docker Buildx
-        uses: OxyHQ/oxy/.github/actions/buildx@a590dacb74e89e937905c847c58bc3d1936198f1 # OxyHQ/oxy#2726, moves to @main
+        uses: OxyHQ/oxy/.github/actions/buildx@main
       - name: Expose the Actions cache to buildx
         uses: crazy-max/ghaction-github-runtime@v4
 
@@ -1066,6 +1066,20 @@ jobs:
     services: *api-postgres-services
     steps: *api-postgres-steps
 
+  # No image from Docker Hub anonymously (its 429s and failing runner login stopped CI and
+  # deploys on 2026-12-16): the guard every Oxy repository runs (OxyHQ/oxy .github/actions/no-docker-hub).
+  no-docker-hub:
+    name: No Docker Hub
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: OxyHQ/oxy/.github/actions/no-docker-hub@main
+
   # The one check this workflow stands for, modelled on OxyHQ/Bloom's: green
   # only when every job above passed or skipped for a reason this workflow
   # declares, so a cancelled or unexplained-skipped job can never read as a
@@ -1110,6 +1124,7 @@ jobs:
       - api-postgres
       - api-postgres-hosted
       - api-postgres-rescue
+      - no-docker-hub
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -1194,6 +1209,8 @@ jobs:
           check integrations-postgres integrations "$family"
           family api-postgres race-2
           check api-postgres api "$family"
+          r="$(result no-docker-hub)"
+          [ "$r" = success ] || failures+=("no-docker-hub did not pass: $r")
 
           if [ ${#failures[@]} -gt 0 ]; then
             for failure in "${failures[@]}"; do
