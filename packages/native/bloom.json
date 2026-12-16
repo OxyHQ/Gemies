@@ -54,9 +54,11 @@
   // The build's configuration (Bloom ADR 0012): `BuildConfig.gemiesApi` is where the Gemies API is. A debug build (`bloom dev`,
   // `bloom run`) talks to the API on this machine (`bun run dev:api`, port 4150; a phone reaches it with `adb reverse tcp:4150 tcp:4150`),
   // never to production; a release build (the web's deploy, the store's Android) talks to api.gemies.ai. The root hands it to the SDK
-  // (`GemiesEndpoint`) before the first request.
+  // (`GemiesEndpoint`) before the first request. `BuildConfig.oxyApi` is Oxy's API, production in every build: the account is
+  // Oxy's, and a local port would read as signed out. The session hands it to `OxyAccount`.
   "config": {
     "gemiesApi": { "debug": "http://localhost:4150", "release": "https://api.gemies.ai" },
+    "oxyApi": "https://api.oxy.so",
   },
   // The web app at the edge (Bloom ADR 0013): the Worker `bloom build web` writes. The legal pages live on oxy.so, as the Expo web
   // app's Worker sent them (`LEGAL` of main's packages/app/worker/index.js): 301, a trailing slash the same address. The site's
