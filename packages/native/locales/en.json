@@ -143,6 +143,80 @@
       },
       "attention": {
         "loadFailed": "Could not load this. Try again."
+      },
+      "writingStyle": {
+        "emptyTitle": "No style profile yet",
+        "emptyDescription": "After %{min} messages, your writing style profile will start building automatically.",
+        "statusActive": "Profile active",
+        "statusBuilding": "Building profile",
+        "messagesAnalyzed": "%{n} messages analyzed",
+        "aiSummary": "AI summary",
+        "overview": "Overview",
+        "formalityLabel": "Formality",
+        "vocabulary": "Vocabulary",
+        "avgSentence": "Average sentence",
+        "avgSentenceValue": "~%{n} words",
+        "emojiLabel": "Emoji",
+        "languageLabel": "Language",
+        "capitalization": "Capitalization",
+        "patterns": "Patterns",
+        "tone": "Tone",
+        "greetings": "Greetings",
+        "closings": "Closings",
+        "signOff": "Sign-off",
+        "words": "Characteristic words",
+        "jargon": "Domain terms",
+        "otherLanguages": "Other languages",
+        "multilingual": "Multilingual messages",
+        "multilingualDescription": "You sometimes mix languages in messages",
+        "notDetected": "Not detected yet",
+        "noneDetected": "None detected",
+        "preferences": "Preferences",
+        "aiAnalysis": "AI analysis",
+        "aiAnalysisLocked": "Available after %{min} messages (%{n} so far)",
+        "refresh": "Refresh",
+        "refreshing": "Refreshing…",
+        "refreshed": "Style profile refreshed",
+        "refreshFailed": "Failed to refresh",
+        "refreshFailedLong": "Failed to refresh style profile",
+        "resetProfile": "Reset profile",
+        "reset": "Reset",
+        "resetTitle": "Reset Writing Style",
+        "resetDescription": "This will delete your writing style profile. Alia will start learning again from scratch.",
+        "resetDone": "Style profile reset",
+        "resetFailed": "Failed to reset style profile",
+        "updated": "Style profile updated",
+        "saveFailed": "Failed to save changes",
+        "editTitle": "Edit Style Preferences",
+        "editDescription": "Customize how Alia writes on your behalf.",
+        "signOffPlaceholder": "e.g., Best regards, Cheers",
+        "greetingPatterns": "Greeting Patterns",
+        "greetingPlaceholder": "e.g., Hey, Hi there, Hello",
+        "closingPatterns": "Closing Patterns",
+        "closingPlaceholder": "e.g., Thanks, Best, Cheers",
+        "toneDescriptors": "Tone Descriptors",
+        "tonePlaceholder": "e.g., friendly, direct, professional",
+        "commaSeparated": "Comma-separated",
+        "formality": {
+          "very_informal": "Very Informal",
+          "informal": "Informal",
+          "neutral": "Neutral",
+          "formal": "Formal",
+          "very_formal": "Very Formal"
+        },
+        "emoji": {
+          "never": "Never",
+          "rare": "Rarely",
+          "moderate": "Sometimes",
+          "frequent": "Frequently"
+        },
+        "language": {
+          "en": "English",
+          "es": "Spanish",
+          "fr": "French",
+          "pt": "Portuguese",
+          "de": "German"
+        }
       }
     },
     "responseLength": {
@@ -196,7 +270,8 @@
   "common": {
     "tryAgain": "Try Again",
     "all": "All",
-    "noResults": "No results found"
+    "noResults": "No results found",
+    "saving": "Saving..."
   },
   "tabs": {
     "alia": "Alia",
@@ -325,6 +400,28 @@
     "menu": {
       "clear": "Clear conversation",
       "delete": "Delete conversation"
+    },
+    "bloom": {
+      "limits": {
+        "dailyFree": "Daily free credits",
+        "resetsInHours": "Resets in %{hours} hr %{minutes} min",
+        "resetsInMinutes": "Resets in %{minutes} min",
+        "resetsSoon": "Resets soon",
+        "resetsDaily": "Resets every 24 hours",
+        "planUsage": "Plan usage limits",
+        "window": "%{hours}-hour limit",
+        "windowFresh": "Resets %{hours} hours after your next message"
+      },
+      "context": {
+        "system": "System prompt",
+        "tools": "Tools",
+        "mcp": "MCP tools",
+        "memory": "Memory",
+        "skills": "Skills",
+        "messages": "Messages",
+        "title": "Context window",
+        "freeSpace": "Free space"
+      }
     }
   },
   "gemie": {
@@ -624,5 +721,11 @@
     "title": "This page doesn't exist",
     "description": "The link may be broken, or the page may have moved.",
     "home": "Go to Gemies"
+  },
+  "credits": {
+    "free": "Free",
+    "credits": "Credits",
+    "manageBilling": "Manage billing",
+    "upgrade": "Upgrade"
   }
 }

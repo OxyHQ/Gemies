@@ -108,6 +108,7 @@ public func runStoreTurn(
         onAgentTurn: { run, runAgent in
           followAgentRun(store, ChatAgentRun(turnId: run, agentId: runAgent.isEmpty ? (agent ?? "") : runAgent), access: access)
         },
+        onContext: { body in ContextUsageStore.shared.note(body) },
       )
       store
       .finish(

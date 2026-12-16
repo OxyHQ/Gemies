@@ -1,0 +1,77 @@
+import Api
+import BillingKit
+
+// FIXTURE data: invented answers of `GET /credits` and the subscription, to exercise the limits. Never shown by the app.
+func limitsCredits(_ json: String) -> ApiCredits {
+  do { return try JSON.decode(ApiCredits.self, from: json) } catch { fatal("fixture") }
+}
+
+func limitsSubscription(_ json: String) -> ApiSubscription {
+  do { return try JSON.decode(ApiSubscription.self, from: json) } catch { fatal("fixture") }
+}
+
+let limitsWords = LimitsWords(
+  free: "Free",
+  credits: "Credits",
+  dailyFree: "Daily free credits",
+  resetsInHours: "Resets in %{hours} hr %{minutes} min",
+  resetsInMinutes: "Resets in %{minutes} min",
+  resetsSoon: "Resets soon",
+  resetsDaily: "Resets every 24 hours",
+  window: "%{hours}-hour limit",
+  windowFresh: "Resets %{hours} hours after your next message",
+)
+
+let limitsNow = Date.parse(iso8601: "2026-12-16T10:00:00.000Z")!
+
+test("the free plan has the daily free credits, spent as a share, refilled 24 hours after the last refill") {
+  let credits = limitsCredits(
+    "{\"credits\":30,\"freeCredits\":30,\"freeLimit\":40,\"lastRefresh\":\"2026-12-16T07:00:00.000Z\"}",
+  )
+  let shown = planLimits(credits, none, now: limitsNow, words: limitsWords)
+  #expect(shown.plan == "Free")
+  #expect(shown.limits.count == 1)
+  #expect(shown.limits[0].label == "Daily free credits")
+  #expect(shown.limits[0].used == 0.25)
+  #expect(shown.limits[0].resets == "Resets in 21 hr 0 min")
+}
+
+test("the plan's window comes before the daily credits, and says it starts with the next message while nothing is spent") {
+  let credits = limitsCredits(
+    "{\"credits\":5,\"freeCredits\":0,\"freeLimit\":0,\"window\":{\"hours\":5,\"used\":0,\"limit\":100,\"resetsAt\":null}}",
+  )
+  let sub = limitsSubscription("{\"status\":\"active\",\"plan\":{\"name\":\"Pro\"}}")
+  let shown = planLimits(credits, sub, now: limitsNow, words: limitsWords)
+  #expect(shown.plan == "Pro")
+  #expect(shown.limits.count == 1)
+  #expect(shown.limits[0].label == "5-hour limit")
+  #expect(shown.limits[0].resets == "Resets 5 hours after your next message")
+}
+
+test("a running Oxy allowance names the plan Oxy One and is the first limit; one that is over is not") {
+  let running = limitsCredits(
+    "{\"credits\":5,\"productAllowance\":{\"source\":\"oxy_one\",\"planId\":\"one\",\"periodStart\":\"2026-12-01T00:00:00.000Z\",\"periodEnd\":\"2026-12-16T10:30:00.000Z\",\"included\":1000,\"consumed\":400,\"reserved\":100,\"remaining\":500}}",
+  )
+  let sub = limitsSubscription("{\"status\":\"active\",\"plan\":{\"name\":\"Pro\"}}")
+  let shown = planLimits(running, sub, now: limitsNow, words: limitsWords)
+  #expect(shown.plan == "Oxy One · Pro")
+  #expect(shown.limits[0].label == "Oxy One · Credits")
+  #expect(shown.limits[0].used == 0.5)
+  #expect(shown.limits[0].resets == "Resets in 30 min")
+  let over = limitsCredits(
+    "{\"credits\":5,\"productAllowance\":{\"source\":\"oxy_one\",\"periodStart\":\"2026-11-01T00:00:00.000Z\",\"periodEnd\":\"2026-12-01T00:00:00.000Z\",\"included\":1000,\"consumed\":0,\"reserved\":0}}",
+  )
+  #expect(planLimits(over, none, now: limitsNow, words: limitsWords).plan == "Free")
+  #expect(planLimits(over, none, now: limitsNow, words: limitsWords).limits.count == 0)
+}
+
+test("a reset that is due says so, and a share never leaves 0 to 1") {
+  #expect(resetsIn(0.0, limitsWords) == "Resets soon")
+  #expect(resetsIn(30.0, limitsWords) == "Resets in 1 min")
+  let credits = limitsCredits(
+    "{\"credits\":0,\"freeCredits\":-5,\"freeLimit\":40,\"lastRefresh\":\"nope\"}",
+  )
+  let shown = planLimits(credits, none, now: limitsNow, words: limitsWords)
+  #expect(shown.limits[0].used == 1.0)
+  #expect(shown.limits[0].resets == "Resets every 24 hours")
+}

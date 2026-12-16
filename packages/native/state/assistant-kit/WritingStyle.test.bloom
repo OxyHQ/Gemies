@@ -1,0 +1,28 @@
+import Api
+import AssistantKit
+
+test("the edit form's lists are read item by item, trimmed, the empty ones left out") {
+  #expect(splitStyleList(" Hey,  Hi there ,, Hello ") == ["Hey", "Hi there", "Hello"])
+  #expect(splitStyleList("  ") == [])
+}
+
+test("only the enum values with words of their own are translated") {
+  #expect(writingStyleKnown("formality").contains("very_formal"))
+  #expect(writingStyleKnown("emoji") == ["never", "rare", "moderate", "frequent"])
+  #expect(!writingStyleKnown("language").contains("it"))
+  #expect(writingStyleKnown("vocabulary") == [])
+}
+
+test("a failed read keeps the last profile, and a change of account forgets it") {
+  let store = WritingStyleStore()
+  #expect(!store.read)
+  store
+  .loaded(
+    try! JSON.decode(ApiWritingStyle.self, from: "{\"messagesAnalyzed\":20,\"isReady\":true}"),
+  )
+  store.failed()
+  #expect(store.profile?.messagesAnalyzed == 20)
+  store.clear()
+  #expect(store.profile == none)
+  #expect(!store.read)
+}

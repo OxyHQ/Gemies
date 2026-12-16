@@ -1,0 +1,49 @@
+// Settings → Writing style's profile (`GET /writing-style`), held so a second visit draws the last one while it is read again, as the
+// web app's query does; and the pure rules of its page (`writing-style-section.tsx`): which enum values have words of their own, and how
+// the edit form's comma-separated lists are read.
+
+import Api
+
+/// How many messages the profile needs before it starts building (`STYLE_MIN_MESSAGES`).
+public let STYLE_MIN_MESSAGES = 15
+/// The server refines the profile with AI only past this many messages (`AI_ANALYSIS_MIN_MESSAGES`).
+public let AI_ANALYSIS_MIN_MESSAGES = 50
+
+/// The values of each enum that have words of their own (`settings.assistant.writingStyle.<group>.<value>`); anything else shows raw.
+public func writingStyleKnown(_ group: String) -> [String] {
+  if group == "formality" {
+    return ["very_informal", "informal", "neutral", "formal", "very_formal"]
+  }
+  if group == "emoji" { return ["never", "rare", "moderate", "frequent"] }
+  if group == "language" { return ["en", "es", "fr", "pt", "de"] }
+  return []
+}
+
+/// A comma-separated list as the person typed it: each item trimmed, the empty ones left out (`splitList`).
+public func splitStyleList(_ value: String) -> [String] {
+  value.components(separatedBy: ",").map { item in item.trimmed() }.filter { item in !item.isEmpty }
+}
+
+@Observable
+public final class WritingStyleStore {
+  public static let shared = WritingStyleStore()
+
+  /// Whether the profile has been read: only "nothing yet" is a skeleton, a failed read shows the empty state.
+  public private(set) var read: Bool = false
+  public private(set) var profile: ApiWritingStyle? = none
+
+  public init() {}
+
+  public func loaded(_ next: ApiWritingStyle?) {
+    profile = next
+    read = true
+  }
+
+  public func failed() { read = true }
+
+  /// The account changed: the last person's profile goes.
+  public func clear() {
+    profile = none
+    read = false
+  }
+}

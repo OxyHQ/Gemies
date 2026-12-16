@@ -1,0 +1,83 @@
+// What a turn put in the model's context window, by category, as the API's `alia.context` event reports it
+// (`packages/api/src/lib/chat/context-breakdown.ts`): the web app's `ContextUsage` and `parseContextUsage`
+// (`features/chat/model/context-usage.ts`), estimates of the turn as sent. The latest of any conversation is what
+// Settings → Usage draws (the web's `lastContextUsage`): session state, in memory only, shown again after the next turn.
+
+import Api
+
+/// One tool of an MCP server and what it took.
+public struct ContextTool: Equatable {
+  public let name: String
+  public let tokens: Double
+}
+
+/// One MCP server, what it took and its tools.
+public struct ContextServer: Equatable {
+  public let server: String
+  public let tokens: Double
+  public let tools: [ContextTool]
+}
+
+/// One turn's context window: its size in tokens (none when the profile's routes do not say) and each category's share.
+public struct ContextUsage: Equatable {
+  public let max: Double?
+  public let system: Double
+  public let tools: Double
+  public let mcp: Double
+  public let memory: Double
+  public let skills: Double
+  public let messages: Double
+  public let mcpServers: [ContextServer]
+}
+
+/// A count of the event: a positive finite number, else 0.
+func contextCount(_ value: JSONValue?) -> Double {
+  guard let n = value?.number else { return 0.0 }
+  return n > 0.0 ? n : 0.0
+}
+
+/// The event's body as a `ContextUsage`, or none when it is not one (`parseContextUsage`).
+public func parseContextUsage(_ payload: JSONValue?) -> ContextUsage? {
+  guard let body = payload, body.object != none else { return none }
+  var servers: [ContextServer] = []
+  for entry in body["mcpServers"]?.array ?? [] {
+    guard let name = entry["server"]?.string else { continue }
+    var tools: [ContextTool] = []
+    for tool in entry["tools"]?.array ?? [] {
+      if tool.object == none { continue }
+      tools
+      .append(ContextTool(name: tool["name"]?.string ?? "", tokens: contextCount(tool["tokens"])))
+    }
+    servers.append(ContextServer(server: name, tokens: contextCount(entry["tokens"]), tools: tools))
+  }
+  var size: Double? = none
+  if let n = body["max"]?.number { if n > 0.0 { size = n } }
+  return ContextUsage(
+    max: size,
+    system: contextCount(body["system"]),
+    tools: contextCount(body["tools"]),
+    mcp: contextCount(body["mcp"]),
+    memory: contextCount(body["memory"]),
+    skills: contextCount(body["skills"]),
+    messages: contextCount(body["messages"]),
+    mcpServers: servers,
+  )
+}
+
+/// The latest context window of this session, whichever conversation it was in.
+@Observable
+public final class ContextUsageStore {
+  public static let shared = ContextUsageStore()
+
+  public private(set) var last: ContextUsage? = none
+
+  public init() {}
+
+  /// An `alia.context` event's body arrived: it is the latest, when it is one.
+  public func note(_ payload: JSONValue) {
+    if let usage = parseContextUsage(payload) { last = usage }
+  }
+
+  /// Nobody is signed in any more: what the last person's turns took is not shown to the next.
+  public func clear() { last = none }
+}

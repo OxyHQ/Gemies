@@ -1,0 +1,147 @@
+// Settings → Usage's plan limits, from what `GET /credits` and the subscription really say: the web app's `agentLimitsProps`
+// (`features/billing/model/credits-limits.ts`), line for line. Two rolling limits exist: the plan's usage window (credits spent in the last
+// hours of what the plan allows, freed as the oldest spend ages out) and the daily free allowance (`freeCredits` left of `freeLimit`, refilled
+// 24 hours after `lastRefresh`). A running Oxy allowance comes first. The paid balance is not a limit, so it is not drawn as a share. Pure.
+
+import Api
+
+/// The words the limits are said in (`chat.bloom.limits.*`, `credits.free`, `credits.credits`); `%{hours}` and `%{minutes}` are filled.
+public struct LimitsWords {
+  public let free: String
+  public let credits: String
+  public let dailyFree: String
+  public let resetsInHours: String
+  public let resetsInMinutes: String
+  public let resetsSoon: String
+  public let resetsDaily: String
+  public let window: String
+  public let windowFresh: String
+
+  public init(
+    free: String,
+    credits: String,
+    dailyFree: String,
+    resetsInHours: String,
+    resetsInMinutes: String,
+    resetsSoon: String,
+    resetsDaily: String,
+    window: String,
+    windowFresh: String,
+  ) {
+    self.free = free
+    self.credits = credits
+    self.dailyFree = dailyFree
+    self.resetsInHours = resetsInHours
+    self.resetsInMinutes = resetsInMinutes
+    self.resetsSoon = resetsSoon
+    self.resetsDaily = resetsDaily
+    self.window = window
+    self.windowFresh = windowFresh
+  }
+}
+
+/// One limit: its name, the share of it spent (0 to 1) and when it resets.
+public struct LimitLine: Equatable {
+  public let label: String
+  public let used: Double
+  public let resets: String
+}
+
+/// The plan's name and its limits, in the order the card draws them.
+public struct PlanLimits: Equatable {
+  public let plan: String
+  public let limits: [LimitLine]
+}
+
+/// Free credits refill to `freeLimit` 24 hours after `lastRefresh` (`userCreditsRepository`).
+let FREE_REFRESH_SECONDS = 86400.0
+
+func clampShare(_ value: Double) -> Double { min(1.0, max(0.0, value)) }
+
+/// "Resets in 3 hr 12 min", from the seconds left until it resets.
+public func resetsIn(_ secondsLeft: Double, _ words: LimitsWords) -> String {
+  if secondsLeft <= 0.0 { return words.resetsSoon }
+  let minutes = max(1, Int(ceil(secondsLeft / 60.0)))
+  let hours = minutes / 60
+  if hours > 0 {
+    return words.resetsInHours
+      .replacingOccurrences(of: "%{hours}", with: "\(hours)")
+      .replacingOccurrences(of: "%{minutes}", with: "\(minutes % 60)")
+  }
+  return words.resetsInMinutes.replacingOccurrences(of: "%{minutes}", with: "\(minutes)")
+}
+
+/// A whole number of hours as the words write it (`5`, not `5.0`).
+func hoursText(_ hours: Double?) -> String { "\(Int(hours ?? 0.0))" }
+
+/// The plan and its limits (`agentLimitsProps`): an Oxy allowance whose period runs at `now` names the plan `Oxy One` (with the
+/// subscription's plan after it) and is the first limit; the subscription's plan alone otherwise, else the free plan.
+public func planLimits(
+  _ credits: ApiCredits?,
+  _ subscription: ApiSubscription?,
+  now: Date,
+  words: LimitsWords,
+) -> PlanLimits {
+  var running: ApiProductAllowance? = none
+  if let bundle = credits?.productAllowance {
+    if allowanceRunning(bundle, now: now) { running = bundle }
+  }
+  let individual: String? = subscription?.status == "active" ? subscription?.plan?.name : none
+  var plan = individual ?? words.free
+  if running != none {
+    if let name = individual { plan = "Oxy One · \(name)" } else { plan = "Oxy One" }
+  }
+  var limits: [LimitLine] = []
+  if let bundle = running {
+    let included = bundle.included ?? 0.0
+    let spent = (bundle.consumed ?? 0.0) + (bundle.reserved ?? 0.0)
+    let end = Date.parse(iso8601: bundle.periodEnd ?? "")
+    limits
+    .append(
+      LimitLine(
+        label: "Oxy One · \(words.credits)",
+        used: included > 0.0 ? clampShare(spent / included) : 1.0,
+        resets: resetsIn(end?.timeIntervalSince(now) ?? 0.0, words),
+      ),
+    )
+  }
+  if let window = credits?.window {
+    let limit = window.limit ?? 0.0
+    if limit > 0.0 {
+      let hours = hoursText(window.hours)
+      var resets = words.windowFresh.replacingOccurrences(of: "%{hours}", with: hours)
+      if let at = Date.parse(iso8601: window.resetsAt ?? "") {
+        resets = resetsIn(at.timeIntervalSince(now), words)
+      }
+      limits
+      .append(
+        LimitLine(
+          label: words.window.replacingOccurrences(of: "%{hours}", with: hours),
+          used: clampShare((window.used ?? 0.0) / limit),
+          resets: resets,
+        ),
+      )
+    }
+  }
+  if let held = credits {
+    let freeLimit = held.freeLimit ?? 0.0
+    if freeLimit > 0.0 {
+      var resets = words.resetsDaily
+      if let refreshed = Date.parse(iso8601: held.lastRefresh ?? "") {
+        resets = resetsIn(
+          refreshed.addingTimeInterval(FREE_REFRESH_SECONDS).timeIntervalSince(now),
+          words,
+        )
+      }
+      limits
+      .append(
+        LimitLine(
+          label: words.dailyFree,
+          used: clampShare((freeLimit - (held.freeCredits ?? 0.0)) / freeLimit),
+          resets: resets,
+        ),
+      )
+    }
+  }
+  return PlanLimits(plan: plan, limits: limits)
+}

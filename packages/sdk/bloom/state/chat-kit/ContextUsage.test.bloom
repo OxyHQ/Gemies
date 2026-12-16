@@ -1,0 +1,28 @@
+import Api
+import ChatKit
+
+test("an alia.context body is read by category, its servers and their tools; a window without a size has none") {
+  let body = try! JSON.parse(
+    "{\"eventVersion\":1,\"max\":128000,\"system\":1200,\"tools\":-3,\"mcp\":800,\"memory\":\"x\",\"skills\":0,\"messages\":4000,\"mcpServers\":[{\"server\":\"github\",\"tokens\":800,\"tools\":[{\"name\":\"search\",\"tokens\":500},7]},{\"tokens\":3}]}",
+  )
+  let usage = parseContextUsage(body)!
+  #expect(usage.max == 128000.0)
+  #expect(usage.system == 1200.0)
+  #expect(usage.tools == 0.0)
+  #expect(usage.memory == 0.0)
+  #expect(usage.messages == 4000.0)
+  #expect(usage.mcpServers.count == 1)
+  #expect(usage.mcpServers[0].tools == [ContextTool(name: "search", tokens: 500.0)])
+  #expect(parseContextUsage(try! JSON.parse("{\"max\":0}"))!.max == none)
+  #expect(parseContextUsage(try! JSON.parse("[1]")) == none)
+}
+
+test("the latest window of the session is kept, and forgotten when the account changes") {
+  let store = ContextUsageStore()
+  store.note(try! JSON.parse("{\"max\":10,\"system\":2}"))
+  #expect(store.last?.system == 2.0)
+  store.note(try! JSON.parse("\"not one\""))
+  #expect(store.last?.system == 2.0)
+  store.clear()
+  #expect(store.last == none)
+}

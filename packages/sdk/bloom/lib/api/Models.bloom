@@ -464,6 +464,14 @@ public struct ApiProductAllowance: Codable, Equatable {
   public let remaining: Double?
 }
 
+/// The plan's rolling usage window of `GET /credits` (`window`).
+public struct ApiUsageWindow: Codable, Equatable {
+  public let hours: Double?
+  public let used: Double?
+  public let limit: Double?
+  public let resetsAt: String?
+}
+
 /// `GET /credits` (authenticated): what is left to spend.
 public struct ApiCredits: Codable, Equatable {
   public let credits: Double?
@@ -471,7 +479,12 @@ public struct ApiCredits: Codable, Equatable {
   public let freeLimit: Double?
   public let paidCredits: Double?
   public let dailyRefresh: Double?
+  /// When the free credits were last refilled (ISO): they refill to `freeLimit` 24 hours after it.
+  public let lastRefresh: String?
   public let productAllowance: ApiProductAllowance?
+  /// The plan's rolling usage window: credits spent in the last `hours` of the `limit` it allows, and when the oldest spend ages out
+  /// (`resetsAt`, none while nothing is spent). None when the plan has none.
+  public let window: ApiUsageWindow?
 
   /// The same answer with the balance the server settled since (a realtime `credits` event); the rest is read when the panel is next
   /// shown.
@@ -482,7 +495,9 @@ public struct ApiCredits: Codable, Equatable {
       freeLimit: freeLimit,
       paidCredits: paidCredits,
       dailyRefresh: dailyRefresh,
+      lastRefresh: lastRefresh,
       productAllowance: productAllowance,
+      window: window,
     )
   }
 }

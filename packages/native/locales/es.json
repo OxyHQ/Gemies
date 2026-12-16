@@ -143,6 +143,80 @@
       },
       "attention": {
         "loadFailed": "No se pudo cargar. Inténtalo de nuevo."
+      },
+      "writingStyle": {
+        "emptyTitle": "Aún no hay perfil de estilo",
+        "emptyDescription": "Tras %{min} mensajes, tu perfil de estilo de escritura empezará a crearse automáticamente.",
+        "statusActive": "Perfil activo",
+        "statusBuilding": "Creando perfil",
+        "messagesAnalyzed": "%{n} mensajes analizados",
+        "aiSummary": "Resumen de IA",
+        "overview": "Resumen",
+        "formalityLabel": "Formalidad",
+        "vocabulary": "Vocabulario",
+        "avgSentence": "Frase media",
+        "avgSentenceValue": "~%{n} palabras",
+        "emojiLabel": "Emojis",
+        "languageLabel": "Idioma",
+        "capitalization": "Mayúsculas",
+        "patterns": "Patrones",
+        "tone": "Tono",
+        "greetings": "Saludos",
+        "closings": "Despedidas",
+        "signOff": "Firma",
+        "words": "Palabras características",
+        "jargon": "Términos del ámbito",
+        "otherLanguages": "Otros idiomas",
+        "multilingual": "Mensajes multilingües",
+        "multilingualDescription": "A veces mezclas idiomas en tus mensajes",
+        "notDetected": "Aún no detectado",
+        "noneDetected": "Ninguno detectado",
+        "preferences": "Preferencias",
+        "aiAnalysis": "Análisis con IA",
+        "aiAnalysisLocked": "Disponible tras %{min} mensajes (%{n} hasta ahora)",
+        "refresh": "Actualizar",
+        "refreshing": "Actualizando…",
+        "refreshed": "Perfil de estilo actualizado",
+        "refreshFailed": "No se pudo actualizar",
+        "refreshFailedLong": "No se pudo actualizar el perfil de estilo",
+        "resetProfile": "Restablecer perfil",
+        "reset": "Restablecer",
+        "resetTitle": "Restablecer estilo de escritura",
+        "resetDescription": "Se eliminará tu perfil de estilo de escritura. Alia volverá a aprender desde cero.",
+        "resetDone": "Perfil de estilo restablecido",
+        "resetFailed": "No se pudo restablecer el perfil de estilo",
+        "updated": "Perfil de estilo guardado",
+        "saveFailed": "No se pudieron guardar los cambios",
+        "editTitle": "Editar preferencias de estilo",
+        "editDescription": "Personaliza cómo escribe Alia en tu nombre.",
+        "signOffPlaceholder": "p. ej., Un saludo, Gracias",
+        "greetingPatterns": "Patrones de saludo",
+        "greetingPlaceholder": "p. ej., Hola, Buenas, Qué tal",
+        "closingPatterns": "Patrones de despedida",
+        "closingPlaceholder": "p. ej., Gracias, Un abrazo, Saludos",
+        "toneDescriptors": "Descriptores de tono",
+        "tonePlaceholder": "p. ej., cercano, directo, profesional",
+        "commaSeparated": "Separados por comas",
+        "formality": {
+          "very_informal": "Muy informal",
+          "informal": "Informal",
+          "neutral": "Neutral",
+          "formal": "Formal",
+          "very_formal": "Muy formal"
+        },
+        "emoji": {
+          "never": "Nunca",
+          "rare": "Rara vez",
+          "moderate": "A veces",
+          "frequent": "A menudo"
+        },
+        "language": {
+          "en": "Inglés",
+          "es": "Español",
+          "fr": "Francés",
+          "pt": "Portugués",
+          "de": "Alemán"
+        }
       }
     },
     "responseLength": {
@@ -196,7 +270,8 @@
   "common": {
     "tryAgain": "Reintentar",
     "all": "Todo",
-    "noResults": "No se encontraron resultados"
+    "noResults": "No se encontraron resultados",
+    "saving": "Guardando..."
   },
   "tabs": {
     "alia": "Alia",
@@ -325,6 +400,29 @@
     "menu": {
       "clear": "Vaciar la conversación",
       "delete": "Eliminar la conversación"
+    },
+    "bloom": {
+      "limits": {
+        "dailyFree": "Créditos gratis diarios",
+        "resetsInHours": "Se renueva en %{hours} h %{minutes} min",
+        "resetsInMinutes": "Se renueva en %{minutes} min",
+        "resetsSoon": "Se renueva pronto",
+        "resetsDaily": "Se renueva cada 24 horas",
+        "planUsage": "Límites de uso del plan",
+        "close": "Cerrar panel de créditos",
+        "window": "Límite de %{hours} horas",
+        "windowFresh": "Se renueva %{hours} horas después de tu próximo mensaje"
+      },
+      "context": {
+        "system": "Prompt del sistema",
+        "tools": "Herramientas",
+        "mcp": "Herramientas MCP",
+        "memory": "Memoria",
+        "skills": "Skills",
+        "messages": "Mensajes",
+        "title": "Ventana de contexto",
+        "freeSpace": "Espacio libre"
+      }
     }
   },
   "gemie": {
@@ -624,5 +722,11 @@
     "title": "Esta página no existe",
     "description": "Puede que el enlace esté roto o que la página se haya movido.",
     "home": "Ir a Gemies"
+  },
+  "credits": {
+    "free": "Gratis",
+    "credits": "Créditos",
+    "manageBilling": "Gestionar facturación",
+    "upgrade": "Mejorar"
   }
 }

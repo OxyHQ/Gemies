@@ -1,0 +1,118 @@
+// Settings → Usage (`/settings/limits`): the web app's `UsageSection` (`features/settings/ui/usage-section.tsx`). How much of the plan's
+// limits is spent (`planLimits`, from `GET /credits` and the subscription) and how full the latest conversation's context window is (the
+// last `alia.context` of this session, `ContextUsageStore`), as one usage card: the original's `AgentLimitsCard` is BloomUI's `UsageCard`.
+// Its plan arrow leads to Billing when subscribed and to the plans otherwise.
+
+import Api
+import BillingKit
+import ChatKit
+import Session
+import Settings
+import UsageCard
+
+/// The card's height while it is read: the original's skeleton box (112 tall, corner 16).
+let LIMITS_CARD_HEIGHT = 112.0
+
+func limitsWords(_ locale: String) -> LimitsWords {
+  LimitsWords(
+    free: String(localized: "credits.free", locale: locale),
+    credits: String(localized: "credits.credits", locale: locale),
+    dailyFree: String(localized: "chat.bloom.limits.dailyFree", locale: locale),
+    resetsInHours: String(localized: "chat.bloom.limits.resetsInHours", locale: locale),
+    resetsInMinutes: String(localized: "chat.bloom.limits.resetsInMinutes", locale: locale),
+    resetsSoon: String(localized: "chat.bloom.limits.resetsSoon", locale: locale),
+    resetsDaily: String(localized: "chat.bloom.limits.resetsDaily", locale: locale),
+    window: String(localized: "chat.bloom.limits.window", locale: locale),
+    windowFresh: String(localized: "chat.bloom.limits.windowFresh", locale: locale),
+  )
+}
+
+/// The card's context section (`contextCardProps`): a bar segment per category, in the order a prompt is built, and the MCP servers as
+/// the breakdown that opens. None without a window size: a bar needs something to be a share of.
+func contextUsageData(_ usage: ContextUsage?, _ locale: String) -> UsageData? {
+  guard let held = usage, let size = held.max else { return none }
+  func word(_ key: String) -> String {
+    String(localized: "chat.bloom.context.\(key)", locale: locale)
+  }
+  let categories: [(String, Double)] = [
+    (word("system"), held.system),
+    (word("tools"), held.tools),
+    (word("mcp"), held.mcp),
+    (word("memory"), held.memory),
+    (word("skills"), held.skills),
+    (word("messages"), held.messages),
+  ]
+  var segments: [UsageSegment] = []
+  for category in categories {
+    if category.1 > 0.0 { segments.append(UsageSegment(label: category.0, value: category.1)) }
+  }
+  var groups: [UsageGroup] = []
+  for server in held.mcpServers {
+    var items: [UsageGroupItem] = []
+    for tool in server.tools { items.append(UsageGroupItem(label: tool.name, value: tool.tokens)) }
+    groups.append(UsageGroup(label: server.server, value: server.tokens, items: items))
+  }
+  return UsageData(max: size, segments: segments, groups: groups)
+}
+
+/// Settings → Usage: the plan's limits and the latest context window.
+public struct LimitsPage: View {
+  /// The person's own billing (Settings → Billing), for a subscriber.
+  let onBilling: () -> Void
+  /// The plans, for everyone else.
+  let onPlans: () -> Void
+  private let prefs = Preferences.shared
+  private let store = BillingStore.shared
+  private let session = Session.shared
+  private let context = ContextUsageStore.shared
+
+  public var body: some View {
+    let locale = prefs.locale
+    VStack(alignment: .leading, spacing: .lg) {
+      if !session.signedIn {
+        EmptyState(String(localized: "settings.sections.usage", locale: locale))
+        .icon(.lock)
+        .description(String(localized: "settings.page.signedOut", locale: locale))
+        .action(
+          Button(String(localized: "account.signIn.title", locale: locale)).onPress {
+            session.signIn()
+          },
+        )
+      } else if store.accountState == .loading {
+        // The card's own geometry, shimmering.
+        Skeleton("rect").frame(width: .full, height: LIMITS_CARD_HEIGHT).corner(.lg)
+      } else {
+        let subscribed = store.subscription?.status == "active"
+        let shown = planLimits(
+          store.credits,
+          store.subscription,
+          now: Date.now,
+          words: limitsWords(locale),
+        )
+        let usage = contextUsageData(context.last, locale)
+        UsageCard(
+          title: usage == none ? none : String(
+            localized: "chat.bloom.context.title",
+            locale: locale,
+          ),
+          usage: usage,
+          plan: shown.plan,
+          limits: shown.limits.map {
+            line in
+            UsageLimit(label: line.label, used: line.used, resets: line.resets)
+          },
+          onPlanPress: { if subscribed { onBilling() } else { onPlans() } },
+          labels: UsageCardLabels(
+            freeSpace: String(localized: "chat.bloom.context.freeSpace", locale: locale),
+            planUsageLimits: String(localized: "chat.bloom.limits.planUsage", locale: locale),
+            managePlan: String(
+              localized: subscribed ? "credits.manageBilling" : "credits.upgrade",
+              locale: locale,
+            ),
+          ),
+        )
+      }
+    }
+    .task(id: session.accountId ?? "") { await loadAccount() }
+  }
+}

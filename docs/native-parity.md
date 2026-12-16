@@ -46,17 +46,17 @@ Hallazgos del inventario que corrigen supuestos (todos comprobados en el código
 
 ## Resumen de una página
 
-536 ítems verificados en 6 áreas: **157 hechos** (29 %), 127 parciales, 23 stubs, **206 faltan**, 23 n/a. Sin veredicto todavía: 0 (rutas o páginas de ajustes enumeradas sin ítem). Ficheros del original sin asignar a ningún ítem: 1 de 817.
+536 ítems verificados en 6 áreas: **167 hechos** (31 %), 127 parciales, 19 stubs, **200 faltan**, 23 n/a. Sin veredicto todavía: 0 (rutas o páginas de ajustes enumeradas sin ítem). Ficheros del original sin asignar a ningún ítem: 1 de 817.
 
 | Área | Ítems | Hecho | Parcial | Stub | Falta | n/a | % hecho |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Gemies (agentes) | 111 | 36 | 21 | 2 | 50 | 2 | 32 % |
 | Chat y conversación | 141 | 45 | 32 | 5 | 54 | 5 | 32 % |
 | Sesión, llamadas, voz, enlaces y plataforma | 84 | 11 | 21 | 1 | 39 | 12 | 13 % |
-| Rutas (una por pantalla del original) | 43 | 5 | 18 | 7 | 11 | 2 | 12 % |
-| Ajustes, facturación y notificaciones | 106 | 50 | 21 | 5 | 28 | 2 | 47 % |
+| Rutas (una por pantalla del original) | 43 | 7 | 18 | 5 | 11 | 2 | 16 % |
+| Ajustes, facturación y notificaciones | 106 | 58 | 21 | 3 | 22 | 2 | 55 % |
 | Skills, conectores y cuentas | 51 | 10 | 14 | 3 | 24 | 0 | 20 % |
-| **Total** | **536** | **157** | **127** | **23** | **206** | **23** | **29 %** |
+| **Total** | **536** | **167** | **127** | **19** | **200** | **23** | **31 %** |
 
 Rastreo en navegador (2026-12-06; 43 URL, móvil 390 px y escritorio 1280 px, sin sesión):
 
@@ -120,18 +120,18 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 
 **Nuevo (Bloom)**
 
-- `packages/native`: 89 ficheros `.bloom`, 9972 líneas; 11 ficheros de prueba (107 pruebas); Kotlin/Swift/JS escrito a mano: 0.
+- `packages/native`: 93 ficheros `.bloom`, 10661 líneas; 13 ficheros de prueba (114 pruebas); Kotlin/Swift/JS escrito a mano: 0.
 - Rutas (los archivos de `app/`): `/*path`, `/@:handle/details`, `/@:handle`, `/:handle`, `/agents/:id`, `/c/:id`, `/connectors`, `/gemies`, `/`, `/notifications`, `/settings/:page`, `/shared/:token`, `/skills/:id`, `/subscribe`.
 - Páginas de ajustes que dibuja de verdad: devices/:id (el resto cae a `SettingsPageScreen`, un aviso con «Abrir en gemies.ai»).
-- Catálogos de cadenas: original en 2350, es 2350; nativo en 462, es 462 claves. Claves del nativo que no existen en el original: 259.
+- Catálogos de cadenas: original en 2350, es 2350; nativo en 549, es 550 claves. Claves del nativo que no existen en el original: 259.
 
 | Módulo nativo (`Sources/*`) | Ficheros | Líneas |
 |---|---:|---:|
 | components/account | 2 | 183 |
 | components/activity | 2 | 326 |
 | components/alia | 1 | 65 |
-| components/assistant | 4 | 936 |
-| components/billing | 4 | 874 |
+| components/assistant | 5 | 1301 |
+| components/billing | 5 | 993 |
 | components/catalog | 6 | 1385 |
 | components/chat | 1 | 79 |
 | components/connectors | 2 | 634 |
@@ -139,18 +139,18 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 | components/drawer | 7 | 762 |
 | components/notifications | 1 | 299 |
 | components/settings | 6 | 420 |
-| components/settings-pages | 2 | 134 |
+| components/settings-pages | 2 | 139 |
 | components/settings-surfaces | 3 | 126 |
 | components/shell | 5 | 298 |
 | components/skills | 2 | 524 |
-| lib/account-lifecycle | 1 | 28 |
+| lib/account-lifecycle | 1 | 30 |
 | lib/app-realtime | 1 | 114 |
 | lib/device-push | 1 | 131 |
 | lib/navigation | 2 | 39 |
 | lib/session | 2 | 248 |
 | state/activity-kit | 2 | 267 |
-| state/assistant-kit | 2 | 263 |
-| state/billing-kit | 2 | 343 |
+| state/assistant-kit | 3 | 313 |
+| state/billing-kit | 3 | 491 |
 | state/catalog-kit | 5 | 400 |
 | state/connectors-kit | 2 | 200 |
 | state/shell-kit | 2 | 161 |
@@ -185,7 +185,7 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 | `/settings/external-agents` | `app/app/(app)/settings/external-agents.tsx:2` | stub | /settings/external-agents | no | crawl | Aviso «aún no nativa». |
 | `/settings/general` | `app/app/(app)/settings/general.tsx:2` | hecho | /settings/general | sí | crawl | Hecha y persistente; en el original sale en un modal sobre /. |
 | `/settings` | `app/app/(app)/settings/index.tsx:2` | hecho | /settings | sí | crawl | Índice nativo con los mismos grupos; sin sesión solo General. |
-| `/settings/limits` | `app/app/(app)/settings/limits.tsx:3` | stub | /settings/limits | no | crawl | Aviso «aún no nativa». |
+| `/settings/limits` | `app/app/(app)/settings/limits.tsx:3` | hecho | /settings/limits | no | code | Página nativa de uso y límites (LimitsPage). |
 | `/settings/local-models` | `app/app/(app)/settings/local-models.tsx:2` | stub | /settings/local-models | no | crawl | Aviso «aún no nativa». |
 | `/settings/memory` | `app/app/(app)/settings/memory.tsx:2` | parcial | /settings/memory | no | crawl | Página nativa; sin probar con cuenta real. |
 | `/settings/personalization` | `app/app/(app)/settings/personalization.tsx:2` | parcial | /settings/personalization | no | crawl | Página nativa; sin probar con cuenta real. |
@@ -194,7 +194,7 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 | `/settings/skills` | `app/app/(app)/settings/skills.tsx:2` | parcial | /settings/skills | sí | crawl | Beta lista el catálogo; faltan crear y editar. |
 | `/settings/storage` | `app/app/(app)/settings/storage.tsx:2` | stub | /settings/storage | no | crawl | Aviso «aún no nativa». |
 | `/settings/usage` | `app/app/(app)/settings/usage.tsx:2` | parcial | /settings/usage | sí | crawl | Página de facturación nativa (plan, bolsa de Oxy, créditos, cancelar, movimientos). Compra de créditos y portal de pago son solo web en el original (creditsSoldHere). |
-| `/settings/writing-style` | `app/app/(app)/settings/writing-style.tsx:2` | stub | /settings/writing-style | no | crawl | Aviso «aún no nativa» (462 líneas en el original). |
+| `/settings/writing-style` | `app/app/(app)/settings/writing-style.tsx:2` | hecho | /settings/writing-style | no | code | Página nativa de estilo de escritura. |
 | `/skills/:id` | `app/app/(app)/skills/[id].tsx:61` | parcial | /skills/:id (Route.skills) | sí | crawl | Beta la dibuja; instalar/editar/borrar necesitan sesión y no están probados. |
 | `/skills/create` | `app/app/(app)/skills/create.tsx:21` | falta | (no existe) | no | crawl | El nativo la toma como id «create» y dice «skill no encontrada». |
 | `/skills/edit/:id` | `app/app/(app)/skills/edit/[id].tsx:47` | falta | (no existe) | no | crawl | Sin pantalla. |
@@ -567,7 +567,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 
 ### Ajustes, facturación y notificaciones
 
-106 ítems: 50 hechos, 21 parciales, 5 stubs, 28 faltan, 2 n/a.
+106 ítems: 58 hechos, 21 parciales, 3 stubs, 22 faltan, 2 n/a.
 
 | ID | Ítem | Original | Estado | Tam. | Bloqueo | Sin sesión | Verif. | Nota |
 |---|---|---|---|---|---|---|---|---|
@@ -613,9 +613,9 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `settings.credits-low-balance-warning` | Aviso de saldo bajo (<50) y de gasto inusual tras un turno | `app/src/features/chat/runtime/use-credit-warnings.ts:59` | falta | S | ninguno | no | code | Toasts una vez por cuenta y sesión. Necesita leer credit_warning del frame de uso del turno. |
 | `settings.credits-fallback-banner` | Banda sobre el compositor cuando responde un modelo ligero por falta de créditos | `app/src/features/billing/ui/credits-fallback-banner.tsx:12` | falta | S | ninguno | no | code | Se apaga sola al llegar saldo. Necesita la señal de turno en fallback del flujo de chat. |
 | `settings.power-entitlement` | El selector de potencia solo si el plan lo permite (power-selector) | `app/src/features/billing/runtime/legacy-power-entitlement.ts:17` | falta | S | ninguno | no | code | El nativo muestra los niveles siempre (Preferences.powerLevels); no lee /billing/entitlements. |
-| `settings.limits` | Uso (/settings/limits): consumo del plan por ventanas y ventana de contexto de la última conversación | `app/src/features/settings/ui/usage-section.tsx:18` | stub | M | bloom:settings-agent-limits-card | no | preview | Página «aún no está en la app nativa» con «Abrir en gemies.ai» (visto con la vista previa). |
-| `settings.limits-plan-usage` | Barras de uso del plan (AgentLimitsCard) y salto a Facturación o a los planes | `app/src/features/billing/model/credits-limits.ts:31` | falta | S | bloom:settings-agent-limits-card | no | code | Calcula ventanas desde créditos y suscripción; requiere los campos del desglose de créditos. |
-| `settings.limits-context-window` | Tarjeta de ventana de contexto de la última conversación (espacio libre) | `app/src/features/settings/ui/usage-section.tsx:1` | falta | S | bloom:settings-agent-limits-card | no | code | Usa lastContextUsage del estado de chat; el chat nativo no lo guarda. |
+| `settings.limits` | Uso (/settings/limits): consumo del plan por ventanas y ventana de contexto de la última conversación | `app/src/features/settings/ui/usage-section.tsx:18` | hecho | M | ninguno | no | code | UsageCard de BloomUI (el AgentLimitsCard del original) con el plan, sus límites y la ventana de contexto; su flecha abre Facturación con suscripción y los planes sin ella. Esqueleto de 112 mientras lee. Leído en código y probado (bloom test); no visto con sesión. |
+| `settings.limits-plan-usage` | Barras de uso del plan (AgentLimitsCard) y salto a Facturación o a los planes | `app/src/features/billing/model/credits-limits.ts:31` | hecho | S | ninguno | no | code | agentLimitsProps línea a línea: bolsa de Oxy vigente primero, ventana del plan (o «tras tu próximo mensaje»), créditos gratis diarios; GET /credits ya trae window y lastRefresh (ApiCredits). Con pruebas. |
+| `settings.limits-context-window` | Tarjeta de ventana de contexto de la última conversación (espacio libre) | `app/src/features/settings/ui/usage-section.tsx:1` | hecho | S | ninguno | no | code | El flujo del turno lee alia.context (también dentro de un snapshot) y guarda la última ventana de la sesión, en memoria; se borra al cambiar de cuenta. Sin tamaño de ventana no hay barra, como el original. |
 | `settings.connectors` | Conectados (/settings/connectors): cuentas de conectores con estado, quién las usa, reconectar, renombrar y desconectar | `app/src/features/settings/ui/connectors-section.tsx:12` | parcial | M | ninguno | no | preview | Lista (estado, «Used by») y Desconectar con confirmación. Sin reconectar ni renombrar; conectar abre la web (OAuth). Detalle: otro agente. |
 | `settings.connectors-browse` | Tienda de conectores (/connectors) enlazada desde Conectados («Browse connectors») | `app/src/features/settings/ui/connectors-section.tsx:19` | hecho | S | ninguno | no | preview | Botón que empuja Route.connectors; la tienda tiene búsqueda y categorías. El conectar de verdad es web. |
 | `settings.accounts` | Cuentas conectadas (/settings/accounts): WhatsApp y Telegram, a qué gemies se conceden y quién responde | `app/src/features/settings/ui/accounts-section.tsx:10` | stub | L | ninguno | no | preview | Página «aún no está en la app nativa» + abrir en gemies.ai. Panel del SDK GemieConnectedAccounts, sin equivalente .bloom. |
@@ -640,11 +640,11 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `settings.proactive-error-state` | Error al leer las alertas: fila «no se pudo cargar» | `app/src/features/settings/ui/proactive-section.tsx:22` | hecho | S | ninguno | no | code | Nativo usa un EmptyState con reintento (algo más que la fila del original). |
 | `settings.email-alerts-agent-mailbox` | Interruptor de buzón proactivo por gemie en su editor (setEnabled(agentId)) | `app/src/features/notifications/runtime/use-email-alerts.ts:144` | falta | S | ninguno | no | code | Nativo solo cambia el de Alia; no hay editor de gemies donde ponerlo. |
 | `settings.skills` | Skills (/settings/skills): catálogo, detalle, importar y crear | `app/src/features/settings/ui/skills-section.tsx:9` | parcial | M | ninguno | no | preview | Catálogo, ficha e importar existen; faltan crear y editar (/skills/create, /skills/edit/:id). Detalle: otro agente. En preview local salió «Could not load the catalogue». |
-| `settings.writing-style` | Estilo de escritura (/settings/writing-style): perfil aprendido de tus correos | `app/src/features/settings/ui/writing-style-section.tsx:74` | stub | L | ninguno | no | preview | Visto en preview: «aún no está en la app nativa». |
-| `settings.writing-style-profile` | Ver el perfil: resumen de IA, descripción, tono, saludos, cierres, firma, palabras, jerga e idiomas | `app/src/features/settings/ui/writing-style-section.tsx:227` | falta | M | ninguno | no | code | Filas de valor y un interruptor «multilingüe». |
-| `settings.writing-style-edit` | Editar preferencias de estilo en una hoja (Cancelar/Guardar) | `app/src/features/settings/ui/writing-style-section.tsx:67` | falta | M | ninguno | no | code | Campos de lista separados por comas. |
-| `settings.writing-style-reset` | Reanalizar con IA y restablecer el perfil (confirmación) | `app/src/features/settings/ui/writing-style-section.tsx:382` | falta | S | ninguno | no | code | Dos acciones destructivas/costosas con confirm(). |
-| `settings.writing-style-empty` | Estado vacío: aún no hay perfil de estilo | `app/src/features/settings/ui/writing-style-section.tsx:214` | falta | S | ninguno | no | code | Se pinta con la página; no hay equivalente separado. |
+| `settings.writing-style` | Estilo de escritura (/settings/writing-style): perfil aprendido de tus correos | `app/src/features/settings/ui/writing-style-section.tsx:74` | hecho | L | ninguno | no | code | Portada sección a sección: estado y resumen de IA, resumen, patrones y las tres acciones. El perfil se guarda para la segunda visita. Leído en código; no visto con sesión. |
+| `settings.writing-style-profile` | Ver el perfil: resumen de IA, descripción, tono, saludos, cierres, firma, palabras, jerga e idiomas | `app/src/features/settings/ui/writing-style-section.tsx:227` | hecho | M | ninguno | no | code | Filas de valor (formalidad, vocabulario, frase media, emoji, idioma, mayúsculas) y de texto (tono, saludos, cierres, firma, palabras, jerga, otros idiomas, multilingüe). |
+| `settings.writing-style-edit` | Editar preferencias de estilo en una hoja (Cancelar/Guardar) | `app/src/features/settings/ui/writing-style-section.tsx:67` | hecho | M | ninguno | no | code | Diálogo con cuatro campos separados por comas, Cancelar y Guardar (PUT /writing-style). La descripción del diálogo va como primera línea del cuerpo: el diálogo de Compose aún no tiene .message. |
+| `settings.writing-style-reset` | Reanalizar con IA y restablecer el perfil (confirmación) | `app/src/features/settings/ui/writing-style-section.tsx:382` | hecho | S | ninguno | no | code | Reanalizar (bloqueado hasta 50 mensajes) y restablecer con confirmación destructiva, con sus avisos. |
+| `settings.writing-style-empty` | Estado vacío: aún no hay perfil de estilo | `app/src/features/settings/ui/writing-style-section.tsx:214` | hecho | S | ninguno | no | code | Una fila con el título y cuándo empieza (15 mensajes); un fallo de lectura también la muestra, como el original. |
 | `settings.external-agents` | Conectar gemie externo (/settings/external-agents): código de emparejado, ordenadores conectados y sesiones | `app/src/features/settings/ui/external-agents-section.tsx:35` | stub | L | ninguno | no | preview | Visto en preview: «aún no está en la app nativa». Detalle del emparejado: otro agente. |
 | `settings.external-agents-pairing-code` | Crear código de emparejado, copiar el comando, regenerar y ver caducidad | `app/src/features/settings/ui/external-agents-section.tsx:52` | falta | M | ninguno | no | code | Necesita portapapeles y la API de invitaciones. |
 | `settings.external-agents-chatgpt-relay` | Relé de ChatGPT en tu ordenador: código, consentimiento por equipo y desconectar (tras bandera) | `app/src/features/settings/ui/chatgpt-relay-section.tsx:28` | falta | M | ninguno | no | code | Va detrás de chatgptRelayEnabled; invisible si la bandera está apagada. |
@@ -896,7 +896,7 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `route:/:username/edit` | Editor del gemie por @handle | falta | XL | 4 | bloom:ag-creator, session | 1. Cabecera y perfil (nombre, handle, avatar) 2. Secciones de contexto, trabajo y memoria 3. Secciones de skills y conectores 4. Aprobaciones, cuentas y bandeja 5. Guardado automático |
 | `route:/agents/edit/:id` | Editor del gemie por id | falta | XL | 4 | bloom:ag-creator, session | 1. Ver /:username/edit |
 
-### Ola 2: flujos habituales (109)
+### Ola 2: flujos habituales (106)
 
 | ID | Qué | Estado | Tam. | Impacto | Bloqueo | Rebanadas |
 |---|---|---|---|---:|---|---|
@@ -938,7 +938,6 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `route:/gemies` | Pestaña Gemies: chat con el gemie por defecto (con sesión) o catálogo | parcial | S | 3 | session |  |
 | `route:/settings/skills` | Ajustes: skills | parcial | S | 3 | session |  |
 | `route:/skills/:id` | Ficha de una skill | parcial | S | 3 | session |  |
-| `settings.limits-plan-usage` | Barras de uso del plan (AgentLimitsCard) y salto a Facturación o a los planes | falta | S | 3 | bloom:settings-agent-limits-card |  |
 | `settings.personalization` | Personalización: idioma de respuesta, longitud, voz y personalidad, con Guardar/Cancelar | parcial | S | 3 | ninguno |  |
 | `settings.power-entitlement` | El selector de potencia solo si el plan lo permite (power-selector) | falta | S | 3 | ninguno |  |
 | `skills.catalogue` | Catálogo de skills (/skills): estantes Instaladas, Oficiales y Comunidad con su subtítulo | parcial | S | 3 | ninguno |  |
@@ -978,7 +977,6 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `route:/notifications` | Notificaciones (Activity): lista agrupada, no leídas, marcar leídas, abrir destino | parcial | M | 3 | session |  |
 | `route:/settings/accounts` | Ajustes: cuentas conectadas | stub | M | 3 | session |  |
 | `route:/settings/connectors` | Ajustes: conectores conectados | parcial | M | 3 | session |  |
-| `route:/settings/limits` | Ajustes: uso y límites | stub | M | 3 | session |  |
 | `route:/settings/memory` | Ajustes: memoria | parcial | M | 3 | session |  |
 | `route:/settings/personalization` | Ajustes: personalización | parcial | M | 3 | session |  |
 | `route:/settings/security` | Ajustes: seguridad | stub | M | 3 | session |  |
@@ -987,7 +985,6 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `settings.devices-permissions-edit` | Activar o quitar permisos (contactos, llamadas, ubicación, calendario, mensajes) y los gemies permitidos | falta | M | 3 | native:device-actions |  |
 | `settings.general-accent` | Color de acento: presets de Bloom y el color de la cuenta de Oxy (se guarda en la cuenta) | parcial | M | 3 | session |  |
 | `settings.general-language` | Idioma de la app: selector de la cuenta de Oxy (LanguageSelector) con la lista completa | parcial | M | 3 | session |  |
-| `settings.limits` | Uso (/settings/limits): consumo del plan por ventanas y ventana de contexto de la última conversación | stub | M | 3 | bloom:settings-agent-limits-card |  |
 | `settings.push-web` | Web push: clave VAPID, service worker y suscripción en /notifications/web-push-subscription | falta | M | 3 | bloom:settings-web-service-worker |  |
 | `settings.skills` | Skills (/settings/skills): catálogo, detalle, importar y crear | parcial | M | 3 | ninguno |  |
 | `skills.cover` | Portada generada de la skill (cuadrícula 6x6 con paleta por semilla; animada solo en la ficha) | parcial | M | 3 | bloom:sc-cover-canvas |  |
@@ -1010,7 +1007,7 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `platform.ios-build` | Compilar y publicar la app en iOS | falta | XL | 3 | native:oxy-ios | 1. bloom build ios de packages/native en CI (macOS) 2. Sesión (platform.sign-in-ios), push (APNs) y llamadas (CallKit) 3. Ficha de TestFlight y release |
 | `platform.ota-updates` | Actualizaciones OTA de JS (expo-updates y Oxy Updates, canal production) | falta | XL | 3 | bloom:platform-ota | 1. Bloom Updates (VM de IR) disponible en Bloom 2. Publicar el paquete de IR desde un workflow como publish-update.yml 3. Política de runtime por versión de la app (appVersion) |
 
-### Ola 3: se nota poco o a pocos (voz, ficheros, espacios, búsqueda...) (129)
+### Ola 3: se nota poco o a pocos (voz, ficheros, espacios, búsqueda...) (124)
 
 | ID | Qué | Estado | Tam. | Impacto | Bloqueo | Rebanadas |
 |---|---|---|---|---:|---|---|
@@ -1066,7 +1063,6 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `settings.credits-low-balance-warning` | Aviso de saldo bajo (<50) y de gasto inusual tras un turno | falta | S | 2 | ninguno |  |
 | `settings.email-alerts-agent-mailbox` | Interruptor de buzón proactivo por gemie en su editor (setEnabled(agentId)) | falta | S | 2 | ninguno |  |
 | `settings.general-logout` | Cerrar sesión de este dispositivo tras confirmar (el resto de dispositivos sigue abierto) | parcial | S | 2 | ninguno |  |
-| `settings.limits-context-window` | Tarjeta de ventana de contexto de la última conversación (espacio libre) | falta | S | 2 | bloom:settings-agent-limits-card |  |
 | `settings.push-badge-count` | Número en el icono de la app | falta | S | 2 | native:fcm |  |
 | `settings.push-foreground-display` | Mostrar aviso, sonido y número en primer plano | parcial | S | 2 | backend |  |
 | `settings.push-web-click` | Click en una notificación web: enfoca una pestaña y navega a su destino | falta | S | 2 | bloom:settings-web-service-worker |  |
@@ -1121,8 +1117,6 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `settings.notifications-bell` | Campana en la barra de cada página con contador y centro de notificaciones desplegable | parcial | M | 2 | ninguno |  |
 | `settings.personalization-personality` | Personalidad de Alia (7 estilos) con frase de muestra en streaming | parcial | M | 2 | ninguno |  |
 | `settings.security` | Seguridad (/settings/security): registro de amenazas y exportación de auditoría | parcial | M | 2 | ninguno |  |
-| `settings.writing-style-edit` | Editar preferencias de estilo en una hoja (Cancelar/Guardar) | falta | M | 2 | ninguno |  |
-| `settings.writing-style-profile` | Ver el perfil: resumen de IA, descripción, tono, saludos, cierres, firma, palabras, jerga e idiomas | falta | M | 2 | ninguno |  |
 | `skills.create` | Crear una skill desde una frase: el modelo redacta SKILL.md, se guarda y se abre en el editor | falta | M | 2 | session |  |
 | `accounts.page` | Ajustes › Cuentas conectadas (WhatsApp y Telegram): pantalla y estados | stub | L | 2 | session | 1. Leer cuentas y dibujar la lista con estado y última actividad 2. Quitar una cuenta con confirmación 3. Interruptores por gemie 4. Quién contesta solo y a quién 5. Conectar WhatsApp 6. Conectar Telegram |
 | `agents.computer-browser` | Navegador en vivo del gemie: captura cada 1-2 s, clic en el punto, texto, teclas, scroll, tomar o devolver el control, barra de dirección | falta | L | 2 | bloom:ag-browser-view, session | 1. Mostrar la captura JPEG que llega del API 2. Convertir un toque en coordenadas de la página 1280x800 y enviarlo 3. Campo de texto, teclas y botones de scroll 4. Tomar y devolver el control, abrir y navegar por URL |
@@ -1133,18 +1127,16 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `chat.canvas-open` | Abrir el lienzo desde «+» (panel de artefactos de la conversación) | falta | L | 2 | bloom:chat-chart-nodes | 1. Almacén de artefactos de la conversación y hoja de lienzo 2. Galería de imágenes con guardar en el dispositivo (saveImage) 3. Conectar los renderizadores de lienzo |
 | `chat.rich-message-form` | Compartir una encuesta, un contacto o una ubicación desde «+ → Compartir» con su formulario | stub | L | 2 | ninguno | 1. Formulario de encuesta (pregunta y 2-10 opciones) y envío como parte poll 2. Formulario de contacto (nombre, teléfono, correo) como parte contact 3. Formulario de ubicación (título, dirección, coordenadas) como parte location |
 | `platform.voice-system-call-ios` | Llamada integrada en iOS (CallKit y modo de fondo voip) | falta | L | 2 | native:callkit | 1. Extern native Swift con CallKit 2. UIBackgroundModes audio y voip en el manifiesto de iOS |
-| `route:/settings/writing-style` | Ajustes: estilo de escritura | stub | L | 2 | session | 1. Lista de muestras y estado 2. Subir y analizar muestras 3. Borrar y reanalizar |
 | `route:/skills/create` | Crear una skill (con ayuda de Alia) | falta | L | 2 | session | 1. Compositor con borrador generado 2. Formulario de la skill 3. Guardar |
 | `route:/skills/edit/:id` | Editar una skill | falta | L | 2 | session | 1. Formulario 2. Ficheros de la skill 3. Guardar y borrar |
 | `settings.accounts` | Cuentas conectadas (/settings/accounts): WhatsApp y Telegram, a qué gemies se conceden y quién responde | stub | L | 2 | ninguno | 1. Leer cuentas de canal y su estado 2. Conceder y revocar a cada gemie; elegir quién responde 3. Conectar WhatsApp/Telegram (código o enlace) |
 | `settings.billing-credit-packs` | Comprar paquetes de créditos (fijos y cantidad libre) y pedidos recientes | falta | L | 2 | ninguno | 1. Leer GET /billing/credit-packs y pintar paquetes y pedidos 2. Cantidad libre con rango y precio con IVA 3. Gate por plataforma: solo web (tiendas no venden) |
 | `settings.external-agents` | Conectar gemie externo (/settings/external-agents): código de emparejado, ordenadores conectados y sesiones | stub | L | 2 | ninguno | 1. Crear y regenerar código de emparejado con copiar y caducidad 2. Lista de agentes conectados (en línea/fuera de línea, reconectar, quitar) 3. Diálogo de nueva sesión con carpeta (ADR 0043) 4. Relé de ChatGPT (ADR 0047) tras su bandera |
 | `settings.storage` | Almacenamiento (/settings/storage): tabla de archivos de la biblioteca | parcial | L | 2 | ninguno | 1. Leer la biblioteca (archivos, tipo, tamaño, fecha) y pintar la lista 2. Filtro por tipo y orden 3. Menú por archivo: abrir, copiar enlace, borrar con confirmación |
-| `settings.writing-style` | Estilo de escritura (/settings/writing-style): perfil aprendido de tus correos | stub | L | 2 | ninguno | 1. Leer perfil y pintar resumen, patrones y estado (con vacío) 2. Hoja de edición de preferencias (tono, saludos, despedidas, firma, palabras) 3. Reanalizar con IA y restablecer perfil con confirmación |
 | `skills.edit` | Editar una skill propia: presentación (nombre, tags, visibilidad) y documento como versión nueva; borrar en dos pulsaciones | falta | L | 2 | session | 1. Ruta, carga y campos (nombre visible, descripción, instrucciones, licencia, compatibilidad, herramientas) 2. Guardar presentación (PATCH) frente a guardar versión (POST, aviso de «sin cambios») 3. Interruptor de pública y borrado con doble confirmación |
 | `route:/agents/computer/:id` | Ordenador del gemie: navegador en vivo, ficheros, actividad | falta | XL | 2 | bloom:rt-webview | 1. Actividad del ordenador (lista) 2. Ficheros del espacio de trabajo 3. Navegador en vivo (WebView) 4. Terminal |
 
-### Ola 4: cola larga (71)
+### Ola 4: cola larga (69)
 
 | ID | Qué | Estado | Tam. | Impacto | Bloqueo | Rebanadas |
 |---|---|---|---|---:|---|---|
@@ -1182,8 +1174,6 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `settings.subscribe-footer-help` | Pie con «¿Problemas? Ve al Centro de ayuda» (enlace) | parcial | S | 1 | ninguno |  |
 | `settings.subscribe-payment-review` | Revisión de pago pendiente (PAYMENT_REVIEW_REQUIRED) con enlace a Peable | falta | S | 1 | ninguno |  |
 | `settings.subscribe-wide-grid` | Rejilla de planes en varias columnas (ventana de 900 px o más) | falta | S | 1 | bloom:settings-window-width |  |
-| `settings.writing-style-empty` | Estado vacío: aún no hay perfil de estilo | falta | S | 1 | ninguno |  |
-| `settings.writing-style-reset` | Reanalizar con IA y restablecer el perfil (confirmación) | falta | S | 1 | ninguno |  |
 | `skills.catalogue-refresh` | Tirar para recargar el catálogo y lo instalado | falta | S | 1 | ninguno |  |
 | `skills.detail-files` | Archivos que trae la skill con su tipo y tamaño (KB/MB) | parcial | S | 1 | ninguno |  |
 | `skills.detail-meta` | Compatibilidad y herramientas declaradas (allowedTools como insignias) | falta | S | 1 | ninguno |  |
@@ -1271,7 +1261,6 @@ Lo que el código original necesita y Bloom aún no da. «Hueco» = número en l
 | `platform-ota` | Actualizaciones OTA del nativo. Bloom Updates (VM de IR, ADR 0004 D4): paquete de IR firmado, política de runtime por versión y publicación a Oxy Updates. | `app/app.config.ts:51` | `platform.ota-updates` | hueco 12 |
 | `rt-local-inference` | Inferencia local en el dispositivo. Un módulo de inferencia local (modelos descargables) | `app/src/features/local-models` | `route:/settings/local-models` |  |
 | `settings-window-width` | Leer el ancho de la ventana. Un modificador o entorno de Bloom con el ancho/clase de tamaño de la ventana (breakpoints) para elegir rejilla de dos columnas o el carril lateral de Ajustes. | `app/src/features/settings/ui/settings-dialog.tsx:2` | `settings.modal-presentation` `settings.subscribe-wide-grid` |  |
-| `settings-agent-limits-card` | Tarjeta de límites de uso. Nodo AgentLimitsCard de la std (ventanas de uso, plan y ventana de contexto) o, en su defecto, un Meter/ProgressBar dentro de Card. | `app/src/features/settings/ui/usage-section.tsx:18` | `settings.limits` `settings.limits-plan-usage` `settings.limits-context-window` |  |
 | `settings-http-local` | HTTP en claro hacia el servidor local. El manifiesto admite http:// de un servidor en la misma máquina/red (cleartext por dominio) para llamar a Ollama/LM Studio. | `app/src/features/settings/ui/local-models-section.tsx:28` | `settings.local-models-consent-endpoint` | hueco 40 |
 | `settings-web-service-worker` | Service worker y Push en el build web. Que el build DOM de Bloom registre un service worker propio y use PushManager (más ficheros públicos: sw.js, manifest). | `app/src/features/notifications/runtime/use-notification-setup.ts:2` | `settings.push-web` `settings.push-web-click` |  |
 | `settings-plan-card` | Tarjeta del plan de Ajustes. Un nodo SettingsPlanCard en el lenguaje (el original lo usa de @oxy.so/bloom/settings-modal/pages, con su ilustración); hoy la app compone una Card. | `app/src/features/settings/ui/general-section.tsx:7` | `settings.general-plan-card` `settings.billing-plan-card` |  |

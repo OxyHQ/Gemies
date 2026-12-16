@@ -125,6 +125,8 @@ public final class StreamSink {
   var agentTurn: String? = none
   /// The number of the newest numbered frame applied: a frame at or below it (a replay that overlaps, the same frame on two connections) is dropped, so a delta is applied once.
   public private(set) var cursor = 0
+  /// Told what the turn put in the model's context window (`alia.context`), as the event's body, when it arrives.
+  public var onContext: (JSONValue) -> Void = { _ in }
 
   public init(
     onText: (String) -> Void,
@@ -138,6 +140,14 @@ public final class StreamSink {
     self.onAgentTurn = onAgentTurn
   }
 
+  /// Applies one event to the reply, and says what the turn put in the context window when that is what it carries.
+  func take(_ event: SSEEvent) {
+    state.apply(event)
+    if event.event == "alia.context" {
+      if let body = try? JSON.parse(event.data) { onContext(body) }
+    }
+  }
+
   /// Folds a chunk; whether it carried a frame the reply did not have.
   public func push(_ chunk: String) -> Bool {
     var fresh = false
@@ -149,14 +159,14 @@ public final class StreamSink {
         fresh = true
         if event.event == "alia.snapshot" {
           if let body = try? JSON.parse(event.data) {
-            for frame in state.applySnapshot(body) { if frame.0 > before { state.apply(frame.1) } }
+            for frame in state.applySnapshot(body) { if frame.0 > before { take(frame.1) } }
           }
           continue
         }
       } else {
         fresh = true
       }
-      state.apply(event)
+      take(event)
     }
     onText(state.text)
     if state.working != working || state.reasoning != thinking {
@@ -212,8 +222,10 @@ public func streamTurn(
   onActivity: (Bool, Bool) -> Void,
   onTools: ([ApiToolInvocation]) -> Void = { _ in },
   onAgentTurn: (String, String) -> Void = { _, _ in },
+  onContext: (JSONValue) -> Void = { _ in },
 ) async throws -> ChatStreamState {
   let sink = StreamSink(onText: onText, onActivity: onActivity, onTools: onTools, onAgentTurn: onAgentTurn)
+  sink.onContext = onContext
   let client = gemiesClient(api)
     .adding(header: "authorization", value: authorization)
     .adding(header: "accept", value: "text/event-stream")

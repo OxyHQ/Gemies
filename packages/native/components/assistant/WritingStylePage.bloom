@@ -1,0 +1,364 @@
+// Settings → Writing style (`/settings/writing-style`): the web app's `WritingStyleSection` (`features/settings/ui/writing-style-section.tsx`),
+// section for section. The profile Gemies builds from the person's messages (`GET /writing-style`): its status and AI summary, an overview
+// of how they write, the patterns it found, and three actions: editing the sign-off, greetings, closings and tone (`PUT`), refreshing it
+// with the AI analysis once enough messages are in (`POST /writing-style/refresh`) and resetting it (`DELETE`). Before there is a profile,
+// one row says when it starts.
+
+import Api
+import AssistantKit
+import Session
+import Settings
+
+func styleText(_ key: String, _ locale: String) -> String {
+  String(localized: "settings.assistant.writingStyle.\(key)", locale: locale)
+}
+
+/// An enum value in words when it has some (`enumLabel`), else as the API wrote it.
+func styleEnum(_ group: String, _ value: String?, _ locale: String) -> String {
+  let raw = value ?? ""
+  return writingStyleKnown(group).contains(raw) ? styleText("\(group).\(raw)", locale) : raw
+}
+
+/// The page while the profile is first read: its status card, then its overview, shimmering (52 and 312 tall, 24 apart).
+let STYLE_STATUS_HEIGHT = 52.0
+let STYLE_OVERVIEW_HEIGHT = 312.0
+
+/// One row of the overview: its name and its value.
+struct StyleValueRow: View {
+  let label: String
+  let value: String
+
+  var body: some View {
+    GroupedSectionItem(label).lines(0).value(value)
+  }
+}
+
+/// One row of the patterns: its name over what was found.
+struct StyleTextRow: View {
+  let label: String
+  let text: String
+
+  var body: some View {
+    GroupedSectionItem(label).lines(0).description(text).descriptionLines(0)
+  }
+}
+
+/// A row's action: a small outlined button with its glyph.
+struct StyleAction: View {
+  let glyph: Glyph
+  let label: String
+  let disabled: Bool
+  let onPress: () -> Void
+
+  var body: some View {
+    Button(Icon(glyph), Text(label))
+    .size(.sm)
+    .style(.outline)
+    .tint(.neutral)
+    .disabled(disabled)
+    .onPress { onPress() }
+  }
+}
+
+public struct WritingStylePage: View {
+  private let prefs = Preferences.shared
+  private let session = Session.shared
+  private let store = WritingStyleStore.shared
+  @State private var refreshing: Bool = false
+  @State private var editing: Bool = false
+  @State private var saving: Bool = false
+  @State private var signOff: String = ""
+  @State private var greetings: String = ""
+  @State private var closings: String = ""
+  @State private var tones: String = ""
+
+  func load() async {
+    if !session.signedIn { return }
+    do { store.loaded(try await session.api().writingStyle()) } catch { store.failed() }
+  }
+
+  func refresh() {
+    let locale = prefs.locale
+    refreshing = true
+    Task {
+      do {
+        store.loaded(try await session.api().refreshWritingStyle())
+        toast.success(styleText("refreshed", locale))
+      } catch let refused as HTTPError {
+        toast.error(refusalText(refused.body) ?? styleText("refreshFailed", locale))
+      } catch { toast.error(styleText("refreshFailedLong", locale)) }
+      refreshing = false
+    }
+  }
+
+  func reset() {
+    let locale = prefs.locale
+    Task {
+      let ok = await confirm(
+        title: styleText("resetTitle", locale),
+        message: styleText("resetDescription", locale),
+        confirmLabel: styleText("reset", locale),
+        cancelLabel: String.common(.cancel),
+        destructive: true,
+      )
+      if !ok { return }
+      do {
+        try await session.api().resetWritingStyle()
+        store.loaded(none)
+        toast.success(styleText("resetDone", locale))
+      } catch let refused as HTTPError {
+
+        // A refusal changes nothing and says nothing, as the original's `res.ok` check.
+      } catch { toast.error(styleText("resetFailed", locale)) }
+    }
+  }
+
+  func openEdit(_ profile: ApiWritingStyle) {
+    signOff = profile.signOff ?? ""
+    greetings = (profile.greetingPatterns ?? []).joined(separator: ", ")
+    closings = (profile.closingPatterns ?? []).joined(separator: ", ")
+    tones = (profile.toneDescriptors ?? []).joined(separator: ", ")
+    editing = true
+  }
+
+  func save() {
+    let locale = prefs.locale
+    saving = true
+    let edits = WritingStyleEdits(
+      signOff: signOff,
+      greetingPatterns: splitStyleList(greetings),
+      closingPatterns: splitStyleList(closings),
+      toneDescriptors: splitStyleList(tones),
+    )
+    Task {
+      do {
+        store.loaded(try await session.api().editWritingStyle(edits))
+        toast.success(styleText("updated", locale))
+        editing = false
+      } catch { toast.error(styleText("saveFailed", locale)) }
+      saving = false
+    }
+  }
+
+  func listed(_ items: [String]?, _ empty: String) -> String {
+    let text = (items ?? []).joined(separator: ", ")
+    return text.isEmpty ? empty : text
+  }
+
+  func editDialog(_ locale: String) -> some View {
+    Dialog(
+      VStack(alignment: .leading, spacing: .lg) {
+        // The dialog's description (the original's `description`): Compose's dialog has no `.message` yet, so it is the body's first line.
+        Text(styleText("editDescription", locale)).foregroundStyle(.muted)
+        SettingsSection(styleText("signOff", locale)) {
+          TextField($signOff, styleText("signOff", locale))
+          .placeholder(styleText("signOffPlaceholder", locale))
+        }
+        SettingsSection(styleText("greetingPatterns", locale)) {
+          TextField($greetings, styleText("greetingPatterns", locale))
+          .placeholder(styleText("greetingPlaceholder", locale))
+        }
+        .description(styleText("commaSeparated", locale))
+        SettingsSection(styleText("closingPatterns", locale)) {
+          TextField($closings, styleText("closingPatterns", locale))
+          .placeholder(styleText("closingPlaceholder", locale))
+        }
+        .description(styleText("commaSeparated", locale))
+        SettingsSection(styleText("toneDescriptors", locale)) {
+          TextField($tones, styleText("toneDescriptors", locale))
+          .placeholder(styleText("tonePlaceholder", locale))
+        }
+        .description(styleText("commaSeparated", locale))
+      },
+    )
+    .title(styleText("editTitle", locale))
+    .buttons(
+      [
+        { label: String.common(.cancel), color: "cancel" },
+        {
+          label: saving ? String(localized: "common.saving", locale: locale) : String.common(.save),
+          disabled: saving,
+          shouldCloseOnPress: false,
+          onPress: { save() },
+        },
+      ],
+    )
+    .presented($editing)
+  }
+
+  func profileSections(_ profile: ApiWritingStyle, _ locale: String) -> some View {
+    let analyzed = profile.messagesAnalyzed ?? 0
+    let notDetected = styleText("notDetected", locale)
+    let aiLocked = analyzed < AI_ANALYSIS_MIN_MESSAGES
+    let languages = (profile.secondaryLanguages ?? []).map {
+      language in
+      styleEnum("language", language, locale)
+    }
+    return VStack(alignment: .leading, spacing: "2xl") {
+      GroupedSection {
+        StyleValueRow(
+          label: styleText((profile.isReady ?? false) ? "statusActive" : "statusBuilding", locale),
+          value: styleText("messagesAnalyzed", locale).replacingOccurrences(
+            of: "%{n}",
+            with: "\(analyzed)",
+          ),
+        )
+        if let summary = profile.llmSummary {
+          if !summary.isEmpty { StyleTextRow(label: styleText("aiSummary", locale), text: summary) }
+        }
+      }
+      .separator(.line)
+      SettingsSection(styleText("overview", locale)) {
+        GroupedSection {
+          StyleValueRow(
+            label: styleText("formalityLabel", locale),
+            value: styleEnum("formality", profile.formality, locale),
+          )
+          StyleValueRow(
+            label: styleText("vocabulary", locale),
+            value: profile.vocabularyLevel ?? "",
+          )
+          StyleValueRow(
+            label: styleText("avgSentence", locale),
+            value: styleText("avgSentenceValue", locale).replacingOccurrences(
+              of: "%{n}",
+              with: "\(Int((profile.avgSentenceLength ?? 0.0).rounded()))",
+            ),
+          )
+          StyleValueRow(
+            label: styleText("emojiLabel", locale),
+            value: styleEnum("emoji", profile.emojiFrequency, locale),
+          )
+          StyleValueRow(
+            label: styleText("languageLabel", locale),
+            value: styleEnum("language", profile.primaryLanguage, locale),
+          )
+          StyleValueRow(
+            label: styleText("capitalization", locale),
+            value: profile.capitalizationStyle ?? "",
+          )
+        }
+        .separator(.line)
+      }
+      SettingsSection(styleText("patterns", locale)) {
+        GroupedSection {
+          StyleTextRow(
+            label: styleText("tone", locale),
+            text: listed(profile.toneDescriptors, notDetected),
+          )
+          StyleTextRow(
+            label: styleText("greetings", locale),
+            text: listed(profile.greetingPatterns, notDetected),
+          )
+          StyleTextRow(
+            label: styleText("closings", locale),
+            text: listed(profile.closingPatterns, notDetected),
+          )
+          StyleTextRow(
+            label: styleText("signOff", locale),
+            text: (profile.signOff ?? "").isEmpty ? notDetected : profile.signOff ?? "",
+          )
+          StyleTextRow(
+            label: styleText("words", locale),
+            text: listed(profile.commonWords, notDetected),
+          )
+          StyleTextRow(
+            label: styleText("jargon", locale),
+            text: listed(profile.jargonTerms, notDetected),
+          )
+          StyleTextRow(
+            label: styleText("otherLanguages", locale),
+            text: listed(languages, styleText("noneDetected", locale)),
+          )
+          if profile.codeSwitch ?? false {
+            StyleTextRow(
+              label: styleText("multilingual", locale),
+              text: styleText("multilingualDescription", locale),
+            )
+          }
+        }
+        .separator(.line)
+      }
+      GroupedSection {
+        GroupedSectionItem(styleText("preferences", locale))
+        .lines(0)
+        .description(styleText("editDescription", locale))
+        .descriptionLines(0)
+        .wrapControl()
+        .trailing(
+          StyleAction(
+            glyph: .edit,
+            label: String.common(.edit),
+            disabled: false,
+            onPress: { openEdit(profile) },
+          ),
+        )
+        GroupedSectionItem(styleText("aiAnalysis", locale))
+        .lines(0)
+        .description(
+          aiLocked ? styleText("aiAnalysisLocked", locale)
+            .replacingOccurrences(of: "%{min}", with: "\(AI_ANALYSIS_MIN_MESSAGES)")
+            .replacingOccurrences(of: "%{n}", with: "\(analyzed)") : "",
+        )
+        .descriptionLines(0)
+        .wrapControl()
+        .trailing(
+          StyleAction(
+            glyph: .refresh,
+            label: styleText(refreshing ? "refreshing" : "refresh", locale),
+            disabled: refreshing || aiLocked,
+            onPress: { refresh() },
+          ),
+        )
+        GroupedSectionItem(styleText("resetProfile", locale))
+        .lines(0)
+        .description(styleText("resetDescription", locale))
+        .descriptionLines(0)
+        .wrapControl()
+        .trailing(
+          StyleAction(
+            glyph: .deleteBin,
+            label: styleText("reset", locale),
+            disabled: false,
+            onPress: { reset() },
+          ),
+        )
+      }
+      .separator(.line)
+    }
+  }
+
+  public var body: some View {
+    let locale = prefs.locale
+    VStack(alignment: .leading, spacing: "2xl") {
+      if !session.signedIn {
+        EmptyState(String(localized: "settings.sections.writingStyle", locale: locale))
+        .icon(.lock)
+        .description(String(localized: "settings.page.signedOut", locale: locale))
+        .action(
+          Button(String(localized: "account.signIn.title", locale: locale)).onPress {
+            session.signIn()
+          },
+        )
+      } else if !store.read && store.profile == none {
+        Skeleton("rect").frame(width: .full, height: STYLE_STATUS_HEIGHT).corner(.lg)
+        Skeleton("rect").frame(width: .full, height: STYLE_OVERVIEW_HEIGHT).corner(.lg)
+      } else if let profile = store.profile {
+        profileSections(profile, locale)
+        editDialog(locale)
+      } else {
+        GroupedSection {
+          StyleTextRow(
+            label: styleText("emptyTitle", locale),
+            text: styleText("emptyDescription", locale).replacingOccurrences(
+              of: "%{min}",
+              with: "\(STYLE_MIN_MESSAGES)",
+            ),
+          )
+        }
+        .separator(.line)
+      }
+    }
+    .task(id: session.accountId ?? "") { await load() }
+  }
+}

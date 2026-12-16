@@ -1,0 +1,95 @@
+// The person's writing style (`/writing-style`): the profile Gemies builds from the messages they write, to answer in their voice. Read,
+// refreshed with the AI analysis, edited (sign-off, greetings, closings, tone) and reset, as the web app's Settings → Writing style does.
+
+/// `GET /writing-style`'s profile (`WritingStyleProfile`).
+public struct ApiWritingStyle: Codable, Equatable {
+  public let messagesAnalyzed: Int?
+  public let isReady: Bool?
+  public let vocabularyLevel: String?
+  public let commonWords: [String]?
+  public let jargonTerms: [String]?
+  public let avgSentenceLength: Double?
+  public let formality: String?
+  public let toneDescriptors: [String]?
+  public let emojiFrequency: String?
+  public let capitalizationStyle: String?
+  public let greetingPatterns: [String]?
+  public let closingPatterns: [String]?
+  public let signOff: String?
+  public let primaryLanguage: String?
+  public let secondaryLanguages: [String]?
+  public let codeSwitch: Bool?
+  public let llmSummary: String?
+}
+
+/// The answer of every writing-style route: the profile, or none before there is one.
+public struct ApiWritingStyleEnvelope: Codable, Equatable {
+  public let writingStyle: ApiWritingStyle?
+}
+
+/// What the person may correct of the profile (`PUT /writing-style`).
+public struct WritingStyleEdits: Equatable {
+  public let signOff: String
+  public let greetingPatterns: [String]
+  public let closingPatterns: [String]
+  public let toneDescriptors: [String]
+
+  public init(
+    signOff: String,
+    greetingPatterns: [String],
+    closingPatterns: [String],
+    toneDescriptors: [String],
+  ) {
+    self.signOff = signOff
+    self.greetingPatterns = greetingPatterns
+    self.closingPatterns = closingPatterns
+    self.toneDescriptors = toneDescriptors
+  }
+}
+
+/// The API's own words for a refusal (`{ error }`, `{ message }` or `{ error: { message } }`), when it said any (`errorBodyText`).
+public func refusalText(_ body: String) -> String? {
+  guard let parsed = try? JSON.parse(body) else { return none }
+  if let text = parsed["error"]?["message"]?.string { if !text.isEmpty { return text } }
+  if let text = parsed["message"]?.string { if !text.isEmpty { return text } }
+  if let text = parsed["error"]?.string { if !text.isEmpty { return text } }
+  return none
+}
+
+func stringList(_ items: [String]) -> JSONValue {
+  JSON
+  .parse("[\(items.map { item in JSON.stringify(String.encode(item)) }.joined(separator: ","))]")
+}
+
+extension AuthedAPI {
+  /// The person's writing style, or none before there is one (`GET /writing-style`).
+  public func writingStyle() async throws -> ApiWritingStyle? {
+    try await decode("writing-style", [:], ApiWritingStyleEnvelope.self).writingStyle
+  }
+
+  /// Refreshes the profile with the AI analysis (`POST /writing-style/refresh`); the answer is the new profile.
+  public func refreshWritingStyle() async throws -> ApiWritingStyle? {
+    guard let body = try await write("writing-style/refresh", none) else {
+      throw ApiError.noSession
+    }
+    return try JSON.decode(ApiWritingStyleEnvelope.self, from: JSON.stringify(body)).writingStyle
+  }
+
+  /// Corrects the profile (`PUT /writing-style`): an empty sign-off is not named; the answer is the profile.
+  public func editWritingStyle(_ edits: WritingStyleEdits) async throws -> ApiWritingStyle? {
+    var fields: [String: JSONValue] = [
+      "greetingPatterns": stringList(edits.greetingPatterns),
+      "closingPatterns": stringList(edits.closingPatterns),
+      "toneDescriptors": stringList(edits.toneDescriptors),
+    ]
+    let signOff = edits.signOff.trimmed()
+    if !signOff.isEmpty { fields["signOff"] = String.encode(signOff) }
+    guard let body = try await put("writing-style", jsonObject(fields)) else {
+      throw ApiError.noSession
+    }
+    return try JSON.decode(ApiWritingStyleEnvelope.self, from: JSON.stringify(body)).writingStyle
+  }
+
+  /// Deletes the profile (`DELETE /writing-style`): Gemies starts learning again from scratch.
+  public func resetWritingStyle() async throws { _ = try await remove("writing-style") }
+}

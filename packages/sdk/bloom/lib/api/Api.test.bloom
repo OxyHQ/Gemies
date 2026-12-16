@@ -524,3 +524,13 @@ test("a turn that starts its gemie's agent names the run once, and each tool res
   let _ = sink.push("id: 3\ndata: {\"choices\":[{\"delta\":{\"content\":\"Sunny\"}}]}\n\n")
   #expect(seen.count == 2)
 }
+
+test("what the turn put in the context window is told as it arrives, and leaves the reply's words alone") {
+  var told: [JSONValue] = []
+  let sink = StreamSink(onText: { text in }, onActivity: { working, thinking in })
+  sink.onContext = { body in told.append(body) }
+  #expect(sink.push("id: 1\nevent: alia.context\ndata: {\"eventVersion\":1,\"max\":1000,\"system\":10}\n\n"))
+  #expect(told.count == 1)
+  #expect(told[0]["max"]?.number == 1000.0)
+  #expect(sink.state.text == "")
+}

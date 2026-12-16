@@ -739,42 +739,54 @@
       "id": "settings.limits",
       "item": "Uso (/settings/limits): consumo del plan por ventanas y ventana de contexto de la última conversación",
       "ref": "packages/app/src/features/settings/ui/usage-section.tsx#UsageSection",
-      "status": "stub",
+      "status": "done",
       "covers": ["packages/app/app/(app)/settings/limits.tsx"],
-      "native": ["packages/native/components/account/SettingsScreens.bloom#SettingsLaterPage"],
+      "native": [
+        "packages/native/components/billing/LimitsPage.bloom#LimitsPage",
+        "packages/native/components/settings-pages/SettingsPageBody.bloom#LimitsPage("
+      ],
       "size": "M",
-      "blocker": "bloom:settings-agent-limits-card",
+      "blocker": "none",
       "noSession": false,
-      "verified": "preview",
+      "verified": "code",
       "impact": 3,
       "wave": 2,
-      "note": "Página «aún no está en la app nativa» con «Abrir en gemies.ai» (visto con la vista previa)."
+      "note": "UsageCard de BloomUI (el AgentLimitsCard del original) con el plan, sus límites y la ventana de contexto; su flecha abre Facturación con suscripción y los planes sin ella. Esqueleto de 112 mientras lee. Leído en código y probado (bloom test); no visto con sesión."
     },
     {
       "id": "settings.limits-plan-usage",
       "item": "Barras de uso del plan (AgentLimitsCard) y salto a Facturación o a los planes",
       "ref": "packages/app/src/features/billing/model/credits-limits.ts#agentLimitsProps",
-      "status": "missing",
+      "status": "done",
       "size": "S",
-      "blocker": "bloom:settings-agent-limits-card",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 3,
       "wave": 2,
-      "note": "Calcula ventanas desde créditos y suscripción; requiere los campos del desglose de créditos."
+      "note": "agentLimitsProps línea a línea: bolsa de Oxy vigente primero, ventana del plan (o «tras tu próximo mensaje»), créditos gratis diarios; GET /credits ya trae window y lastRefresh (ApiCredits). Con pruebas.",
+      "native": [
+        "packages/native/state/billing-kit/Limits.bloom#planLimits",
+        "packages/native/components/billing/LimitsPage.bloom#LimitsPage"
+      ]
     },
     {
       "id": "settings.limits-context-window",
       "item": "Tarjeta de ventana de contexto de la última conversación (espacio libre)",
       "ref": "packages/app/src/features/settings/ui/usage-section.tsx#contextCardProps",
-      "status": "missing",
+      "status": "done",
       "size": "S",
-      "blocker": "bloom:settings-agent-limits-card",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "Usa lastContextUsage del estado de chat; el chat nativo no lo guarda."
+      "note": "El flujo del turno lee alia.context (también dentro de un snapshot) y guarda la última ventana de la sesión, en memoria; se borra al cambiar de cuenta. Sin tamaño de ventana no hay barra, como el original.",
+      "native": [
+        "packages/sdk/bloom/state/chat-kit/ContextUsage.bloom#ContextUsageStore",
+        "packages/sdk/bloom/lib/api/Turn.bloom#onContext",
+        "packages/native/components/billing/LimitsPage.bloom#contextUsageData"
+      ]
     },
     {
       "id": "settings.connectors",
@@ -1189,73 +1201,81 @@
       "id": "settings.writing-style",
       "item": "Estilo de escritura (/settings/writing-style): perfil aprendido de tus correos",
       "ref": "packages/app/src/features/settings/ui/writing-style-section.tsx#WritingStyleSection",
-      "status": "stub",
+      "status": "done",
       "covers": ["packages/app/app/(app)/settings/writing-style.tsx"],
-      "native": ["packages/native/components/account/SettingsScreens.bloom#SettingsLaterPage"],
+      "native": [
+        "packages/native/components/assistant/WritingStylePage.bloom#WritingStylePage",
+        "packages/sdk/bloom/lib/api/WritingStyle.bloom#writingStyle"
+      ],
       "size": "L",
       "blocker": "none",
       "noSession": false,
-      "verified": "preview",
+      "verified": "code",
       "impact": 2,
       "wave": 3,
-      "slices": [
-        "Leer perfil y pintar resumen, patrones y estado (con vacío)",
-        "Hoja de edición de preferencias (tono, saludos, despedidas, firma, palabras)",
-        "Reanalizar con IA y restablecer perfil con confirmación"
-      ],
-      "note": "Visto en preview: «aún no está en la app nativa»."
+      "note": "Portada sección a sección: estado y resumen de IA, resumen, patrones y las tres acciones. El perfil se guarda para la segunda visita. Leído en código; no visto con sesión."
     },
     {
       "id": "settings.writing-style-profile",
       "item": "Ver el perfil: resumen de IA, descripción, tono, saludos, cierres, firma, palabras, jerga e idiomas",
       "ref": "packages/app/src/features/settings/ui/writing-style-section.tsx#valueRow",
-      "status": "missing",
+      "status": "done",
       "size": "M",
       "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "Filas de valor y un interruptor «multilingüe»."
+      "note": "Filas de valor (formalidad, vocabulario, frase media, emoji, idioma, mayúsculas) y de texto (tono, saludos, cierres, firma, palabras, jerga, otros idiomas, multilingüe).",
+      "native": ["packages/native/components/assistant/WritingStylePage.bloom#profileSections"]
     },
     {
       "id": "settings.writing-style-edit",
       "item": "Editar preferencias de estilo en una hoja (Cancelar/Guardar)",
       "ref": "packages/app/src/features/settings/ui/writing-style-section.tsx#splitList",
-      "status": "missing",
+      "status": "done",
       "size": "M",
       "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "Campos de lista separados por comas."
+      "note": "Diálogo con cuatro campos separados por comas, Cancelar y Guardar (PUT /writing-style). La descripción del diálogo va como primera línea del cuerpo: el diálogo de Compose aún no tiene .message.",
+      "native": [
+        "packages/native/components/assistant/WritingStylePage.bloom#editDialog",
+        "packages/native/state/assistant-kit/WritingStyle.bloom#splitStyleList"
+      ]
     },
     {
       "id": "settings.writing-style-reset",
       "item": "Reanalizar con IA y restablecer el perfil (confirmación)",
       "ref": "packages/app/src/features/settings/ui/writing-style-section.tsx#resetProfile",
-      "status": "missing",
+      "status": "done",
       "size": "S",
       "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 1,
       "wave": 4,
-      "note": "Dos acciones destructivas/costosas con confirm()."
+      "note": "Reanalizar (bloqueado hasta 50 mensajes) y restablecer con confirmación destructiva, con sus avisos.",
+      "native": [
+        "packages/native/components/assistant/WritingStylePage.bloom#reset",
+        "packages/native/components/assistant/WritingStylePage.bloom#refresh"
+      ]
     },
     {
       "id": "settings.writing-style-empty",
       "item": "Estado vacío: aún no hay perfil de estilo",
       "ref": "packages/app/src/features/settings/ui/writing-style-section.tsx#emptyTitle",
-      "status": "missing",
+      "status": "done",
       "size": "S",
       "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 1,
       "wave": 4,
-      "note": "Se pinta con la página; no hay equivalente separado."
+      "note": "Una fila con el título y cuándo empieza (15 mensajes); un fallo de lectura también la muestra, como el original.",
+      "native": ["packages/native/components/assistant/WritingStylePage.bloom#emptyTitle"]
     },
     {
       "id": "settings.external-agents",
@@ -1792,14 +1812,6 @@
       "needs": "Un modificador o entorno de Bloom con el ancho/clase de tamaño de la ventana (breakpoints) para elegir rejilla de dos columnas o el carril lateral de Ajustes.",
       "origin": "packages/app/src/features/settings/ui/settings-dialog.tsx#SettingsModal",
       "items": ["settings.modal-presentation", "settings.subscribe-wide-grid"],
-      "existing": ""
-    },
-    {
-      "id": "settings-agent-limits-card",
-      "title": "Tarjeta de límites de uso",
-      "needs": "Nodo AgentLimitsCard de la std (ventanas de uso, plan y ventana de contexto) o, en su defecto, un Meter/ProgressBar dentro de Card.",
-      "origin": "packages/app/src/features/settings/ui/usage-section.tsx#UsageSection",
-      "items": ["settings.limits", "settings.limits-plan-usage", "settings.limits-context-window"],
       "existing": ""
     },
     {
