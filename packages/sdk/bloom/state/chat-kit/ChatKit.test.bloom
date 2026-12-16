@@ -1,5 +1,6 @@
 import Api
 import ChatKit
+import Realtime
 
 test("the app starts with nothing in the thread and nobody signed in") {
   let store = ChatStore.alia
@@ -1029,6 +1030,94 @@ test("each account has its own Alia thread, draft and replies on their way, kept
   #expect(ChatStore.alia.conversationId == "a-1")
   #expect(ChatDraft.shared.attachments.count == 1)
   #expect(ChatActivity.shared.isStreaming("a-1"))
+  front.account = ""
+  AccountScope.shared.follow { "" }
+}
+
+// Realtime events into the drawer's list (ChatRealtime.bloom), after the original's `tests/realtime/store.test.ts`.
+
+func heldHistory(more: Bool = false) -> ChatHistoryStore {
+  let store = ChatHistoryStore()
+  store
+  .load(
+    ApiConversationPage(
+      conversations: [
+        summary("a", "A", "2026-11-13T10:30:00Z"),
+        summary("b", "B", "2026-11-13T10:20:00Z"),
+        summary("c", "C", "2026-11-13T10:10:00Z"),
+      ],
+      nextCursor: more ? "2026-11-13T10:10:00Z" : none,
+      hasMore: more,
+      realtimeSeq: 9,
+    ),
+    collections: none,
+  )
+  return store
+}
+
+test("a conversation event moves the row to the top with its preview and unread count; replayed, it changes nothing") {
+  let store = heldHistory()
+  #expect(store.realtimeSeq == 9)
+  let moved = ApiConversationSummary(
+    id: "c",
+    title: "C",
+    lastMessage: "hola",
+    agentId: none,
+    unreadCount: 2,
+    kind: none,
+    memberAgentIds: [],
+    spaceId: none,
+    updatedAt: "2026-11-13T10:40:00Z",
+  )
+  store.place(moved)
+  store.place(moved)
+  #expect(ids(store.conversations) == ["c", "a", "b"])
+  #expect(store.conversations[0].lastMessage == "hola")
+  #expect(store.conversations[0].unreadCount == 2)
+  store.place(summary("new", "N", "2026-11-13T10:50:00Z"))
+  store.place(summary("new", "N", "2026-11-13T10:50:00Z"))
+  #expect(ids(store.conversations) == ["new", "c", "a", "b"])
+}
+
+test("an older copy never replaces a newer one, a row older than everything held waits for its page, a gemies' one leaves") {
+  let store = heldHistory(more: true)
+  store.place(summary("a", "Old title", "2026-11-13T10:00:00Z"))
+  #expect(store.conversations[0].title == "A")
+  store.place(summary("old", "O", "2026-11-13T09:00:00Z"))
+  #expect(ids(store.conversations) == ["a", "b", "c"])
+  store.place(summary("b", "B", "2026-11-13T10:25:00Z", kind: "gemies"))
+  #expect(ids(store.conversations) == ["a", "c"])
+  let unread = ChatHistoryStore()
+  unread.place(summary("x", "X", "2026-11-13T10:00:00Z"))
+  #expect(unread.conversations.isEmpty)
+}
+
+test("a deletion and the filing arrive by account: each lands in that account's list") {
+  let front = ChatFront()
+  AccountScope.shared.follow { front.account }
+  front.account = "rt-a"
+  ChatHistoryStore.shared.load(page([summary("a", "A", "2026-11-13T10:30:00Z"), summary("b", "B", "2026-11-13T10:20:00Z")], more: false), collections: none)
+  front.account = "rt-b"
+  applyRealtimeFrame(
+    RealtimeFrame(type: "conversation.deleted", data: JSON.parse("{\"conversationId\":\"a\"}"), seq: 1),
+    account: "rt-a",
+  )
+  applyRealtimeFrame(
+    RealtimeFrame(type: "collections", data: JSON.parse("{\"collections\":[],\"pinned\":[\"b\"],\"favorites\":[]}"), seq: 2),
+    account: "rt-a",
+  )
+  applyRealtimeFrame(
+    RealtimeFrame(
+      type: "conversation",
+      data: JSON.parse("{\"conversation\":{\"id\":\"n\",\"title\":\"N\",\"lastMessage\":\"hi\",\"agentId\":null,\"unreadCount\":1,\"updatedAt\":\"2026-11-13T11:00:00Z\"},\"thread\":{\"agentId\":null,\"unreadCount\":1}}"),
+      seq: 3,
+    ),
+    account: "rt-a",
+  )
+  #expect(ChatHistoryStore.shared.conversations.isEmpty)
+  front.account = "rt-a"
+  #expect(ids(ChatHistoryStore.shared.conversations) == ["n", "b"])
+  #expect(ChatHistoryStore.shared.collections?.pinned == ["b"])
   front.account = ""
   AccountScope.shared.follow { "" }
 }

@@ -1,0 +1,234 @@
+// THE realtime connection of the signed-in account to one Gemies API (docs/realtime.mdx): the original's `realtime/connection.ts`
+// (`acquireRealtime`) on Bloom's one Socket.IO connection per server (`SocketIOClient`, SocketIO.bloom), as Mention's `MentionLive`
+// uses it. One connection per API, however many parts of the app listen: they hold it (`hold(account:token:)`) and the last release
+// lets it close (`SocketIOClient` closes it `idleGrace` seconds after nothing uses it). It:
+//
+// - authenticates every (re)connection with the token its holder gives, asked anew each time (`auth`), never a captured one; another
+//   account connects again, with its own;
+// - reconnects by itself with Gemies' backoff (`WebSocketBackoff.realtime`: 1 s doubling to 30 s, ±50 %), and asks again after the
+//   server refuses a handshake (an expired token), with a fresh one; it pauses while the app is in the background and waits while
+//   the device is offline, and each connection after a drop or a pause catches up;
+// - keeps the account's event cursor (`RealtimeLog`): `rt:sync` on every connection, each durable frame applied once and in order,
+//   a gap filled, `reset` when the client is too far behind;
+// - follows the topics its holders name (`follow(topic:)`) and follows them again after every reconnection.
+//
+// The WebSocket alone, as the original (`transports: ['websocket']`): the API runs on more than one task and only the WebSocket needs
+// no sticky session (docs/realtime.mdx, "Keepalive").
+
+/// A listener of one frame type, or of every frame (`*`).
+final class RealtimeListener {
+  let id: Int
+  let type: String
+  let call: (RealtimeFrame) -> Void
+
+  init(id: Int, type: String, call: (RealtimeFrame) -> Void) {
+    self.id = id
+    self.type = type
+    self.call = call
+  }
+}
+
+/// A hook on the connection's reset.
+final class RealtimeResetHook {
+  let id: Int
+  let call: () -> Void
+
+  init(id: Int, call: () -> Void) {
+    self.id = id
+    self.call = call
+  }
+}
+
+/// A hook on the connection coming up or going down.
+final class RealtimeStatusHook {
+  let id: Int
+  let call: (Bool) -> Void
+
+  init(id: Int, call: (Bool) -> Void) {
+    self.id = id
+    self.call = call
+  }
+}
+
+/// The room of a followed topic on the server: joined with `rt:subscribe { topic }`, left with `rt:unsubscribe { topic }`.
+public func realtimeTopicRoom(_ topic: String) -> SocketIORoom {
+  let payload = jsonObject(["topic": String.encode(topic)])
+  return SocketIORoom(
+    key: "rt-topic:\(topic)",
+    join: REALTIME_SUBSCRIBE,
+    leave: REALTIME_UNSUBSCRIBE,
+    payload: payload,
+  )
+}
+
+/// `rt:sync`'s payload: the cursor to catch up from, `null` with none (the server answers its head).
+public func realtimeSyncPayload(_ since: Int?) -> JSONValue {
+  guard let cursor = since else { return jsonObject(["since": JSONValue.null]) }
+  return jsonObject(["since": Int.encode(cursor)])
+}
+
+/// The handshake's `auth` for a bearer: `{ token }` without its `Bearer ` prefix, `{}` with none (the server refuses it, and the
+/// connection asks again with a fresh one).
+public func realtimeAuth(_ authorization: String?) -> JSONValue {
+  guard let bearer = authorization else { return jsonObject([:]) }
+  var token = bearer
+  if token.hasPrefix("Bearer ") { token = String(token.dropFirst(7)) }
+  if token.isEmpty { return jsonObject([:]) }
+  return jsonObject(["token": String.encode(token)])
+}
+
+public final class GemiesRealtime {
+  private static var connections: [String: GemiesRealtime] = [:]
+
+  /// The app's one realtime connection to the Gemies API at `base` (the app's build's API).
+  public static func shared(_ base: String) -> GemiesRealtime {
+    if let held = GemiesRealtime.connections[base] { return held }
+    let made = GemiesRealtime(SocketIOClient.shared(base))
+    GemiesRealtime.connections = GemiesRealtime.connections.setting(base, made)
+    return made
+  }
+
+  /// The Socket.IO connection it speaks on.
+  public let socket: SocketIOClient
+  /// The account it is held for, none when nobody holds it.
+  public private(set) var account: String? = none
+  /// The account the socket last authenticated as: another one connects again.
+  private var authenticated: String? = none
+  private var log: RealtimeLog? = none
+  /// Each account's hold is a generation: an answer to an older one's catch-up is not this one's.
+  private var generation = 0
+  private var holders = 0
+  private var token: () async -> String? = { none }
+  private var listeners: [RealtimeListener] = []
+  private var resetHooks: [RealtimeResetHook] = []
+  private var statusHooks: [RealtimeStatusHook] = []
+  private var nextId = 0
+  private var stopSocket: [() -> Void] = []
+
+  /// The connection over `socket` (a test's, with its own transport).
+  public init(_ socket: SocketIOClient) {
+    self.socket = socket
+    socket.transport = SocketIOTransport.webSocket
+  }
+
+  /// Whether the connection is up now.
+  public var connected: Bool {
+    socket.isConnected
+  }
+
+  /// Holds the connection for `account`, opening it on the first hold; `token` is asked on every connection (the session's bearer,
+  /// refreshed when it is due). Returns the release: the last one lets the connection close, and its cursor goes with it.
+  public func hold(account: String, token: () async -> String?) -> () -> Void {
+    self.token = token
+    if self.account != account {
+      // Another account: the previous one's holds, listeners and cursor end here.
+      generation += 1
+      self.account = account
+      log = makeLog(generation)
+      holders = 0
+      for stop in stopSocket { stop() }
+      stopSocket = []
+    }
+    socket.auth = { realtimeAuth(await self.token()) }
+    if let before = authenticated, before != account { socket.reconnect() }
+    authenticated = account
+    holders += 1
+    if holders == 1 { attach() }
+    let mine = generation
+    var released = false
+    return {
+      if released { return }
+      released = true
+      if mine != self.generation { return }
+      self.holders -= 1
+      if self.holders > 0 { return }
+      for stop in self.stopSocket { stop() }
+      self.stopSocket = []
+      self.account = none
+      self.log = none
+      self.generation += 1
+    }
+  }
+
+  /// Listens for one frame type, or every frame (`*`); returns the call that stops it. With `account`, only while that account holds
+  /// the connection: a frame heard once another account holds it (between that account's hold and this listener's stop) is not
+  /// this one's.
+  public func on(_ type: String, account: String? = none, _ listener: (RealtimeFrame) -> Void) -> () -> Void {
+    nextId += 1
+    let id = nextId
+    let call: (RealtimeFrame) -> Void = { frame in
+      if let only = account, self.account != only { return }
+      listener(frame)
+    }
+    listeners.append(RealtimeListener(id: id, type: type, call: call))
+    return { self.listeners = self.listeners.filter { held in held.id != id } }
+  }
+
+  /// Called when the client must read again what it shows (its cursor fell out of the account's log); returns the call that stops it.
+  public func onReset(_ listener: () -> Void) -> () -> Void {
+    nextId += 1
+    let id = nextId
+    resetHooks.append(RealtimeResetHook(id: id, call: listener))
+    return { self.resetHooks = self.resetHooks.filter { held in held.id != id } }
+  }
+
+  /// Called when the connection comes up (true) or goes down (false); returns the call that stops it.
+  public func onStatus(_ listener: (Bool) -> Void) -> () -> Void {
+    nextId += 1
+    let id = nextId
+    statusHooks.append(RealtimeStatusHook(id: id, call: listener))
+    return { self.statusHooks = self.statusHooks.filter { held in held.id != id } }
+  }
+
+  /// Follows a topic (`agent:<id>`, `agent-session:<id>`, `step-output:<conversation>:<call>`) while held, followed again after every
+  /// reconnection; the server checks the person may, and a refused topic never speaks. Returns the release.
+  public func follow(topic: String) -> () -> Void { socket.subscribe(realtimeTopicRoom(topic)) }
+
+  /// An HTTP read that carried the account's cursor (`realtimeSeq`), once its data is in the store (`RealtimeLog.noteSnapshot`).
+  public func noteSnapshot(_ seq: Int?) {
+    guard let number = seq else { return }
+    log?.noteSnapshot(number)
+  }
+
+  private func makeLog(_ mine: Int) -> RealtimeLog {
+    RealtimeLog(
+      ask: { since in
+        if !self.socket.isConnected { return false }
+        self.socket
+        .emit(
+          REALTIME_SYNC,
+          realtimeSyncPayload(since),
+          ack: { reply in if mine == self.generation { self.log?.synced(reply) } },
+        )
+        return true
+      },
+      deliver: { frame in self.dispatch(frame) },
+      reload: { for hook in self.resetHooks { hook.call() } },
+    )
+  }
+
+  private func attach() {
+    stopSocket = [
+      socket.on(REALTIME_EVENT) { value in
+        guard let frame = readRealtimeFrame(value) else { return }
+        self.log?.receive(frame)
+      },
+      socket.onConnection(
+        connected: { _ in
+          self.log?.connected()
+          for hook in self.statusHooks { hook.call(true) }
+        },
+        disconnected: {
+          self.log?.disconnected()
+          for hook in self.statusHooks { hook.call(false) }
+        },
+      ),
+    ]
+  }
+
+  private func dispatch(_ frame: RealtimeFrame) {
+    for listener in listeners {
+      if listener.type == frame.type || listener.type == "*" { listener.call(frame) }
+    }
+  }
+}

@@ -25,6 +25,11 @@ public final class ChatHistoryStore {
     ChatHistoryStore.copies.current
   }
 
+  /// The list of `account`, in front or not: where that account's realtime events land.
+  public static func of(_ account: String) -> ChatHistoryStore {
+    ChatHistoryStore.copies.of(account)
+  }
+
   public private(set) var state: HistoryState = .idle
   public private(set) var conversations: [ApiConversationSummary] = []
   public private(set) var collections: ApiCollections? = none
@@ -32,6 +37,8 @@ public final class ChatHistoryStore {
   public private(set) var nextCursor: String? = none
   /// A later page is on its way.
   public private(set) var loadingMore: Bool = false
+  /// The account's realtime head the first page was read at (`realtimeSeq`), none before one was read.
+  public private(set) var realtimeSeq: Int? = none
 
   public init() {}
 
@@ -42,6 +49,7 @@ public final class ChatHistoryStore {
     conversations = page.conversations
     nextCursor = (page.hasMore ?? false) ? page.nextCursor : none
     if let kept = filed { collections = kept }
+    realtimeSeq = page.realtimeSeq
     state = .ready
   }
 
@@ -57,11 +65,42 @@ public final class ChatHistoryStore {
 
   public func setLoadingMore(_ on: Bool) { loadingMore = on }
 
+  /// A conversation as the server says it is now (a realtime `conversation` event), where the list's order puts it: newest `updatedAt`
+  /// first, and out of the list when it is not one of the person's own (a conversation between their gemies). A copy already newer than
+  /// this one is kept (an event replayed over a fresher read), and a row older than everything held stays out of a list with more
+  /// pages, where it will come with its page. Nothing happens before the list was read. The original's `placeConversation`.
+  public func place(_ row: ApiConversationSummary) {
+    if state != .ready { return }
+    let time = historyRecency(row)
+    if let held = conversations.first(where: { held in held.id == row.id }), historyRecency(held) > time { return }
+    let others = conversations.filter { held in held.id != row.id }
+    let present = others.count != conversations.count
+    if (row.kind ?? "person") != "person" {
+      if present { conversations = others }
+      return
+    }
+    let at = others.firstIndex(where: { held in historyRecency(held) <= time })
+    if at == none && !present && hasMore { return }
+    var next = others
+    next.insert(row, at: at ?? next.count)
+    conversations = next
+  }
+
+  /// A conversation that no longer exists leaves the list (`forgetConversation`); its folder hears it from the `collections` frame the
+  /// deletion publishes.
+  public func forget(_ id: String) {
+    conversations = conversations.filter { held in held.id != id }
+  }
+
+  /// How the person files their conversations, as the server says it now (a realtime `collections` snapshot): it replaces what was held.
+  public func file(_ filed: ApiCollections) { collections = filed }
+
   /// The person left the account: nothing of theirs stays.
   public func clear() {
     conversations = []
     collections = none
     nextCursor = none
+    realtimeSeq = none
     loadingMore = false
     state = .idle
   }
@@ -72,14 +111,16 @@ public final class ChatHistoryStore {
 
   /// The first page and the filing, as `api` reads them. A list that is already drawn stays while it is read again; a read that fails keeps it
   /// and only an empty list says it failed. The pins and projects come with the list; when they cannot be read the chats are listed as the
-  /// person left them.
-  public func read(_ api: AuthedAPI) async {
+  /// person left them. `snapshot` hears the account's realtime head the page was read at, once the page is in the store
+  /// (`GemiesRealtime.noteSnapshot`).
+  public func read(_ api: AuthedAPI, snapshot: (Int?) -> Void = { _ in }) async {
     if conversations.isEmpty { show(.loading) }
     do {
       let page = try await api.conversations(limit: HISTORY_PAGE)
       var filed: ApiCollections? = none
       do { filed = try await api.collections() } catch {}
       load(page, collections: filed)
+      snapshot(page.realtimeSeq)
     } catch { if conversations.isEmpty { show(.failed) } }
   }
 

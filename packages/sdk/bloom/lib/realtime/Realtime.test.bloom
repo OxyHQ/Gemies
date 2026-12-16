@@ -1,0 +1,355 @@
+// The account's one realtime connection, after the original's `tests/realtime/connection.test.ts`: caught up from its cursor on
+// every connection, applying each durable event once and in order, filling a skipped number, reloading when told to, starting from
+// the oldest snapshot a read carried, and following its topics again after a reconnection. The cursor is driven frame by frame
+// (`RealtimeLog`); the connection itself over a server the test plays (`SocketIOTransport`).
+
+import Api
+import Realtime
+
+/// FIXTURE: a durable frame of number `seq`.
+func durable(_ seq: Int) -> RealtimeFrame {
+  RealtimeFrame(
+    type: "conversation.deleted",
+    data: JSON.parse("{\"conversationId\":\"c\(seq)\"}"),
+    seq: seq,
+  )
+}
+
+/// A log the test drives: what it asked `rt:sync` for, what it delivered and how many reloads it asked for.
+final class LogProbe {
+  var asks: [Int?] = []
+  var seen: [Int] = []
+  var types: [String] = []
+  var reloads = 0
+  var online = true
+  var log: RealtimeLog? = none
+
+  init() {
+    log = RealtimeLog(
+      ask: { since in
+        if !self.online { return false }
+        self.asks.append(since)
+        return true
+      },
+      deliver: { frame in
+        self.types.append(frame.type)
+        if let seq = frame.seq { self.seen.append(seq) }
+      },
+      reload: { self.reloads += 1 },
+    )
+  }
+
+  func connect(_ reply: String) {
+    log?.connected()
+    log?.synced(JSON.parse(reply))
+  }
+
+  func frame(_ frame: RealtimeFrame) { log?.receive(frame) }
+}
+
+test("a frame is read when it is one this client knows: a signal, a durable one with its number; anything else is skipped") {
+  let signal = readRealtimeFrame(JSON.parse("{\"v\":1,\"type\":\"activity\",\"data\":{}}"))
+  #expect(signal?.type == "activity")
+  #expect(signal?.seq == none)
+  let numbered = readRealtimeFrame(
+    JSON.parse("{\"v\":1,\"type\":\"credits\",\"data\":{\"credits\":4},\"seq\":12}"),
+  )
+  #expect(numbered?.seq == 12)
+  let topic = readRealtimeFrame(
+    JSON.parse("{\"v\":1,\"type\":\"agent.activity\",\"data\":{},\"topic\":\"agent:a1\"}"),
+  )
+  #expect(topic?.topic == "agent:a1")
+  #expect(
+    readRealtimeFrame(JSON.parse("{\"v\":1,\"type\":\"from.the.future\",\"data\":{}}")) == none,
+  )
+  #expect(readRealtimeFrame(JSON.parse("{\"v\":2,\"type\":\"activity\",\"data\":{}}")) == none)
+  #expect(
+    readRealtimeFrame(JSON.parse("{\"v\":1,\"type\":\"credits\",\"data\":{},\"seq\":\"7\"}")) ==
+      none,
+  )
+  #expect(
+    readRealtimeFrame(JSON.parse("{\"v\":1,\"type\":\"credits\",\"data\":{},\"seq\":1.5}")) == none,
+  )
+  #expect(readRealtimeFrame(JSON.parse("\"rt\"")) == none)
+}
+
+test("starts from the head, applies each event once and in order") {
+  let probe = LogProbe()
+  probe.connect("{\"head\":10}")
+  #expect(probe.asks.count == 1)
+  #expect(probe.asks[0] == none)
+  probe.frame(durable(11))
+  probe.frame(durable(11))
+  probe.frame(durable(10))
+  probe.frame(durable(12))
+  #expect(probe.seen == [11, 12])
+}
+
+test("fills a skipped number from the log, without doubling what arrived") {
+  let probe = LogProbe()
+  probe.connect("{\"head\":5}")
+  probe.frame(durable(7))
+  #expect(probe.asks.last == 5)
+  probe.log
+  ?.synced(
+    JSON.parse(
+      "{\"head\":7,\"events\":[{\"v\":1,\"type\":\"credits\",\"data\":{},\"seq\":6},{\"v\":1,\"type\":\"credits\",\"data\":{},\"seq\":7}]}",
+    ),
+  )
+  probe.frame(durable(7))
+  #expect(probe.seen == [6, 7])
+}
+
+test("catches up after a reconnection from its cursor") {
+  let probe = LogProbe()
+  probe.connect("{\"head\":3}")
+  probe.log?.disconnected()
+  probe
+  .connect(
+    "{\"head\":5,\"events\":[{\"v\":1,\"type\":\"credits\",\"data\":{},\"seq\":4},{\"v\":1,\"type\":\"credits\",\"data\":{},\"seq\":5}]}",
+  )
+  #expect(probe.asks.last == 3)
+  #expect(probe.seen == [4, 5])
+}
+
+test("asks the client to reload when its cursor fell out of the log, and carries on from the head") {
+  let probe = LogProbe()
+  probe.connect("{\"head\":2}")
+  probe.log?.disconnected()
+  probe.connect("{\"head\":900,\"reset\":true}")
+  #expect(probe.reloads == 1)
+  probe.frame(durable(901))
+  #expect(probe.seen == [901])
+}
+
+test("starts from the oldest snapshot a read carried, so nothing behind it is lost") {
+  let probe = LogProbe()
+  probe.log?.noteSnapshot(40)
+  probe.log?.noteSnapshot(38)
+  probe
+  .connect(
+    "{\"head\":41,\"events\":[{\"v\":1,\"type\":\"credits\",\"data\":{},\"seq\":39},{\"v\":1,\"type\":\"credits\",\"data\":{},\"seq\":40},{\"v\":1,\"type\":\"credits\",\"data\":{},\"seq\":41}]}",
+  )
+  #expect(probe.asks[0] == 38)
+  #expect(probe.seen == [39, 40, 41])
+}
+
+test("a read that predates events already applied gets them applied again over it; a newer one changes nothing") {
+  let probe = LogProbe()
+  probe.connect("{\"head\":20}")
+  probe.frame(durable(21))
+  probe.frame(durable(22))
+  probe.log?.noteSnapshot(21)
+  #expect(probe.seen == [21, 22, 22])
+  probe.log?.noteSnapshot(22)
+  #expect(probe.seen == [21, 22, 22])
+}
+
+test("holds frames that arrive before the first catch-up answered") {
+  let probe = LogProbe()
+  probe.log?.connected()
+  probe.frame(durable(21))
+  #expect(probe.seen.isEmpty)
+  probe.log?.synced(JSON.parse("{\"head\":20}"))
+  #expect(probe.seen == [21])
+}
+
+test("passes signals straight through") {
+  let probe = LogProbe()
+  probe.connect("{\"head\":0}")
+  probe.frame(RealtimeFrame(type: "activity", data: JSON.parse("{}")))
+  #expect(probe.types == ["activity"])
+}
+
+test("a catch-up the server could not answer keeps the cursor, and one lost with its connection is asked again on the next") {
+  let probe = LogProbe()
+  probe.connect("{\"head\":4}")
+  probe.connect("{\"head\":-1}")
+  #expect(probe.log?.cursor == 4)
+  probe.log?.connected()
+  #expect(probe.log?.syncing == true)
+  probe.log?.disconnected()
+  probe.log?.connected()
+  #expect(probe.asks.count == 4)
+  #expect(probe.asks.last == 4)
+}
+
+test("the frames' data as the app reads it: a conversation's row and thread, a deletion, the filing, credits, a gemie, presence") {
+  let row = JSON.parse(
+    "{\"conversation\":{\"id\":\"c1\",\"title\":\"Trip\",\"lastMessage\":\"ok\",\"source\":\"app\",\"agentId\":\"g1\",\"threadId\":null,\"memberAgentIds\":[],\"spaceId\":null,\"app\":null,\"unreadCount\":2,\"createdAt\":\"2026-12-04T10:00:00.000Z\",\"updatedAt\":\"2026-12-04T11:00:00.000Z\"},\"thread\":{\"agentId\":\"g1\",\"unreadCount\":5}}",
+  )
+  let event = readRealtimeConversation(row)
+  #expect(event?.conversation.id == "c1")
+  #expect(event?.conversation.lastMessage == "ok")
+  #expect(event?.conversation.unreadCount == 2)
+  #expect(event?.thread == RealtimeThreadTotal(agentId: "g1", unreadCount: 5))
+  #expect(event?.reload == false)
+  #expect(readRealtimeConversation(JSON.parse("{\"thread\":{}}")) == none)
+  let gone = readRealtimeDeletion(
+    JSON.parse("{\"conversationId\":\"c1\",\"thread\":{\"agentId\":\"g1\",\"unreadCount\":0}}"),
+  )
+  #expect(gone?.conversationId == "c1")
+  #expect(gone?.thread?.agentId == "g1")
+  #expect(readRealtimeDeletion(JSON.parse("{\"conversationId\":\"c2\"}"))?.thread == none)
+  let filed = readRealtimeCollections(
+    JSON.parse(
+      "{\"collections\":[{\"id\":\"f1\",\"kind\":\"folder\",\"name\":\"Work\",\"description\":null,\"icon\":null,\"color\":null,\"isFavorite\":false,\"isExpanded\":true,\"conversationIds\":[\"c1\"],\"createdAt\":\"x\",\"updatedAt\":\"x\"}],\"pinned\":[\"c2\"],\"favorites\":[]}",
+    ),
+  )
+  #expect(filed?.collections[0].conversationIds == ["c1"])
+  #expect(filed?.pinned == ["c2"])
+  #expect(readRealtimeCredits(JSON.parse("{\"credits\":12.5}")) == 12.5)
+  #expect(readRealtimeCredits(JSON.parse("{}")) == none)
+  #expect(
+    readRealtimeGemieChange(JSON.parse("{\"agentId\":\"g1\",\"change\":\"updated\"}")) ==
+      RealtimeGemieChange(agentId: "g1", change: "updated"),
+  )
+  #expect(
+    readRealtimePresence(JSON.parse("{\"agentId\":\"g1\",\"online\":true}")) ==
+      RealtimePresence(agentId: "g1", online: true),
+  )
+  #expect(readRealtimePresence(JSON.parse("{\"agentId\":\"g1\"}")) == none)
+}
+
+test("the handshake carries the bearer without its prefix, and nothing without one") {
+  #expect(JSON.stringify(realtimeAuth("Bearer abc")) == "{\"token\":\"abc\"}")
+  #expect(JSON.stringify(realtimeAuth("abc")) == "{\"token\":\"abc\"}")
+  #expect(JSON.stringify(realtimeAuth(none)) == "{}")
+  #expect(JSON.stringify(realtimeSyncPayload(none)) == "{\"since\":null}")
+  #expect(JSON.stringify(realtimeSyncPayload(7)) == "{\"since\":7}")
+  let room = realtimeTopicRoom("agent-session:s1")
+  #expect(room.join == "rt:subscribe")
+  #expect(room.leave == "rt:unsubscribe")
+  #expect(JSON.stringify(room.payload) == "{\"topic\":\"agent-session:s1\"}")
+}
+
+/// A Gemies API the test plays: what the client sent, and the server's side of each connection.
+final class FakeGemiesServer {
+  var sent: [String] = []
+  var opened = 0
+  var deliver: ((String) -> Void)? = none
+  var drop: (() -> Void)? = none
+
+  func client() -> SocketIOClient {
+    let client = SocketIOClient(
+      "https://api.test",
+      backoff: WebSocketBackoff(base: 0.0, factor: 2.0, ceiling: 0.0, jitter: 0.0),
+    )
+    client.backgroundPause = none
+    client.idleGrace = 0.0
+    return client
+  }
+
+  /// Plays the server under `realtime`'s socket (set after the connection chose its own transport).
+  func serve(_ realtime: GemiesRealtime) {
+    realtime.socket.transport = SocketIOTransport(
+      open: { _, onMessage, onClose in
+        self.opened += 1
+        self.deliver = onMessage
+        self.drop = onClose
+        return SocketIOLink(
+          send: { text in
+            self.sent.append(text)
+            return true
+          },
+          close: {},
+        )
+      },
+    )
+  }
+
+  func say(_ text: String) { deliver?.(text) }
+
+  /// The engine's open and the namespace's acceptance.
+  func accept() async {
+    say("0{\"sid\":\"s\",\"pingInterval\":25000,\"pingTimeout\":20000}")
+    try? await sleep(for: .milliseconds(5))
+    say("40{\"sid\":\"x\"}")
+  }
+
+  /// The ack id of the last `rt:sync` the client sent.
+  func lastSync() -> String? {
+    for text in sent.reversed() {
+      if text.hasPrefix("42") && text.contains("\"rt:sync\"") {
+        let rest = String(text.dropFirst(2))
+        return rest.prefix(rest.firstIndex(of: "[") ?? 0)
+      }
+    }
+    return none
+  }
+}
+
+test("the connection: the token on the handshake, rt:sync on connect, frames in order, topics followed again after a drop") {
+  let server = FakeGemiesServer()
+  let realtime = GemiesRealtime(server.client())
+  server.serve(realtime)
+  var seen: [Int] = []
+  var statuses: [Bool] = []
+  let stopFrames = realtime.on("*") { frame in seen.append(frame.seq ?? -1) }
+  let stopStatus = realtime.onStatus { up in statuses.append(up) }
+  let release = realtime.hold(account: "u1", token: { "Bearer tok-1" })
+  let stopTopic = realtime.follow(topic: "agent-session:s1")
+  await server.accept()
+  #expect(server.sent.contains("40{\"token\":\"tok-1\"}"))
+  #expect(server.sent.contains("42[\"rt:subscribe\",{\"topic\":\"agent-session:s1\"}]"))
+  let first = server.lastSync() ?? ""
+  #expect(server.sent.contains("42\(first)[\"rt:sync\",{\"since\":null}]"))
+  server.say("43\(first)[{\"head\":3}]")
+  server.say("42[\"rt\",{\"v\":1,\"type\":\"credits\",\"data\":{\"credits\":1},\"seq\":4}]")
+  server.say("42[\"rt\",{\"v\":1,\"type\":\"credits\",\"data\":{\"credits\":1},\"seq\":4}]")
+  #expect(seen == [4])
+  #expect(statuses == [true])
+  // The connection drops; the next one catches up from 4 and follows the topic again.
+  server.sent = []
+  server.drop?.()
+  #expect(statuses == [true, false])
+  try? await sleep(for: .milliseconds(5))
+  await server.accept()
+  let second = server.lastSync() ?? ""
+  #expect(server.sent.contains("42\(second)[\"rt:sync\",{\"since\":4}]"))
+  #expect(server.sent.contains("42[\"rt:subscribe\",{\"topic\":\"agent-session:s1\"}]"))
+  server
+  .say(
+    "43\(second)[{\"head\":5,\"events\":[{\"v\":1,\"type\":\"credits\",\"data\":{},\"seq\":5}]}]",
+  )
+  #expect(seen == [4, 5])
+  stopTopic()
+  stopStatus()
+  stopFrames()
+  release()
+  realtime.socket.close()
+}
+
+test("another account connects again with its own token, and starts from its own head") {
+  let server = FakeGemiesServer()
+  let realtime = GemiesRealtime(server.client())
+  server.serve(realtime)
+  var seen: [Int] = []
+  let stopFrames = realtime.on("*") { frame in seen.append(frame.seq ?? -1) }
+  var firstHeard = 0
+  let stopFirst = realtime.on("*", account: "u1") { _ in firstHeard += 1 }
+  let first = realtime.hold(account: "u1", token: { "tok-1" })
+  await server.accept()
+  server.say("43\(server.lastSync() ?? "")[{\"head\":30}]")
+  #expect(realtime.account == "u1")
+  server.sent = []
+  let second = realtime.hold(account: "u2", token: { "tok-2" })
+  // The first account's release, after the second's hold, changes nothing.
+  first()
+  #expect(realtime.account == "u2")
+  try? await sleep(for: .milliseconds(5))
+  await server.accept()
+  #expect(server.sent.contains("40{\"token\":\"tok-2\"}"))
+  let sync = server.lastSync() ?? ""
+  #expect(server.sent.contains("42\(sync)[\"rt:sync\",{\"since\":null}]"))
+  server.say("43\(sync)[{\"head\":2}]")
+  server.say("42[\"rt\",{\"v\":1,\"type\":\"credits\",\"data\":{},\"seq\":3}]")
+  #expect(seen == [3])
+  // A listener of the first account hears nothing of the second's.
+  #expect(firstHeard == 0)
+  stopFirst()
+  second()
+  #expect(realtime.account == none)
+  stopFrames()
+  realtime.socket.close()
+}

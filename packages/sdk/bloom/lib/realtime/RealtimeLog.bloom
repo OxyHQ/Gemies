@@ -1,0 +1,126 @@
+// The account's event cursor, as the original's connection keeps it (`realtime/connection.ts`): the pure half of the connection,
+// with no socket, so a test drives it frame by frame (`Realtime.test.bloom`, after the original's `connection.test.ts`).
+//
+// - On every connection it asks `rt:sync` for what came after its cursor: the missed events are applied in order, and a client too
+//   far behind is told to reload (`reset`).
+// - A durable frame it already applied is dropped, and one that skips a number is a gap filled from `rt:sync`: each event is
+//   applied once and in order. Frames that arrive before the first catch-up answered wait for it.
+// - Before its first catch-up it starts from the lowest snapshot a read carried (`noteSnapshot`), so nothing between that read and
+//   the connection is lost; after it, a read that predates events already applied gets them applied again over it.
+
+/// How many applied durable frames are kept to re-apply over a snapshot that predates them.
+public let REALTIME_REPLAY_BUFFER = 256
+
+public final class RealtimeLog {
+  /// The last durable number applied; none until the first catch-up answered.
+  public private(set) var cursor: Int? = none
+  /// The lowest snapshot seen before the first catch-up: where it starts.
+  public private(set) var floor: Int? = none
+  /// A catch-up is on its way.
+  public private(set) var syncing: Bool = false
+  var resyncWanted = false
+  /// The cursor the catch-up on its way asked from.
+  var asked: Int? = none
+  var queued: [RealtimeFrame] = []
+  var applied: [RealtimeFrame] = []
+  /// Sends `rt:sync { since }` when the connection is up; whether it was sent.
+  let ask: (Int?) -> Bool
+  /// A frame for the listeners.
+  let deliver: (RealtimeFrame) -> Void
+  /// The client fell out of the account's log: everything it shows is read again.
+  let reload: () -> Void
+
+  public init(ask: (Int?) -> Bool, deliver: (RealtimeFrame) -> Void, reload: () -> Void) {
+    self.ask = ask
+    self.deliver = deliver
+    self.reload = reload
+  }
+
+  /// The connection came up (the first time, or again after a drop or a pause): catch up from the cursor.
+  public func connected() { sync() }
+
+  /// The connection went down. Its catch-up never answers (an ack whose connection is lost is dropped by `SocketIOClient`), so the
+  /// next connection asks again rather than waiting for it.
+  public func disconnected() {
+    syncing = false
+    resyncWanted = false
+  }
+
+  /// A frame as it arrived on `rt`: a signal goes straight through, a durable one in its order.
+  public func receive(_ frame: RealtimeFrame) {
+    guard frame.seq != none else {
+      deliver(frame)
+      return
+    }
+    if cursor == none || syncing {
+      queued.append(frame)
+      return
+    }
+    applyDurable(frame)
+  }
+
+  /// `rt:sync`'s answer (`value` as the server sent it).
+  public func synced(_ value: JSONValue) {
+    syncing = false
+    let since = asked
+    if let reply = readRealtimeSyncReply(value), reply.head >= 0 {
+      if reply.reset {
+        cursor = reply.head
+        applied = []
+        reload()
+      } else {
+        if cursor == none { cursor = since ?? reply.head }
+        let events = reply.events.filter { frame in frame.seq != none }
+        for frame in events { applyDurable(frame) }
+        if let held = cursor, held < reply.head && events.isEmpty { cursor = reply.head }
+      }
+    }
+    let pending = queued
+    queued = []
+    for frame in pending { applyDurable(frame) }
+    if resyncWanted {
+      resyncWanted = false
+      sync()
+    }
+  }
+
+  /// An HTTP read that carried the account's cursor (`realtimeSeq`), called once its data is in the store: the events after it that
+  /// were already applied are applied again over it, so a response that left before an event arrived cannot put the older state back.
+  public func noteSnapshot(_ seq: Int) {
+    if seq < 0 { return }
+    guard let held = cursor else {
+      if let lowest = floor { floor = seq < lowest ? seq : lowest } else { floor = seq }
+      return
+    }
+    if seq >= held { return }
+    let newer = applied.filter { frame in (frame.seq ?? 0) > seq }
+    for frame in newer { deliver(frame) }
+  }
+
+  func applyDurable(_ frame: RealtimeFrame) {
+    let seq = frame.seq ?? 0
+    if let held = cursor {
+      if seq <= held { return }
+      if seq > held + 1 {
+        // A number was skipped: fetch the gap, which replays this frame too, in order.
+        sync()
+        return
+      }
+    }
+    cursor = seq
+    applied.append(frame)
+    if applied.count > REALTIME_REPLAY_BUFFER { applied.removeFirst() }
+    deliver(frame)
+  }
+
+  func sync() {
+    if syncing {
+      resyncWanted = true
+      return
+    }
+    let since = cursor ?? floor
+    asked = since
+    syncing = true
+    if !ask(since) { syncing = false }
+  }
+}

@@ -1,0 +1,169 @@
+// The realtime wire contract, as clients read it (docs/realtime.mdx): a port of the original's `realtime/contract.ts`. The API's
+// `lib/realtime/contract.ts` and `domain/account-events.ts` are the server's copy; the two lists below are the same lists.
+//
+// Pure data: no socket, so a test reads a frame without a server.
+
+import Api
+
+/// The one server → client event.
+public let REALTIME_EVENT = "rt"
+/// Client → server: catch up from a cursor.
+public let REALTIME_SYNC = "rt:sync"
+/// Client → server: follow a topic (`agent:<id>`, `agent-session:<id>`, `step-output:<conversation>:<call>`).
+public let REALTIME_SUBSCRIBE = "rt:subscribe"
+/// Client → server: stop following a topic.
+public let REALTIME_UNSUBSCRIBE = "rt:unsubscribe"
+
+/// What a client names to follow one command step's output (the API's `stepOutputTopic`).
+public func stepOutputTopic(_ conversationId: String, _ toolCallId: String) -> String {
+  "step-output:\(conversationId):\(toolCallId)"
+}
+
+/// Durable: numbered per account, replayed to a client that reconnects.
+public let REALTIME_DURABLE_TYPES: [String] = [
+  "conversation",
+  "conversation.deleted",
+  "message.reaction",
+  "gemies",
+  "credits",
+  "notification",
+  "connections",
+  "collections",
+  "call",
+]
+
+/// Signals: only true while they happen, never replayed.
+public let REALTIME_SIGNAL_TYPES: [String] = [
+  "activity",
+  "room",
+  "presence",
+  "runtimes",
+  "agent.activity",
+  "step.output",
+]
+
+/// One frame of the `rt` event: `{ v: 1, type, data, seq?, topic? }`. `seq` is the account's number of a durable frame; a signal
+/// has none.
+public struct RealtimeFrame {
+  public let type: String
+  public let data: JSONValue
+  public var seq: Int? = none
+  public var topic: String? = none
+}
+
+/// A frame this client understands, or none: an unknown type from a newer server is skipped, and so is a `seq` that is not a whole
+/// number (`readFrame`).
+public func readRealtimeFrame(_ value: JSONValue) -> RealtimeFrame? {
+  guard value.object != none else { return none }
+  guard let version = value["v"]?.int, version == 1 else { return none }
+  guard let type = value["type"]?.string else { return none }
+  if !REALTIME_DURABLE_TYPES.contains(type) && !REALTIME_SIGNAL_TYPES.contains(type) { return none }
+  var seq: Int? = none
+  if let raw = value["seq"] {
+    guard let number = raw.int else { return none }
+    seq = number
+  }
+  return RealtimeFrame(
+    type: type,
+    data: value["data"] ?? JSONValue.null,
+    seq: seq,
+    topic: value["topic"]?.string,
+  )
+}
+
+/// A gemie's whole thread with the person (many conversations): its sidebar row's badge (`RealtimeThreadTotal`).
+public struct RealtimeThreadTotal: Equatable {
+  public let agentId: String?
+  public let unreadCount: Int
+}
+
+func readThreadTotal(_ value: JSONValue?) -> RealtimeThreadTotal? {
+  guard let thread = value, thread.object != none else { return none }
+  return RealtimeThreadTotal(
+    agentId: thread["agentId"]?.string,
+    unreadCount: thread["unreadCount"]?.int ?? 0,
+  )
+}
+
+/// A `conversation` frame: the row as a list shows it (the same projection `GET /conversations` answers) and the unread total of
+/// its gemie's thread.
+public struct RealtimeConversation {
+  public let conversation: ApiConversationSummary
+  public let thread: RealtimeThreadTotal
+  /// The thread was rewritten: read it again.
+  public let reload: Bool
+}
+
+/// A `conversation` frame's data, or none when its row cannot be read.
+public func readRealtimeConversation(_ data: JSONValue) -> RealtimeConversation? {
+  guard let row = data["conversation"] else { return none }
+  guard let conversation = try? JSON.decode(
+    ApiConversationSummary.self,
+    from: JSON.stringify(row),
+  ) else { return none }
+  let thread = readThreadTotal(data["thread"]) ?? RealtimeThreadTotal(agentId: none, unreadCount: 0)
+  return RealtimeConversation(
+    conversation: conversation,
+    thread: thread,
+    reload: data["reload"]?.bool == true,
+  )
+}
+
+/// A `conversation.deleted` frame: the conversation gone, and its gemie's thread total when it was one of a gemie's.
+public struct RealtimeDeletion {
+  public let conversationId: String
+  public let thread: RealtimeThreadTotal?
+}
+
+public func readRealtimeDeletion(_ data: JSONValue) -> RealtimeDeletion? {
+  guard let id = data["conversationId"]?.string else { return none }
+  return RealtimeDeletion(conversationId: id, thread: readThreadTotal(data["thread"]))
+}
+
+/// A `collections` frame: the whole snapshot of how the person files their conversations, as `GET /conversations/collections`
+/// answers it.
+public func readRealtimeCollections(_ data: JSONValue) -> ApiCollections? {
+  try? JSON.decode(ApiCollections.self, from: JSON.stringify(data))
+}
+
+/// A `credits` frame: the balance as the server settled it, or none when the frame says only that it changed.
+public func readRealtimeCredits(_ data: JSONValue) -> Double? { data["credits"]?.number }
+
+/// A `gemies` frame: the gemie made, edited or deleted (`created`, `updated`, `deleted`), on any device.
+public struct RealtimeGemieChange: Equatable {
+  public let agentId: String?
+  public let change: String
+}
+
+public func readRealtimeGemieChange(_ data: JSONValue) -> RealtimeGemieChange {
+  RealtimeGemieChange(agentId: data["agentId"]?.string, change: data["change"]?.string ?? "")
+}
+
+/// A `presence` signal: an external gemie's computer came online or went away.
+public struct RealtimePresence: Equatable {
+  public let agentId: String
+  public let online: Bool
+}
+
+public func readRealtimePresence(_ data: JSONValue) -> RealtimePresence? {
+  guard let id = data["agentId"]?.string, let online = data["online"]?.bool else { return none }
+  return RealtimePresence(agentId: id, online: online)
+}
+
+/// `rt:sync`'s answer: the account's head and the events after the cursor, or `reset` when the client must reload. A head below
+/// zero is the server's own failure: the client keeps its cursor and asks again on its next connection.
+public struct RealtimeSyncReply {
+  public let head: Int
+  public let events: [RealtimeFrame]
+  public let reset: Bool
+}
+
+/// `rt:sync`'s answer as sent, or none when it says no head.
+public func readRealtimeSyncReply(_ value: JSONValue) -> RealtimeSyncReply? {
+  guard let head = value["head"]?.int else { return none }
+  var events: [RealtimeFrame] = []
+  for item in value["events"]?.array ?? [] {
+    if let frame = readRealtimeFrame(item) { events.append(frame) }
+  }
+  return RealtimeSyncReply(head: head, events: events, reset: value["reset"]?.bool == true)
+}

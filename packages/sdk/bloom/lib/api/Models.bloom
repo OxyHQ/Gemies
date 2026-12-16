@@ -50,6 +50,41 @@ public struct ApiAgent: Codable, Equatable, Identifiable {
   public let reviewCount: Int?
   public let unreadCount: Int?
   public let external: ApiAgentExternal?
+
+  /// The same gemie with what its thread row says (the last line, when it was written, the replies not read) and its computer, as a
+  /// realtime event changes them.
+  public func with(
+    lastMessage line: String?,
+    lastMessageAt at: String?,
+    unreadCount unread: Int?,
+    external computer: ApiAgentExternal?,
+  ) -> ApiAgent {
+    ApiAgent(
+      id: id,
+      name: name,
+      handle: handle,
+      color: color,
+      character: character,
+      tagline: tagline,
+      description: description,
+      category: category,
+      tags: tags,
+      authorName: authorName,
+      usageCount: usageCount,
+      hireCount: hireCount,
+      capabilityGrants: capabilityGrants,
+      isFeatured: isFeatured,
+      status: status,
+      archetype: archetype,
+      createdAt: createdAt,
+      lastMessage: line,
+      lastMessageAt: at,
+      rating: rating,
+      reviewCount: reviewCount,
+      unreadCount: unread,
+      external: computer,
+    )
+  }
 }
 
 /// The computer an external gemie runs on (`GET /agents/me`'s `external`): its command line, and whether it is connected now.
@@ -296,6 +331,9 @@ public struct ApiConversationPage: Codable, Equatable {
   /// What the next page asks for (`?cursor=`): the `updatedAt` of the last row of this one.
   public let nextCursor: String?
   public let hasMore: Bool?
+  /// The account's realtime head, read before the rows (docs/realtime.mdx, "Catch-up"): the realtime connection re-applies over the
+  /// page the events it already applied after it (`GemiesRealtime.noteSnapshot`).
+  public var realtimeSeq: Int? = none
 }
 
 /// A folder or a project of the person's conversations (`GET /conversations/collections`): the chats filed in it are listed under it, not in the flat history.
@@ -434,6 +472,19 @@ public struct ApiCredits: Codable, Equatable {
   public let paidCredits: Double?
   public let dailyRefresh: Double?
   public let productAllowance: ApiProductAllowance?
+
+  /// The same answer with the balance the server settled since (a realtime `credits` event); the rest is read when the panel is next
+  /// shown.
+  public func with(credits balance: Double) -> ApiCredits {
+    ApiCredits(
+      credits: balance,
+      freeCredits: freeCredits,
+      freeLimit: freeLimit,
+      paidCredits: paidCredits,
+      dailyRefresh: dailyRefresh,
+      productAllowance: productAllowance,
+    )
+  }
 }
 
 /// One line of `GET /billing/transactions`: a payment of the person's. The API's own id is `_id`.

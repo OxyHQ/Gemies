@@ -1,0 +1,35 @@
+// Realtime events into the account's conversation stores (docs/realtime.mdx): the original's `realtime/store.ts`, on the stores the
+// Bloom SDK has. Every write is an idempotent upsert of what the server says now (the conversation by id, the filing as a whole
+// snapshot), so applying an event twice, or again over a read that predates it (`noteSnapshot`), converges on the same state.
+//
+// - `conversation`: the drawer's row moves where its `updatedAt` puts it, with its preview and unread count (`place`).
+// - `conversation.deleted`: the row leaves (`forget`).
+// - `collections`: the person's folders, projects, pins and favourites, replaced whole (`file`).
+//
+// What must be read again is the app's to read (the store never asks the network by itself): after a `reset` and on `connections`
+// the app's own wiring reads its lists again. The messages an open thread gained (`appended`, `reload`) and reactions
+// (`message.reaction`) are not applied here: a thread is its screen's own `ChatStore`, which no registry names, and its turn appends
+// the reply without merging by id (docs/native-parity.md, `chat.realtime-socket`).
+
+import Api
+import Realtime
+
+/// Applies one frame to `account`'s stores. Pure store writes: safe to apply twice.
+public func applyRealtimeFrame(_ frame: RealtimeFrame, account: String) {
+  let history = ChatHistoryStore.of(account)
+  switch frame.type {
+  case "conversation":
+    if let event = readRealtimeConversation(frame.data) { history.place(event.conversation) }
+  case "conversation.deleted":
+    if let gone = readRealtimeDeletion(frame.data) { history.forget(gone.conversationId) }
+  case "collections":
+    if let filed = readRealtimeCollections(frame.data) { history.file(filed) }
+  default:
+    return
+  }
+}
+
+/// Keeps `account`'s conversation stores in step with `realtime` until the call it returns (`attachRealtimeStore`).
+public func attachRealtimeStores(_ realtime: GemiesRealtime, account: String) -> () -> Void {
+  realtime.on("*", account: account) { frame in applyRealtimeFrame(frame, account: account) }
+}
