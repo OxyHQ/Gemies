@@ -9,6 +9,7 @@
 // `OxyAccountSheet`): the browser bridge from the press, then Commons, the QR or the email.
 
 import Api
+import BuildConfig
 import OxyClient
 import OxyCore
 import OxyHost
@@ -18,7 +19,7 @@ import Realtime
 @MainActor
 public final class Session {
   /// The app's one session, on Gemies' Oxy application.
-  public static let shared = Session(account: OxyAccount(clientId: gemiesOxyClientId))
+  public static let shared = Session(account: OxyAccount(clientId: gemiesOxyClientId, apiURL: BuildConfig.oxyApi))
 
   /// The Oxy account every read and verb below hands to.
   public let account: OxyAccount

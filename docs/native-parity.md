@@ -120,7 +120,7 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 
 **Nuevo (Bloom)**
 
-- `packages/native`: 102 ficheros `.bloom`, 13351 líneas; 16 ficheros de prueba (128 pruebas); Kotlin/Swift/JS escrito a mano: 1.
+- `packages/native`: 102 ficheros `.bloom`, 13352 líneas; 16 ficheros de prueba (128 pruebas); Kotlin/Swift/JS escrito a mano: 1.
 - Rutas (los archivos de `app/`): `/*path`, `/@:handle/details`, `/@:handle`, `/:handle`, `/agents/:id`, `/c/:id`, `/connectors`, `/gemies`, `/`, `/notifications`, `/settings/:page`, `/shared/:token`, `/skills/:id`, `/subscribe`.
 - Páginas de ajustes que dibuja de verdad: devices/:id (el resto cae a `SettingsPageScreen`, un aviso con «Abrir en gemies.ai»).
 - Catálogos de cadenas: original en 2350, es 2350; nativo en 724, es 725 claves. Claves del nativo que no existen en el original: 260.
@@ -147,7 +147,7 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 | lib/app-realtime | 1 | 135 |
 | lib/device-push | 1 | 131 |
 | lib/navigation | 2 | 39 |
-| lib/session | 2 | 248 |
+| lib/session | 2 | 249 |
 | state/activity-kit | 2 | 267 |
 | state/assistant-kit | 5 | 799 |
 | state/billing-kit | 6 | 773 |
