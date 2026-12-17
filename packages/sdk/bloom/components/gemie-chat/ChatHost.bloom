@@ -25,6 +25,9 @@ public struct ChatAccount {
   public var gemie: (String) -> ApiAgent? = { _ in none }
   /// Where the person is in the app ("Mention, on the profile of @ada"), told to Alia with each turn; none for nothing.
   public var context: () -> String? = { none }
+  /// The app's own work while a conversation is on screen (Gemies' one-time local models question, the original's toasts that belong
+  /// to the chat), from when it shows until the call it returns, which runs when it leaves the screen or the session changes.
+  public var whileShown: () -> (() -> Void) = { return {} }
 }
 
 /// The chat's one host, which every conversation reads.
@@ -63,6 +66,12 @@ public final class ChatHost {
 
   public var context: String? {
     account?.context()
+  }
+
+  /// A conversation is on screen: the app's own work for it, until the call this returns (`ChatAccount.whileShown`).
+  public func shown() -> () -> Void {
+    guard let host = account else { return {} }
+    return host.whileShown()
   }
 
   public func gemie(_ id: String) -> ApiAgent? { account?.gemie(id) }

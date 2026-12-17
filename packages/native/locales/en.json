@@ -1120,5 +1120,13 @@
         "actionFailed": "Could not update the binding."
       }
     }
+  },
+  "models": {
+    "localInvite": {
+      "title": "Models on your own computer",
+      "body": "If you run Ollama, LM Studio or similar, your Gemies can answer with it. Nothing is sent to your machine until you say yes.",
+      "accept": "Look for them",
+      "decline": "Not now"
+    }
   }
 }

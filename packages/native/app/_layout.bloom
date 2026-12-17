@@ -203,6 +203,8 @@ func gemiesChatAccount() -> ChatAccount {
     power: { prefs.power },
     setPower: { level in prefs.setPower(level) },
     gemie: { id in knownGemie(id) },
+    // The chat's one-time local models question while a conversation is on screen (`useLocalModelsInvite(true)`).
+    whileShown: { localModelsInviteWhileShown(signedIn: session.signedIn, locale: prefs.locale) },
   )
 }
 

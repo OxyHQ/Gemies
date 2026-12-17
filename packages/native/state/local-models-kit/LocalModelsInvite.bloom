@@ -1,0 +1,48 @@
+// The one time the chat asks whether it may look for a model on this machine (`use-local-models-invite.ts` of the original): a toast
+// with the two answers, which waits for one. It asks before it looks: nothing touches the local server until the answer is `granted`.
+//
+// It may appear only while a conversation is on screen (`ChatAccount.whileShown`, which the SDK's `GemieChat` runs: never over the
+// welcome), for somebody signed in, on a large screen (granting probes THIS device's `localhost`; a phone has no model server), and
+// once: `inviteSeen` records the asking the moment it is shown. Dismissing it answers nothing: `consent` stays `unasked`, and
+// Settings → Local models still offers the choice. It is taken back when the conversation leaves the screen or the session changes.
+
+/// One toast for every chat on screen.
+public let LOCAL_MODELS_INVITE_TOAST_ID = "local-models-invite"
+
+/// The window from which the invite may ask: the original's `md` breakpoint (`useIsLargeScreen`).
+public let LOCAL_MODELS_INVITE_MIN_WIDTH = 768.0
+
+/// Whether the invite may ask now.
+public func localModelsInviteEligible(signedIn: Bool, largeScreen: Bool, consent: LocalRuntimeConsent, inviteSeen: Bool) -> Bool {
+  signedIn && largeScreen && consent == .unasked && !inviteSeen
+}
+
+/// Asks once, when it may: true when the question is now on screen.
+@MainActor
+public func askLocalModels(signedIn: Bool, locale: String) -> Bool {
+  let store = LocalRuntimeStore.shared
+  let large = Viewport.shared.fits(LOCAL_MODELS_INVITE_MIN_WIDTH)
+  if !localModelsInviteEligible(signedIn: signedIn, largeScreen: large, consent: store.consent, inviteSeen: store.inviteSeen) {
+    return false
+  }
+  store.markInviteSeen()
+  toast(
+    String(localized: "models.localInvite.title", locale: locale),
+    description: String(localized: "models.localInvite.body", locale: locale),
+    action: String(localized: "models.localInvite.accept", locale: locale),
+    onAction: { LocalRuntimeStore.shared.setConsent(.granted) },
+    secondaryAction: String(localized: "models.localInvite.decline", locale: locale),
+    onSecondaryAction: { LocalRuntimeStore.shared.setConsent(.declined) },
+    id: LOCAL_MODELS_INVITE_TOAST_ID,
+    persistent: true,
+  )
+  return true
+}
+
+/// The chat's part, while a conversation is on screen (`ChatAccount.whileShown`): asks once, when it may, and returns what takes the
+/// question back when the conversation leaves the screen or the session changes.
+@MainActor
+public func localModelsInviteWhileShown(signedIn: Bool, locale: String) -> () -> Void {
+  if !askLocalModels(signedIn: signedIn, locale: locale) { return {} }
+  return { toast.dismiss(LOCAL_MODELS_INVITE_TOAST_ID) }
+}

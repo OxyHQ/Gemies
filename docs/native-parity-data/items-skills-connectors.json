@@ -757,8 +757,8 @@
       "id": "local.settings",
       "item": "Ajustes › Modelos locales: activar, dirección del servidor, nombre del dispositivo, probar y lista de modelos",
       "ref": "packages/app/src/features/settings/ui/local-models-section.tsx#LocalModelsSection",
-      "status": "partial",
-      "blocker": ["bloom:settings-user-agent", "bloom:local-invite-toast"],
+      "status": "done",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 1,
@@ -769,10 +769,14 @@
         "packages/app/src/features/settings/ui/local-models-fallback.ts",
         "packages/app/src/features/settings/ui/LocalModelsSettings.bloom"
       ],
-      "native": ["packages/native/components/local-models/LocalModelsPage.bloom#LocalModelsPage"],
+      "native": [
+        "packages/native/components/local-models/LocalModelsPage.bloom#LocalModelsPage",
+        "packages/native/state/local-models-kit/LocalModelsInvite.bloom#localModelsInviteWhileShown",
+        "packages/sdk/bloom/components/gemie-chat/ChatHost.bloom#shown"
+      ],
       "size": "M",
       "wave": 4,
-      "note": "Activar, dirección, nombre, probar y lista, como LocalModelsSection. Faltan el aviso de Safari y el nombre del navegador (settings-user-agent), y la invitación del chat (use-local-models-invite: un toast con dos respuestas que no caduca, hueco local-invite-toast)."
+      "note": "Activar, dirección, nombre, probar y lista, como LocalModelsSection; la etiqueta por defecto es «Chrome on macOS» en la web (Device.current). La invitación del chat (use-local-models-invite) es un toast con dos respuestas que espera, una vez, con sesión y ventana grande, mientras una conversación (GemieChat: portada de Alia, /c/:id, hilo de un gemie) está en pantalla, por ChatAccount.whileShown; se retira al salir. Sin probar contra un Ollama real ni con sesión (bloom check y bloom test, no en dispositivo)."
     },
     {
       "id": "local.serving",
@@ -818,14 +822,6 @@
     }
   ],
   "gaps": [
-    {
-      "id": "local-invite-toast",
-      "title": "Toast con dos respuestas que espera",
-      "needs": "Un toast con una segunda acción (cancel: y onCancel:) y sin caducidad (que espere la respuesta): la invitación del chat pregunta una vez «Buscarlos» o «Ahora no», y cerrar el toast no responde. El toast de Bloom tiene una sola acción y duración en ms.",
-      "origin": "packages/app/src/features/settings/ui/local-models-section.tsx#LocalModelsSection",
-      "items": ["local.settings"],
-      "existing": ""
-    },
     {
       "id": "sc-cover-canvas",
       "title": "Portada generativa de la skill",

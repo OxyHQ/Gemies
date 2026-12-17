@@ -146,23 +146,31 @@ public struct GemieChat: View {
       reply: reply,
       questions: pendingQuestions(store.messages, streaming: store.busy),
     )
-    // A turn sent makes the thread ready at once (`begin`): until then an empty conversation is its welcome.
-    if let welcomeView = empty, store.state != .ready && spoken.isEmpty {
-      welcomeView()
-      .bottomToolbar(
-        composer(foot),
-        { placement: "overlay", scrollEdge: "none", keyboard: "follow", tabs: true },
-      )
-    } else {
-      content(text, thread)
-      .bottomToolbar(
-        ChatDock(
-          questions: foot.questions,
-          onAnswer: { words in sendWords(words) },
-          composer: { composer(foot) },
-        ),
-        { placement: "overlay", scrollEdge: "none", keyboard: "follow", tabs: true },
-      )
+    // A turn sent makes the thread ready at once (`begin`): until then an empty conversation is its welcome. One group around both, so
+    // what the app does while the conversation is on screen (`ChatHost.shown`) lasts across that change.
+    Group {
+      if let welcomeView = empty, store.state != .ready && spoken.isEmpty {
+        welcomeView()
+        .bottomToolbar(
+          composer(foot),
+          { placement: "overlay", scrollEdge: "none", keyboard: "follow", tabs: true },
+        )
+      } else {
+        content(text, thread)
+        .bottomToolbar(
+          ChatDock(
+            questions: foot.questions,
+            onAnswer: { words in sendWords(words) },
+            composer: { composer(foot) },
+          ),
+          { placement: "overlay", scrollEdge: "none", keyboard: "follow", tabs: true },
+        )
+      }
+    }
+    .task(id: host.signedIn) {
+      let leave = host.shown()
+      defer { leave() }
+      await Task.cancellation
     }
   }
 
