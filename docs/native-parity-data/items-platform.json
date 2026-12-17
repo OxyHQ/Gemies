@@ -466,7 +466,7 @@
       "status": "done",
       "native": [
         "packages/sdk/bloom/components/gemie-call/GemieCalls.bloom#place",
-        "packages/sdk/bloom/lib/voice/VoiceLauncher.bloom#voiceGate",
+        "packages/sdk/bloom/lib/voice/VoiceGate.bloom#voiceGate",
         "packages/native/app/_layout.bloom#gemiesCallHost"
       ],
       "size": "M",
