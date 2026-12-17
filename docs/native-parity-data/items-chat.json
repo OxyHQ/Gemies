@@ -1279,19 +1279,19 @@
       "verified": "code",
       "impact": 4,
       "wave": 2,
-      "note": "Están compartir, dejar de compartir, exportar, vaciar y eliminar con confirmación; faltan buscar, buscar en la conversación, saltar a turno, panel, terminal, uso y editar gemie."
+      "note": "Están renombrar, compartir (hoja del sistema), dejar de compartir, exportar (.md), vaciar y eliminar con confirmación, y editar a los gemies que participan; faltan buscar en el hilo, buscar en la conversación, saltar a un turno y uso (panel y terminal son del paquete de escritorio)."
     },
     {
       "id": "chat.share-link",
       "item": "Compartir un enlace de solo lectura (1 a 168 horas) con la hoja de compartir del sistema",
       "ref": "packages/sdk/src/runtime/sharing.ts",
-      "status": "partial",
+      "status": "done",
       "covers": [
         "packages/app/src/features/chat/runtime/conversation-share.ts",
         "packages/sdk/src/hooks/useShareHandler.ts"
       ],
       "size": "S",
-      "blocker": "bloom:chat-share-sheet",
+      "blocker": ["session"],
       "noSession": false,
       "native": [
         "packages/sdk/bloom/components/gemie-chat/ConversationMenu.bloom#ConversationMenu"
@@ -1299,7 +1299,7 @@
       "verified": "code",
       "impact": 3,
       "wave": 3,
-      "note": "Crea el enlace de 24 h fijas y lo copia al portapapeles con un aviso; la hoja de compartir no está en la std (comentario de ConversationMenu)."
+      "note": "Crea el enlace de 24 h (como el original, que también los acuña de 24 h) y lo entrega con `share(url:title:text:)` de Bloom: la hoja del sistema, o el portapapeles con el aviso «Enlace copiado» y lo que se ve con él. «Dejar de compartir» avisa con su descripción. Sin probar con cuenta real."
     },
     {
       "id": "chat.stop-sharing",
@@ -1327,16 +1327,17 @@
         "packages/sdk/src/runtime/markdown-file.ts"
       ],
       "size": "S",
-      "blocker": "bloom:chat-share-sheet",
+      "blocker": ["session"],
       "noSession": false,
       "native": [
         "packages/sdk/bloom/state/chat-kit/ConversationExport.bloom#conversationMarkdown",
+        "packages/sdk/bloom/state/chat-kit/ConversationExport.bloom#exportFilename",
         "packages/sdk/bloom/components/gemie-chat/ConversationMenu.bloom#ConversationMenu"
       ],
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "Copia el Markdown al portapapeles; la original entrega un .md (exportFilename, título, usuario) por la hoja de compartir."
+      "note": "«Exportar como Markdown» guarda un .md con `saveFile(data:name:type:)` (la descarga en la web, «guardar como» en Android), con el título como encabezado, «_Exported AAAA-MM-DD_» y el nombre `titulo-AAAA-MM-DD.md` (probados). Falta: las imágenes como enlaces y la lista de fuentes bajo cada respuesta (las filas del hilo no las llevan aquí), y las letras con acento se quitan del nombre en vez de plegarse (café → caf-…): la std de Bloom no tiene normalización Unicode (NFD)."
     },
     {
       "id": "chat.clear-conversation",
@@ -1370,15 +1371,20 @@
       "id": "chat.rename-conversation",
       "item": "Cambiar el título de la conversación",
       "ref": "packages/app/src/shell/sidebar-menus.tsx",
-      "status": "missing",
+      "status": "done",
       "covers": ["packages/sdk/src/runtime/thread/title-tags.ts"],
       "size": "S",
-      "blocker": "none",
+      "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "La original lo hace desde el menú de la barra lateral (shell); el nativo no ofrece renombrar en ningún sitio."
+      "note": "Desde el menú de la fila en el cajón y desde el «⋯» de la conversación: el diálogo de Bloom con el título, Guardar cuando hay algo nuevo; como el original, lee el hilo y lo guarda con el título (POST /conversations: la API no tiene ruta solo de título; `savedMessages` limpia como `normalizeConversationMessages`, probado). La fila y la barra lo dicen al instante y vuelven al anterior si el servidor lo rechaza. Sin probar con cuenta real.",
+      "native": [
+        "packages/native/components/drawer/ChatActions.bloom#RenameChatDialog",
+        "packages/native/state/shell-kit/DrawerDialogs.bloom#ChatRename",
+        "packages/sdk/bloom/lib/api/Client.bloom#renameConversation"
+      ]
     },
     {
       "id": "chat.new-conversation",
@@ -2662,7 +2668,7 @@
       "needs": "Share.share(url, title) como módulo de la biblioteca estándar (Bloom ya tiene Share.kt en ui/, no .bloom)",
       "origin": "packages/sdk/src/runtime/sharing.ts",
       "items": ["chat.share-link", "chat.export-markdown"],
-      "existing": ""
+      "existing": "Browser.bloom `share(url:title:text:)` y Documents.bloom `saveFile(data:name:type:)` de la std (en el pin); la app los usa"
     },
     {
       "id": "chat-composer-keys",

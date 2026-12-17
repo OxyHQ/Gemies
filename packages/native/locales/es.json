@@ -386,7 +386,11 @@
     "tryAgain": "Reintentar",
     "all": "Todo",
     "noResults": "No se encontraron resultados",
-    "saving": "Guardando..."
+    "saving": "Guardando...",
+    "delete": "Eliminar",
+    "cancel": "Cancelar",
+    "save": "Guardar",
+    "user": "Usuario"
   },
   "tabs": {
     "alia": "Alia",
@@ -1189,7 +1193,22 @@
         "syncFailed": "Telegram aún no muestra el último nombre, descripción o imagen de %{name}. Lo sigue intentando solo.",
         "retrySync": "Reintentar ahora"
       }
-    }
+    },
+    "viewProfile": "Ver perfil",
+    "edit": "Editar",
+    "share": "Compartir",
+    "pause": "Pausar",
+    "resume": "Reanudar",
+    "delete": "Eliminar Gemie",
+    "deleteTitle": "¿Eliminar a {{name}}?",
+    "deleteDescription": "Se elimina {{name}}, con su memoria y su bandeja de entrada. No se puede deshacer.",
+    "deleted": "{{name}} se ha eliminado",
+    "deleteFailed": "No se ha podido eliminar el Gemie",
+    "statusUpdateFailed": "No se ha podido actualizar el estado",
+    "linkCopied": "Enlace copiado",
+    "shareFailed": "No se ha podido compartir el Gemie",
+    "options": "Opciones de {{name}}",
+    "chatUnavailable": "Este Gemie todavía no se puede abrir"
   },
   "agentCreator": {
     "editor": "Editor del agente",
@@ -1235,6 +1254,84 @@
       "body": "Si tienes Ollama, LM Studio o similar, tus Gemies pueden responder con ellos. No se toca tu máquina hasta que digas que sí.",
       "accept": "Buscarlos",
       "decline": "Ahora no"
+    }
+  },
+  "sidebar": {
+    "rename": "Renombrar",
+    "renameTitle": "Renombrar chat",
+    "renameLabel": "Nombre del chat",
+    "pin": "Fijar",
+    "unpin": "Desfijar",
+    "addFavorite": "Añadir a favoritos",
+    "removeFavorite": "Quitar de favoritos",
+    "deleteChat": "Eliminar chat",
+    "deleteChatTitle": "¿Eliminar este chat?",
+    "deleteChatDescription": "Se eliminarán «{{title}}» y sus mensajes. No se puede deshacer.",
+    "selectChat": "Seleccionar chat",
+    "selectItem": "Seleccionar",
+    "loadError": "No se ha podido actualizar la barra lateral.",
+    "collectionsError": "No se pudo guardar ese cambio en tus carpetas. Inténtalo de nuevo.",
+    "upgradeToPro": "Mejorar a Pro",
+    "inviteFriends": "Invitar amigos",
+    "defaultGemie": "Gemie predeterminado",
+    "setDefaultGemie": "Usar como Gemie predeterminado",
+    "chatOptions": "Opciones de {{title}}",
+    "selection": {
+      "options": "Opciones de selección",
+      "clear": "Cancelar selección",
+      "pinChats": "Fijar chats",
+      "unpinChats": "Desfijar chats",
+      "pinned_one": "Hay 1 chat fijado.",
+      "pinned_other": "Hay {{count}} chats fijados.",
+      "unpinned_one": "Se desfijó 1 chat.",
+      "unpinned_other": "Se desfijaron {{count}} chats.",
+      "pinFailed_one": "No se pudo fijar 1 chat.",
+      "pinFailed_other": "No se pudieron fijar {{count}} chats.",
+      "unpinFailed_one": "No se pudo desfijar 1 chat.",
+      "unpinFailed_other": "No se pudieron desfijar {{count}} chats.",
+      "pinPartial": "Se fijaron {{completed}}. Falló al fijar {{failed}}.",
+      "unpinPartial": "Se desfijaron {{completed}}. Falló al desfijar {{failed}}.",
+      "delete": "Eliminar selección",
+      "deleteItems_one": "Eliminar 1 elemento",
+      "deleteItems_other": "Eliminar {{count}} elementos",
+      "deleteTitle_one": "¿Eliminar 1 elemento?",
+      "deleteTitle_other": "¿Eliminar {{count}} elementos?",
+      "deleteEffect": {
+        "chat": "• Chat «{{label}}» y sus mensajes",
+        "gemie": "• Gemie «{{label}}», sus memorias y su bandeja de entrada",
+        "space": "• Espacio «{{label}}» y su conversación General. Los Gemies restantes vuelven a tu lista.",
+        "project": "• Proyecto «{{label}}». Sus chats restantes vuelven a Chats.",
+        "folder": "• Carpeta «{{label}}». Sus chats restantes vuelven a Chats."
+      },
+      "deleteIrreversible": "Esta acción no se puede deshacer.",
+      "deleted_one": "Se eliminó 1 elemento.",
+      "deleted_other": "Se eliminaron {{count}} elementos.",
+      "deleteFailed_one": "No se pudo eliminar 1 elemento.",
+      "deleteFailed_other": "No se pudieron eliminar {{count}} elementos.",
+      "deletePartial": "Se eliminaron {{deleted}}. Falló la eliminación de {{failed}}."
+    },
+    "renameFailed": "No se pudo cambiar el nombre de la conversación. Inténtalo de nuevo."
+  },
+  "dialogs": {
+    "invite": {
+      "title": "Invita y consigue créditos",
+      "description": "Comparte tu enlace de invitación con amigos y ganad 500 créditos cada uno.",
+      "tabShare": "Compartir",
+      "tabRedeem": "Canjear",
+      "tabHistory": "Historial",
+      "linkLabel": "Enlace de invitación",
+      "copy": "Copiar",
+      "copied": "¡Copiado!",
+      "shareOn": "Compartir en",
+      "share": "Compartir enlace de invitación",
+      "shareText": "Prueba Gemies: regístrate con mi enlace y los dos conseguimos 500 créditos.",
+      "creditsEarned": "Créditos ganados",
+      "referrals": "Invitaciones",
+      "codeLabel": "Código de invitación",
+      "redeem": "Canjear",
+      "redeemSuccess": "¡Has conseguido {{count}} créditos!",
+      "redeemInvalid": "Código de invitación no válido",
+      "noReferrals": "Aún no hay invitaciones"
     }
   }
 }

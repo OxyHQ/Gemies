@@ -505,6 +505,7 @@ public struct AgentDetailScreen: View {
           onChat: { onChat?.(gemie.id) },
           onCall: { callGemie(gemie, conversation: none) },
           onPin: { togglePin() },
+          onShare: { shareGemie(gemie, locale: prefs.locale) },
           onMakeDefault: { makeDefault(gemie.id) },
           onSignIn: { session.signIn() },
           onEdit: { edit() },
@@ -601,6 +602,8 @@ struct AgentDetail: View {
   let onChat: () -> Void
   let onCall: () -> Void
   let onPin: () -> Void
+  /// Shares its page (`AgentTopToolbarActions`' share button); a gemie with no handle has none.
+  let onShare: () -> Void
   let onMakeDefault: () -> Void
   let onSignIn: () -> Void
   let onEdit: () -> Void
@@ -637,6 +640,9 @@ struct AgentDetail: View {
           DetailAction(kind: "chat", label: text.chatAction, onPress: onChat)
           DetailAction(kind: "call", label: text.callLabel, onPress: onCall)
           DetailAction(kind: "pin", label: pinLabel, onPress: onPin)
+          if agent.handle != none {
+            DetailAction(kind: "share", label: String(localized: "agents.share", locale: prefs.locale), onPress: onShare)
+          }
           if hasThread {
             VStack(alignment: .center, spacing: .xs) {
               more()
@@ -759,7 +765,7 @@ struct DetailAction: View {
 
   var body: some View {
     VStack(alignment: .center, spacing: .xs) {
-      Button(Icon(kind == "chat" ? .chat3 : kind == "call" ? .phone : .pushpin))
+      Button(Icon(kind == "chat" ? .chat3 : kind == "call" ? .phone : kind == "share" ? .share : .pushpin))
       .shape(.circle)
       .style(.glass)
       .tint(.neutral)

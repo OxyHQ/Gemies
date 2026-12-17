@@ -202,7 +202,8 @@ struct SidebarRowText: View {
 
 /// A title-only row of "Chats" (`compactChats`), the kit's tree row with no picture: a pushpin glyph in a 20 box when the chat is pinned (a checkbox
 /// while rows are chosen), the title and the time's chip. At the end, as the original's row `actions` do, a small indicator while the chat's reply is on
-/// its way (`streaming`, named `respondingLabel`) and the number of messages not read (`unread`, 99+ from a hundred, named `unreadLabel`).
+/// its way (`streaming`, named `respondingLabel`) and the number of messages not read (`unread`, 99+ from a hundred, named `unreadLabel`). Under a
+/// fine pointer the row takes the fill while hovered and its menu (`actions`) takes the place of the time, as a gemie's row does.
 public struct SidebarChatRow: View {
   let title: String
   let time: String
@@ -213,6 +214,37 @@ public struct SidebarChatRow: View {
   var respondingLabel: String = ""
   var unread: Int = 0
   var unreadLabel: String = ""
+  /// The row's menu ("⋯"), shown while the pointer is over the row; none: the row has no menu.
+  var actions: (() -> View)? = none
+  let onPress: () -> Void
+  let onLongPress: () -> Void
+
+  @State private var hovered: Bool = false
+
+  var body: some View {
+    SidebarHoverFrame(
+      onHover: { over in hovered = over },
+      inner: SidebarChatRowBody(
+        title: title, time: time, pinned: pinned, selecting: selecting, checked: checked, streaming: streaming,
+        respondingLabel: respondingLabel, unread: unread, unreadLabel: unreadLabel, hovered: hovered, actions: actions,
+        onPress: onPress, onLongPress: onLongPress,
+      ),
+    )
+  }
+}
+
+struct SidebarChatRowBody: View {
+  let title: String
+  let time: String
+  let pinned: Bool
+  let selecting: Bool
+  let checked: Bool
+  let streaming: Bool
+  let respondingLabel: String
+  let unread: Int
+  let unreadLabel: String
+  let hovered: Bool
+  let actions: (() -> View)?
   let onPress: () -> Void
   let onLongPress: () -> Void
 
@@ -233,14 +265,18 @@ public struct SidebarChatRow: View {
     )
     .trailing(
       HStack(alignment: .center, spacing: .sm) {
-        if !time.isEmpty { SidebarTimeChip(label: time) }
+        if hovered && !selecting, let menu = actions {
+          menu()
+        } else if !time.isEmpty {
+          SidebarTimeChip(label: time)
+        }
         if streaming {
           ProgressView().frame(width: SIDEBAR_STREAMING, height: SIDEBAR_STREAMING).label(respondingLabel)
         }
         if unread > 0 { Badge(unread > 99 ? "99+" : "\(unread)").tint(.success).label(unreadLabel) }
       },
     )
-    .active(selecting && checked)
+    .active((selecting && checked) || hovered)
     .label(title)
     .onPress { onPress() }
     .onLongPress { onLongPress() }

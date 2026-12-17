@@ -659,3 +659,20 @@ test("a plan preview frame is the reply's plan, and its Markdown numbers the ste
   state.apply(SSEEvent(id: none, event: "alia.reasoning", data: "{\"content\":\"hmm\"}"))
   #expect(state.reasoned)
 }
+
+test("a rename saves the thread back without its system context and the send race's duplicate") {
+  let thread = try JSON.parse(
+    "[{\"role\":\"system\",\"content\":\"host\"},{\"role\":\"user\",\"content\":\"hi\"},{\"role\":\"assistant\",\"content\":\"\"},{\"role\":\"user\",\"content\":\"hi\"},{\"role\":\"assistant\",\"content\":\"Hello\"},{\"role\":\"user\",\"content\":\"again\"},{\"role\":\"assistant\",\"content\":\"Yes\"},{\"role\":\"user\",\"content\":\"again\"}]",
+  )
+  let saved = savedMessages(thread.array ?? [])
+  var words: [String] = []
+  for message in saved { words.append("\(message["role"]?.string ?? ""):\(message["content"]?.string ?? "")") }
+  #expect(words == ["user:hi", "assistant:Hello", "user:again", "assistant:Yes", "user:again"])
+}
+
+test("a reply that was thinking or working is not the send race's empty placeholder") {
+  let thread = try JSON.parse(
+    "[{\"role\":\"user\",\"content\":\"hi\"},{\"role\":\"assistant\",\"content\":\"\",\"thinking\":\"hm\"},{\"role\":\"user\",\"content\":\"hi\"}]",
+  )
+  #expect(savedMessages(thread.array ?? []).count == 3)
+}

@@ -35,3 +35,39 @@ test("several gemies can be pinned together, or unpinned when all are; a chat am
   #expect(selectionPlan(["p1", "chat"], pinnable, []).canPin == false)
   #expect(selectionPlan(["p1"], pinnable, []).canPin == false)
 }
+
+test("a gemie's menu offers what applies to it: its page with a handle, its owner's edit, pause and delete") {
+  #expect(
+    gemieMenuKeys(hasPage: true, owner: true, external: false, offline: false, paused: false, spaces: false, selecting: false) ==
+      ["select", "profile", "edit", "share", "pin", "default", "pause", "-", "delete"],
+  )
+  #expect(
+    gemieMenuKeys(hasPage: false, owner: true, external: false, offline: false, paused: true, spaces: true, selecting: true) ==
+      ["edit", "space", "pin", "default", "resume", "-", "delete"],
+  )
+  #expect(
+    gemieMenuKeys(hasPage: true, owner: true, external: true, offline: false, paused: false, spaces: false, selecting: false).contains("pause") ==
+      false,
+  )
+  #expect(
+    gemieMenuKeys(hasPage: true, owner: false, external: false, offline: false, paused: false, spaces: false, selecting: false) ==
+      ["select", "profile", "share", "pin"],
+  )
+}
+
+test("a chat's menu moves it to a project or a folder only when the person has one") {
+  #expect(chatMenuKeys(projects: false, folders: false, selecting: false) == ["select", "rename", "pin", "favorite", "-", "delete"])
+  #expect(chatMenuKeys(projects: true, folders: true, selecting: true) == ["rename", "pin", "favorite", "project", "folder", "-", "delete"])
+}
+
+test("a batch acts on the chosen rows it can, in the order they were chosen") {
+  let available = [
+    SelectionTarget(key: "chat:1", label: "Plan", kind: "chat"),
+    SelectionTarget(key: "g1", label: "Pepe", kind: "gemie"),
+  ]
+  let targets = selectionTargets(["g1", "alia", "chat:1"], available)
+  #expect(targets.map { t in t.key } == ["g1", "chat:1"])
+  #expect(batchOutcome(total: 2, completed: 2) == BatchOutcome.done)
+  #expect(batchOutcome(total: 2, completed: 0) == BatchOutcome.failed)
+  #expect(batchOutcome(total: 2, completed: 1) == BatchOutcome.partial)
+}

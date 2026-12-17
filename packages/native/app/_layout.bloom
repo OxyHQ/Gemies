@@ -78,6 +78,9 @@ struct RootLayout: View {
         )
         // The new group's dialog, opened from the drawer's "+" (the original's `GroupPickerDialog`).
         GroupPicker()
+        // The drawer's dialogs: a chat's new name (its menu and the conversation's) and the invitation (the account menu's "Invite friends").
+        RenameChatDialog()
+        InviteDialog()
       }
     }
     // The cold boot of the Oxy session: the app's own credential, else the device's. It never signs in. The SDK's conversations
@@ -91,10 +94,11 @@ struct RootLayout: View {
     .task(id: Session.shared.accountId ?? "") {
       await loadMyGemies()
     }
-    // What the account's plan includes (the voice call's gate reads `voice-mode`, the composer's power selector `power-selector`),
-    // read when the account changes.
+    // What the account's plan includes (the voice call's gate reads `voice-mode`, the composer's power selector `power-selector`) and what
+    // it holds (the account menu leaves "Upgrade to Pro" out for someone who pays), read when the account changes.
     .task(id: Session.shared.accountId ?? "") {
       await loadEntitlements()
+      await loadAccount()
     }
     // The runtimes the person's devices have connected (the composer's power selector offers their models), read when the account
     // changes; the realtime connection keeps them (`followAppRealtime`).

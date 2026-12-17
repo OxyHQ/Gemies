@@ -510,6 +510,8 @@ public struct ChatThread: View {
   /// The gemies taking part (ids and names), each opening its editor from the conversation's menu; none leaves that out.
   var editAgents: [(String, String, ApiAgent?)] = []
   var onEditAgent: ((String) -> Void)? = none
+  /// Renames the conversation (the host's dialog); none leaves Rename out of its menu.
+  var onRename: (() -> Void)? = none
   /// Its lines are on their way (a gemie's permanent thread, drawn with its header before they are read): bubbles' worth of grey where they go.
   var loading: Bool = false
   /// The bubbles chosen (their row ids): with any, the thread is choosing.
@@ -591,6 +593,8 @@ public struct ChatThread: View {
           },
           editAgents: editAgents,
           onEditAgent: onEditAgent,
+          onRename: onRename,
+          title: title,
         ),
         // The whole title (portraits, capsule and name) is one button: the gemie's page. Groups and Alia have none: the press does nothing.
         titleLabel: detailLabel,
@@ -893,6 +897,10 @@ struct ChatToolbarButtons: View {
   let onCopy: () -> Void
   var editAgents: [(String, String, ApiAgent?)] = []
   var onEditAgent: ((String) -> Void)? = none
+  /// Renames the conversation (the host's dialog); none leaves Rename out of its menu.
+  var onRename: (() -> Void)? = none
+  /// The conversation's title, for its shared link and its exported file.
+  var title: String = ""
   private let prefs = ChatHost.shared
 
   var body: some View {
@@ -922,6 +930,8 @@ struct ChatToolbarButtons: View {
           onCleared: { onCleared?.() },
           onDeleted: { onDeleted?.() },
           shareable: shareable,
+          title: title,
+          onRename: onRename,
           editAgents: editAgents,
           onEditAgent: onEditAgent,
         )

@@ -304,3 +304,21 @@ test("a deletion sets the thread's unread total; presence moves only an external
   #expect(agentsWithPresence(mine, "x", online: true)[1].external?.online == true)
   #expect(agentsWithPresence(mine, "a", online: true)[0].external == none)
 }
+
+test("a gemie is shared as its page with its name and tagline; one with no handle has nothing to share") {
+  let shared = gemieShareContent(fixtureAgent("a", "Alfa", "Developer", "2026-12-01T00:00:00.000Z"))
+  #expect(shared?.url == "https://gemies.ai/@abot/details")
+  #expect(shared?.title == "Alfa")
+  #expect(shared?.text == "Alfa — FIXTURE about Alfa")
+  let nameless = try JSON.decode(ApiAgent.self, from: "{\"id\":\"x\",\"name\":\"X\"}")
+  #expect(gemieShareContent(nameless) == none)
+}
+
+test("a deleted gemie leaves the person's own and the catalogue") {
+  let store = CatalogStore()
+  store.loadMine(fixtureAgents)
+  store.load(fixtureAgents)
+  store.forget("a")
+  #expect(store.mine.map { agent in agent.id } == ["b", "c"])
+  #expect(store.agents.map { agent in agent.id } == ["b", "c"])
+}

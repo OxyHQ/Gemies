@@ -376,6 +376,21 @@ public struct ApiConversationSummary: Codable, Equatable, Identifiable {
   /// The space whose room this is (ADR 0028): the drawer files it under the space, not with the chats.
   public let spaceId: String?
   public let updatedAt: String?
+
+  /// The same conversation under another title.
+  public func titled(_ next: String) -> ApiConversationSummary {
+    ApiConversationSummary(
+      id: id,
+      title: next,
+      lastMessage: lastMessage,
+      agentId: agentId,
+      unreadCount: unreadCount,
+      kind: kind,
+      memberAgentIds: memberAgentIds,
+      spaceId: spaceId,
+      updatedAt: updatedAt,
+    )
+  }
 }
 
 public struct ApiConversationPage: Codable, Equatable {
@@ -797,4 +812,25 @@ public struct ApiLibraryFile: Codable, Equatable, Identifiable {
 
 public struct ApiLibraryPage: Codable, Equatable {
   public let files: [ApiLibraryFile]
+}
+
+/// The person's invitation (`GET /referrals`): the link to share, its code, and what it earned (`ReferralInfo` of `use-referrals.ts`).
+public struct ApiReferralInfo: Codable, Equatable {
+  public let inviteCode: String
+  public let inviteUrl: String
+  public let totalCreditsEarned: Int?
+  public let totalReferrals: Int?
+}
+
+/// Someone who joined with the person's invitation, and the credits it gave.
+public struct ApiReferral: Codable, Equatable {
+  public let userId: String
+  public let email: String?
+  public let creditedAt: String?
+  public let creditsAwarded: Int?
+}
+
+public struct ApiReferralHistory: Codable, Equatable {
+  public let referrals: [ApiReferral]
+  public let total: Int?
 }

@@ -10,6 +10,7 @@ import Voice
 import Navigation
 import Session
 import Settings
+import ShellKit
 
 public struct ChatScreen: View {
   let conversationId: String
@@ -88,6 +89,10 @@ public struct ChatScreen: View {
           onDetail: onDetail,
           editAgents: editableGemies(),
           onEditAgent: { id in push(gemieEditRoute(id)) },
+          // Its new name from its own menu (the drawer's rename dialog), said in the toolbar at once.
+          onRename: {
+            ChatRename.shared.open(conversationId, title: conversationTitle, onRenamed: { title in conversationTitle = title })
+          },
         )
       }
     }

@@ -173,6 +173,8 @@ struct ChatBody: View {
   /// The gemies taking part, each opening its editor from the conversation's menu.
   var editAgents: [(String, String, ApiAgent?)] = []
   var onEditAgent: ((String) -> Void)? = none
+  /// Renames the conversation (the host's dialog); none leaves Rename out of its menu.
+  var onRename: (() -> Void)? = none
   let onSignIn: () -> Void
   private let prefs = ChatHost.shared
 
@@ -217,6 +219,7 @@ struct ChatBody: View {
         actions: actions,
         editAgents: editAgents,
         onEditAgent: onEditAgent,
+        onRename: onRename,
         loading: state == .loading,
       )
     } else {

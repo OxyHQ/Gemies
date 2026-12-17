@@ -1,7 +1,7 @@
-// The "…" of a conversation's top toolbar (the SDK's `ChatTopToolbarActions`, the part of it a stored conversation has here): its
-// read-only link (minted for 24 hours, copied; ended), the conversation as Markdown, emptied, deleted. Bloom's `Menu` directly on a glass
-// button. Nothing is offered until the conversation exists on the server (a thread that has no id yet has nothing to share or delete).
-// There is no system share sheet in Bloom's standard library yet, so the link goes to the clipboard and the menu says so.
+// The "…" of a conversation's top toolbar (the SDK's `ChatTopToolbarActions` and the app's `conversation-actions.tsx`, the part of it a stored
+// conversation has here): renamed (the screen's dialog), its read-only link (minted for 24 hours and handed to the system's share sheet, or
+// copied where there is none; ended), the conversation as a Markdown file, emptied, deleted. Bloom's `Menu` directly on a glass button. Nothing
+// is offered until the conversation exists on the server (a thread that has no id yet has nothing to share or delete).
 
 import Api
 import ChatKit
@@ -19,8 +19,14 @@ public struct ConversationWords {
   public let clear: String
   public let delete: String
   public let linkCopied: String
-  public let markdownCopied: String
+  public let linkCopiedDescription: String
+  public let shareText: String
+  public let shareDeliverFailed: String
+  public let exportFailed: String
+  public let rename: String
+  public let newChat: String
   public let shareStopped: String
+  public let shareStoppedDescription: String
   public let failed: String
   public let clearTitle: String
   public let clearMessage: String
@@ -42,8 +48,14 @@ public func conversationWords(_ locale: String) -> ConversationWords {
     clear: String(localized: "chat.menu.clear", locale: locale),
     delete: String(localized: "chat.menu.delete", locale: locale),
     linkCopied: String(localized: "chat.menu.linkCopied", locale: locale),
-    markdownCopied: String(localized: "chat.menu.markdownCopied", locale: locale),
+    linkCopiedDescription: String(localized: "chat.menu.shareCopiedDescription", locale: locale),
+    shareText: String(localized: "chat.menu.shareText", locale: locale),
+    shareDeliverFailed: String(localized: "chat.menu.shareDeliverFailed", locale: locale),
+    exportFailed: String(localized: "chat.menu.exportFailed", locale: locale),
+    rename: String(localized: "chat.menu.rename", locale: locale),
+    newChat: String(localized: "chat.menu.newChat", locale: locale),
     shareStopped: String(localized: "chat.menu.shareStopped", locale: locale),
+    shareStoppedDescription: String(localized: "chat.menu.shareStoppedDescription", locale: locale),
     failed: String(localized: "chat.menu.failed", locale: locale),
     clearTitle: String(localized: "chat.menu.clearTitle", locale: locale),
     clearMessage: String(localized: "chat.menu.clearMessage", locale: locale),
@@ -117,6 +129,10 @@ public struct ConversationMenu: View {
   var large: Bool = false
   /// Whether the conversation can be shared (an ordinary chat; not a gemie's thread or a group): Share and Stop sharing only then.
   var shareable: Bool = true
+  /// What the conversation is called (its title; empty while it has none): the shared link's and the exported file's name.
+  var title: String = ""
+  /// Renames the conversation (the screen's rename dialog); none leaves Rename out.
+  var onRename: (() -> Void)? = none
   /// The gemies taking part, each opening its editor from the menu (`chat-header-actions.tsx`'s "In this conversation"): their ids, names
   /// and the gemie its portrait is drawn from (none: Alia's likeness). None (or no `onEditAgent`) leaves the section out.
   var editAgents: [(String, String, ApiAgent?)] = []
@@ -124,16 +140,32 @@ public struct ConversationMenu: View {
   private let prefs = ChatHost.shared
   private let session = ChatHost.shared
 
-  func share(_ words: ConversationWords) {
+  /// What the conversation is called where it is handed on: its title, else its gemie's name, else "New Chat".
+  func heading(_ words: ConversationWords) -> String {
+    if !title.trimmed().isEmpty { return title.trimmed() }
+    return leadName.isEmpty ? words.newChat : leadName
+  }
+
+  /// Mints the link (`POST /conversations/:id/share`, 24 hours) and hands it to the system's share sheet (`share(url:title:text:)`), which copies
+  /// it where there is none: then the toast says so and for how long it works.
+  func shareLink(_ words: ConversationWords) {
     Task {
-      do {
-        let token = try await session.api().shareConversation(conversationId, hours: SHARE_HOURS)
-        let url = gemiesSharedConversationUrl(token)
-        // A host app hands the link on with its own share (`GemieHost`'s `onShare`); any other copies it.
-        if GemieHost.shared.share(GemieConversationShare(conversationId: conversationId, token: token, url: url)) { return }
-        await Pasteboard.general.setString(url)
-        await alert(title: words.linkCopied)
-      } catch { await alert(title: words.failed) }
+      var token = ""
+      do { token = try await session.api().shareConversation(conversationId, hours: SHARE_HOURS) } catch {
+        toast.error(words.failed)
+        return
+      }
+      let url = gemiesSharedConversationUrl(token)
+      // A host app hands the link on with its own share (`GemieHost`'s `onShare`); any other hands it to the system's share sheet.
+      if GemieHost.shared.share(GemieConversationShare(conversationId: conversationId, token: token, url: url)) { return }
+      switch await share(url: url, title: heading(words), text: words.shareText) {
+      case .copied:
+        toast.success(words.linkCopied, description: words.linkCopiedDescription)
+      case .failed:
+        toast.error(words.shareDeliverFailed)
+      default:
+        break
+      }
     }
   }
 
@@ -141,18 +173,20 @@ public struct ConversationMenu: View {
     Task {
       do {
         try await session.api().revokeConversationShare(conversationId)
-        await alert(title: words.shareStopped)
-      } catch { await alert(title: words.failed) }
+        toast.success(words.shareStopped, description: words.shareStoppedDescription)
+      } catch { toast.error(words.failed) }
     }
   }
 
+  /// The conversation as a Markdown document, saved as a file the person keeps (`saveFile`: the browser's download, Android's "save as").
   func export(_ words: ConversationWords) {
     let name = leadName.isEmpty ? words.assistant : leadName
+    let now = Date.now
+    let document = conversationMarkdown(rows, title: heading(words), exportedAt: now, you: words.you, assistant: name)
     Task {
-      await Pasteboard.general.setString(
-        conversationMarkdown(rows, you: words.you, assistant: name),
-      )
-      await alert(title: words.markdownCopied)
+      do { _ = try await saveFile(data: document, name: exportFilename(heading(words), now), type: "text/markdown") } catch {
+        toast.error(words.exportFailed)
+      }
     }
   }
 
@@ -178,8 +212,9 @@ public struct ConversationMenu: View {
         }
         .title(String(localized: "chat.menu.inThisConversation", locale: prefs.locale))
       }
+      if let rename = onRename { Item(words.rename).icon(.edit).onPress { rename() } }
       if shareable {
-        Item(words.share).icon(.share).onPress { share(words) }
+        Item(words.share).icon(.share).onPress { shareLink(words) }
         Item(words.stopSharing).icon(.forbid).onPress { stopSharing(words) }
       }
       Item(words.export).icon(.fileCopy).onPress { export(words) }

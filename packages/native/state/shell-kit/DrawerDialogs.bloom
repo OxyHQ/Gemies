@@ -1,0 +1,51 @@
+// The drawer's dialogs, which the app root draws once: renaming a chat (`RenameConversationDialog` of `sidebar-menus.tsx`: which chat, the title
+// it had and the one typed; the drawer's chat menu and a conversation's own menu open it) and the invitation (`InviteDialog`).
+
+/// Whether `draft` can be saved as the new title of a chat called `original`: something typed, and not the title it already has.
+public func renameSavable(_ draft: String, _ original: String) -> Bool {
+  let typed = draft.trimmed()
+  return !typed.isEmpty && typed != original.trimmed()
+}
+
+@Observable
+public final class ChatRename {
+  /// The app's one rename.
+  public static let shared = ChatRename()
+
+  /// The chat being renamed; none while the dialog is closed.
+  public private(set) var conversationId: String? = none
+  public private(set) var original: String = ""
+  public var draft: String = ""
+  /// Told the new title once it is saved (the conversation on screen says it at once), and the old one again if the server refuses it.
+  public private(set) var renamed: ((String) -> Void)? = none
+
+  public init() {}
+
+  /// Opens the dialog for a chat, its current title typed in.
+  public func open(_ id: String, title: String, onRenamed: ((String) -> Void)? = none) {
+    conversationId = id
+    original = title
+    draft = title
+    renamed = onRenamed
+  }
+
+  public func close() {
+    conversationId = none
+    renamed = none
+  }
+}
+
+/// The invitation's dialog (`InviteDialog`, the sidebar's `inviteOpen`): whether it is open. The account menu's "Invite friends" opens it; the
+/// app root draws it once.
+@Observable
+public final class InviteState {
+  public static let shared = InviteState()
+
+  public private(set) var open: Bool = false
+
+  public init() {}
+
+  public func show() { open = true }
+
+  public func close() { open = false }
+}
