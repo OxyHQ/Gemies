@@ -7,6 +7,7 @@
 Editing a question and asking for an answer again send `truncateFrom` (the id of the question) with the
 turn: the API now cuts the stored conversation back only when a turn names the cut, and otherwise only
 adds the new message and the reply, whatever history a turn carries. `SendOptions` gains `truncateFrom`.
+A cut whose turn was stopped or failed rides the thread's next turn until one is stored.
 
 ## 10.20.0
 

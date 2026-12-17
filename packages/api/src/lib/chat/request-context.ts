@@ -133,12 +133,6 @@ export interface ChatRequestContext {
    */
   assistantMessageId: string | undefined;
   /**
-   * An edit of a question, or asking for an answer again: the id of the person's message the
-   * stored thread is cut back from before this turn is stored (`conversation-saver.ts`). The only
-   * way a turn removes messages; `undefined` for a turn that only adds.
-   */
-  truncateFrom: string | undefined;
-  /**
    * How hard this request was asked to think, or `null` for the model's default.
    * Validated at the boundary against the model's catalogue `reasoningEfforts`
    * and forwarded to Oxy as `reasoning: { effort }`.
@@ -353,23 +347,6 @@ export async function buildChatRequestContext(
       message: '"assistantMessageId" must be a non-empty string of at most 128 characters.',
       type: 'invalid_request_error',
       param: 'assistantMessageId',
-      code: 'invalid_request',
-    };
-    if (sse.sent) {
-      sse.writeError(refusal);
-    } else {
-      res.status(400).json({ error: refusal });
-    }
-    return null;
-  }
-
-  /** `truncateFrom` names a message, as `assistantMessageId` does: a malformed one is refused, never read as "cut nothing". */
-  const truncateFrom = usableMessageId(body.truncateFrom);
-  if (body.truncateFrom !== undefined && truncateFrom === undefined) {
-    const refusal = {
-      message: '"truncateFrom" must be a non-empty string of at most 128 characters.',
-      type: 'invalid_request_error',
-      param: 'truncateFrom',
       code: 'invalid_request',
     };
     if (sse.sent) {
@@ -1464,7 +1441,6 @@ export async function buildChatRequestContext(
       messages,
       conversationId,
       assistantMessageId,
-      truncateFrom,
       reasoningEffort: creditsFallback ? null : reasoningEffort,
       responseMode: body.responseMode === 'voice' ? 'voice' : null,
       host,

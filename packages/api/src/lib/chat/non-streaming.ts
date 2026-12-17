@@ -58,8 +58,8 @@ export interface NonStreamingParams {
   reasoningEffort: string | null;
   conversationId: string | undefined;
   replyTo?: MessageReply;
-  /** An edit or a regenerate: the person's message the thread is cut back from (`truncateFrom`, `conversation-saver.ts`). */
-  truncateFrom?: string;
+  /** An edit or a regenerate: the rows it replaces, read when the turn was accepted (`truncateFrom`, `conversation-saver.ts`). */
+  cut?: readonly string[];
   assistantMessageId: string | undefined;
   /** The embedding app (`host.app`), which labels a conversation this turn creates. */
   originApp?: string;
@@ -171,7 +171,7 @@ export async function runNonStreaming(params: NonStreamingParams): Promise<void>
     agentId,
     assistantMessageId,
     ...(params.replyTo && { replyTo: params.replyTo }),
-    ...(params.truncateFrom && { truncateFrom: params.truncateFrom }),
+    ...(params.cut && { cut: params.cut }),
     messages,
     modelId,
     requestedModel,

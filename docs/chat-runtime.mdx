@@ -78,12 +78,16 @@ financial-ledger migration (Kaana ADR 0010); see the
 ```
 
 **A turn only adds to the stored conversation.** `messages` is the model's context: the client
-sends the thread before the new message (the SDK sends it whole) and the server appends the new
-message and the reply. A history that differs from the stored one, or holds less of it, never
-removes or replaces a stored message. An edit of a question and asking for an answer again send
-`truncateFrom: "<id of the person's message>"`: the stored thread is cut back from that message
-(it and everything after it) before the turn is stored. An id that names an answer, or no message
-of the thread, cuts nothing; a malformed one is a `400 invalid_request`.
+sends the thread before the new message (the SDK sends it whole) and the server appends each
+message it names that the thread does not hold, then the reply. A history that differs from the
+stored one, or holds less of it, never removes or replaces a stored message; the only change to a
+stored message is an answer taking the results of client-side tools it gained since. An edit of a
+question and asking for an answer again send `truncateFrom: "<id of the person's message>"`: the
+rows from that message on are read when the turn is accepted (what is stored while it runs is not
+among them) and removed in the transaction that stores the turn; the person's other surfaces read
+the thread again. An id that names an answer, or no message of the thread, cuts nothing; a
+malformed one is a `400 invalid_request`. A turn that is stopped or fails stores nothing, so the SDK
+sends the same cut with the thread's next turn until one is stored.
 
 `personalization: false` turns personalization off for the turn: no memory profile, no recall,
 no learned rules, no memory tools (nor for an agent it consults, nor for any member of a group

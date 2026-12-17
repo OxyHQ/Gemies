@@ -51,8 +51,23 @@ vi.mock('../../db/chat/messageRepository.js', async (importOriginal) => {
       await H.afterTailRead?.();
       return row;
     },
+    // The turn's own read of the thread, inside its transaction: a writer that does not take the
+    // thread's lock can still claim a position between it and the insert.
+    listMessages: async (...args: Parameters<typeof actual.listMessages>) => {
+      const rows = await actual.listMessages(...args);
+      await H.afterTailRead?.();
+      return rows;
+    },
   };
 });
+
+/** What each save told the person's other surfaces (`publishConversation`'s change). */
+const published = vi.hoisted(() => [] as unknown[]);
+vi.mock('../realtime/conversations.js', () => ({
+  publishConversation: async (_user: string, _conversation: string, change: unknown) => {
+    published.push(change ?? {});
+  },
+}));
 
 vi.mock('../chat-core.js', () => ({
   resolveModel: vi.fn(),
@@ -77,7 +92,8 @@ import { resolveMessageReply, withMessageReply } from '../chat/message-reply.js'
 import { toClientMessages } from '../chat/client-message.js';
 import { saveConversation } from '../conversation-saver.js';
 import { sharedMessagesOf } from '../shared-conversation.js';
-import { clientMessageExists, voteMessage } from '../../db/chat/messageRepository.js';
+import { clientMessageExists, messagesFrom, voteMessage } from '../../db/chat/messageRepository.js';
+import { messageReactionStates } from '../../db/schema/message-reactions.js';
 
 let db: ApiDatabase;
 
@@ -269,32 +285,30 @@ describe('saveConversation (append-only)', () => {
       assistantResponse: 'A2',
       assistantMessageId: 'a-2',
     });
+    await mutateMessageReaction(db, USER, CONV, 'a-2', {
+      emoji: '❤️',
+      active: true,
+      mutationId: 'cut-reaction',
+    });
 
-    // An answer, or a message the thread does not hold, cuts nothing.
-    for (const truncateFrom of ['a-1', 'nowhere']) {
-      await saveConversation({
-        agentId: ALIA_GEMIE_ID,
-        userId: USER,
-        conversationId: CONV,
-        truncateFrom,
-        messages: [{ role: 'user', content: 'U1', id: 'u-1' }],
-        assistantResponse: 'A1',
-        assistantMessageId: 'a-1',
-      });
-    }
-    expect((await stored()).map((row) => row.clientMessageId)).toEqual([
-      'u-1',
-      'a-1',
-      'u-2',
-      'a-2',
-    ]);
+    // An answer, or a message the thread does not hold, is no cut.
+    expect(await messagesFrom(db, USER, CONV, 'a-1')).toEqual([]);
+    expect(await messagesFrom(db, USER, CONV, 'nowhere')).toEqual([]);
 
-    // U2 reworded (or asked again): the thread is cut back from it, then the turn is appended.
+    // U2 reworded (or asked again): the rows from it on, read when the turn is accepted.
+    const cut = await messagesFrom(db, USER, CONV, 'u-2');
+    expect(cut).toHaveLength(2);
+    // An agent's outreach stored while the turn runs is not among them.
+    await db.execute(sql`
+      insert into ${messages} (id, conversation_id, oxy_user_id, client_message_id, role, content, seq)
+      values ('saver-outreach', ${CONV}, ${USER}, 'agent-outreach-1', 'assistant', '"News"'::jsonb, 4)
+    `);
+    published.length = 0;
     await saveConversation({
       agentId: ALIA_GEMIE_ID,
       userId: USER,
       conversationId: CONV,
-      truncateFrom: 'u-2',
+      cut,
       messages: [
         { role: 'user', content: 'U1', id: 'u-1' },
         { role: 'assistant', content: 'A1', id: 'a-1' },
@@ -303,12 +317,128 @@ describe('saveConversation (append-only)', () => {
       assistantResponse: 'A3',
       assistantMessageId: 'a-3',
     });
+    expect((await stored()).map((row) => row.clientMessageId)).toEqual([
+      'u-1',
+      'a-1',
+      'agent-outreach-1',
+      'u-3',
+      'a-3',
+    ]);
+    // What the edit removed took its reactions with it, and the person's other surfaces read the thread again.
+    const states = await db
+      .select()
+      .from(messageReactionStates)
+      .where(eq(messageReactionStates.oxyUserId, USER));
+    expect(states.map((state) => state.messageId)).not.toContain('a-2');
+    expect(published.at(-1)).toEqual({ reload: true });
+  });
+
+  it('an edit of a legacy thread without seq cuts by its order', async () => {
+    await db.execute(sql`
+      insert into ${messages} (id, conversation_id, oxy_user_id, role, content, seq, created_at)
+      values ('legacy-u1', ${CONV}, ${USER}, 'user', '"U1"'::jsonb, null, now() - interval '4 minutes'),
+             ('legacy-a1', ${CONV}, ${USER}, 'assistant', '"A1"'::jsonb, null, now() - interval '3 minutes'),
+             ('legacy-u2', ${CONV}, ${USER}, 'user', '"U2"'::jsonb, null, now() - interval '2 minutes'),
+             ('legacy-a2', ${CONV}, ${USER}, 'assistant', '"A2"'::jsonb, null, now() - interval '1 minute')
+    `);
+    // A legacy row is known to a client by its row id.
+    const cut = await messagesFrom(db, USER, CONV, 'legacy-u2');
+    expect(cut).toEqual(['legacy-u2', 'legacy-a2']);
+    await saveConversation({
+      agentId: ALIA_GEMIE_ID,
+      userId: USER,
+      conversationId: CONV,
+      cut,
+      messages: [
+        { role: 'user', content: 'U1' },
+        { role: 'assistant', content: 'A1' },
+        { role: 'user', content: 'U2, reworded', id: 'u-9' },
+      ],
+      assistantResponse: 'A9',
+      assistantMessageId: 'a-9',
+    });
+    expect((await stored()).map((row) => [row.id, row.content])).toEqual([
+      ['legacy-u1', 'U1'],
+      ['legacy-a1', 'A1'],
+      [expect.any(String), 'U2, reworded'],
+      [expect.any(String), 'A9'],
+    ]);
+  });
+
+  it('keeps a question the thread missed (a failed turn’s) before the new one', async () => {
+    await saveConversation({
+      agentId: ALIA_GEMIE_ID,
+      userId: USER,
+      conversationId: CONV,
+      messages: [{ role: 'user', content: 'U1', id: 'u-1' }],
+      assistantResponse: 'A1',
+      assistantMessageId: 'a-1',
+    });
+    // U2's turn failed and stored nothing; the client still shows it, and sends it with U3.
+    await saveConversation({
+      agentId: ALIA_GEMIE_ID,
+      userId: USER,
+      conversationId: CONV,
+      messages: [
+        { role: 'user', content: 'U1', id: 'u-1' },
+        { role: 'assistant', content: 'A1', id: 'a-1' },
+        { role: 'user', content: 'U2', id: 'u-2' },
+        { role: 'user', content: 'U3', id: 'u-3' },
+      ],
+      assistantResponse: 'A3',
+      assistantMessageId: 'a-3',
+    });
     expect((await stored()).map((row) => [row.seq, row.clientMessageId])).toEqual([
       [0, 'u-1'],
       [1, 'a-1'],
-      [2, 'u-3'],
-      [3, 'a-3'],
+      [2, 'u-2'],
+      [3, 'u-3'],
+      [4, 'a-3'],
     ]);
+  });
+
+  it('takes the results of client-side tools an answer gained since it was stored, and nothing else of it', async () => {
+    await saveConversation({
+      agentId: ALIA_GEMIE_ID,
+      userId: USER,
+      conversationId: CONV,
+      messages: [{ role: 'user', content: 'U1', id: 'u-1' }],
+      assistantResponse: 'A1',
+      assistantMessageId: 'a-1',
+      toolInvocations: [{ toolCallId: 'k1', toolName: 'host_tool', state: 'call', args: { x: 1 } }],
+    });
+    published.length = 0;
+    await saveConversation({
+      agentId: ALIA_GEMIE_ID,
+      userId: USER,
+      conversationId: CONV,
+      messages: [
+        { role: 'user', content: 'U1', id: 'u-1' },
+        {
+          role: 'assistant',
+          content: 'A1, as the client rewrote it',
+          id: 'a-1',
+          toolInvocations: [
+            {
+              toolCallId: 'k1',
+              toolName: 'host_tool',
+              state: 'result',
+              args: { x: 1 },
+              result: 'done',
+            },
+          ],
+        },
+        { role: 'user', content: 'U2', id: 'u-2' },
+      ],
+      assistantResponse: 'A2',
+      assistantMessageId: 'a-2',
+    });
+    const answer = (await stored()).find((row) => row.clientMessageId === 'a-1');
+    expect(answer?.content).toBe('A1');
+    expect(answer?.toolInvocations).toEqual([
+      { toolCallId: 'k1', toolName: 'host_tool', state: 'result', args: { x: 1 }, result: 'done' },
+    ]);
+    expect(published.at(-1)).toEqual({ reload: true });
   });
 
   it('(c) a legacy conversation whose tail has no seq keeps it and is appended to', async () => {
@@ -627,7 +757,7 @@ describe('saveConversation keeps the client’s message ids', () => {
       agentId: ALIA_GEMIE_ID,
       userId: USER,
       conversationId: CONV,
-      truncateFrom: 'u-2',
+      cut: await messagesFrom(db, USER, CONV, 'u-2'),
       messages: [
         { role: 'user', content: 'U1', id: 'u-1' },
         { role: 'assistant', content: 'A1', id: 'a-1' },
