@@ -2,6 +2,7 @@
   "$comment": "The apps that read Gemies' SDK by path (bloom.json's \"path\"), checked on every pull request that changes it: .github/workflows/sdk-consumers.yml, OxyHQ/oxy docs/engineering/build-and-deploy.md#the-sdk-consumer-guard. An app that starts reading Gemies by path is added here, or the guard's honesty check fails.",
   "sdk": "Gemies",
   "paths": ["packages/sdk/bloom"],
+  "bloomPin": "packages/native/pins/Bloom.pin",
   "consumers": [
     {
       "repo": "Mention",
