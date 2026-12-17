@@ -6,23 +6,23 @@
 // server stops sending to it when the device's push service says it is gone.
 //
 // Android is Firebase Cloud Messaging (`bloom.json`'s `googleServices`; a debug build, `ai.gemies.app.dev`, has no client and
-// gets no token). The web waits for Bloom's typed Web Push token: the server takes a browser's subscription (its endpoint and
-// keys), which `PushToken` does not carry yet, so a `webpush` token is not sent (`pushPlatform`).
+// gets no token). The web is Web Push (`bloom.json`'s `config.vapidPublicKey`, the server's public key): the browser's
+// subscription goes to `POST /notifications/web-push-subscription`, and Bloom's service worker opens a tapped push at its
+// `data.path`. The app's icon carries the unread count (`Notifications.setBadge`, from the root).
 
 import Api
 import Routes
 import Session
 
-/// The platform the server records for a token of `service`, or none where the app does not register one yet: `fcm` is
-/// Android, `apns` iOS; `webpush` waits for a token that carries the browser's subscription.
-public func pushPlatform(_ service: PushService) -> String? {
-  switch service {
-  case .fcm:
-    return "android"
-  case .apns:
-    return "ios"
-  case .webpush:
-    return none
+/// What tells one registration from another (an account and where its pushes go), so the same pair is never sent twice.
+public func pushTokenKey(_ address: PushAddress, account: String) -> String {
+  switch address {
+  case let .fcm(token):
+    return "\(account) fcm \(token)"
+  case let .apns(token):
+    return "\(account) apns \(token)"
+  case let .webPush(subscription):
+    return "\(account) webpush \(subscription.endpoint) \(subscription.p256dh) \(subscription.auth)"
   }
 }
 
@@ -94,11 +94,20 @@ final class DevicePushState {
 /// as in the original: nothing else depends on it.
 @MainActor
 func sendPushToken(_ token: PushToken, account: String) async {
-  guard let platform = pushPlatform(token.service) else { return }
-  let key = "\(account) \(token.value)"
+  let address = token.address
+  let key = pushTokenKey(address, account: account)
   if DevicePushState.shared.sent == key { return }
   do {
-    try await Session.shared.api().registerPushToken(token.value, service: token.service.rawValue, platform: platform)
+    let api = Session.shared.api()
+    switch address {
+    case let .fcm(value):
+      try await api.registerPushToken(value, service: token.service.rawValue, platform: "android")
+    case let .apns(value):
+      try await api.registerPushToken(value, service: token.service.rawValue, platform: "ios")
+    case let .webPush(subscription):
+      if subscription.endpoint.isEmpty || subscription.p256dh.isEmpty || subscription.auth.isEmpty { return }
+      try await api.registerWebPush(endpoint: subscription.endpoint, p256dh: subscription.p256dh, auth: subscription.auth)
+    }
     if Session.shared.accountId == account { DevicePushState.shared.sent = key }
   } catch {}
 }

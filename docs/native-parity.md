@@ -46,7 +46,7 @@ Hallazgos del inventario que corrigen supuestos (todos comprobados en el código
 
 ## Resumen de una página
 
-536 ítems verificados en 6 áreas: **189 hechos** (35 %), 159 parciales, 9 stubs, **156 faltan**, 23 n/a. Sin veredicto todavía: 0 (rutas o páginas de ajustes enumeradas sin ítem). Ficheros del original sin asignar a ningún ítem: 0 de 817.
+536 ítems verificados en 6 áreas: **189 hechos** (35 %), 162 parciales, 9 stubs, **153 faltan**, 23 n/a. Sin veredicto todavía: 0 (rutas o páginas de ajustes enumeradas sin ítem). Ficheros del original sin asignar a ningún ítem: 0 de 817.
 
 | Área | Ítems | Hecho | Parcial | Stub | Falta | n/a | % hecho |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -54,9 +54,9 @@ Hallazgos del inventario que corrigen supuestos (todos comprobados en el código
 | Chat y conversación | 141 | 45 | 32 | 5 | 54 | 5 | 32 % |
 | Sesión, llamadas, voz, enlaces y plataforma | 84 | 13 | 28 | 1 | 31 | 11 | 15 % |
 | Rutas (una por pantalla del original) | 43 | 9 | 21 | 2 | 9 | 2 | 21 % |
-| Ajustes, facturación y notificaciones | 106 | 69 | 21 | 0 | 13 | 3 | 65 % |
+| Ajustes, facturación y notificaciones | 106 | 69 | 24 | 0 | 10 | 3 | 65 % |
 | Skills, conectores y cuentas | 51 | 17 | 18 | 0 | 16 | 0 | 33 % |
-| **Total** | **536** | **189** | **159** | **9** | **156** | **23** | **35 %** |
+| **Total** | **536** | **189** | **162** | **9** | **153** | **23** | **35 %** |
 
 Rastreo en navegador (2026-12-06; 43 URL, móvil 390 px y escritorio 1280 px, sin sesión):
 
@@ -120,8 +120,8 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 
 **Nuevo (Bloom)**
 
-- `packages/native`: 115 ficheros `.bloom`, 15988 líneas; 18 ficheros de prueba (147 pruebas); Kotlin/Swift/JS escrito a mano: 0.
-- Rutas (los archivos de `app/`): `/*path`, `/@:handle/details`, `/@:handle/edit`, `/@:handle`, `/:handle`, `/agents/:id`, `/agents/edit/:id`, `/c/:id`, `/connectors`, `/gemies`, `/`, `/notifications`, `/settings/:page`, `/shared/:token`, `/skills/:id`, `/subscribe`.
+- `packages/native`: 114 ficheros `.bloom`, 15954 líneas; 18 ficheros de prueba (146 pruebas); Kotlin/Swift/JS escrito a mano: 0.
+- Rutas (los archivos de `app/`): `/*path`, `/@:handle/details`, `/@:handle/edit`, `/@:handle`, `/agents/:id`, `/agents/edit/:id`, `/c/:id`, `/connectors`, `/gemies`, `/`, `/notifications`, `/settings/:page`, `/shared/:token`, `/skills/:id`, `/subscribe`.
 - Páginas de ajustes que dibuja de verdad: devices/:id (el resto cae a `SettingsPageScreen`, un aviso con «Abrir en gemies.ai»).
 - Catálogos de cadenas: original en 2350, es 2350; nativo en 883, es 918 claves. Claves del nativo que no existen en el original: 260.
 
@@ -130,11 +130,11 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 | components/account | 2 | 183 |
 | components/activity | 2 | 326 |
 | components/alia | 1 | 66 |
-| components/assistant | 7 | 2609 |
-| components/billing | 7 | 1574 |
+| components/assistant | 7 | 2608 |
+| components/billing | 7 | 1572 |
 | components/catalog | 6 | 1400 |
 | components/chat | 1 | 87 |
-| components/connectors | 2 | 634 |
+| components/connectors | 2 | 628 |
 | components/device-surfaces | 2 | 172 |
 | components/drawer | 7 | 762 |
 | components/gemie-editor | 2 | 1451 |
@@ -147,14 +147,14 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 | components/skills | 2 | 524 |
 | lib/account-lifecycle | 1 | 32 |
 | lib/app-realtime | 1 | 154 |
-| lib/device-push | 1 | 131 |
+| lib/device-push | 1 | 140 |
 | lib/navigation | 2 | 46 |
 | lib/session | 2 | 249 |
 | state/activity-kit | 2 | 267 |
 | state/assistant-kit | 5 | 799 |
 | state/billing-kit | 6 | 773 |
 | state/catalog-kit | 5 | 410 |
-| state/connectors-kit | 2 | 200 |
+| state/connectors-kit | 2 | 188 |
 | state/editor-kit | 1 | 301 |
 | state/local-models-kit | 7 | 630 |
 | state/shell-kit | 2 | 161 |
@@ -168,7 +168,7 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 | `/` | `app/app/(app)/(own-toolbar)/(tabs)/index.tsx:59` | parcial | / (Route.alia) | sí | crawl | Portada igual en beta y original. Con sesión el hilo y el compositor existen; el mazo de bienvenida usa datos de ejemplo (WelcomeSuggestions), sin API. |
 | `/notifications` | `app/app/(app)/(own-toolbar)/(tabs)/notifications.tsx:41` | parcial | /notifications (Route.notifications) | sí | crawl | Sin sesión: tarjeta «Inicia sesión» (el original muestra «No notifications yet»). Con sesión solo con datos de ejemplo. |
 | `/:username/edit` | `app/app/(app)/(own-toolbar)/[username]/edit.tsx:20` | parcial | /@:handle/edit (Route.gemieEdit) | no | code | Existe y carga el editor por handle (agents.editor-screen). Sin probar con cuenta: sin sesión dice «no encontrado». |
-| `/:username` | `app/app/(app)/(own-toolbar)/[username]/index.tsx:77` | parcial | /@:handle (Route.gemie) | sí | crawl | Beta lo dibuja con el compositor. Perfil de persona (features/profile) no existe en el nativo. |
+| `/:username` | `app/app/(app)/(own-toolbar)/[username]/index.tsx:77` | parcial | /@:handle (Route.gemie) | sí | crawl | Beta lo dibuja con el compositor. Perfil de persona (features/profile) no existe en el nativo. Sin @ (/pepe) es 404, como responde gemies.ai: el comodín de una sola parte del original solo existía en el cliente. |
 | `/agents/:id` | `app/app/(app)/(own-toolbar)/agents/[id].tsx:11` | parcial | /agents/:id (Route.agents) | sí | crawl | En el nativo /agents/:id abre la ficha pública; el original abre el hilo (AgentThreadScreen). Ver agents.thread-by-id. |
 | `/agents/edit/:id` | `app/app/(app)/(own-toolbar)/agents/edit/[id].tsx:11` | parcial | /agents/edit/:id (Route.agentEdit) | no | code | El mismo editor por id (Alia abre el bloqueado). Sin probar con cuenta. |
 | `/agents` | `app/app/(app)/(own-toolbar)/agents.tsx:1` | hecho | /agents (Route.agents) | sí | code | Resumen, chips, búsqueda, dos columnas, Chat por fila, recargar y Crear. Los personajes por partes siguen en ag-avatar-parts. |
@@ -530,7 +530,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `platform.pwa-manifest` | Manifiesto de la web instalable (nombre, iconos, pantalla completa, color #004403) | `app/public/manifest.json` | hecho | S | ninguno | sí | web | Bloom escribe manifest.webmanifest desde bloom.json (iconos 192, 512 y maskable, fondo #004403; theme_color es la página del preset gemies) y la página lo enlaza. /manifest.json, el del original con sus iconos, se sirve igual desde public/. Visto en wrangler dev de la build. |
 | `platform.service-worker` | Service worker: shell sin conexión y caché estática (oxy-sw-base) y registro | `app/public/sw.js:2` | falta | M | bloom:platform-web-pwa | sí | web | Beta no sirve /sw.js (index.html) ni registra ninguno (controller = null). Sin shell offline en la web nueva. |
 | `platform.web-head-meta` | Etiquetas del <head>: título, descripción, tarjeta de compartir (og y Twitter), iconos y URL canónica | `app/worker/seo.js:114` | parcial | S | backend | sí | web | La build escribe título, descripción, og/Twitter con og-image 1200x630, iconos y canónica, pero iguales en todas las rutas: título «Gemies» y canónica https://gemies.ai/ en cada página. Lo por página (título, canónica, JSON-LD de la home, <noscript> de / y /agents) necesita un origen de documentos en la API (web.documents, ADR 0013 de Bloom), sin añadir aún. |
-| `platform.web-worker-routing` | Worker de la web: apex canónico (www redirige), rutas /@handle sin 307 y cabecera noindex en /shared | `app/worker/index.js:32` | parcial | M | bloom:platform-web-edge, backend | sí | web | El Worker de Bloom da /@handle sin 307, 404 reales con noindex, el 301 de /terms y /privacy a oxy.so (web.redirects) y noindex en beta. Faltan: www → apex (Bloom no redirige un host; www se queda en gemies-app), noindex de /shared y demás privadas (origen de documentos) y 404 para /pepe sin @ (la ruta [handle] lo reclama). |
+| `platform.web-worker-routing` | Worker de la web: apex canónico (www redirige), rutas /@handle sin 307 y cabecera noindex en /shared | `app/worker/index.js:32` | parcial | M | bloom:platform-web-edge, backend | sí | web | El Worker de Bloom da /@handle sin 307, 404 reales con noindex, el 301 de /terms y /privacy a oxy.so (web.redirects) y noindex en beta. Faltan: www → apex (Bloom no redirige un host; www se queda en gemies-app), noindex de /shared y demás privadas (origen de documentos). /pepe sin @ ya es 404 (solo existe /@:handle). |
 | `platform.robots-sitemap` | robots.txt y sitemap.xml generado | `app/public/sitemap.xml` | hecho | S | ninguno | sí | web | Portados a packages/native/public/ (con llms.txt); la build los copia y el Worker los sirve como archivos. Visto en wrangler dev de la build. |
 | `platform.download-page` | Página /download con enlaces a las tiendas | `app/app/(biglayout)/download.tsx` | n/a | S | ninguno | sí | web | Solo web por diseño (docs/native-migration.md): «Get the app» y /download no existen en la app nativa. En beta /download da «Page not found». |
 | `platform.not-found` | Pantalla «Página no encontrada» con botón a Inicio (noindex) | `app/app/+not-found.tsx` | hecho | S | ninguno | sí | web | La app tiene la suya: app/+not-found.bloom («This page does not exist.» y un enlace a Alia), la ruta comodín que Bloom prueba la última. |
@@ -571,7 +571,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 
 ### Ajustes, facturación y notificaciones
 
-106 ítems: 69 hechos, 21 parciales, 0 stubs, 13 faltan, 3 n/a.
+106 ítems: 69 hechos, 24 parciales, 0 stubs, 10 faltan, 3 n/a.
 
 | ID | Ítem | Original | Estado | Tam. | Bloqueo | Sin sesión | Verif. | Nota |
 |---|---|---|---|---|---|---|---|---|
@@ -673,13 +673,13 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `settings.activity-states` | Estados de Activity: esqueleto, sin sesión, error con reintento y vacío | `app/app/(app)/(own-toolbar)/(tabs)/notifications.tsx:18` | hecho | S | ninguno | sí | web | Sin sesión (web): «Sign in to see your notifications» con botón. |
 | `settings.notifications-bell` | Campana en la barra de cada página con contador y centro de notificaciones desplegable | `app/src/features/notifications/ui/notifications-bell.tsx:25` | parcial | M | ninguno | no | code | Nativo: pestaña Activity con punto de no leídas. Sin campana ni desplegable (acción «open», marcar todas) en escritorio. |
 | `settings.notifications-realtime` | Notificación nueva en vivo (evento del socket invalida la bandeja y el contador) | `app/src/features/notifications/runtime/use-notifications.ts:11` | hecho | M | ninguno | no | code | El evento notification de la conexión de la cuenta relee la primera página del filtro y el contador (el punto de la pestaña Activity), una vez por evento, aunque la pestaña no se haya abierto. Sin probar en vivo con una cuenta real. |
-| `settings.push-registration-native` | Registrar el token de push (FCM/APNs) y mandarlo a /notifications/push-token | `app/src/features/notifications/runtime/use-notification-setup.ts:2` | parcial | L | backend | no | code | Android: con sesión, el token FCM de Bloom (Notifications.pushToken) va a POST /notifications/push-token con service fcm y platform android, y otra vez al cambiar de cuenta o de token (onPushTokenChange); el canal «default» lo crea Bloom. Como el original, cerrar sesión no borra el token. Falta: que main acepte y envíe a tokens FCM (PR #345); iOS espera APNs en Bloom; las builds de depuración (ai.gemies.app.dev) no tienen push. Sin probar en un dispositivo. |
+| `settings.push-registration-native` | Registrar el token de push (FCM/APNs) y mandarlo a /notifications/push-token | `app/src/features/notifications/runtime/use-notification-setup.ts:2` | parcial | L | backend | no | code | Android: con sesión, el token FCM de Bloom (Notifications.pushToken) va a POST /notifications/push-token con service fcm y platform android, y otra vez al cambiar de cuenta o de token (onPushTokenChange); el canal «default» lo crea Bloom. Como el original, cerrar sesión no borra el token. Falta: iOS espera APNs en Bloom; las builds de depuración (ai.gemies.app.dev) no tienen push. Sin probar en un dispositivo. |
 | `settings.push-permission-prompt` | Pedir permiso de notificaciones al iniciar sesión | `app/src/features/notifications/runtime/use-notification-setup.ts:70` | hecho | S | ninguno | no | code | Con sesión, Permissions.request(.notifications): el aviso del sistema (POST_NOTIFICATIONS en Android 13+), solo mientras se puede preguntar. Sin pantalla propia. Sin probar en un dispositivo. |
 | `settings.push-foreground-display` | Mostrar aviso, sonido y número en primer plano | `app/src/features/notifications/runtime/use-notification-setup.ts:38` | parcial | S | backend | no | code | En Android, Bloom muestra un push en primer plano como uno en segundo plano (el de FCM, canal «default»): aviso, lista y sonido; sin número (Android no lo tiene). Llega cuando main envía a tokens FCM (PR #345). Sin probar en un dispositivo. |
 | `settings.push-tap-deep-link` | Tocar una notificación abre el hilo del gemie (/@handle), una ruta de la app o la conversación | `app/src/features/notifications/runtime/use-notification-setup.ts:103` | parcial | S | backend | no | code | Android: Notifications.onOpen (también el toque que abrió la app, que espera a la sesión) abre, en el orden del original, el hilo del gemie (agentHandle → /@handle, agentId → /agents/<id>), la ruta de la app validada como APP_PATH (push(href:)) o /c/<id>. Probado con bloom test. Falta que main envíe a tokens FCM (PR #345); sin probar en un dispositivo. |
-| `settings.push-badge-count` | Número en el icono de la app | `app/src/features/notifications/runtime/use-notification-setup.ts:43` | falta | S | native:fcm | no | code | Ligado a push; el contador existe en la API (unread-count). Notifications.setBadge de Bloom no hace nada en Android (el lanzador dibuja un punto mientras hay un aviso) y iOS está en pausa. |
-| `settings.push-web` | Web push: clave VAPID, service worker y suscripción en /notifications/web-push-subscription | `app/src/features/notifications/runtime/use-notification-setup.ts:160` | falta | M | bloom:settings-web-service-worker | no | web | La web de beta no sirve /sw.js ni manifest (devuelve index.html). El registro de la app espera el PushToken tipado de Web Push de Bloom (endpoint y claves): hoy pushPlatform(.webpush) no manda nada. |
-| `settings.push-web-click` | Click en una notificación web: enfoca una pestaña y navega a su destino | `app/public/sw.js:20` | falta | S | bloom:settings-web-service-worker | no | web | Orden: /@handle, ruta de la app validada, /c/id, /. |
+| `settings.push-badge-count` | Número en el icono de la app | `app/src/features/notifications/runtime/use-notification-setup.ts:43` | parcial | S | ninguno | no | code | La raíz pone en el icono los avisos sin leer de la bandeja (ActivityStore.unread) con Notifications.setBadge: en Android el número va en los avisos de la barra (el lanzador dibuja punto o número), en la web instalada la Badging API; iOS espera. Sin probar en el Pixel. |
+| `settings.push-web` | Web push: clave VAPID, service worker y suscripción en /notifications/web-push-subscription | `app/src/features/notifications/runtime/use-notification-setup.ts:160` | parcial | M | ninguno | no | web | Bloom escribe sw.js con la clave pública VAPID de bloom.json (config.vapidPublicKey, la que da GET /notifications/vapid-public-key) y sustituye al service worker de Expo; con sesión y permiso, la suscripción del navegador (endpoint y claves) va a POST /notifications/web-push-subscription, otra vez si cambia. Sin probar en un navegador con sesión. |
+| `settings.push-web-click` | Click en una notificación web: enfoca una pestaña y navega a su destino | `app/public/sw.js:20` | parcial | S | ninguno | no | web | El service worker de Bloom enfoca o abre la ventana en data.path y pasa los datos a onOpen (pushTarget: /@handle, /agents/id, ruta de la app validada, /c/id). El servidor ya manda data.path en cada push (#356 en main). Sin probar con sesión. |
 | `settings.local-notifications` | Notificaciones locales programadas por la app | `app/src/features/notifications/runtime/use-notification-setup.ts:2` | n/a | S | ninguno | no | code | El original tampoco las programa (no hay scheduleNotificationAsync); solo recibe push remoto. |
 
 ### Skills, conectores y cuentas
@@ -717,13 +717,13 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `connectors.store-card` | Tarjeta con insignia con icono, categoría o «N conectadas», enlace a la documentación y «sin inicio de sesión» | `sdk/src/components/connectors/GemieConnectorsStore.tsx:168` | parcial | S | session | no | preview | Tiene insignia de confianza y herramientas; falta el enlace Docs (docsUrl ya se lee), la categoría y el recuento de cuentas conectadas. |
 | `connectors.category-counts` | Chips de categoría con el recuento de cada una bajo la búsqueda actual | `sdk/src/components/connectors/GemieConnectorsStore.tsx:56` | parcial | S | session | no | preview | Los chips salen en el orden de la web y solo los que tienen entradas; no enseñan el número. |
 | `connectors.load-more` | Paginación: «N más» al pie de la lista de conectores | `sdk/src/components/connectors/GemieConnectorsStore.tsx:56` | hecho |  | ninguno | no | code | Pide 30 por página (nextOffset) y pone el botón con el resto; el estado «cargando más» es del botón. Con cuenta real no se ha ejecutado. |
-| `connectors.connect` | Conectar una cuenta: inicio de sesión del proveedor y vuelta a la app (gemies://connectors); «añadir otra cuenta» | `sdk/src/runtime/connectors.ts:353` | parcial | M | bloom:sc-auth-session | no | code | Portado de runtime/connectors.ts: POST /mcp/connect con returnTo (la tienda en la web, gemies://connectors en la app), Browser.open en la misma pestaña (web) o en una Custom Tab (Android), vuelta a /connectors con mcp_oauth_state/code/error en la dirección, POST /mcp/oauth/complete una sola vez, aviso y dirección limpia; «Add account» si ya hay cuentas y botón ocupado mientras empieza. En la web es el flujo del original. En Android la vuelta es un enlace profundo que apila otra tienda encima (el original termina en su sitio con la sesión de expo-web-browser): hueco sc-auth-session. Ningún inicio de sesión real con un proveedor: código leído y compilado, no ejecutado. |
+| `connectors.connect` | Conectar una cuenta: inicio de sesión del proveedor y vuelta a la app (gemies://connectors); «añadir otra cuenta» | `sdk/src/runtime/connectors.ts:353` | parcial | M | ninguno | no | code | Portado de runtime/connectors.ts: POST /mcp/connect con returnTo (/connectors en el origen de la página en la web, gemies://connectors en la app) y Browser.openAuthSession de Bloom (popup en la web, Custom Tab en Android, como openAuthSessionAsync): la vuelta del proveedor llega al botón que la pidió, que termina con POST /mcp/oauth/complete y se queda donde estaba, sin apilar otra tienda; «Add account» si ya hay cuentas y botón ocupado mientras empieza. Falta probarlo con un proveedor real (necesita sesión) y comprobar que Safari no bloquea el popup tras el POST. |
 | `connectors.custom-server` | Añadir un servidor MCP propio por URL (nombre, URL y cabecera opcional) | `sdk/src/components/connectors/GemieConnectorsStore.tsx:295` | falta | M | session | no | code | Diálogo con «Avanzado» desplegable; añade con addCustomConnector y avisa «conectado» o «falló». |
 | `connectors.logo` | Logo del conector servido por el API con monograma si falta o no carga | `sdk/src/components/connectors/ConnectorLogo.tsx:8` | hecho |  | ninguno | no | preview | Avatar con la URL del origen del API o la inicial; esquinas redondeadas. Con la vista previa se ven las iniciales (sin logos reales). |
 | `connectors.connected-list` | Ajustes › Conectados: cada cuenta con su estado, qué gemies la usan y cuántas herramientas | `sdk/src/components/connectors/GemieConnectedConnectors.tsx:26` | parcial | S | ninguno | no | preview | Con la vista previa: Notion conectada «Work · Used by Alia, Pepe», Linear «Needs reconnecting». Falta el nº de herramientas y renombrar; reconectar es connectors.reconnect. |
 | `connectors.connected-states` | Conectados: esqueleto, «no se pudo cargar» con reintento, vacío con «Ver conectores», sin sesión | `sdk/src/components/connectors/GemieConnectedConnectors.tsx:26` | hecho |  | ninguno | sí | web | Sin sesión visto en beta («Sign in to manage this»); vacío y fallo son código leído. |
 | `connectors.disconnect` | Desconectar una cuenta: confirmación y borrado (puede fallar con 502 y reintentarse) | `sdk/src/runtime/connectors.ts:406` | hecho |  | ninguno | no | preview | Diálogo destructivo; en la vista previa quita la fila sin llamar al API. Con cuenta real es código leído. |
-| `connectors.reconnect` | Reconectar una cuenta cuyo acceso caducó | `sdk/src/runtime/connectors.ts:384` | parcial | S | bloom:sc-auth-session | no | code | Ajustes › Conectados: «Reconnect», sólido si la cuenta no está conectada y de contorno si lo está; POST /mcp/:id/reconnect y el mismo inicio de sesión que connectors.connect, que vuelve a la tienda con «X is connected» (como el original en la web). Sin inicio de sesión avisa «connected again» o el fallo. En Android la vuelta es la tienda apilada y no Ajustes en su sitio (hueco sc-auth-session). Código leído, no ejecutado. |
+| `connectors.reconnect` | Reconectar una cuenta cuyo acceso caducó | `sdk/src/runtime/connectors.ts:384` | parcial | S | ninguno | no | code | Ajustes › Conectados: «Reconnect», sólido si la cuenta no está conectada y de contorno si lo está; POST /mcp/:id/reconnect y la misma sesión de autenticación que connectors.connect: la vuelta se queda en Ajustes, como el original. Sin inicio de sesión avisa «connected again» o el fallo. Sin probar con sesión. |
 | `connectors.rename` | Poner nombre a una cuenta («Trabajo», correo) para distinguir varias del mismo proveedor | `sdk/src/runtime/connectors.ts:396` | falta | S | session | no | code | Diálogo de una línea; la etiqueta sale en la tienda, en la lista y en el editor de cada gemie. |
 | `connectors.grant-row` | Fila con interruptor para conceder una cuenta o skill a un gemie (logo, nombre, detalle) | `sdk/src/components/connectors/GrantSwitchRow.tsx:7` | falta | S | ninguno | no | code | Pieza común de los editores de gemie (conectores, skills, cuentas); existe GroupedSectionItem con Toggle para componerla. |
 | `connectors.tool-lookup` | Saber a qué conector pertenece una herramienta (logo y nombre en la llamada del chat) | `sdk/src/runtime/connectors.ts:448` | falta | S | session | no | code | Lo usa el chat para dibujar la llamada con el logo del conector; del área de chat, aquí solo el origen de los datos. |
@@ -873,7 +873,7 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `chat.message-images` | Imágenes del mensaje en la burbuja (fotos enviadas, stickers y fotos de canal en el historial) | parcial | M | 4 | session |  |
 | `chat.outbox` | Cola de salida: el mensaje se queda en el hilo («esperando», «enviando», «falló») hasta entregarse | falta | M | 4 | ninguno |  |
 | `chat.usage-limit` | Límite de uso: aviso con restablecimiento, mejora de plan y reanudación automática | parcial | M | 4 | ninguno |  |
-| `connectors.connect` | Conectar una cuenta: inicio de sesión del proveedor y vuelta a la app (gemies://connectors); «añadir otra cuenta» | parcial | M | 4 | bloom:sc-auth-session |  |
+| `connectors.connect` | Conectar una cuenta: inicio de sesión del proveedor y vuelta a la app (gemies://connectors); «añadir otra cuenta» | parcial | M | 4 | ninguno |  |
 | `platform.account-lifecycle` | Al cambiar o salir de la cuenta: cancelar consultas y vaciar los almacenes en memoria de la anterior | parcial | M | 4 | session |  |
 | `platform.api-client-auth` | Cliente de la API: bearer de Oxy, reintento tras 401, dueño de sesión y base https://api.gemies.ai | parcial | M | 4 | session |  |
 | `platform.app-identity` | Identidad de la app: id ai.gemies.app, firma del ecosistema y permisos de firma de Oxy | parcial | M | 4 | session |  |
@@ -926,7 +926,7 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `chat.voice-launcher-button` | Botón de voz del compositor (altavoz con rayos) que abre el modo de voz de Alia | stub | S | 3 | native:livekit |  |
 | `chat.welcome-intro-signed-out` | Intro de bienvenida sin sesión: animación, titular, «Get started» y «Skip» | parcial | S | 3 | ninguno |  |
 | `connectors.connected-list` | Ajustes › Conectados: cada cuenta con su estado, qué gemies la usan y cuántas herramientas | parcial | S | 3 | ninguno |  |
-| `connectors.reconnect` | Reconectar una cuenta cuyo acceso caducó | parcial | S | 3 | bloom:sc-auth-session |  |
+| `connectors.reconnect` | Reconectar una cuenta cuyo acceso caducó | parcial | S | 3 | ninguno |  |
 | `platform.connection-banner` | Aviso de conexión perdida/recuperada | parcial | S | 3 | ninguno |  |
 | `platform.native-purity-gate` | Puerta de pureza del binario: ni JavaScript ni librerías RN/Expo en el APK/AAB | parcial | S | 3 | ninguno |  |
 | `platform.share-link-delivery` | Entregar el enlace con la hoja de compartir del sistema (Share / navigator.share), o copiarlo | parcial | S | 3 | bloom:platform-share-sheet |  |
@@ -986,7 +986,7 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `settings.devices-permissions-edit` | Activar o quitar permisos (contactos, llamadas, ubicación, calendario, mensajes) y los gemies permitidos | falta | M | 3 | native:device-actions |  |
 | `settings.general-accent` | Color de acento: presets de Bloom y el color de la cuenta de Oxy (se guarda en la cuenta) | parcial | M | 3 | session |  |
 | `settings.general-language` | Idioma de la app: selector de la cuenta de Oxy (LanguageSelector) con la lista completa | parcial | M | 3 | session |  |
-| `settings.push-web` | Web push: clave VAPID, service worker y suscripción en /notifications/web-push-subscription | falta | M | 3 | bloom:settings-web-service-worker |  |
+| `settings.push-web` | Web push: clave VAPID, service worker y suscripción en /notifications/web-push-subscription | parcial | M | 3 | ninguno |  |
 | `settings.skills` | Skills (/settings/skills): catálogo, detalle, importar y crear | parcial | M | 3 | ninguno |  |
 | `skills.cover` | Portada generada de la skill (cuadrícula 6x6 con paleta por semilla; animada solo en la ficha) | parcial | M | 3 | bloom:sc-cover-canvas |  |
 | `skills.detail` | Ficha de una skill: marca, nombre, publicador, descripción y secciones | parcial | M | 3 | ninguno |  |
@@ -1063,9 +1063,9 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `settings.credits-low-balance-warning` | Aviso de saldo bajo (<50) y de gasto inusual tras un turno | falta | S | 2 | ninguno |  |
 | `settings.email-alerts-agent-mailbox` | Interruptor de buzón proactivo por gemie en su editor (setEnabled(agentId)) | falta | S | 2 | ninguno |  |
 | `settings.general-logout` | Cerrar sesión de este dispositivo tras confirmar (el resto de dispositivos sigue abierto) | parcial | S | 2 | ninguno |  |
-| `settings.push-badge-count` | Número en el icono de la app | falta | S | 2 | native:fcm |  |
+| `settings.push-badge-count` | Número en el icono de la app | parcial | S | 2 | ninguno |  |
 | `settings.push-foreground-display` | Mostrar aviso, sonido y número en primer plano | parcial | S | 2 | backend |  |
-| `settings.push-web-click` | Click en una notificación web: enfoca una pestaña y navega a su destino | falta | S | 2 | bloom:settings-web-service-worker |  |
+| `settings.push-web-click` | Click en una notificación web: enfoca una pestaña y navega a su destino | parcial | S | 2 | ninguno |  |
 | `settings.security-threat-log` | Registro de amenazas (agente, gravedad, descripción, fecha), 10 últimas | falta | S | 2 | ninguno |  |
 | `settings.storage-file-actions` | Acciones por archivo: abrir, copiar enlace y borrar | falta | S | 2 | ninguno |  |
 | `skills.catalogue-actions` | Acciones del catálogo: Importar y Crear | parcial | S | 2 | ninguno |  |
@@ -1211,7 +1211,7 @@ Lo que el código original necesita y Bloom aún no da. «Hueco» = número en l
 | `ag-avatar-flight` | Vuelo de avatares. AvatarFlightLayer / useAvatarFlights / AvatarAnchor dibujados en Kotlin | `sdk/src/components/GemieParticipants.tsx:8` | `agents.group-first-send-flight` |  |
 | `ag-side-panel` | Panel lateral / hoja de trabajo. Contenedor de panel lateral en ancho y hoja inferior en móvil con título y cierre | `app/src/shell/workspace-panel.tsx:15` | `agents.workspace-panel` |  |
 | `ag-call` | Llamada de voz con un gemie. LiveKit y captura de audio como módulo nativo (es del inventario de voz) | `sdk/src/components/GemieVoiceButton.tsx:8` | `agents.detail-call` | hueco 15 |
-| `bloom-fcm` | Notificaciones push (FCM) en la std. En Android ya está (Bloom 2.4.0: Notifications.pushToken, onPushTokenChange, onOpen y setBadge sobre FCM, con app.googleServices). Falta un PushToken de Web Push con la suscripción del navegador (endpoint y claves) y APNs en iOS; Android no tiene número en el icono. | `app/src/features/notifications/runtime/use-notification-setup.ts` | `settings.push-badge-count` | hueco 13 |
+| `bloom-fcm` | Notificaciones push (FCM) en la std. Android (FCM, número del icono) y la web (Web Push con service worker propio, Badging API) ya están en Bloom. Falta APNs en iOS. | `app/src/features/notifications/runtime/use-notification-setup.ts` | `settings.push-badge-count` | hueco 13 |
 | `bloom-glyphs` | Glifos que faltan en el conjunto de Kotlin. Los ~100 glifos de Kotlin frente a los ~250 del conjunto web (plug, store, smartphone, headset, shield, file-text, login, robot2...). | `app/src/settings-icons.ts (?)` |  | huecos 24, 42, 52 |
 | `bloom-kotlin-nodes` | Nodos de @oxy.so/bloom sin equivalente en Kotlin/DOM. Los nodos del kit React que la app original usa y el backend Kotlin o el DOM aún no dibujan (ver los huecos chat-*, ag-*, settings-*). | `app/app/(app)/(own-toolbar)/(tabs)/gemies.tsx` |  | huecos 18, 21, 34, 46-62 |
 | `bloom-lens` | Lens (reconocimiento sobre la cámara). Un flujo Lens sobre CameraController (la cámara y la foto ya están). | `app/src/features/chat/ui/composer/use-composer-host.ts` |  |  |
@@ -1242,12 +1242,10 @@ Lo que el código original necesita y Bloom aún no da. «Hueco» = número en l
 | `platform-web-edge` | El Worker de la web: redirección de host, forma de una ruta y cabeceras por dirección. Que web de bloom.json pueda redirigir un host entero (www.gemies.ai → gemies.ai con ruta y query), decir que una ruta solo es página con un valor de cierta forma (/[handle] solo con @, el resto 404) y dar cabeceras por dirección (CORS y caché de /sdk/voice-worklets/, hoy con public/_headers de Cloudflare). | `app/worker/index.js:32` | `platform.web-worker-routing` |  |
 | `settings-user-agent` | Qué navegador y qué sistema. Leer el navegador y el sistema de la página (el user agent): el original nombra el dispositivo «Chrome on macOS» en el selector de los otros dispositivos y avisa en Safari, que no deja a una página https llegar a localhost. Bloom no lo expone; la web dice «This browser» y no avisa. | `app/src/features/local-models/runtime/use-local-runtime.ts:94` | `settings.local-models` `settings.local-models-list-status` `local.settings` |  |
 | `settings-window-width` | Leer el ancho de la ventana. Un modificador o entorno de Bloom con el ancho/clase de tamaño de la ventana (breakpoints) para elegir rejilla de dos columnas o el carril lateral de Ajustes. | `app/src/features/settings/ui/settings-dialog.tsx:2` | `settings.modal-presentation` `settings.subscribe-wide-grid` |  |
-| `settings-web-service-worker` | Service worker y Push en el build web. Que el build DOM de Bloom registre un service worker propio y use PushManager (más ficheros públicos: sw.js, manifest). | `app/src/features/notifications/runtime/use-notification-setup.ts:2` | `settings.push-web` `settings.push-web-click` |  |
 | `settings-plan-card` | Tarjeta del plan de Ajustes. Un nodo SettingsPlanCard en el lenguaje (el original lo usa de @oxy.so/bloom/settings-modal/pages, con su ilustración); hoy la app compone una Card. | `app/src/features/settings/ui/general-section.tsx:7` | `settings.general-plan-card` `settings.billing-plan-card` |  |
 | `settings-display-currency` | Selector de moneda de visualización. El selector USD/EUR/FAIR de Oxy (DisplayCurrencySelector, useDisplayPrice) como nodo o módulo de Bloom. | `app/src/features/billing/ui/subscribe-shared.tsx:89` | `route:/subscribe` |  |
 | `local-invite-toast` | Toast con dos respuestas que espera. Un toast con una segunda acción (cancel: y onCancel:) y sin caducidad (que espere la respuesta): la invitación del chat pregunta una vez «Buscarlos» o «Ahora no», y cerrar el toast no responde. El toast de Bloom tiene una sola acción y duración en ms. | `app/src/features/settings/ui/local-models-section.tsx:28` | `local.settings` |  |
 | `sc-cover-canvas` | Portada generativa de la skill. Dibujo de una cuadrícula de celdas con color por semilla (Canvas o Grid de fondos) y animación opcional, en Kotlin y DOM | `app/src/features/skills/ui/skill-cover.tsx:5` | `skills.cover` |  |
-| `sc-auth-session` | Sesión de autenticación en Android: la vuelta del proveedor en su sitio. Un Browser.openAuthSession(url, returnTo) que espere la vuelta por el esquema y la devuelva a quien la abrió cerrando la Custom Tab, como openAuthSessionAsync de expo-web-browser. Hoy Browser.open abre la Custom Tab desde el contexto de la aplicación (en otra tarea) y gemies://connectors?… llega por Navigation.open, que apila la ruta sobre la pantalla de delante. La web ya hace todo el flujo. | `sdk/src/runtime/connectors.ts:353` | `connectors.connect` `connectors.reconnect` |  |
 | `sc-brand-mark` | Marca de WhatsApp y Telegram. Un nodo que dibuje la marca de un proveedor (la de SocialButton: social-marks.ts ya tiene whatsapp y telegram) sin ser un botón, a un tamaño dado (28): la cuenta la lleva delante de su nombre. Hoy solo SocialButton la dibuja. | `sdk/src/components/accounts/account-parts.tsx:25` | `settings.accounts` `accounts.page` `route:/settings/accounts` |  |
 
 ## Rastreo de URLs (abierto con un navegador, sin sesión)

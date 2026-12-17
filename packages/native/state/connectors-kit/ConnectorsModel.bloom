@@ -70,19 +70,16 @@ public func connectorReturnTo(_ origin: String?) -> String {
   return "\(CONNECTORS_SCHEME):/\(CONNECTORS_PATH)"
 }
 
-/// What a provider's sign-in brought back on the store's address (`?mcp_oauth_state=&mcp_oauth_code=`, or `?mcp_oauth_error=`):
+/// What a provider's sign-in brought back on its return address (`?mcp_oauth_state=&mcp_oauth_code=`, or `?mcp_oauth_error=`):
 /// `state` and `code` to finish it with, or why it did not connect.
 public struct ConnectorSignInReturn: Equatable {
   public let state: String
   public let code: String
   /// Set when the sign-in did not connect (`access_denied`, `expired`…); `state` and `code` are empty then.
   public let error: String?
-
-  /// What tells one return from another, so each is finished once.
-  public var key: String { error.map { why in "error:\(why)" } ?? state }
 }
 
-/// `state` and `code` (or the error) from the values the store's address carried (`signInResult`); none when it carried no sign-in.
+/// `state` and `code` (or the error) from the values the return address carried (`signInResult`); none when it carried no sign-in.
 public func connectorSignInReturn(state: String?, code: String?, error: String?) -> ConnectorSignInReturn? {
   if let why = error, !why.isEmpty { return ConnectorSignInReturn(state: "", code: "", error: why) }
   guard let issued = state, let given = code else { return none }

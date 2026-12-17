@@ -452,13 +452,12 @@
       "item": "Conectar una cuenta: inicio de sesión del proveedor y vuelta a la app (gemies://connectors); «añadir otra cuenta»",
       "ref": "packages/sdk/src/runtime/connectors.ts#connectConnector",
       "status": "partial",
-      "blocker": ["bloom:sc-auth-session"],
       "noSession": false,
       "verified": "code",
       "impact": 4,
       "native": [
         "packages/native/components/connectors/ConnectorsScreens.bloom#connectEntry",
-        "packages/native/components/connectors/ConnectorsScreens.bloom#openSignIn",
+        "packages/native/components/connectors/ConnectorsScreens.bloom#signInAtProvider",
         "packages/native/components/connectors/ConnectorsScreens.bloom#finishSignIn",
         "packages/native/components/connectors/ConnectorsScreens.bloom#ConnectorRow",
         "packages/native/app/connectors.bloom#ConnectorsScreen",
@@ -469,7 +468,7 @@
       ],
       "size": "M",
       "wave": 2,
-      "note": "Portado de runtime/connectors.ts: POST /mcp/connect con returnTo (la tienda en la web, gemies://connectors en la app), Browser.open en la misma pestaña (web) o en una Custom Tab (Android), vuelta a /connectors con mcp_oauth_state/code/error en la dirección, POST /mcp/oauth/complete una sola vez, aviso y dirección limpia; «Add account» si ya hay cuentas y botón ocupado mientras empieza. En la web es el flujo del original. En Android la vuelta es un enlace profundo que apila otra tienda encima (el original termina en su sitio con la sesión de expo-web-browser): hueco sc-auth-session. Ningún inicio de sesión real con un proveedor: código leído y compilado, no ejecutado."
+      "note": "Portado de runtime/connectors.ts: POST /mcp/connect con returnTo (/connectors en el origen de la página en la web, gemies://connectors en la app) y Browser.openAuthSession de Bloom (popup en la web, Custom Tab en Android, como openAuthSessionAsync): la vuelta del proveedor llega al botón que la pidió, que termina con POST /mcp/oauth/complete y se queda donde estaba, sin apilar otra tienda; «Add account» si ya hay cuentas y botón ocupado mientras empieza. Falta probarlo con un proveedor real (necesita sesión) y comprobar que Safari no bloquea el popup tras el POST."
     },
     {
       "id": "connectors.custom-server",
@@ -548,7 +547,6 @@
       "item": "Reconectar una cuenta cuyo acceso caducó",
       "ref": "packages/sdk/src/runtime/connectors.ts#reconnectConnector",
       "status": "partial",
-      "blocker": ["bloom:sc-auth-session"],
       "noSession": false,
       "verified": "code",
       "impact": 3,
@@ -559,7 +557,7 @@
       ],
       "size": "S",
       "wave": 2,
-      "note": "Ajustes › Conectados: «Reconnect», sólido si la cuenta no está conectada y de contorno si lo está; POST /mcp/:id/reconnect y el mismo inicio de sesión que connectors.connect, que vuelve a la tienda con «X is connected» (como el original en la web). Sin inicio de sesión avisa «connected again» o el fallo. En Android la vuelta es la tienda apilada y no Ajustes en su sitio (hueco sc-auth-session). Código leído, no ejecutado."
+      "note": "Ajustes › Conectados: «Reconnect», sólido si la cuenta no está conectada y de contorno si lo está; POST /mcp/:id/reconnect y la misma sesión de autenticación que connectors.connect: la vuelta se queda en Ajustes, como el original. Sin inicio de sesión avisa «connected again» o el fallo. Sin probar con sesión."
     },
     {
       "id": "connectors.rename",
@@ -834,14 +832,6 @@
       "needs": "Dibujo de una cuadrícula de celdas con color por semilla (Canvas o Grid de fondos) y animación opcional, en Kotlin y DOM",
       "origin": "packages/app/src/features/skills/ui/skill-cover.tsx#SkillCover",
       "items": ["skills.cover"],
-      "existing": ""
-    },
-    {
-      "id": "sc-auth-session",
-      "title": "Sesión de autenticación en Android: la vuelta del proveedor en su sitio",
-      "needs": "Un Browser.openAuthSession(url, returnTo) que espere la vuelta por el esquema y la devuelva a quien la abrió cerrando la Custom Tab, como openAuthSessionAsync de expo-web-browser. Hoy Browser.open abre la Custom Tab desde el contexto de la aplicación (en otra tarea) y gemies://connectors?… llega por Navigation.open, que apila la ruta sobre la pantalla de delante. La web ya hace todo el flujo.",
-      "origin": "packages/sdk/src/runtime/connectors.ts#connectConnector",
-      "items": ["connectors.connect", "connectors.reconnect"],
       "existing": ""
     },
     {

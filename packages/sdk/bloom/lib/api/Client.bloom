@@ -395,6 +395,18 @@ public struct AuthedAPI {
     )
   }
 
+  /// Tells the server where this browser's pushes go (`POST /notifications/web-push-subscription`): its Web Push subscription,
+  /// the original's `{ endpoint, keys: { p256dh, auth } }`. Registering the same endpoint again updates it.
+  public func registerWebPush(endpoint: String, p256dh: String, auth: String) async throws {
+    _ = try await write(
+      "notifications/web-push-subscription",
+      jsonObject([
+        "endpoint": String.encode(endpoint),
+        "keys": jsonObject(["p256dh": String.encode(p256dh), "auth": String.encode(auth)]),
+      ]),
+    )
+  }
+
   /// What Alia answers by and the memory switches (`GET /memory`).
   public func memory() async throws -> ApiMemory { try await decode("memory", [:], ApiMemory.self) }
 

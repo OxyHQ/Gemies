@@ -828,7 +828,7 @@
       "verified": "web",
       "impact": 2,
       "wave": 3,
-      "note": "El Worker de Bloom da /@handle sin 307, 404 reales con noindex, el 301 de /terms y /privacy a oxy.so (web.redirects) y noindex en beta. Faltan: www → apex (Bloom no redirige un host; www se queda en gemies-app), noindex de /shared y demás privadas (origen de documentos) y 404 para /pepe sin @ (la ruta [handle] lo reclama).",
+      "note": "El Worker de Bloom da /@handle sin 307, 404 reales con noindex, el 301 de /terms y /privacy a oxy.so (web.redirects) y noindex en beta. Faltan: www → apex (Bloom no redirige un host; www se queda en gemies-app), noindex de /shared y demás privadas (origen de documentos). /pepe sin @ ya es 404 (solo existe /@:handle).",
       "native": ["packages/native/bloom.json", "deploy/web/wrangler.production.toml"]
     },
     {

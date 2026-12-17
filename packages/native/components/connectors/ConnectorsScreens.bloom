@@ -2,9 +2,9 @@
 // categories by the API) and what the person connected (Settings → Connected: each account with its state, which gemies
 // may use it, and the ways to reconnect and disconnect it). Both read `GET /mcp/registry` and `GET /mcp/installed`, which
 // need a session. Connecting is the original's (`@gemies/sdk` `runtime/connectors.ts`): `POST /mcp/connect` (or
-// `/mcp/:id/reconnect`) answers where the person signs in at the provider; the web page goes there and the provider sends it
-// back to the store's page, the app shows it in a Custom Tab and the provider sends the person back to `gemies://connectors`;
-// either way the store finishes it with what came back (`POST /mcp/oauth/complete`).
+// `/mcp/:id/reconnect`) answers where the person signs in at the provider, which Bloom's `Browser.openAuthSession` shows (a
+// popup on the web, a Custom Tab on Android); the provider's return (`/connectors` on the page's origin, `gemies://connectors` in
+// the app) is handed to the screen that asked, which finishes it (`POST /mcp/oauth/complete`) and stays where it was.
 // Nothing is invented: when a read fails the page says so and offers «Retry».
 
 import Api
@@ -52,10 +52,18 @@ public func loadConnected() async {
   }
 }
 
-/// Opens the provider's sign-in (`openSignIn`): on the web this page goes there (`location.assign`) and comes back to the store's page with
-/// the result in its address; in the app a Custom Tab shows it, and the provider's return to `gemies://connectors` opens the store with it.
-func openSignIn(_ address: String) {
-  if let url = URL(string: address) { _ = Browser.open(url, target: .sameTab) }
+/// The provider's sign-in (`openAuthSessionAsync` of the original's `runtime/connectors.ts`), finished with what the provider sent the
+/// person back with (`?mcp_oauth_state=…&mcp_oauth_code=…`, or `?mcp_oauth_error=…`). Nothing when they close it first.
+@MainActor
+func signInAtProvider(_ address: String, _ text: ConnectorsText) async {
+  guard let url = URL(string: address) else { return }
+  guard let back = try? await Browser.openAuthSession(url, returningTo: connectorReturnTo(Browser.origin)) else { return }
+  guard let result = connectorSignInReturn(
+    state: back.queryValue("mcp_oauth_state"),
+    code: back.queryValue("mcp_oauth_code"),
+    error: back.queryValue("mcp_oauth_error"),
+  ) else { return }
+  await finishSignIn(result, text)
 }
 
 /// A new account of a store's connector (`connect` of `GemieConnectorsStore`): through the provider's sign-in, or at once for a server that
@@ -69,7 +77,7 @@ func connectEntry(_ entry: ApiConnectorEntry, _ text: ConnectorsText) async {
     .api()
     .connectConnector(registryId: entry.id, returnTo: connectorReturnTo(Browser.origin))
     if let address = started.authorizationUrl {
-      openSignIn(address)
+      await signInAtProvider(address, text)
     } else if started.server != none {
       toast.success(named(text.signInConnected, entry.name))
     }
@@ -88,7 +96,7 @@ func reconnectAccount(_ connection: ApiConnection, _ text: ConnectorsText) async
     .api()
     .reconnectConnector(connection.id, returnTo: connectorReturnTo(Browser.origin))
     if let address = started.authorizationUrl {
-      openSignIn(address)
+      await signInAtProvider(address, text)
     } else if started.server?.status == "running" {
       toast.success(named(text.reconnected, connection.displayName))
     }
@@ -97,24 +105,18 @@ func reconnectAccount(_ connection: ApiConnection, _ text: ConnectorsText) async
   await loadConnected()
 }
 
-/// Finishes the provider's sign-in the store's address came back with (`useWebSignInReturn`), once and with the person's session: the
-/// address is the store's alone again (`read`), and the person hears how it went. The finishing is a task of its own, so the store's
-/// screen giving its place to the plain address never cancels it.
+/// Finishes the provider's sign-in with what it came back with (`completeOAuth`), and the person hears how it went.
 @MainActor
-func finishSignIn(_ back: ConnectorSignInReturn, _ text: ConnectorsText, read: () -> Void) {
-  if !Session.shared.signedIn || !ConnectorsStore.shared.takeSignIn(back.key) { return }
+func finishSignIn(_ back: ConnectorSignInReturn, _ text: ConnectorsText) async {
+  if !Session.shared.signedIn { return }
   if let error = back.error {
     toast.error(signInErrorText(error, text))
-  } else {
-    Task {
-      do {
-        let connection = try await Session.shared.api().completeConnectorSignIn(state: back.state, code: back.code)
-        toast.success(named(text.signInConnected, connection.displayName))
-      } catch { toast.error(text.signInFailedGeneric) }
-      await loadConnected()
-    }
+    return
   }
-  read()
+  do {
+    let connection = try await Session.shared.api().completeConnectorSignIn(state: back.state, code: back.code)
+    toast.success(named(text.signInConnected, connection.displayName))
+  } catch { toast.error(text.signInFailedGeneric) }
 }
 
 /// Rows of a list that is on its way: a mark, two lines, never a spinner.
@@ -194,10 +196,6 @@ struct ConnectorRow: View {
 /// The connectors store (`/connectors`). It is a section of the menu, as the original's page is (connectors.tsx declares no `headerBackVisible`): the menu at the
 /// toolbar's start, never Back, however it was reached.
 public struct ConnectorsCatalogue: View {
-  /// What a provider's sign-in came back with on the store's address; none when it came with nothing.
-  let signInReturn: ConnectorSignInReturn?
-  /// Makes the address the store's alone, once what came back is read.
-  let onSignInRead: () -> Void
   private let prefs = Preferences.shared
   private let session = Session.shared
   private let store = ConnectorsStore.shared
@@ -309,10 +307,6 @@ public struct ConnectorsCatalogue: View {
     .scrollEdge(.soft)
     // Signed out, the page asks for the account at once: Oxy's sign-in dialog over the empty store (connectors.tsx's effect), no page of its own.
     .task(id: "\(session.isSignedOut)") { if session.isSignedOut { session.signIn() } }
-    // A provider's sign-in that came back here is finished once the session is read (signed out, after signing in).
-    .task(id: "\(session.accountId ?? "")|\(signInReturn?.key ?? "")") {
-      if let back = signInReturn { finishSignIn(back, connectorsText(prefs.locale), read: onSignInRead) }
-    }
     .task(id: "\(session.accountId ?? "")|\(store.query)|\(store.category ?? "")") {
       try? await sleep(for: .milliseconds(300))
       await loadStore(0)

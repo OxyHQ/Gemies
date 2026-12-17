@@ -25,8 +25,6 @@ public final class ConnectorsStore {
   public private(set) var disconnectFailed: Bool = false
   /// The store's entry or the account being connected (its sign-in asked for): its button is busy.
   public private(set) var connecting: String? = none
-  /// The last provider's sign-in this app finished (`ConnectorSignInReturn.key`): one that came back is finished once.
-  public private(set) var signInFinished: String? = none
 
   public init() {}
 
@@ -71,13 +69,6 @@ public final class ConnectorsStore {
   public func failDisconnect(_ on: Bool) { disconnectFailed = on }
 
   public func setConnecting(_ id: String?) { connecting = id }
-
-  /// Whether `key`'s sign-in is still to finish; it is marked finished as it is asked, so it is finished once.
-  public func takeSignIn(_ key: String) -> Bool {
-    if signInFinished == key { return false }
-    signInFinished = key
-    return true
-  }
 
   public func connectionGone(_ id: String) {
     connections = connections.filter { connection in connection.id != id }

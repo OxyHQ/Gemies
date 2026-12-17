@@ -1713,7 +1713,7 @@
         "Canal «default» de importancia alta en Android",
         "POST del token y reintento al cambiar de cuenta"
       ],
-      "note": "Android: con sesión, el token FCM de Bloom (Notifications.pushToken) va a POST /notifications/push-token con service fcm y platform android, y otra vez al cambiar de cuenta o de token (onPushTokenChange); el canal «default» lo crea Bloom. Como el original, cerrar sesión no borra el token. Falta: que main acepte y envíe a tokens FCM (PR #345); iOS espera APNs en Bloom; las builds de depuración (ai.gemies.app.dev) no tienen push. Sin probar en un dispositivo.",
+      "note": "Android: con sesión, el token FCM de Bloom (Notifications.pushToken) va a POST /notifications/push-token con service fcm y platform android, y otra vez al cambiar de cuenta o de token (onPushTokenChange); el canal «default» lo crea Bloom. Como el original, cerrar sesión no borra el token. Falta: iOS espera APNs en Bloom; las builds de depuración (ai.gemies.app.dev) no tienen push. Sin probar en un dispositivo.",
       "native": [
         "packages/native/lib/device-push/DevicePush.bloom#registerDevicePush",
         "packages/native/lib/device-push/DevicePush.bloom#followDevicePush",
@@ -1770,41 +1770,48 @@
       "id": "settings.push-badge-count",
       "item": "Número en el icono de la app",
       "ref": "packages/app/src/features/notifications/runtime/use-notification-setup.ts#shouldSetBadge",
-      "status": "missing",
+      "status": "partial",
       "size": "S",
-      "blocker": "native:fcm",
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "Ligado a push; el contador existe en la API (unread-count). Notifications.setBadge de Bloom no hace nada en Android (el lanzador dibuja un punto mientras hay un aviso) y iOS está en pausa."
+      "note": "La raíz pone en el icono los avisos sin leer de la bandeja (ActivityStore.unread) con Notifications.setBadge: en Android el número va en los avisos de la barra (el lanzador dibuja punto o número), en la web instalada la Badging API; iOS espera. Sin probar en el Pixel.",
+      "native": ["packages/native/app/_layout.bloom#setBadge"]
     },
     {
       "id": "settings.push-web",
       "item": "Web push: clave VAPID, service worker y suscripción en /notifications/web-push-subscription",
       "ref": "packages/app/src/features/notifications/runtime/use-notification-setup.ts#urlBase64ToUint8Array",
-      "status": "missing",
+      "status": "partial",
       "covers": ["packages/app/public/sw.js"],
       "size": "M",
-      "blocker": "bloom:settings-web-service-worker",
       "noSession": false,
       "verified": "web",
       "impact": 3,
       "wave": 3,
-      "note": "La web de beta no sirve /sw.js ni manifest (devuelve index.html). El registro de la app espera el PushToken tipado de Web Push de Bloom (endpoint y claves): hoy pushPlatform(.webpush) no manda nada."
+      "note": "Bloom escribe sw.js con la clave pública VAPID de bloom.json (config.vapidPublicKey, la que da GET /notifications/vapid-public-key) y sustituye al service worker de Expo; con sesión y permiso, la suscripción del navegador (endpoint y claves) va a POST /notifications/web-push-subscription, otra vez si cambia. Sin probar en un navegador con sesión.",
+      "native": [
+        "packages/native/lib/device-push/DevicePush.bloom#sendPushToken",
+        "packages/sdk/bloom/lib/api/Client.bloom#registerWebPush",
+        "packages/native/bloom.json"
+      ]
     },
     {
       "id": "settings.push-web-click",
       "item": "Click en una notificación web: enfoca una pestaña y navega a su destino",
       "ref": "packages/app/public/sw.js#notificationclick",
-      "status": "missing",
+      "status": "partial",
       "size": "S",
-      "blocker": "bloom:settings-web-service-worker",
       "noSession": false,
       "verified": "web",
       "impact": 2,
       "wave": 3,
-      "note": "Orden: /@handle, ruta de la app validada, /c/id, /."
+      "note": "El service worker de Bloom enfoca o abre la ventana en data.path y pasa los datos a onOpen (pushTarget: /@handle, /agents/id, ruta de la app validada, /c/id). El servidor ya manda data.path en cada push (#356 en main). Sin probar con sesión.",
+      "native": [
+        "packages/native/lib/device-push/DevicePush.bloom#pushTarget",
+        "packages/native/lib/device-push/DevicePush.bloom#followDevicePush"
+      ]
     },
     {
       "id": "settings.local-notifications",
@@ -1834,14 +1841,6 @@
       "needs": "Un modificador o entorno de Bloom con el ancho/clase de tamaño de la ventana (breakpoints) para elegir rejilla de dos columnas o el carril lateral de Ajustes.",
       "origin": "packages/app/src/features/settings/ui/settings-dialog.tsx#SettingsModal",
       "items": ["settings.modal-presentation", "settings.subscribe-wide-grid"],
-      "existing": ""
-    },
-    {
-      "id": "settings-web-service-worker",
-      "title": "Service worker y Push en el build web",
-      "needs": "Que el build DOM de Bloom registre un service worker propio y use PushManager (más ficheros públicos: sw.js, manifest).",
-      "origin": "packages/app/src/features/notifications/runtime/use-notification-setup.ts#useNotificationSetup",
-      "items": ["settings.push-web", "settings.push-web-click"],
       "existing": ""
     },
     {

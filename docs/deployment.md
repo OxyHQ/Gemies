@@ -435,8 +435,8 @@ Lo que falta para no perder nada al pasar (sin hacer):
   `/agents`, `X-Robots-Tag: noindex, nofollow` en las páginas privadas y 404 a una dirección de un segmento sin
   `@`. La vía de Bloom es un origen de documentos en la API (`routes/webDocuments.ts`, como Allo y Mention), que
   necesita el visto bueno antes de añadirse.
-- **Una dirección de un segmento** (`/pepe`, `/icon-9.png`) es `200` con la app: la ruta `app/[handle].bloom` la
-  reclama y Bloom no tiene forma de decir «solo si empieza por `@`».
+- **Un archivo que no existe** (`/icon-9.png`) es `200` con la app: Bloom aún no da 404 a una dirección con extensión.
+  `/pepe` sin `@` ya es 404, como en gemies.ai: la app solo tiene la ruta `/@:handle`.
 
 El paso a producción (sin hacer; lo autoriza el coordinador): fusionar `bloom` en `main` y poner
 `vars.BLOOM_WEB_DEPLOY` a `true`. El primer `deploy-web.yml` toma el dominio `gemies.ai` de `gemies-app`.
