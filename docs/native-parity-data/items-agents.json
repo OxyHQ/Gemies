@@ -352,15 +352,13 @@
       "id": "agents.avatar-photo",
       "item": "Foto del gemie (JPEG 640 px del avatar) para su bot de Telegram",
       "ref": "packages/app/src/features/agents/ui/edit/sections/gemie-avatar-photo-host.tsx#useGemieAvatarHost",
-      "status": "missing",
-      "blocker": ["bloom:ag-snapshot"],
+      "status": "na",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 1,
       "covers": ["packages/app/src/features/agents/ui/edit/sections/gemie-avatar-photo.web.tsx"],
-      "size": "M",
-      "wave": 4,
-      "note": "Pinta el avatar fuera de pantalla y lo lee como JPEG (canvas en web, Skia en nativo). Bloom no tiene captura de una vista a imagen."
+      "note": "Código muerto en main: nada llama a useGemieAvatarPhoto; el servidor dibuja la foto del bot de Telegram desde el personaje y el color (lib/gemie-telegram-bot-profile.ts, renderAgentAvatarPicture). Si hiciera falta, Bloom ya tiene ViewSnapshot.render (#2190)."
     },
     {
       "id": "agents.theme-scope",
@@ -1097,8 +1095,8 @@
       "id": "agents.editor-telegram-bot",
       "item": "Bot de Telegram propio del gemie: pegar token de @BotFather, estado, grupos, vincular a la persona, quitar",
       "ref": "packages/app/src/features/agents/ui/edit/sections/agent-telegram-bot-section.tsx#AgentTelegramBotSection",
-      "status": "missing",
-      "blocker": ["bloom:ag-snapshot", "session"],
+      "status": "partial",
+      "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 1,
@@ -1112,7 +1110,12 @@
         "Vincular o desvincular el Telegram de la persona",
         "Quién paga los turnos y quitar el bot"
       ],
-      "note": "ADR 0037. No portado: el bot toma el avatar del gemie como foto JPEG leída del avatar dibujado, y Bloom no puede pasar una vista a imagen (ag-snapshot). Cinco estados del bot, abrir enlace de Telegram y confirmación al quitar."
+      "note": "Sin probar con cuenta: el dueño inicia sesión en el Pixel. Pegar el token de @BotFather (pasos, quién paga), la tarjeta del bot con su estado (ok, error, reconectando, desconocido) y por qué, reintentar el perfil, abrir y añadir a un grupo, respuestas en grupos con el aviso de privacidad, vincular o desvincular el Telegram de la persona, pagar con mis créditos y quitar tras confirmar. La foto del bot la dibuja el servidor (gemie-telegram-bot-profile.ts): el cliente no la manda.",
+      "native": [
+        "packages/native/components/gemie-editor/TelegramBotSection.bloom#EditorTelegramBotSection",
+        "packages/native/components/gemie-editor/TelegramBotSection.bloom#ConnectedTelegramBot",
+        "packages/sdk/bloom/lib/api/AgentEditor.bloom#connectTelegramBot"
+      ]
     },
     {
       "id": "agents.editor-channel-bindings",
@@ -1811,14 +1814,6 @@
       "needs": "Nodos Rating y RatingInput dibujados por el backend Kotlin (existen en el lenguaje)",
       "origin": "packages/app/src/features/agents/ui/detail/agent-reviews-section.tsx#AgentReviewsSection",
       "items": ["agents.detail-reviews-list", "agents.detail-reviews-write"],
-      "existing": ""
-    },
-    {
-      "id": "ag-snapshot",
-      "title": "Captura de una vista a imagen",
-      "needs": "API para renderizar una vista (el avatar a 640 px) a JPEG/base64",
-      "origin": "packages/app/src/features/agents/ui/edit/sections/gemie-avatar-photo-host.tsx#useGemieAvatarHost",
-      "items": ["agents.avatar-photo", "agents.editor-telegram-bot"],
       "existing": ""
     },
     {

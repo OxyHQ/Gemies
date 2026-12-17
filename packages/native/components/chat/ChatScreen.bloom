@@ -50,6 +50,20 @@ public struct ChatScreen: View {
     return none
   }
 
+  /// The gemies taking part, each opening its editor from the menu (`conversation-actions.tsx`): a group's members, the conversation's
+  /// gemie, or Alia on her gemie's id; each with the gemie its portrait is drawn from (none: Alia's likeness).
+  func editableGemies() -> [(String, String, ApiAgent?)] {
+    var out: [(String, String, ApiAgent?)] = []
+    if !members.isEmpty {
+      for member in members { out.append((member.id, agentName(member), member)) }
+    } else if let gemie = lead() {
+      out.append((gemie.id, agentName(gemie), gemie))
+    } else if agent == none {
+      out.append((ALIA_GEMIE_ID, "Alia", none))
+    }
+    return out
+  }
+
   public var body: some View {
     let text = chatText(Preferences.shared.locale)
     ZStack {
@@ -72,11 +86,7 @@ public struct ChatScreen: View {
           onDeleted: { dismiss() },
           onOpen: onOpen,
           onDetail: onDetail,
-          // The gemies taking part, each opening its editor from the menu (`conversation-actions.tsx`): a group's members, the conversation's
-          // gemie, or Alia on her gemie's id.
-          editAgents: !members.isEmpty ? members.map { m in (m.id, agentName(m)) } : (lead().map { g in [(g.id, agentName(g))] } ?? (
-            agent == none ? [(ALIA_GEMIE_ID, "Alia")] : []
-          )),
+          editAgents: editableGemies(),
           onEditAgent: { id in push(gemieEditRoute(id)) },
         )
       }

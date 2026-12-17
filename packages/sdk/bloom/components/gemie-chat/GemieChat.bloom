@@ -52,7 +52,7 @@ public struct GemieChat: View {
   var actions: (() -> View)? = none
   /// The gemies taking part (ids and names), each opening its editor from the conversation's menu (`onEditAgent`, the host's
   /// `useOpenAgentEditor`); none leaves that out.
-  var editAgents: [(String, String)] = []
+  var editAgents: [(String, String, ApiAgent?)] = []
   var onEditAgent: ((String) -> Void)? = none
   /// What an empty conversation shows instead of its state (Alia's welcome); none shows the state.
   var empty: (() -> View)? = none

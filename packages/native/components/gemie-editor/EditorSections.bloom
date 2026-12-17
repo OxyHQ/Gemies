@@ -1,11 +1,8 @@
 // What a gemie HAS beyond who it is, as the cards under its editor's details card (`sections/agent-editor-sections.tsx` and each section of
 // main's `features/agents/ui/edit/sections/`): how it works on its own, its action approvals, which of the person's WhatsApp and Telegram
-// accounts it may use, the shared bots it answers in, the connectors it may use, what it hears about, what waits in its inbox and what it
+// accounts it may use, its own Telegram bot (`TelegramBotSection.bloom`), the shared bots it answers in, the connectors it may use, what it hears about, what waits in its inbox and what it
 // remembers about the person. A gemie with no Oxy account (an external agent, ADR 0036) has only what needs none: its approvals and its
 // connectors. Each card is an `AgentCreatorSection` of `AgentCreatorField` rows; each change is one call, and a failed one says so.
-//
-// Not drawn: the original's "Telegram bot" card (`agent-telegram-bot-section.tsx`, ADR 0037), whose bot takes the gemie's avatar as its
-// photo read back from the drawn avatar as a JPEG; Bloom cannot yet render a view to an image.
 
 import AgentCreator
 import Api
@@ -33,6 +30,7 @@ struct EditorSections: View {
       EditorWorkSection(session: session, name: name)
       EditorApprovalsSection(agentId: id)
       EditorAccountsSection(gemieId: id, name: name)
+      EditorTelegramBotSection(session: session, name: name).id(id)
       EditorChannelBindingsSection(agentId: id).id(id)
       EditorConnectorsSection(session: session, name: name)
       EditorHearsSection(agentId: id, name: name)
@@ -609,8 +607,15 @@ struct EditorInboxSection: View {
 
 /// "Up to N wakes per hour", in the plural the person's language takes for N.
 func wakesPerHourText(_ count: Int, _ locale: String) -> String {
+  pluralText("agents.editor.work.wakesPerHour", count, [:], locale)
+}
+
+/// A string of the editor's with a `one` and an `other` form, chosen by `count` in the person's language, `%{count}` filled.
+func pluralText(_ key: String, _ count: Int, _ args: [String: String], _ locale: String) -> String {
   let form = Locale(identifier: locale).pluralCategory(Double(count)) == "one" ? "one" : "other"
-  return editorText("agents.editor.work.wakesPerHour.\(form)", ["count": "\(count)"], locale)
+  var filled = args
+  filled["count"] = "\(count)"
+  return editorText("\(key).\(form)", filled, locale)
 }
 
 /// Why the work stopped, in words; a reason the app does not know reads as a failed task (the original's `defaultValue`).

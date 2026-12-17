@@ -46,17 +46,17 @@ Hallazgos del inventario que corrigen supuestos (todos comprobados en el código
 
 ## Resumen de una página
 
-536 ítems verificados en 6 áreas: **200 hechos** (37 %), 158 parciales, 6 stubs, **148 faltan**, 24 n/a. Sin veredicto todavía: 0 (rutas o páginas de ajustes enumeradas sin ítem). Ficheros del original sin asignar a ningún ítem: 0 de 817.
+536 ítems verificados en 6 áreas: **200 hechos** (37 %), 159 parciales, 6 stubs, **146 faltan**, 25 n/a. Sin veredicto todavía: 0 (rutas o páginas de ajustes enumeradas sin ítem). Ficheros del original sin asignar a ningún ítem: 0 de 817.
 
 | Área | Ítems | Hecho | Parcial | Stub | Falta | n/a | % hecho |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Gemies (agentes) | 111 | 37 | 39 | 0 | 33 | 2 | 33 % |
+| Gemies (agentes) | 111 | 37 | 40 | 0 | 31 | 3 | 33 % |
 | Chat y conversación | 141 | 47 | 32 | 4 | 53 | 5 | 33 % |
 | Sesión, llamadas, voz, enlaces y plataforma | 84 | 17 | 28 | 0 | 27 | 12 | 20 % |
 | Rutas (una por pantalla del original) | 43 | 10 | 20 | 2 | 9 | 2 | 23 % |
 | Ajustes, facturación y notificaciones | 106 | 71 | 22 | 0 | 10 | 3 | 67 % |
 | Skills, conectores y cuentas | 51 | 18 | 17 | 0 | 16 | 0 | 35 % |
-| **Total** | **536** | **200** | **158** | **6** | **148** | **24** | **37 %** |
+| **Total** | **536** | **200** | **159** | **6** | **146** | **25** | **37 %** |
 
 Rastreo en navegador (2026-12-06; 43 URL, móvil 390 px y escritorio 1280 px, sin sesión):
 
@@ -94,7 +94,7 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 
 - Rutas de Expo Router: 43 pantallas (+ layouts) en `packages/app/app`; 16 son enlaces a un modal de ajustes (`SettingsLink`).
 - Páginas de ajustes (`SettingsNavigation.bloom`): 15: general, usage, limits, connectors, accounts, storage, security, personalization, memory, proactive, skills, writing-style, external-agents, devices, local-models.
-- SDK (`packages/sdk/src`): 450 ficheros; components 226 (25390 líneas), hooks 37 (4824 líneas), lib 80 (7041 líneas), runtime 79 (14416 líneas), realtime 8 (1035 líneas). Módulos `.bloom` del SDK: 23 (7163 líneas).
+- SDK (`packages/sdk/src`): 450 ficheros; components 226 (25390 líneas), hooks 37 (4824 líneas), lib 80 (7041 líneas), runtime 79 (14416 líneas), realtime 8 (1035 líneas). Módulos `.bloom` del SDK: 23 (7166 líneas).
 - Módulos nativos propios de la app RN (`packages/app/modules`): gemie-device-actions (2 ficheros nativos, 88 líneas); gemie-system-call (6 ficheros nativos, 989 líneas); gemies-bloom (31 ficheros nativos, 3882 líneas); gemies-bloom-ios (18 ficheros nativos, 1175 líneas).
 - Plugins de Expo (`app.json`): 19; permisos de Android: CAMERA, RECORD_AUDIO, MODIFY_AUDIO_SETTINGS; modos de fondo de iOS: audio, voip, remote-notification.
 - Web: 16 ficheros en `public/`; el Worker (119 líneas) hace: hashed assets cache-control.
@@ -120,10 +120,10 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 
 **Nuevo (Bloom)**
 
-- `packages/native`: 113 ficheros `.bloom`, 16059 líneas; 18 ficheros de prueba (147 pruebas); Kotlin/Swift/JS escrito a mano: 0.
+- `packages/native`: 114 ficheros `.bloom`, 16582 líneas; 18 ficheros de prueba (147 pruebas); Kotlin/Swift/JS escrito a mano: 0.
 - Rutas (los archivos de `app/`): `/*path`, `/@:handle/details`, `/@:handle/edit`, `/@:handle`, `/agents/:id`, `/agents/edit/:id`, `/c/:id`, `/connectors`, `/gemies`, `/`, `/notifications`, `/settings/:page`, `/shared/:token`, `/skills/:id`, `/subscribe`.
 - Páginas de ajustes que dibuja de verdad: devices/:id (el resto cae a `SettingsPageScreen`, un aviso con «Abrir en gemies.ai»).
-- Catálogos de cadenas: original en 2350, es 2350; nativo en 886, es 921 claves. Claves del nativo que no existen en el original: 263.
+- Catálogos de cadenas: original en 2350, es 2350; nativo en 942, es 977 claves. Claves del nativo que no existen en el original: 263.
 
 | Módulo nativo (`Sources/*`) | Ficheros | Líneas |
 |---|---:|---:|
@@ -133,11 +133,11 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 | components/assistant | 7 | 2608 |
 | components/billing | 7 | 1572 |
 | components/catalog | 6 | 1419 |
-| components/chat | 1 | 87 |
+| components/chat | 1 | 97 |
 | components/connectors | 2 | 628 |
 | components/device-surfaces | 2 | 172 |
 | components/drawer | 7 | 762 |
-| components/gemie-editor | 2 | 1451 |
+| components/gemie-editor | 3 | 1964 |
 | components/local-models | 1 | 158 |
 | components/notifications | 1 | 299 |
 | components/settings | 6 | 420 |
@@ -214,7 +214,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 
 ### Gemies (agentes)
 
-111 ítems: 37 hechos, 39 parciales, 0 stubs, 33 faltan, 2 n/a.
+111 ítems: 37 hechos, 40 parciales, 0 stubs, 31 faltan, 3 n/a.
 
 | ID | Ítem | Original | Estado | Tam. | Bloqueo | Sin sesión | Verif. | Nota |
 |---|---|---|---|---|---|---|---|---|
@@ -240,7 +240,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `agents.avatar-reactions` | El avatar vivo: reposo, reacción al pulsar y clip de «trabajando» | `app/src/shell/agent-row-avatar.tsx:21` | parcial | S | ninguno | no | code | GemieMark acepta working/reaction/interactive pero las filas del cajón y de la lista no los usan; el avatar se queda quieto. |
 | `agents.avatar-alia` | Alia con su marca de luz (AliaLightMark) en filas y cabeceras | `sdk/src/components/GemieAvatar.tsx:6` | parcial | S | ninguno | no | preview | El nativo pinta a Alia con el preset blue_beret; el original usa la marca de luz animada. |
 | `agents.avatar-group` | Avatar de grupo: los gemies juntos en un hueco (diagonal, triángulo o cuadrado) | `app/src/shell/sidebar-group-avatar.tsx:12` | hecho |  | ninguno | no | preview | AvatarGroup .conversation a 36 y a 80 dp; visto en el cajón y en la cabecera del grupo de la vista previa. |
-| `agents.avatar-photo` | Foto del gemie (JPEG 640 px del avatar) para su bot de Telegram | `app/src/features/agents/ui/edit/sections/gemie-avatar-photo-host.tsx:14` | falta | M | bloom:ag-snapshot | no | code | Pinta el avatar fuera de pantalla y lo lee como JPEG (canvas en web, Skia en nativo). Bloom no tiene captura de una vista a imagen. |
+| `agents.avatar-photo` | Foto del gemie (JPEG 640 px del avatar) para su bot de Telegram | `app/src/features/agents/ui/edit/sections/gemie-avatar-photo-host.tsx:14` | n/a |  | ninguno | no | code | Código muerto en main: nada llama a useGemieAvatarPhoto; el servidor dibuja la foto del bot de Telegram desde el personaje y el color (lib/gemie-telegram-bot-profile.ts, renderAgentAvatarPicture). Si hiciera falta, Bloom ya tiene ViewSnapshot.render (#2190). |
 | `agents.theme-scope` | La app toma el color del gemie con el que hablas (cabecera, cajón, diálogos) | `app/src/features/agents/ui/agent-theme-scope.tsx:26` | falta | M | bloom:ag-scoped-theme | no | code | El tema es el de la persona en toda la app (.colorPreset en App); no hay tinte por gemie. No he probado .colorPreset sobre un subárbol en Kotlin. |
 | `agents.identity-names` | Nombre mostrado y handle con respaldo cuando Oxy no resuelve la cuenta | `app/src/features/agents/model/identity.ts:20` | hecho |  | ninguno | sí | web | agentName usa nombre, si no handle; original acaba en «Agent». La ficha sin handle cae a /agents/<id>. |
 | `agents.thread-by-handle` | Hilo permanente con un gemie en /@handle (un hilo por pareja persona-gemie, con historial) | `app/src/features/agents/ui/agent-thread-screen.tsx:29` | parcial | M | ninguno | no | code | /@handle abre el hilo con GET /agents/thread/:handle (o /agents/:id/thread sin handle), que crea la primera conversación, y lee el historial con GET …/messages: conversaciones anteriores con su separación y una línea para pedir la página anterior. 404 es un solo estado. No visto con cuenta real; falta el hilo ?threadId= y que el hilo se relea al empezar otra conversación. |
@@ -286,7 +286,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `agents.editor-accounts-grants` | Qué cuentas de WhatsApp y Telegram de la persona puede usar este gemie (un interruptor cada una) | `app/src/features/agents/ui/edit/sections/agent-accounts-section.tsx:12` | parcial | S | session | no | code | Sin probar con cuenta: el dueño inicia sesión en el Pixel. Las cuentas de AccountsStore (las de Ajustes) con un interruptor cada una, «contesta por su cuenta» y «Conectar o gestionar cuentas» que abre Ajustes › cuentas. |
 | `agents.editor-connectors-grants` | Qué cuentas de conectores (Notion, Linear…) puede usar este gemie, y «Ver conectores» | `app/src/features/agents/ui/edit/sections/agent-connectors-section.tsx:31` | parcial | S | session | no | code | Sin probar con cuenta: el dueño inicia sesión en el Pixel. Un interruptor por cuenta en ejecución (capabilityGrants mcp:<id>, PATCH); relee Ajustes › conectados; «Explorar conectores» abre /connectors. |
 | `agents.editor-skills-link` | Vincular skills instaladas al gemie (o ver las de Alia) | `app/src/features/agents/ui/edit/sections/agent-skills-section.tsx:16` | falta | S | session | no | code | Interruptores sobre las skills instaladas; para Alia es solo lectura de las activadas. Usa GrantSwitchRow. |
-| `agents.editor-telegram-bot` | Bot de Telegram propio del gemie: pegar token de @BotFather, estado, grupos, vincular a la persona, quitar | `app/src/features/agents/ui/edit/sections/agent-telegram-bot-section.tsx:483` | falta | L | bloom:ag-snapshot, session | no | code | ADR 0037. No portado: el bot toma el avatar del gemie como foto JPEG leída del avatar dibujado, y Bloom no puede pasar una vista a imagen (ag-snapshot). Cinco estados del bot, abrir enlace de Telegram y confirmación al quitar. |
+| `agents.editor-telegram-bot` | Bot de Telegram propio del gemie: pegar token de @BotFather, estado, grupos, vincular a la persona, quitar | `app/src/features/agents/ui/edit/sections/agent-telegram-bot-section.tsx:483` | parcial | L | session | no | code | Sin probar con cuenta: el dueño inicia sesión en el Pixel. Pegar el token de @BotFather (pasos, quién paga), la tarjeta del bot con su estado (ok, error, reconectando, desconocido) y por qué, reintentar el perfil, abrir y añadir a un grupo, respuestas en grupos con el aviso de privacidad, vincular o desvincular el Telegram de la persona, pagar con mis créditos y quitar tras confirmar. La foto del bot la dibuja el servidor (gemie-telegram-bot-profile.ts): el cliente no la manda. |
 | `agents.editor-channel-bindings` | Canales de Discord, Slack y WhatsApp enlazados al gemie con código de vinculación; gemie por defecto del bot compartido | `app/src/features/agents/ui/edit/sections/agent-channel-bindings-section.tsx:28` | parcial | M | session | no | code | Sin probar con cuenta: el dueño inicia sesión en el Pixel. Gemie por defecto (Alia o uno propio activo), código de un uso que se copia (caduca), lista con quitar tras confirmar y refrescar; un 404 oculta la tarjeta. |
 | `agents.editor-hears` | Qué oye el gemie: nuevos correos (de la persona y de su buzón), otras suscripciones y aviso de lo importante | `app/src/features/agents/ui/edit/sections/agent-hears-section.tsx:42` | parcial | S | session | no | code | Sin probar con cuenta: el dueño inicia sesión en el Pixel. Correos de la persona y de su buzón (inbox:new_email), aviso «límite alcanzado» con el 409, la alerta de lo importante y quitar otras suscripciones. |
 | `agents.editor-inbox` | Bandeja del gemie en solo lectura: estado de trabajo, último vistazo y pendientes | `app/src/features/agents/ui/edit/sections/agent-inbox-section.tsx:12` | parcial | S | session | no | code | Sin probar con cuenta: el dueño inicia sesión en el Pixel. Estado del trabajo con motivo y hora, último vistazo o «nunca ha mirado», y cada pendiente en una línea de texto plano. |
@@ -1120,7 +1120,7 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `skills.edit` | Editar una skill propia: presentación (nombre, tags, visibilidad) y documento como versión nueva; borrar en dos pulsaciones | falta | L | 2 | session | 1. Ruta, carga y campos (nombre visible, descripción, instrucciones, licencia, compatibilidad, herramientas) 2. Guardar presentación (PATCH) frente a guardar versión (POST, aviso de «sin cambios») 3. Interruptor de pública y borrado con doble confirmación |
 | `route:/agents/computer/:id` | Ordenador del gemie: navegador en vivo, ficheros, actividad | falta | XL | 2 | bloom:rt-webview | 1. Actividad del ordenador (lista) 2. Ficheros del espacio de trabajo 3. Navegador en vivo (WebView) 4. Terminal |
 
-### Ola 4: cola larga (55)
+### Ola 4: cola larga (54)
 
 | ID | Qué | Estado | Tam. | Impacto | Bloqueo | Rebanadas |
 |---|---|---|---|---:|---|---|
@@ -1162,7 +1162,6 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `skills.detail-meta` | Compatibilidad y herramientas declaradas (allowedTools como insignias) | falta | S | 1 | ninguno |  |
 | `skills.detail-owner-edit` | Lápiz para editar la skill (solo su dueño) | falta | S | 1 | session |  |
 | `skills.detail-source` | Ver origen: repositorio y commit corto, con enlace | parcial | S | 1 | ninguno |  |
-| `agents.avatar-photo` | Foto del gemie (JPEG 640 px del avatar) para su bot de Telegram | falta | M | 1 | bloom:ag-snapshot |  |
 | `agents.detail-reviews-write` | Escribir, reescribir y borrar mi reseña (estrellas + comentario; el dueño no puede) | falta | M | 1 | bloom:ag-rating, session |  |
 | `agents.editor-channel-bindings` | Canales de Discord, Slack y WhatsApp enlazados al gemie con código de vinculación; gemie por defecto del bot compartido | parcial | M | 1 | session |  |
 | `agents.session-activity` | Actividad de una sesión del agente: tarea, estado, pasos, amenazas y cronología expandible | falta | M | 1 | session |  |
@@ -1175,7 +1174,7 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `chat.turn-checkpoints` | Punto de control por turno y deshacer los cambios del agente (revertir) | falta | M | 1 | session |  |
 | `platform.authorize-channel-link` | Vincular el chat de un bot (Discord) con la cuenta: /authorize | falta | M | 1 | session |  |
 | `settings.security-audit-export` | Exportar auditoría: desde, hasta, formato JSON/CSV, resumen y descarga o compartir | falta | M | 1 | bloom:settings-share-file |  |
-| `agents.editor-telegram-bot` | Bot de Telegram propio del gemie: pegar token de @BotFather, estado, grupos, vincular a la persona, quitar | falta | L | 1 | bloom:ag-snapshot, session | 1. Conectar con token y primer estado 2. Estado en vivo (webhook, error de sincronización) y reintentar 3. Respuestas en grupos y modo privacidad, añadir a un grupo 4. Vincular o desvincular el Telegram de la persona 5. Quién paga los turnos y quitar el bot |
+| `agents.editor-telegram-bot` | Bot de Telegram propio del gemie: pegar token de @BotFather, estado, grupos, vincular a la persona, quitar | parcial | L | 1 | session | 1. Conectar con token y primer estado 2. Estado en vivo (webhook, error de sincronización) y reintentar 3. Respuestas en grupos y modo privacidad, añadir a un grupo 4. Vincular o desvincular el Telegram de la persona 5. Quién paga los turnos y quitar el bot |
 | `chat.diff-viewer` | Visor de cambios del turno: parches con líneas y numeración, árbol de archivos | falta | L | 1 | session | 1. Parser de parche unificado a líneas (añadida, borrada, contexto) 2. Vista de líneas con numeración y paginación (PatchLines) 3. Cabecera por archivo y árbol |
 | `local.serving` | Servir turnos desde un modelo local de este dispositivo por la conexión en tiempo real, y anunciar sus modelos a los demás | parcial | L | 1 | ninguno | 1. Almacén del consentimiento, dirección y nombre 2. Sondeo GET /models y clasificación del fallo 3. Cliente de tiempo real y anuncio de modelos al conectar 4. Atender una petición del servidor con fetch a localhost |
 | `chat.workspace-panel` | Panel de trabajo lateral: archivos del agente, terminal, galería, créditos y límites, uso del contexto | falta | XL | 1 | bloom:chat-webview, session | 1. Hoja con el registro de actividad del agente (AgentLogRow) 2. Terminal (xterm) necesita WebView 3. Medidor de uso del contexto (parseContextUsage) 4. Tarjeta de créditos y límites |
@@ -1193,7 +1192,6 @@ Lo que el código original necesita y Bloom aún no da. «Hueco» = número en l
 | `ag-avatar-parts` | AgentAvatar de un personaje por partes. AgentAvatar de Kotlin con shape, eyes, eyewear, accessory, mood y animación (hoy solo el preset, imagen fija; los vectores pesan 6 MB) | `sdk/src/lib/agent-character.ts:59` | `agents.avatar-custom-character` | hueco 34; Bloom #2159 (en el pin 338736bd) dibuja en Android todo personaje por partes: falta abrirlo en la app para cerrarlo |
 | `ag-heatmap` | ActivityHeatmap en Kotlin. Nodo ActivityHeatmap (data de días, niveles, onPressDay) dibujado por el backend Kotlin | `app/src/features/agents/ui/detail/activity-grid.tsx:46` | `agents.detail-activity-grid` |  |
 | `ag-rating` | Rating y RatingInput en Kotlin. Nodos Rating y RatingInput dibujados por el backend Kotlin (existen en el lenguaje) | `app/src/features/agents/ui/detail/agent-reviews-section.tsx:25` | `agents.detail-reviews-list` `agents.detail-reviews-write` |  |
-| `ag-snapshot` | Captura de una vista a imagen. API para renderizar una vista (el avatar a 640 px) a JPEG/base64 | `app/src/features/agents/ui/edit/sections/gemie-avatar-photo-host.tsx:14` | `agents.avatar-photo` `agents.editor-telegram-bot` |  |
 | `ag-scoped-theme` | Tema por subárbol (color del gemie). .colorPreset(String) sobre una pantalla o subárbol, no solo en la raíz App, en Kotlin y DOM | `app/src/features/agents/ui/agent-theme-scope.tsx:26` | `agents.theme-scope` |  |
 | `ag-browser-view` | Imagen desde bytes y toque con coordenadas. Image(data/base64) que se recarga y un modificador que dé la posición del toque dentro de la vista | `app/src/features/agents/ui/computer/browser-live-view.tsx:43` | `agents.computer-browser` `agents.detail-computer-button` |  |
 | `ag-avatar-flight` | Vuelo de avatares. AvatarFlightLayer / useAvatarFlights / AvatarAnchor dibujados en Kotlin | `sdk/src/components/GemieParticipants.tsx:8` | `agents.group-first-send-flight` |  |
