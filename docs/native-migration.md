@@ -1525,6 +1525,20 @@ es una coincidencia de dónde está el árbol de trabajo; en CI o en una copia f
   de la web); comprobado solo `bloom check`, `bloom test` y el Kotlin de Android contra los pins. iOS en pausa (`AudioStream`
   responde `.unavailable`).
 
+## 2026-12-17: los nodos de BloomUI que le faltaban al chat
+
+Con el pin de Bloom de `bloom-pin/bloom` (Bloom `338736bd`), el chat usa lo que Bloom acaba de fusionar, portado del código original:
+
+- **Ejecución de un agente** (`AgentTaskCard`): el plan con `AgentProgress` y la acción en curso con `AgentThinking` (Bloom #2164); una
+  ejecución fallida se avisa con un toast. Mientras Alia piensa sin palabras, `AgentThinking` en lugar del texto «Thinking».
+- **Trabajo de una respuesta** (`work-log.ts`): `TaskList` y `WebSearch` de BloomUI (Bloom #2162), con `WorkLog` en ChatKit (puro, con
+  pruebas); mientras el turno trabaja, `AgentProgress` y el rastro con «Trabajando».
+- **Mercado y FairCoin**: `LineChartCard` con un periodo por serie guardada (Bloom #2162).
+- **Toasts del hilo**: `GemieChat` declara `.toastHost()` (Bloom #2177); el voto agradece o avisa con un toast sobre el compositor. Los
+  `toast` de las páginas de ajustes no necesitan anfitrión (no están en una hoja): los dibuja la raíz, como antes.
+- **Cuentas conectadas**: la marca de WhatsApp y Telegram (Bloom #2168), en la tinta del texto (hueco `sc-brand-color`).
+- `catch let e as T` (Bloom #2167) y los métodos sobrecargados de Kotlin (Bloom #2153): no había rodeos ni comentarios que los citaran.
+
 ## CI
 
 - `.github/workflows/native-purity.yml` (PR/push que toquen `packages/native/**` o el gate): pruebas sintéticas

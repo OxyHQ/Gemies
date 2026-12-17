@@ -838,15 +838,16 @@
       "covers": ["packages/app/app/(app)/settings/accounts.tsx"],
       "native": [
         "packages/native/components/assistant/AccountsPage.bloom#AccountsPage",
+        "packages/native/components/assistant/AccountsPage.bloom#PlatformMark",
         "packages/sdk/bloom/lib/api/ConnectedAccounts.bloom#connectedAccounts"
       ],
       "size": "S",
-      "blocker": ["bloom:sc-brand-mark"],
+      "blocker": ["bloom:sc-brand-color"],
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "Portado de GemieConnectedAccounts fila a fila: lista con estado y último mensaje, quitar, concesiones, quién contesta y a quién, conectar WhatsApp (QR) y Telegram (pasos). Falta solo la marca de cada plataforma: Bloom no tiene el logo de WhatsApp ni de Telegram fuera de SocialButton. Leído en código y probado; no visto con sesión."
+      "note": "Portado de GemieConnectedAccounts fila a fila: la marca de la plataforma (Bloom #2168) delante de cada cuenta, lista con estado y último mensaje, quitar, concesiones, quién contesta y a quién, conectar WhatsApp (QR) y Telegram (pasos). La marca va en la tinta del texto, no en el color de WhatsApp o Telegram (hueco sc-brand-color). Leído en código y probado; no visto con sesión."
     },
     {
       "id": "settings.storage",

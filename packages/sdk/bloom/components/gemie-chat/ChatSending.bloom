@@ -60,21 +60,29 @@ public func regenerateTurn(_ store: ChatStore, _ replyId: String, agent: String?
   )
 }
 
-/// Likes or dislikes a reply, or takes the vote back: on the screen at once, and on the account through the API. A vote the API refused goes back to what
-/// it held, and the line to show says so (`useMessageVote`: "Your feedback couldn't be saved."); none when it was kept. A message no conversation holds yet has
-/// nothing to record the vote on.
-public func voteOn(_ store: ChatStore, _ messageId: String, _ tapped: String) async -> String? {
-  let failed = String(localized: "chat.feedbackFailed", locale: ChatHost.shared.locale)
-  guard let conversation = store.conversation(of: messageId) else { return failed }
+/// Likes or dislikes a reply, or takes the vote back: on the screen at once, and on the account through the API (`useMessageVote`). A kept vote thanks
+/// the person and a refused one goes back to what it held and says so, each with a toast the thread hosts. A message no conversation holds yet (a turn
+/// that failed or was stopped) has nothing to record the vote on, and the press says so rather than thanking the person for nothing. A press while the
+/// reply's vote is on its way does nothing.
+public func voteOn(_ store: ChatStore, _ messageId: String, _ tapped: String) async {
+  let locale = ChatHost.shared.locale
+  let failed = String(localized: "chat.feedbackFailed", locale: locale)
+  guard let conversation = store.conversation(of: messageId) else {
+    toast.error(failed)
+    return
+  }
+  if !store.beginVote(messageId) { return }
   let held = store.votes[messageId]
   let next = store.castVote(messageId, tapped)
   do {
     try await ChatHost.shared.api().voteOnMessage(conversation, messageId, vote: next)
-    return none
+    toast.success(String(localized: "chat.thanksFeedback", locale: locale))
   } catch {
+    // Back to what the server holds, so the next press casts it again.
     store.restoreVote(messageId, held)
-    return failed
+    toast.error(failed)
   }
+  store.endVote(messageId)
 }
 
 /// Sends the turn that failed again: the thread is cut back to the person's words and the turn goes under a new turn id (`retryFailedTurn`: the API keeps

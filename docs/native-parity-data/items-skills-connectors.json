@@ -603,7 +603,7 @@
       "item": "Ajustes › Cuentas conectadas (WhatsApp y Telegram): pantalla y estados",
       "ref": "packages/sdk/src/components/accounts/GemieConnectedAccounts.tsx#GemieConnectedAccounts",
       "status": "partial",
-      "blocker": ["bloom:sc-brand-mark", "session"],
+      "blocker": ["bloom:sc-brand-color", "session"],
       "noSession": false,
       "verified": "code",
       "impact": 2,
@@ -615,11 +615,12 @@
       ],
       "native": [
         "packages/native/components/assistant/AccountsPage.bloom#AccountsPage",
+        "packages/native/components/assistant/AccountsPage.bloom#PlatformMark",
         "packages/native/state/assistant-kit/ConnectedAccounts.bloom#AccountsStore"
       ],
       "size": "S",
       "wave": 3,
-      "note": "Lista, esqueleto, fallo con «Reintentar», descripción y quitar con confirmación; el evento connections y un reset la releen. Sin la marca de la plataforma (hueco sc-brand-mark)."
+      "note": "Lista, esqueleto, fallo con «Reintentar», descripción y quitar con confirmación; el evento connections y un reset la releen. La marca de la plataforma (.whatsappFill, .telegramFill, Bloom #2168) va delante de cada cuenta, a 28, en la tinta del texto: el original la pintaba en el color de la marca (hueco sc-brand-color)."
     },
     {
       "id": "accounts.connect-whatsapp",
@@ -831,11 +832,11 @@
       "existing": ""
     },
     {
-      "id": "sc-brand-mark",
-      "title": "Marca de WhatsApp y Telegram",
-      "needs": "Un nodo que dibuje la marca de un proveedor (la de SocialButton: social-marks.ts ya tiene whatsapp y telegram) sin ser un botón, a un tamaño dado (28): la cuenta la lleva delante de su nombre. Hoy solo SocialButton la dibuja.",
+      "id": "sc-brand-color",
+      "title": "Color de marca de WhatsApp y Telegram",
+      "needs": "Los glifos de marca (.whatsapp, .telegram) se dibujan en una sola tinta, la del texto; el original pinta cada logo en su color (#25D366, #26A5E4) en cualquier tema. Bloom no tiene un rol de color de marca y la app no puede poner un color literal: falta un modo de dibujar la marca de un proveedor en su color (como SocialButton, sin ser un botón).",
       "origin": "packages/sdk/src/components/accounts/account-parts.tsx#PlatformMark",
-      "items": ["settings.accounts", "accounts.page", "route:/settings/accounts"],
+      "items": ["settings.accounts", "accounts.page"],
       "existing": ""
     }
   ]

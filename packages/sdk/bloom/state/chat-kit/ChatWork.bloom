@@ -19,6 +19,9 @@ public struct ChatTool: Equatable, Identifiable {
   public var cardData: JSONValue? = none
   /// The questions an `askUserQuestion` call asked; empty for any other call.
   public var questions: [ChatQuestion] = []
+  /// What the call was given and what it returned, as the API sent them: the work log reads its query, its file, its sources.
+  public var args: JSONValue? = none
+  public var result: JSONValue? = none
 }
 
 /// What a question of Alia offers: its label and the line under it.
@@ -102,6 +105,8 @@ public func readTools(_ list: [ApiToolInvocation]?) -> [ChatTool] {
         cardType: cardData != none ? cardType : none,
         cardData: cardData,
         questions: askedQuestions(call.toolName, call.state, call.args),
+        args: call.args,
+        result: call.result,
       ),
     )
   }

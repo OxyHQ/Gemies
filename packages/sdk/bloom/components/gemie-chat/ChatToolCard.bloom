@@ -1,12 +1,13 @@
 // A tool result drawn inside a reply (`components/thread/ToolResultCard.tsx`), each card its own block of the turn, before its words (`ThreadRow`):
 //
-//  - market, FairCoin: the price in words (`PriceInWords`), the quote's name and symbol over it; FairCoin's provenance lines always under
-//    it (an indexed pool price must never read as an exchange quote). The original drew the stored ranges with Bloom's `LineChartCard`,
-//    which Bloom's DOM and Android runtimes do not draw yet; its own fallback is this card, and the chart says it has no history.
+//  - market, FairCoin: BloomUI's `LineChartCard`, one range per stored period, the quote's lines under it (the day's open, high and low, the
+//    volume; FairCoin's provenance always: an indexed pool price must never read as an exchange quote). A quote with no period of two points
+//    says its price in words (`PriceInWords`).
 //  - weather: a `Card` with the condition on an `IconCircle`, the place, the temperature and the condition, the °C / °F `Segmented`
 //    (the reader's view, never stored), then the forecast as compact `ListItem`s.
 //  - scheduled task: a `Card` with its objective, its trigger in words and Scheduled or Paused.
 
+import ChartCards
 import ChatKit
 
 /// The icon of a weather condition (`CONDITION_ICON`).
@@ -29,17 +30,29 @@ public struct ChatToolCard: View {
   public var body: some View {
     let data = tool.cardData
     if tool.cardType == "market" {
-      ChatPriceInWords(
-        title: "\(data?["name"]?.string ?? "") · \(data?["symbol"]?.string ?? "")",
-        price: cardNumber(data?["price"]).map { cardPrice($0, data?["currency"]?.string ?? "USD", prefs.locale) } ?? t("market.noPrice"),
-        hint: t("market.noChart"),
-      )
+      let chart = marketChart(data, prefs.locale, { key in t(key) })
+      VStack(alignment: .leading, spacing: .xs) {
+        if let drawn = chart {
+          ChatPriceChart(chart: drawn, currency: data?["currency"]?.string ?? "USD")
+          for note in marketNotes(data, prefs.locale, { key in t(key) }) { Text(note).font(.sm).foregroundStyle(.muted) }
+        } else {
+          ChatPriceInWords(
+            title: "\(data?["name"]?.string ?? "") · \(data?["symbol"]?.string ?? "")",
+            price: cardNumber(data?["price"]).map { cardPrice($0, data?["currency"]?.string ?? "USD", prefs.locale) } ?? t("market.noPrice"),
+            hint: t("market.noChart"),
+          )
+        }
+      }
     } else if tool.cardType == "faircoin" {
       VStack(alignment: .leading, spacing: .xs) {
-        ChatPriceInWords(
-          title: "\(t("faircoin.name")) · \(t("faircoin.symbol"))",
-          price: cardNumber(data?["price"]).map { cardPrice($0, "USD", prefs.locale) } ?? t("faircoin.noPrice"),
-        )
+        if let drawn = faircoinChart(data, prefs.locale, { key in t(key) }) {
+          ChatPriceChart(chart: drawn, currency: "USD")
+        } else {
+          ChatPriceInWords(
+            title: "\(t("faircoin.name")) · \(t("faircoin.symbol"))",
+            price: cardNumber(data?["price"]).map { cardPrice($0, "USD", prefs.locale) } ?? t("faircoin.noPrice"),
+          )
+        }
         for note in faircoinNotes(data, prefs.locale, { key in t(key) }) {
           Text(note).font(.sm).foregroundStyle(.muted)
         }
@@ -59,6 +72,36 @@ public struct ChatToolCard: View {
       }
       .frame(width: .full)
     }
+  }
+}
+
+/// A quote's stored periods as BloomUI's `LineChartCard` (`PriceLineChart`): its periods to switch between, the price in its currency in the header
+/// and a compact scale on the axis.
+struct ChatPriceChart: View {
+  let chart: PriceChartData
+  let currency: String
+  private let prefs = ChatHost.shared
+
+  var body: some View {
+    let locale = prefs.locale
+    LineChartCard(
+      title: chart.title,
+      ranges: chart.ranges.map { range in
+        LineRange(
+          id: range.id,
+          label: range.label,
+          data: range.points.map { LinePoint(label: $0.label, value: $0.value) },
+          headline: range.headline,
+          delta: range.delta,
+        )
+      },
+      defaultRange: chart.defaultRange,
+      rangesLabel: chart.title,
+      format: { value in cardPrice(value, currency, locale) },
+      formatAxisValue: { value in priceAxisValue(value, locale) },
+      accessibilityLabel: chart.title,
+    )
+    .frame(width: .full)
   }
 }
 

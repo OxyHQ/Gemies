@@ -1,7 +1,8 @@
 // The cards a tool result draws inside a reply, as data (`runtime/thread/tool-cards.ts`, `automation-labels.ts`): which results are a
 // card (`cardOf`, by the card's NAME: weather, market, FairCoin, a scheduled task), a price in the reader's language (`formatPrice`), a
 // temperature in their unit (`degrees`), a forecast's weekday (`forecastWeekday`), FairCoin's provenance lines (`faircoinChart`'s notes)
-// and a task's trigger as words (`triggerLabel`, `cronLabel`). Pure: the snapshot the tool stored goes in, words come out; nothing is
+// and a task's trigger as words (`triggerLabel`, `cronLabel`), and a quote's stored periods as the ranges of a line chart (`marketChart`,
+// `faircoinChart`). Pure: the snapshot the tool stored goes in, words come out; nothing is
 // fetched, so a thread reopened next month shows the numbers it was answered with. `t` is the catalog's template for a key.
 
 /// The tool results that are a card rather than a step of the reply's work (`CARD_TYPES`).
@@ -103,6 +104,145 @@ public func cardTriggerLabel(_ trigger: JSONValue?, _ t: (String) -> String) -> 
 /// The periods FairCoin's explorer keeps, in the order the original's switcher offers them.
 public let FAIRCOIN_RANGES: [String] = ["24h", "7d", "30d", "1y", "all"]
 
+/// The periods a market quote stores, in the order the switcher offers them, not the order the tool stored them (`MARKET_RANGES`).
+public let MARKET_RANGES: [String] = ["1D", "5D", "1M", "6M", "YTD", "1Y", "5Y", "MAX"]
+
+/// A point of a stored series, labelled with its moment.
+public struct PricePointWords: Equatable {
+  public let label: String
+  public let value: Double
+}
+
+/// One period of a quote's chart (`PriceChartRange`): its points, the number at rest and its change.
+public struct PriceRangeData: Equatable {
+  public let id: String
+  public let label: String
+  public let points: [PricePointWords]
+  public let headline: Double
+  public var delta: Double? = none
+}
+
+/// What a quote's line chart is handed (`PriceChart`): its title, its periods and the one shown first; none when no period has two points.
+public struct PriceChartData: Equatable {
+  public let title: String
+  public let ranges: [PriceRangeData]
+  public let defaultRange: String
+}
+
+/// A stored series, `[[msSinceEpoch, price], …]`, as the tool stored it; a point that is not two numbers is left out.
+func storedSeries(_ value: JSONValue?) -> [(Double, Double)] {
+  var out: [(Double, Double)] = []
+  for point in value?.array ?? [] {
+    guard let pair = point.array, pair.count == 2, let at = cardNumber(pair[0]), let price = cardNumber(pair[1]) else { continue }
+    out.append((at, price))
+  }
+  return out
+}
+
+/// A series' points labelled with their moment (`toPoints`): the time of day within a day, else the date.
+func pricePoints(_ series: [(Double, Double)], intraday: Bool, _ locale: String) -> [PricePointWords] {
+  series.map { point in
+    let at = Date(millisecondsSince1970: point.0)
+    return PricePointWords(
+      label: intraday ? at.formatted(date: .omitted, time: .shortened, locale: locale) : at.formatted(date: .abbreviated, time: .omitted, locale: locale),
+      value: point.1,
+    )
+  }
+}
+
+/// First-to-last change as a ratio, or none for a run that started at nothing (`runDelta`).
+func runDelta(_ series: [(Double, Double)]) -> Double? {
+  let first = series[0].1
+  if first == 0.0 { return none }
+  return (series[series.count - 1].1 - first) / first
+}
+
+/// The periods with two points or more, each its own number and change (a period with one point cannot be drawn, one with none was never
+/// stored). The first period (`intraday`) reports the tool's own change rather than the ends of its series, which start whenever its window opened.
+func priceRanges(_ data: JSONValue?, _ ids: [String], intraday: String, rangeKey: String, _ locale: String, _ t: (String) -> String) -> [PriceRangeData] {
+  var ranges: [PriceRangeData] = []
+  let price = cardNumber(data?["price"])
+  let changePct = cardNumber(data?["changePct"])
+  for id in ids {
+    let run = storedSeries(data?["series"]?[id])
+    if run.count < 2 { continue }
+    var delta = runDelta(run)
+    if id == intraday, let pct = changePct { delta = pct / 100.0 }
+    ranges
+    .append(
+      PriceRangeData(
+        id: id,
+        label: t("\(rangeKey).\(id)"),
+        points: pricePoints(run, intraday: id == intraday, locale),
+        headline: price ?? run[run.count - 1].1,
+        delta: delta,
+      ),
+    )
+  }
+  return ranges
+}
+
+/// A quote as a line chart (`marketChart`), or none when no period has two points: the card then says the price in words.
+public func marketChart(_ data: JSONValue?, _ locale: String, _ t: (String) -> String) -> PriceChartData? {
+  let ranges = priceRanges(data, MARKET_RANGES, intraday: "1D", rangeKey: "market.range", locale, t)
+  if ranges.isEmpty { return none }
+  return PriceChartData(
+    title: "\(data?["name"]?.string ?? "") · \(data?["symbol"]?.string ?? "")",
+    ranges: ranges,
+    defaultRange: ranges.contains(where: { $0.id == "1D" }) ? "1D" : ranges[0].id,
+  )
+}
+
+/// A compact total in the quote's currency (`compact`): the scale's whole template ("1.2 billion" is "1,2 mil millones"), else the price.
+func marketCompact(_ value: Double, _ currency: String, _ locale: String, _ t: (String) -> String) -> String {
+  for (at, key) in [(1.0e12, "trillion"), (1.0e9, "billion"), (1.0e6, "million"), (1.0e3, "thousand")] {
+    if abs(value) >= at {
+      let scaled = fillCardWords(t("market.scale.\(key)"), ["value": (value / at).formatted(fractionDigits: 0...2, locale: locale)])
+      return "\(scaled) \(currency.uppercased())"
+    }
+  }
+  return cardPrice(value, currency, locale)
+}
+
+/// The lines under a quote's chart (`marketChart`'s notes): the day's open, high and low, then its volume and market cap.
+public func marketNotes(_ data: JSONValue?, _ locale: String, _ t: (String) -> String) -> [String] {
+  let currency = data?["currency"]?.string ?? "USD"
+  var notes: [String] = []
+  let intraday = storedSeries(data?["series"]?["1D"]).map { $0.1 }
+  if intraday.count >= 2 {
+    let high = intraday.reduce(intraday[0]) { a, b in max(a, b) }
+    let low = intraday.reduce(intraday[0]) { a, b in min(a, b) }
+    notes
+    .append(
+      [
+        "\(t("market.open")) \(cardPrice(intraday[0], currency, locale))",
+        "\(t("market.dayHigh")) \(cardPrice(high, currency, locale))",
+        "\(t("market.dayLow")) \(cardPrice(low, currency, locale))",
+      ]
+      .joined(separator: " · "),
+    )
+  }
+  var totals: [String] = []
+  if let v = cardNumber(data?["volume24h"]) { totals.append("\(t("market.volume")) \(marketCompact(v, currency, locale, t))") }
+  if let v = cardNumber(data?["marketCap"]) { totals.append("\(t("market.marketCap")) \(marketCompact(v, currency, locale, t))") }
+  if !totals.isEmpty { notes.append(totals.joined(separator: " · ")) }
+  return notes
+}
+
+/// FairCoin's price as a line chart (`faircoinChart`), or none when no period has two samples (its notes say why).
+public func faircoinChart(_ data: JSONValue?, _ locale: String, _ t: (String) -> String) -> PriceChartData? {
+  let ranges = priceRanges(data, FAIRCOIN_RANGES, intraday: "24h", rangeKey: "faircoin.range", locale, t)
+  if ranges.isEmpty { return none }
+  return PriceChartData(
+    title: "\(t("faircoin.name")) · \(t("faircoin.symbol"))",
+    ranges: ranges,
+    defaultRange: ranges.contains(where: { $0.id == "24h" }) ? "24h" : ranges[0].id,
+  )
+}
+
+/// A value axis' tick (`formatAxis`): a scale, not a price: no symbol, compact ("60K" fits the axis' 44 where "60,000" does not).
+public func priceAxisValue(_ value: Double, _ locale: String) -> String { value.compact(locale: locale) }
+
 /// A compact total for FairCoin's notes (`$1.2K`, the scale's word appended: FairCoin's scale strings are suffixes).
 func faircoinCompact(_ value: Double, _ locale: String, _ t: (String) -> String) -> String {
   for (at, key) in [(1.0e12, "trillion"), (1.0e9, "billion"), (1.0e6, "million"), (1.0e3, "thousand")] {
@@ -127,6 +267,12 @@ public func faircoinNotes(_ data: JSONValue?, _ locale: String, _ t: (String) ->
   let missing = FAIRCOIN_RANGES.filter { series?[$0] == none }
   if !missing.isEmpty {
     notes.append(fillCardWords(t("faircoin.unavailable"), ["ranges": missing.map { t("faircoin.range.\($0)") }.joined(separator: ", ")]))
+  }
+  // A period the explorer answered with too few samples is said out loud, so it does not read as one nobody asked about.
+  let drawable = FAIRCOIN_RANGES.filter { storedSeries(series?[$0]).count >= 2 }
+  if drawable.isEmpty && missing.count < FAIRCOIN_RANGES.count {
+    let anySample = FAIRCOIN_RANGES.contains(where: { storedSeries(series?[$0]).count == 1 })
+    notes.append(t(anySample ? "faircoin.noChart" : "faircoin.noSamples"))
   }
   var totals: [String] = []
   if let v = cardNumber(data?["volume24h"]) { totals.append("\(t("faircoin.volume")) \(faircoinCompact(v, locale, t))") }

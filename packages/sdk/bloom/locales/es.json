@@ -121,7 +121,23 @@
     },
     "bloom": {
       "taskFailed": "Devolvió un error",
-      "taskStopped": "No terminó"
+      "taskStopped": "No terminó",
+      "createdFile": "Creó",
+      "writingFile": "Escribiendo",
+      "taskInput": "Con",
+      "noResults": "Sin resultados",
+      "researched": "Investigó",
+      "searchFailed": "La búsqueda falló",
+      "searchedWeb": "Buscó en la web",
+      "visited": "Visitó",
+      "resultCount": {
+        "one": "1 resultado",
+        "other": "%{count} resultados"
+      },
+      "searchCount": {
+        "one": "1 búsqueda",
+        "other": "%{count} búsquedas"
+      }
     },
     "recent": "Recientes",
     "newChat": "Nueva conversación",
@@ -144,7 +160,10 @@
       "taskFailed": "La tarea falló",
       "unknown": "Desconocido",
       "working": "Gemie trabajando"
-    }
+    },
+    "thanksFeedback": "¡Gracias por tu opinión!",
+    "working": "Trabajando",
+    "sources": "Fuentes"
   },
   "power": {
     "title": "Potencia",
@@ -427,7 +446,13 @@
       "MAX": "MAX",
       "YTD": "YTD"
     },
-    "volume": "Volumen (24 h)"
+    "volume": "Volumen (24 h)",
+    "scale": {
+      "thousand": "%{value} mil",
+      "million": "%{value} M",
+      "billion": "%{value} mil M",
+      "trillion": "%{value} B"
+    }
   },
   "weather": {
     "condition": {

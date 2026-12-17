@@ -225,6 +225,18 @@ public final class ChatStore {
     if let vote = held { votes[messageId] = vote } else { votes.removeValue(forKey: messageId) }
   }
 
+  /// The replies whose vote is on its way: a press on one of them waits for the answer instead of sending another.
+  public private(set) var votesInFlight: [String] = []
+
+  /// Marks a reply's vote as sent; false when one is already on its way.
+  public func beginVote(_ messageId: String) -> Bool {
+    if votesInFlight.contains(messageId) { return false }
+    votesInFlight.append(messageId)
+    return true
+  }
+
+  public func endVote(_ messageId: String) { votesInFlight = votesInFlight.filter { $0 != messageId } }
+
   /// Whether a turn is on its way.
   public var busy: Bool {
     turn == .sending || turn == .streaming

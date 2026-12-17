@@ -1,0 +1,247 @@
+// A reply's tool calls as the two logs of its work draw them (`lib/work-log.ts`): where the turn WENT (searches, page visits, research) is a
+// trail of web steps with the sources each surfaced, what it DID with every other tool is a list of tasks. Calls that drew a card or asked a
+// question are neither: the caller hands only `workTools`. Both logs count units and are driven by what has really arrived, never by a
+// ticker of their own: a call whose arguments are still streaming (`partial-call`) is a step that is known but not revealed, and a step's
+// sources are a unit that exists only once its result carried them. Pure: the views map it onto BloomUI's `WebSearch` and `TaskList`, the
+// tests run it. `t` is the catalog's template for a key.
+
+/// Tools whose calls are a place the turn went, not a task it did (`WEB_TOOLS`).
+public let WEB_TOOL_NAMES: [String] = ["webSearch", "browse", "webScraper", "deepResearch"]
+
+public func isWebTool(_ tool: ChatTool) -> Bool { WEB_TOOL_NAMES.contains(tool.name) }
+
+/// The host of a URL, or the text itself when it is not one (`domainOf`); citations drop a leading `www.`.
+public func workDomain(_ url: String, stripWww: Bool = false) -> String {
+  guard let host = URL(string: url)?.host, !host.isEmpty else { return url }
+  return stripWww && host.hasPrefix("www.") ? host.droppingPrefix("www.") : host
+}
+
+/// A page a step surfaced.
+public struct WorkSource: Equatable {
+  public let title: String
+  public let domain: String
+  public let href: String
+  /// The icon a search result carries (Clarity's copy of the site's), none for the quiet dot.
+  public var faviconUrl: String? = none
+}
+
+/// What kind of place a web step is: a research run, a search, or a page read.
+public enum WorkWebKind: Equatable {
+  case research
+  case search
+  case visit
+}
+
+/// One step of the trail, and whether the event that made it has arrived.
+public struct WorkWebStep: Equatable {
+  public let kind: WorkWebKind
+  /// The step's words (`chat.bloom.researched`, `searchedWeb`, `visited`).
+  public let label: String
+  public var query: String? = none
+  /// The tally at its end ("5 results", "Search failed").
+  public var meta: String? = none
+  public var sources: [WorkSource] = []
+  public var arrived: Bool = true
+}
+
+/// A text field of a call, trimmed, or none when it is missing or blank (`str`).
+func workText(_ value: JSONValue?) -> String? {
+  guard let text = value?.string else { return none }
+  let trimmed = text.trimmed()
+  return trimmed.isEmpty ? none : trimmed
+}
+
+/// `%{count}` in the key's `.one` or `.other` form.
+func workCount(_ key: String, _ count: Int, _ t: (String) -> String) -> String {
+  fillCardWords(t(count == 1 ? "\(key).one" : "\(key).other"), ["count": "\(count)"])
+}
+
+func workSource(_ url: String, title: String?, faviconUrl: String? = none) -> WorkSource {
+  let domain = workDomain(url)
+  return WorkSource(title: title ?? domain, domain: domain, href: url, faviconUrl: faviconUrl)
+}
+
+/// The sources a finished research run cited (`extractCitationSources`): by their number, each once, a title or the site's name.
+public func citedSources(_ tool: ChatTool) -> [WorkSource] {
+  if tool.name != "deepResearch" || tool.state != "result" { return [] }
+  var seen: [Int] = []
+  var cited: [(Int, WorkSource)] = []
+  for raw in tool.result?["sources"]?.array ?? [] {
+    let id = raw["id"]?.number.map { Int($0) } ?? (raw["id"]?.string.flatMap { Int($0) } ?? 0)
+    let url = raw["url"]?.string ?? ""
+    if id < 1 || url.isEmpty || seen.contains(id) { continue }
+    seen.append(id)
+    cited
+    .append((id, workSource(url, title: workText(raw["title"]) ?? workDomain(url, stripWww: true))))
+  }
+  return cited.sorted(by: { a, b in a.0 < b.0 }).map { $0.1 }
+}
+
+/// A search: `webSearch`, or `browse` searching.
+func isSearchCall(_ tool: ChatTool) -> Bool {
+  if tool.name == "webSearch" { return true }
+  let action = workText(tool.result?["action"]) ?? workText(tool.args?["action"])
+  return tool.name == "browse" && action == "search"
+}
+
+/// One web call as a step of the trail (`webStep`).
+public func webWorkStep(_ tool: ChatTool, _ t: (String) -> String) -> WorkWebStep {
+  let arrived = tool.state != "partial-call"
+  let ok = toolStatus(tool, live: true) == "done"
+  if tool.name == "deepResearch" {
+    let searches = tool.result?["totalSearches"]?.number.map { Int($0) } ?? 0
+    return WorkWebStep(
+      kind: .research,
+      label: t("chat.bloom.researched"),
+      query: workText(tool.args?["query"]),
+      meta: searches > 0 ? workCount("chat.bloom.searchCount", searches, t) : none,
+      sources: citedSources(tool),
+      arrived: arrived,
+    )
+  }
+  if isSearchCall(tool) {
+    var sources: [WorkSource] = []
+    let results = ok ? (tool.result?["results"]?.array ?? []) : []
+    for item in results {
+      guard let url = workText(item["url"]) else { continue }
+      if sources.contains(where: { $0.href == url }) { continue }
+      sources
+      .append(
+        workSource(url, title: workText(item["title"]), faviconUrl: workText(item["faviconUrl"])),
+      )
+    }
+    let count = tool.result?["count"]?.number.map { Int($0) } ?? results.count
+    // Say what came back, nothing included: a search that found nothing or failed must not look like one whose sources are missing.
+    var meta: String? = none
+    if tool.state != "result" {
+      meta = none
+    } else if !ok {
+      meta = t("chat.bloom.searchFailed")
+    } else if count == 0 {
+      meta = t("chat.bloom.noResults")
+    } else {
+      meta = workCount("chat.bloom.resultCount", count, t)
+    }
+    return WorkWebStep(
+      kind: .search,
+      label: t("chat.bloom.searchedWeb"),
+      query: workText(tool.args?["query"]),
+      meta: meta,
+      sources: sources,
+      arrived: arrived,
+    )
+  }
+  // A page read: `webScraper`, or `browse` reading a URL.
+  let url = workText(tool.result?["url"]) ?? workText(tool.args?["url"])
+  var sources: [WorkSource] = []
+  if let page = url, ok, tool.state == "result" {
+    sources = [workSource(page, title: workText(tool.result?["title"]))]
+  }
+  return WorkWebStep(
+    kind: .visit,
+    label: t("chat.bloom.visited"),
+    query: url.map { workDomain($0) },
+    sources: sources,
+    arrived: arrived,
+  )
+}
+
+/// The trail of a reply (`webSearchLog`): one step per search, page read or research run.
+public func webWork(_ tools: [ChatTool], _ t: (String) -> String) -> [WorkWebStep] {
+  var out: [WorkWebStep] = []
+  for tool in tools { if isWebTool(tool) { out.append(webWorkStep(tool, t)) } }
+  return out
+}
+
+/// How many leading units have arrived (`arrivedUnits`): a step is one, its sources another; the first missing one stops the count.
+public func webWorkRevealed(_ steps: [WorkWebStep]) -> Int {
+  var revealed = 0
+  for step in steps {
+    if !step.arrived { break }
+    revealed += step.sources.isEmpty ? 1 : 2
+  }
+  return revealed
+}
+
+/// A step of a task: its words and the chips after them.
+public struct WorkTaskStep: Equatable {
+  public let label: String
+  public var chips: [String] = []
+}
+
+/// A task of the list: the tool it ran and the steps it took.
+public struct WorkTask: Equatable {
+  public let name: String
+  public var steps: [WorkTaskStep] = []
+}
+
+/// The tasks of a reply and how many of their units have arrived.
+public struct WorkTasks: Equatable {
+  public var tasks: [WorkTask] = []
+  public var revealed: Int = 0
+}
+
+/// Argument keys worth a chip, in the order they are shown (`CHIP_KEYS`), and the longest value one shows.
+let WORK_CHIP_KEYS: [String] = [
+  "filename",
+  "path",
+  "file",
+  "command",
+  "url",
+  "query",
+  "name",
+  "title",
+  "subject",
+  "to",
+  "handle",
+]
+let WORK_CHIP_MAX = 60
+
+/// At most three of a call's arguments, as chips (`argChips`).
+public func workChips(_ args: JSONValue?) -> [String] {
+  var chips: [String] = []
+  for key in WORK_CHIP_KEYS {
+    if chips.count == 3 { break }
+    if let value = workText(args?[key]), value.count <= WORK_CHIP_MAX { chips.append(value) }
+  }
+  return chips
+}
+
+/// The list of a reply's tasks (`taskListLog`): one per call that is no web step, its steps from what the call really carried. Its arguments
+/// as chips once it is made (the file's name for `generateFile`), and how it ended once the result is in: an error, or a call the turn left
+/// behind (`live` false with no result). A call that went well adds no "Done" row: the swap from its running title to its finished one says it.
+public func taskWork(_ tools: [ChatTool], live: Bool, _ t: (String) -> String) -> WorkTasks {
+  var out = WorkTasks()
+  var open = true
+  for tool in tools {
+    if isWebTool(tool) { continue }
+    let status = toolStatus(tool, live: live)
+    var steps: [WorkTaskStep] = []
+    if tool.name == "generateFile" {
+      if let name = workText(tool.result?["filename"]) ?? workText(tool.args?["filename"]) {
+        steps
+        .append(
+          WorkTaskStep(
+            label: t(status == "done" ? "chat.bloom.createdFile" : "chat.bloom.writingFile"),
+            chips: [name],
+          ),
+        )
+      }
+    } else {
+      let chips = workChips(tool.args)
+      if !chips.isEmpty {
+        steps.append(WorkTaskStep(label: t("chat.bloom.taskInput"), chips: chips))
+      }
+    }
+    if status == "error" { steps.append(WorkTaskStep(label: t("chat.bloom.taskFailed"))) }
+    if status == "interrupted" { steps.append(WorkTaskStep(label: t("chat.bloom.taskStopped"))) }
+    // The header and the argument steps land with the call; the outcome with the result.
+    if open && tool.state != "partial-call" {
+      out.revealed += 1 + steps.count
+    } else {
+      open = false
+    }
+    out.tasks.append(WorkTask(name: tool.name, steps: steps))
+  }
+  return out
+}

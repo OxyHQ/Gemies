@@ -4,6 +4,7 @@
 // the feedback rows and the choosing of bubbles.
 
 import Api
+import AgentTurn
 import ChatKit
 import ChatRows
 import Conversation
@@ -618,7 +619,7 @@ struct ChatLines: View {
       tail: {
         VStack(alignment: .leading, spacing: .none) {
           ChatTailView(tail: tail, leadName: leadName, leadAgent: leadAgent, plain: plain)
-          if let activity = tail.agent { ChatAgentRunLine(activity: activity) }
+          if let activity = tail.agent { ChatAgentRunLine(activity: activity, turnFailed: tail.phase == "failed") }
         }
         .frame(width: .full)
       },
@@ -705,13 +706,19 @@ struct ChatTailPlain: View {
   var body: some View {
     VStack(alignment: .leading, spacing: .none) {
       ChatTailCards(tools: tail.tools)
+      VStack(alignment: .center, spacing: .none) {
+        ChatTailWork(tools: tail.tools).frame(maxWidth: CONVERSATION_COLUMN)
+      }
+      .frame(width: .full)
+      .padding(.horizontal, .lg)
       if tail.text.isEmpty {
-        Text(tail.thinkingLabel)
-        .font(.body)
-        .foreground(.muted)
-        .padding(.horizontal, .xl)
+        // Bloom's `AgentChat`: while the turn is busy and its reply has no word yet, `AgentThinking` sits under the transcript, in its column.
+        VStack(alignment: .center, spacing: .none) {
+          AgentThinking(label: tail.thinkingLabel, variant: .wave).frame(maxWidth: CONVERSATION_COLUMN)
+        }
+        .frame(width: .full)
+        .padding(.horizontal, .lg)
         .padding(.vertical, .md)
-        .liveRegion(.polite)
       } else {
         // The same surface as the finished reply (`ChatPlainTurn`): across the reading column, with no cap of a bubble's.
         VStack(alignment: .center, spacing: .none) {
@@ -755,21 +762,39 @@ struct ChatTailCards: View {
   }
 }
 
-/// The run of the gemie's agent under the last line, in the reading column (`GemieThread`'s place for it, after the rows).
+/// The run of the gemie's agent under the last line, in the reading column (`GemieThread`'s place for it, after the rows). A run that ended in
+/// error is told with a toast, never with a panel in the conversation (`useAgentRunFailureToast`): the app's line, the server's words under it,
+/// for ten seconds. When the turn itself failed, its own line in the thread already says so.
 struct ChatAgentRunLine: View {
   let activity: AgentActivity
+  var turnFailed: Bool = false
 
   var body: some View {
-    if activity.eventCount > 0 && !activity.hasError {
-      VStack(alignment: .center, spacing: .none) {
+    let failed = activity.hasError && !turnFailed
+    VStack(alignment: .center, spacing: .none) {
+      if activity.eventCount > 0 && !activity.hasError {
         ChatAgentRunCard(activity: activity).frame(maxWidth: CONVERSATION_COLUMN)
       }
-      .frame(width: .full)
-      .padding(.horizontal, .lg)
-      .padding(.top, .sm)
+    }
+    .frame(width: .full)
+    .padding(.horizontal, .lg)
+    .padding(.top, activity.eventCount > 0 && !activity.hasError ? .sm : .none)
+    .task(id: "\(failed)|\(activity.lastError ?? "")") {
+      if !failed { return }
+      if let detail = activity.lastError, !detail.isEmpty {
+        toast.error(runWords("taskFailed"), description: detail, duration: AGENT_RUN_FAILURE_TOAST_MS, id: FAILED_TURN_TOAST_ID)
+      } else {
+        toast.error(runWords("taskFailed"), duration: AGENT_RUN_FAILURE_TOAST_MS, id: FAILED_TURN_TOAST_ID)
+      }
     }
   }
 }
+
+/// How long a run's failure stays: long enough to read the line and what the server said.
+let AGENT_RUN_FAILURE_TOAST_MS = 10000
+
+/// One toast for a failure of the turn: the run's, replaced by the next one rather than stacked beside it (`FAILED_TURN_TOAST_ID`).
+let FAILED_TURN_TOAST_ID = "failed-turn"
 
 /// A gemie's reply while it arrives: its name, each bubble the model has finished, and the line that says it is typing.
 struct ChatTailBubbles: View {
