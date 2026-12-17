@@ -170,6 +170,9 @@ struct ChatBody: View {
   /// The toolbar's first button (the app's menu), and the screen's own actions at its end.
   var leading: (() -> View)? = none
   var actions: (() -> View)? = none
+  /// The gemies taking part, each opening its editor from the conversation's menu.
+  var editAgents: [(String, String)] = []
+  var onEditAgent: ((String) -> Void)? = none
   let onSignIn: () -> Void
   private let prefs = ChatHost.shared
 
@@ -212,6 +215,8 @@ struct ChatBody: View {
         onCall: onCall,
         leading: leading,
         actions: actions,
+        editAgents: editAgents,
+        onEditAgent: onEditAgent,
       )
     } else {
       ScrollView {

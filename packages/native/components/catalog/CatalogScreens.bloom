@@ -15,6 +15,8 @@ import ChatRows
 import GemieChat
 import GemieMark
 import GemieSidebar
+import Navigation
+import Routes
 import Session
 import Settings
 import Shell
@@ -24,8 +26,6 @@ let CAT_AVATAR = 36.0
 let DETAIL_COLUMN = 560.0
 let DETAIL_ACTION_WIDTH = 72.0
 let DETAIL_ROW_MARK = 36.0
-/// Where a gemie is edited: the web, until the app has an editor of its own.
-let GEMIES_EDIT_URL = "\(GEMIES_WEB_URL)/agents/edit"
 
 /// The first page of the public catalogue into the store.
 func loadCatalogue() async {
@@ -220,6 +220,9 @@ struct GemieThreadChat: View {
       callLabel: text.callLabel,
       onCall: { Task { await alert(title: text.callTitle) } },
       leading: leading,
+      // The gemie's editor from the conversation's menu (`useOpenAgentEditor`).
+      editAgents: [(gemie.id, agentName(gemie))],
+      onEditAgent: { id in push(gemieEditRoute(id)) },
     )
   }
 }
@@ -333,7 +336,6 @@ public struct AgentDetailScreen: View {
   /// The person's threads with the gemie, listed under its name.
   @State private var threads: [ApiAgentThread] = []
   @State private var reviews: [ApiAgentReview] = []
-  @Environment(\.openURL) private var openURL
   private let prefs = Preferences.shared
   private let session = Session.shared
   private let store = CatalogStore.shared
@@ -359,8 +361,8 @@ public struct AgentDetailScreen: View {
 
   func togglePin() { SidebarSelection.shared.setPinned([id], !isPinned(), from: pins()) }
 
-  /// There is no gemie editor in the app yet: the pencil opens the one of gemies.ai.
-  func edit() { if let url = URL(string: "\(GEMIES_EDIT_URL)/\(id)") { openURL(url) } }
+  /// The gemie's editor (`useOpenAgentEditor`): its own screen, `/@handle/edit`.
+  func edit() { push(gemieEditRoute(id)) }
 
   /// The conversation the gemie's chat shows, read the way the chat reads it, so that the menu acts on the same one.
   func loadThread() async {

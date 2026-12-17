@@ -1,0 +1,9 @@
+import GemieEditor
+
+/// The editor of a gemie with no handle to address it by (`/agents/edit/<id>`, main's `agents/edit/[id].tsx`): Alia until her Oxy account
+/// exists, whose identity opens locked with the person's own accounts to manage. A gemie with a handle opens at `/@handle/edit`.
+struct AgentEditScreen: View {
+  let id: String
+
+  var body: some View { GemieEditorLoader(gemie: .id(id)) }
+}

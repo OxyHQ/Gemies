@@ -85,6 +85,41 @@ public struct ApiAgent: Codable, Equatable, Identifiable {
       external: computer,
     )
   }
+
+  /// The same gemie as its editor shows it while it is edited (`useAgentLivePreview`'s `show`): the fields given changed, the rest kept.
+  public func with(
+    name newName: String?,
+    handle newHandle: String?,
+    tagline newTagline: String?,
+    character newCharacter: ApiCharacter?,
+    color newColor: String?,
+  ) -> ApiAgent {
+    ApiAgent(
+      id: id,
+      name: newName ?? name,
+      handle: newHandle ?? handle,
+      color: newColor ?? color,
+      character: newCharacter ?? character,
+      tagline: newTagline ?? tagline,
+      description: description,
+      category: category,
+      tags: tags,
+      authorName: authorName,
+      usageCount: usageCount,
+      hireCount: hireCount,
+      capabilityGrants: capabilityGrants,
+      isFeatured: isFeatured,
+      status: status,
+      archetype: archetype,
+      createdAt: createdAt,
+      lastMessage: lastMessage,
+      lastMessageAt: lastMessageAt,
+      rating: rating,
+      reviewCount: reviewCount,
+      unreadCount: unreadCount,
+      external: external,
+    )
+  }
 }
 
 /// The computer an external gemie runs on (`GET /agents/me`'s `external`): its command line, and whether it is connected now.

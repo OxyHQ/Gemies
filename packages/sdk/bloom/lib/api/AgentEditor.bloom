@@ -1,0 +1,298 @@
+// What a gemie's editor reads and writes (the original's `features/agents/ui/edit/` and the hooks under it: `use-agents.ts`'s `useAgent`
+// and `useUpdateAgent`, `use-agent-attention.ts`, `use-agent-memory.ts`, `agent-approval-settings.tsx` and
+// `agent-channel-bindings-section.tsx`), each the caller's own: the gemie as its owner sees it, its edit, and the cards under its profile.
+
+/// What the caller may do with a gemie (`GET /agents/:id`'s `viewer`): edit it, or only grant it their own accounts (Alia).
+public struct ApiAgentViewer: Codable, Equatable {
+  public let mayEdit: Bool?
+  public let mayGrantAccounts: Bool?
+}
+
+/// Where a gemie's identity lives (ADR 0036): `oxy`, an Oxy bot account (`oxyAccountId`), or `local`, its own row (an external agent).
+public struct ApiAgentIdentity: Codable, Equatable {
+  public let source: String
+  public let oxyAccountId: String?
+}
+
+/// A gemie as its editor reads it (`GET /agents/:id`, `GET /agents/handle/:username` and `PATCH /agents/:id`'s answer, with the
+/// person's bearer): who it is, its look, and what the cards under the profile configure.
+public struct ApiEditedAgent: Codable, Equatable {
+  public let id: String
+  public let name: String?
+  public let handle: String?
+  /// Its account's colour: a colour preset's key or a hex.
+  public let color: String?
+  public let character: ApiCharacter?
+  public let tagline: String?
+  public let description: String?
+  public let capabilityGrants: [String]?
+  public let status: String?
+  public let ownerOxyAccountId: String?
+  /// Inbox attention: minutes, or none when it is off.
+  public let scheduleInterval: Int?
+  public let inboxWakesPerHour: Int?
+  /// `alia` or `own`.
+  public let computerSource: String?
+  public let identity: ApiAgentIdentity?
+  public let viewer: ApiAgentViewer?
+}
+
+struct ApiEditedAgentEnvelope: Codable, Equatable {
+  let agent: ApiEditedAgent
+}
+
+/// Whether the gemie IS an Oxy account (`hasOxyAccount`): it has a handle and the cards of Gemies' runtime.
+public func hasOxyAccount(_ agent: ApiEditedAgent) -> Bool { agent.identity?.source == "oxy" }
+
+/// Whether the caller may change the gemie (`viewer.mayEdit`); an answer without `viewer` is the owner's.
+public func mayEdit(_ agent: ApiEditedAgent) -> Bool { agent.viewer?.mayEdit ?? true }
+
+/// Whether the caller may grant the gemie their own connected accounts.
+public func mayGrantAccounts(_ agent: ApiEditedAgent) -> Bool { agent.viewer?.mayGrantAccounts ?? false }
+
+/// One subscription of a gemie (`GET /agents/:id/subscriptions`): the app and event it hears about, and whose events (the owner's, or
+/// its own mailbox's).
+public struct ApiAgentSubscription: Codable, Equatable, Identifiable {
+  public let id: String
+  public let ownerAccountId: String
+  public let sourceAccountId: String
+  public let appId: String
+  public let eventType: String
+  public let enabled: Bool?
+}
+
+struct ApiAgentSubscriptionList: Codable, Equatable {
+  let subscriptions: [ApiAgentSubscription]?
+}
+
+/// One thing waiting in a gemie's inbox. `summary` is other people's words (an email's subject and sender): plain text only.
+public struct ApiInboxItem: Codable, Equatable, Identifiable {
+  public let id: String
+  public let appId: String
+  public let eventType: String
+  public let summary: JSONValue?
+  public let status: String?
+  public let receivedAt: String?
+}
+
+/// Where a gemie's work stands: `paused`, `working`, `scheduled`, `blocked` or `waiting`, why, and when it wakes next.
+public struct ApiWorkStatus: Codable, Equatable {
+  public let state: String
+  public let reason: String?
+  public let nextWakeAt: String?
+}
+
+/// Its wake budget and when it last looked.
+public struct ApiHeartbeat: Codable, Equatable {
+  public let intervalMinutes: Int?
+  public let wakesPerHour: Int?
+  public let lastHeartbeatAt: String?
+}
+
+/// What waits for a gemie (`GET /agents/:id/inbox?status=pending`), newest first.
+public struct ApiAgentInbox: Codable, Equatable {
+  public let items: [ApiInboxItem]?
+  public let workStatus: ApiWorkStatus?
+  public let heartbeat: ApiHeartbeat?
+}
+
+/// One thing a gemie remembers about the person (`GET /agents/:id/memory`).
+public struct ApiAgentMemory: Codable, Equatable, Identifiable {
+  public let id: String
+  /// `short_term`, `long_term`, `preference`, `fact` or `situation`.
+  public let type: String
+  public let content: String
+  /// 1 to 3.
+  public let importance: Int
+  /// `user_stated` or `inferred`.
+  public let source: String
+  public let confidence: Double?
+  public let sensitivity: String?
+  public let validUntil: String?
+  public let followUpAt: String?
+}
+
+struct ApiAgentMemoryList: Codable, Equatable {
+  let memories: [ApiAgentMemory]?
+}
+
+/// A correction of one memory (`PATCH /agents/:id/memory/:memoryId`): only the fields named are sent; `clearValidUntil`,
+/// `clearSensitivity` and `clearFollowUp` send a `null`.
+public struct AgentMemoryEdit: Equatable {
+  public var content: String? = none
+  public var type: String? = none
+  public var importance: Int? = none
+  public var sensitivity: String? = none
+  public var clearSensitivity: Bool = false
+  public var validUntil: String? = none
+  public var clearValidUntil: Bool = false
+  public var followUpAt: String? = none
+  public var clearFollowUp: Bool = false
+
+  public init() {}
+
+  /// Whether it changes nothing.
+  public var isEmpty: Bool {
+    content == none && type == none && importance == none && sensitivity == none && !clearSensitivity && validUntil == none &&
+      !clearValidUntil && followUpAt == none && !clearFollowUp
+  }
+}
+
+/// The body of a memory's correction.
+public func agentMemoryEditBody(_ edit: AgentMemoryEdit) -> JSONValue {
+  var fields: [String: JSONValue] = [:]
+  if let content = edit.content { fields["content"] = String.encode(content) }
+  if let type = edit.type { fields["type"] = String.encode(type) }
+  if let importance = edit.importance { fields["importance"] = Int.encode(importance) }
+  if let sensitivity = edit.sensitivity { fields["sensitivity"] = String.encode(sensitivity) }
+  if edit.clearSensitivity { fields["sensitivity"] = JSONValue.null }
+  if let until = edit.validUntil { fields["validUntil"] = String.encode(until) }
+  if edit.clearValidUntil { fields["validUntil"] = JSONValue.null }
+  if let follow = edit.followUpAt { fields["followUpAt"] = String.encode(follow) }
+  if edit.clearFollowUp { fields["followUpAt"] = JSONValue.null }
+  return jsonObject(fields)
+}
+
+/// One place a gemie answers in through the shared bots (`GET /agents/:id/channel-bindings`): `discord`, `slack` or `whatsapp`, as a
+/// `channel`, a `server` or `dm`.
+public struct ApiChannelBinding: Codable, Equatable, Identifiable {
+  public let id: String
+  public let platform: String
+  public let scope: String
+  public let targetId: String
+}
+
+struct ApiChannelBindingList: Codable, Equatable {
+  let bindings: [ApiChannelBinding]?
+}
+
+/// A one-time code that links a place to a gemie, and when it stops working.
+public struct ApiBindingCode: Codable, Equatable {
+  public let code: String
+  public let expiresAt: String
+}
+
+/// The gemie the person's shared bots answer with by default (`GET /agents/me/shared-bot-default`): one id per bot they linked, none
+/// (`null`) for Alia.
+public struct ApiSharedBotDefault: Codable, Equatable {
+  public let agentIds: [String?]?
+}
+
+struct ApiApprovalSetting: Codable, Equatable {
+  let enabled: Bool
+}
+
+extension AuthedAPI {
+  /// One gemie as its editor reads it (`GET /agents/:id`): its owner's view, with `viewer`. A 404 is "not yours, or not there".
+  public func editedAgent(id: String) async throws -> ApiEditedAgent {
+    try await decode("agents/\(percentEncoded(id))", [:], ApiEditedAgentEnvelope.self).agent
+  }
+
+  /// The same by its handle (`GET /agents/handle/:username`): what `/@handle/edit` reads.
+  public func editedAgent(handle: String) async throws -> ApiEditedAgent {
+    try await decode("agents/handle/\(percentEncoded(handle))", [:], ApiEditedAgentEnvelope.self).agent
+  }
+
+  /// Changes a gemie (`PATCH /agents/:id`): only the fields of `fields` are sent; the name and the colour go to its account through the
+  /// API. The answer is the gemie as it now is.
+  public func updateAgent(_ id: String, _ fields: [String: JSONValue]) async throws -> ApiEditedAgent {
+    guard let body = try await patch("agents/\(percentEncoded(id))", jsonObject(fields)) else { throw ApiError.noSession }
+    return try JSON.decode(ApiEditedAgentEnvelope.self, from: JSON.stringify(body)).agent
+  }
+
+  /// Whether the gemie's outgoing actions wait for the person's approval (`GET /agents/:id/action-approvals`).
+  public func actionApprovals(_ id: String) async throws -> Bool {
+    try await decode("agents/\(percentEncoded(id))/action-approvals", [:], ApiApprovalSetting.self).enabled
+  }
+
+  /// Turns that on or off (`PATCH /agents/:id/action-approvals`); the answer is the setting as it now is.
+  public func setActionApprovals(_ id: String, enabled: Bool) async throws -> Bool {
+    guard let body = try await patch(
+      "agents/\(percentEncoded(id))/action-approvals",
+      jsonObject(["enabled": Bool.encode(enabled)]),
+    ) else { throw ApiError.noSession }
+    return try JSON.decode(ApiApprovalSetting.self, from: JSON.stringify(body)).enabled
+  }
+
+  /// What the gemie hears about (`GET /agents/:id/subscriptions`).
+  public func agentSubscriptions(_ id: String) async throws -> [ApiAgentSubscription] {
+    try await decode("agents/\(percentEncoded(id))/subscriptions", [:], ApiAgentSubscriptionList.self).subscriptions ?? []
+  }
+
+  /// Makes it hear about one app's event (`POST /agents/:id/subscriptions`), the owner's (`owner`) or its own mailbox's (`agent`). A 409
+  /// is the cap: it already hears about as many things as it may.
+  public func subscribeAgent(_ id: String, appId: String, eventType: String, account: String) async throws {
+    _ = try await write(
+      "agents/\(percentEncoded(id))/subscriptions",
+      jsonObject([
+        "appId": String.encode(appId),
+        "eventType": String.encode(eventType),
+        "account": String.encode(account),
+      ]),
+    )
+  }
+
+  /// Stops it hearing about one (`DELETE /agents/:id/subscriptions/:subscriptionId`).
+  public func unsubscribeAgent(_ id: String, subscription: String) async throws {
+    _ = try await remove("agents/\(percentEncoded(id))/subscriptions/\(percentEncoded(subscription))")
+  }
+
+  /// What waits in its inbox, and where its work stands (`GET /agents/:id/inbox?status=pending`).
+  public func agentInbox(_ id: String) async throws -> ApiAgentInbox {
+    try await decode("agents/\(percentEncoded(id))/inbox", ["status": "pending"], ApiAgentInbox.self)
+  }
+
+  /// What it remembers about the person (`GET /agents/:id/memory`); none when the gemie is not one they may address (404).
+  public func agentMemories(_ id: String) async throws -> [ApiAgentMemory]? {
+    do {
+      return try await decode("agents/\(percentEncoded(id))/memory", [:], ApiAgentMemoryList.self).memories ?? []
+    } catch let refused as HTTPError {
+      if refused.status == 404 { return none }
+      throw refused
+    }
+  }
+
+  /// Corrects one memory (`PATCH /agents/:id/memory/:memoryId`); a 404 is one the gemie replaced meanwhile.
+  public func editAgentMemory(_ id: String, memory: String, _ edit: AgentMemoryEdit) async throws {
+    _ = try await patch("agents/\(percentEncoded(id))/memory/\(percentEncoded(memory))", agentMemoryEditBody(edit))
+  }
+
+  /// Forgets one memory, or (none) everything the gemie remembers about the person (`DELETE /agents/:id/memory[/:memoryId]`).
+  public func forgetAgentMemory(_ id: String, memory: String?) async throws {
+    if let one = memory {
+      _ = try await remove("agents/\(percentEncoded(id))/memory/\(percentEncoded(one))")
+    } else {
+      _ = try await remove("agents/\(percentEncoded(id))/memory")
+    }
+  }
+
+  /// The gemie the person's shared bots answer with by default (`GET /agents/me/shared-bot-default`).
+  public func sharedBotDefault() async throws -> ApiSharedBotDefault {
+    try await decode("agents/me/shared-bot-default", [:], ApiSharedBotDefault.self)
+  }
+
+  /// Chooses it (`PUT /agents/me/shared-bot-default`): a gemie's id, or none for Alia. The answer is the default as it now is.
+  public func setSharedBotDefault(_ agentId: String?) async throws -> ApiSharedBotDefault {
+    let value: JSONValue = agentId.map { id in String.encode(id) } ?? JSONValue.null
+    guard let body = try await put("agents/me/shared-bot-default", jsonObject(["agentId": value])) else {
+      throw ApiError.noSession
+    }
+    return try JSON.decode(ApiSharedBotDefault.self, from: JSON.stringify(body))
+  }
+
+  /// The places the gemie answers in through the shared bots (`GET /agents/:id/channel-bindings`); a 404 is a deployment without them.
+  public func channelBindings(_ id: String) async throws -> [ApiChannelBinding] {
+    try await decode("agents/\(percentEncoded(id))/channel-bindings", [:], ApiChannelBindingList.self).bindings ?? []
+  }
+
+  /// A one-time code that links a place to the gemie (`POST /agents/:id/channel-bindings/code`).
+  public func channelBindingCode(_ id: String) async throws -> ApiBindingCode {
+    guard let body = try await write("agents/\(percentEncoded(id))/channel-bindings/code", none) else { throw ApiError.noSession }
+    return try JSON.decode(ApiBindingCode.self, from: JSON.stringify(body))
+  }
+
+  /// Removes one place (`DELETE /agents/:id/channel-bindings/:bindingId`), and the memory kept for it.
+  public func removeChannelBinding(_ id: String, binding: String) async throws {
+    _ = try await remove("agents/\(percentEncoded(id))/channel-bindings/\(percentEncoded(binding))")
+  }
+}

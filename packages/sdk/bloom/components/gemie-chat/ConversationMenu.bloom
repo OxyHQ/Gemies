@@ -115,6 +115,10 @@ public struct ConversationMenu: View {
   var large: Bool = false
   /// Whether the conversation can be shared (an ordinary chat; not a gemie's thread or a group): Share and Stop sharing only then.
   var shareable: Bool = true
+  /// The gemies taking part, each opening its editor from the menu (`chat-header-actions.tsx`'s "In this conversation"): their ids and
+  /// names. None (or no `onEditAgent`) leaves the section out.
+  var editAgents: [(String, String)] = []
+  var onEditAgent: ((String) -> Void)? = none
   private let prefs = ChatHost.shared
   private let session = ChatHost.shared
 
@@ -158,6 +162,17 @@ public struct ConversationMenu: View {
   var body: some View {
     let words = conversationWords(prefs.locale)
     Menu(ConversationMenuTrigger(large: large, label: words.more)) {
+      if let edit = onEditAgent, !editAgents.isEmpty {
+        Section {
+          for agent in editAgents {
+            Item(String(localized: "chat.menu.editNamed", args: ["name": agent.1], locale: prefs.locale))
+              .icon(.edit)
+              .onPress { edit(agent.0) }
+              .id(agent.0)
+          }
+        }
+        .title(String(localized: "chat.menu.inThisConversation", locale: prefs.locale))
+      }
       if shareable {
         Item(words.share).icon(.share).onPress { share(words) }
         Item(words.stopSharing).icon(.forbid).onPress { stopSharing(words) }

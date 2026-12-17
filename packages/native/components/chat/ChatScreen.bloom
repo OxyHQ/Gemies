@@ -6,6 +6,8 @@ import Api
 import CatalogKit
 import ChatKit
 import GemieChat
+import Voice
+import Navigation
 import Session
 import Settings
 
@@ -70,6 +72,12 @@ public struct ChatScreen: View {
           onDeleted: { dismiss() },
           onOpen: onOpen,
           onDetail: onDetail,
+          // The gemies taking part, each opening its editor from the menu (`conversation-actions.tsx`): a group's members, the conversation's
+          // gemie, or Alia on her gemie's id.
+          editAgents: !members.isEmpty ? members.map { m in (m.id, agentName(m)) } : (lead().map { g in [(g.id, agentName(g))] } ?? (
+            agent == none ? [(ALIA_GEMIE_ID, "Alia")] : []
+          )),
+          onEditAgent: { id in push(gemieEditRoute(id)) },
         )
       }
     }

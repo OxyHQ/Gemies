@@ -1,0 +1,121 @@
+import AgentCreator
+import Api
+import EditorKit
+
+// FIXTURE data: invented gemies, memories and subscriptions to exercise the editor's rules. Never shown by the app.
+func fixtureEdited(_ json: String) -> ApiEditedAgent {
+  do { return try JSON.decode(ApiEditedAgent.self, from: json) } catch { fatal("fixture") }
+}
+
+func fixtureMemory(_ json: String) -> ApiAgentMemory {
+  do { return try JSON.decode(ApiAgentMemory.self, from: json) } catch { fatal("fixture") }
+}
+
+func fixtureSubscription(_ id: String, _ source: String, _ app: String) -> ApiAgentSubscription {
+  let json = "{\"id\":\"\(id)\",\"ownerAccountId\":\"owner\",\"sourceAccountId\":\"\(source)\",\"appId\":\"\(app)\",\"eventType\":\"new_email\"}"
+  do { return try JSON.decode(ApiAgentSubscription.self, from: json) } catch { fatal("fixture") }
+}
+
+test("a gemie's answer reads its viewer, its identity and its work") {
+  let agent = fixtureEdited(
+    "{\"_id\":\"g1\",\"id\":\"g1\",\"name\":\"FIXTURE Pepe\",\"handle\":\"pepe\",\"color\":\"#4778ff\",\"character\":{\"preset\":\"gus\"},\"tagline\":\"FIXTURE\",\"identity\":{\"source\":\"oxy\",\"oxyAccountId\":\"acc1\"},\"viewer\":{\"mayEdit\":true,\"mayGrantAccounts\":true},\"scheduleInterval\":60,\"inboxWakesPerHour\":8,\"computerSource\":\"own\"}",
+  )
+  #expect(hasOxyAccount(agent))
+  #expect(mayEdit(agent))
+  #expect(agent.identity?.oxyAccountId == "acc1")
+  #expect(agent.scheduleInterval == 60)
+  #expect(identityDraft(agent).handle == "pepe")
+  #expect(agentDraft(agent).character.preset == "gus")
+  let external = fixtureEdited("{\"id\":\"g2\",\"identity\":{\"source\":\"local\"},\"viewer\":{\"mayEdit\":false,\"mayGrantAccounts\":false}}")
+  #expect(!hasOxyAccount(external))
+  #expect(!mayEdit(external))
+  #expect(identityDraft(external).name == "")
+}
+
+test("a gemie with no look of its own is the default look, never somebody else's") {
+  #expect(editorLook(none) == DEFAULT_EDITOR_LOOK)
+  #expect(editorLook(ApiCharacter(preset: none, shape: none, eyes: "dots", eyewear: none, accessory: none, eyeSpacing: none)) == DEFAULT_EDITOR_LOOK)
+  let look = editorLook(ApiCharacter(preset: none, shape: "star", eyes: "dots", eyewear: "monocle", accessory: "crown", eyeSpacing: 1.2))
+  #expect(look.shape == "star")
+  #expect(storedCharacter(look).accessory == "crown")
+  let body = characterBody(AgentLook(preset: "gus", shape: "heart"))
+  #expect(body["preset"]?.string == "gus")
+  #expect(body["shape"]?.string == "heart")
+  #expect(body["eyes"] == none)
+}
+
+test("the account's half sends the colour only when it changed, and a handle only when it is a new one") {
+  let identity = IdentityDraft(name: "FIXTURE", handle: " pepe2 ", color: "#ff8066")
+  #expect(identityBody(identity, colorChanged: false)["color"] == none)
+  #expect(identityBody(identity, colorChanged: true)["color"]?.string == "#ff8066")
+  #expect(handleChanged(" pepe2 ", saved: "pepe"))
+  #expect(!handleChanged(" pepe ", saved: "pepe"))
+  #expect(!handleChanged("  ", saved: "pepe"))
+  #expect(colorChanged("#ff8066", saved: "lagoon"))
+  #expect(!colorChanged("", saved: "lagoon"))
+}
+
+test("a refusal says the server's words, else the fallback") {
+  #expect(saveFailureText("{\"error\":\"Too long\"}", fallback: "Could not save") == "Too long")
+  #expect(saveFailureText("{\"message\":\"Nope\"}", fallback: "Could not save") == "Nope")
+  #expect(saveFailureText("<html>", fallback: "Could not save") == "Could not save")
+  #expect(saveFailureText(none, fallback: "Could not save") == "Could not save")
+}
+
+test("the wake budgets put a gemie's own first when the editor does not offer it") {
+  #expect(wakeBudgetChoices(4) == [1, 2, 4, 8, 12])
+  #expect(wakeBudgetChoices(3) == [3, 1, 2, 4, 8, 12])
+}
+
+test("new emails are heard from the owner or from the gemie's own mailbox") {
+  let subscriptions = [fixtureSubscription("s1", "owner", "inbox"), fixtureSubscription("s2", "gemie", "calendar")]
+  #expect(hearsNewEmail(subscriptions, account: "owner"))
+  #expect(!hearsNewEmail(subscriptions, account: "agent"))
+  #expect(newEmailSubscriptions(subscriptions, account: "owner").count == 1)
+  #expect(!isNewEmail(subscriptions[1]))
+}
+
+test("an inbox item is one line of plain text: the subject and the sender first") {
+  #expect(inboxLine(JSON.parse("{\"subject\":\"FIXTURE  hello\\nthere\",\"from\":\"ana@example.com\"}")) == "FIXTURE hello there · ana@example.com")
+  #expect(inboxLine(JSON.parse("{\"other\":\"FIXTURE body\"}")) == "FIXTURE body")
+  #expect(inboxLine(JSON.parse("{\"n\":3}")) == none)
+  #expect(inboxLine(none) == none)
+  let long = String.repeating("a", count: 200)
+  #expect(inboxLine(String.encode(long))?.count == 120)
+}
+
+test("a memory's correction sends what changed, its dates as instants, and refuses a date that is not one") {
+  let memory = fixtureMemory(
+    "{\"id\":\"m1\",\"type\":\"fact\",\"content\":\"FIXTURE likes tea\",\"importance\":2,\"source\":\"inferred\",\"confidence\":0.8,\"sensitivity\":\"health\",\"validUntil\":\"2027-01-01T23:59:59.000Z\",\"followUpAt\":null}",
+  )
+  var draft = memoryDraft(memory)
+  #expect(draft.validUntil == "2027-01-01")
+  #expect(memoryChanges(memory, draft)?.isEmpty == true)
+  draft.importance = 3
+  draft.sensitivity = NOT_SENSITIVE
+  draft.validUntil = "2027-02-03"
+  let edit = memoryChanges(memory, draft)
+  #expect(edit?.importance == 3)
+  #expect(edit?.clearSensitivity == true)
+  #expect(edit?.validUntil == "2027-02-03T23:59:59.000Z")
+  #expect(!followUpOffered(memory, draft))
+  draft.content = "FIXTURE likes coffee"
+  #expect(followUpOffered(memory, draft))
+  draft.validUntil = "03/02/2027"
+  #expect(memoryChanges(memory, draft) == none)
+  draft.validUntil = ""
+  #expect(memoryChanges(memory, draft)?.clearValidUntil == true)
+}
+
+test("a connector's grant is turned on once and off entirely") {
+  #expect(grantsWith(["web"], "c1", true) == ["web", "mcp:c1"])
+  #expect(grantsWith(["web", "mcp:c1"], "c1", true) == ["web", "mcp:c1"])
+  #expect(grantsWith(["web", "mcp:c1"], "c1", false) == ["web"])
+}
+
+test("the shared bots' default shows a gemie only when one bot is linked") {
+  #expect(sharedDefaultChoice([]) == "")
+  #expect(sharedDefaultChoice([none]) == "alia")
+  #expect(sharedDefaultChoice(["g1"]) == "g1")
+  #expect(sharedDefaultChoice(["g1", none]) == "")
+}

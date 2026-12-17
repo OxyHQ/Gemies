@@ -1,14 +1,15 @@
 // The new group's dialog (`group-picker-dialog.tsx` and `use-start-group.ts` of the original): the person's own gemies as rows to check, two to
 // six, and the action that starts the group and goes to it. The drawer's "+" opens it (`GroupPickerState`); the app root draws it once. Bloom's
 // dialog places itself (from the bottom, centred from `md`), as the original's `placement` asks.
-//
-// Not drawn: the original's `SelectedAgentPreview` above the rows (the chosen gemies composed as one large avatar, a trio or a ring, and the
-// caption under them). Bloom's `SelectedAgentPreview` node is not drawn by the DOM renderer nor by Compose yet.
+// Above the rows, the chosen gemies composed as one picture (BloomUI's `SelectedAgentPreview`: one large avatar, a trio or a ring) and its
+// caption. Not drawn: the original's avatar flights between the rows and the picture (`useAvatarFlights`).
 
+import AgentTeam
 import Api
 import AvatarSelection
 import CatalogKit
 import ChatKit
+import EditorKit
 import GemieMark
 import Routes
 import Session
@@ -35,6 +36,17 @@ struct GroupPickerRow: View {
     .label(agentName(agent))
     .onPress { onToggle() }
   }
+}
+
+/// The chosen gemies, in the order they were chosen, as the preview draws them: each one's look in its account's colour.
+func chosenAgents(_ mine: [ApiAgent], _ chosen: [String]) -> [SelectedAgent] {
+  var out: [SelectedAgent] = []
+  for id in chosen {
+    if let agent = mine.first(where: { a in a.id == id }) {
+      out.append(SelectedAgent(id: agent.id, name: agentName(agent), look: editorLook(agent.character), color: agent.color ?? DEFAULT_AGENT_COLOR))
+    }
+  }
+  return out
 }
 
 public struct GroupPicker: View {
@@ -64,6 +76,7 @@ public struct GroupPicker: View {
     let text = catalogText(prefs.locale)
     Dialog(
       VStack(alignment: .center, spacing: .lg) {
+        SelectedAgentPreview(agents: chosenAgents(catalogue.mine, picker.chosen), caption: true)
         VStack(alignment: .leading, spacing: .none) {
           for agent in catalogue.mine {
             GroupPickerRow(

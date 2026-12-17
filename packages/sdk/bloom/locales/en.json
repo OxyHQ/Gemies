@@ -99,7 +99,9 @@
       "clearMessage": "Every message goes and the conversation stays. This cannot be undone.",
       "clearConfirm": "Clear",
       "deleteTitle": "Delete this conversation?",
-      "deleteMessage": "It goes for good. This cannot be undone."
+      "deleteMessage": "It goes for good. This cannot be undone.",
+      "inThisConversation": "In this conversation",
+      "editNamed": "Edit {name}"
     },
     "turnFailed": "Alia couldn't answer right now.",
     "turnInterrupted": "Alia was interrupted before finishing.",

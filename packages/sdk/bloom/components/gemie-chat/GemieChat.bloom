@@ -47,6 +47,10 @@ public struct GemieChat: View {
   /// The toolbar's first button (the app's menu), and the screen's own actions at its end (Alia's recent conversations, her new one).
   var leading: (() -> View)? = none
   var actions: (() -> View)? = none
+  /// The gemies taking part (ids and names), each opening its editor from the conversation's menu (`onEditAgent`, the host's
+  /// `useOpenAgentEditor`); none leaves that out.
+  var editAgents: [(String, String)] = []
+  var onEditAgent: ((String) -> Void)? = none
   /// What an empty conversation shows instead of its state (Alia's welcome); none shows the state.
   var empty: (() -> View)? = none
   /// The bubble the next message replies to.
@@ -171,6 +175,8 @@ public struct GemieChat: View {
       onCall: onCall,
       leading: leading,
       actions: actions,
+      editAgents: editAgents,
+      onEditAgent: onEditAgent,
       onSignIn: { host.signIn() },
     )
   }

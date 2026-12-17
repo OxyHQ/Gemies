@@ -49,6 +49,16 @@ public final class CatalogStore {
     mine = mine.map { held in held.id == agent.id ? agent : held }
   }
 
+  /// An edit of how a gemie looks, shown everywhere the moment it is made (`useAgentLivePreview`'s `show`): its rows, its chat's toolbar
+  /// and its page draw it from here. Only the fields given change; the save, a pause later, only confirms it.
+  public func showLook(_ agentId: String, name: String?, tagline: String?, character: ApiCharacter?, color: String?) {
+    let edit = { (held: ApiAgent) in
+      held.id == agentId ? held.with(name: name, handle: none, tagline: tagline, character: character, color: color) : held
+    }
+    agents = agents.map(edit)
+    mine = mine.map(edit)
+  }
+
 
   /// A gemie's thread moved (a realtime `conversation` event): its row shows the newest line and what is unread, in the server's order.
   public func patchThread(_ agentId: String, lastMessage: String?, lastMessageAt: String?, unreadCount: Int) {
