@@ -382,6 +382,34 @@ public struct AuthedAPI {
     return try JSON.decode(ApiCollections.self, from: JSON.stringify(body))
   }
 
+  /// The person's spaces (`GET /spaces`, ADR 0028).
+  public func spaces() async throws -> [ApiSpace] { try await decode("spaces", [:], ApiSpaceList.self).spaces }
+
+  /// A new space (`POST /spaces { name, instructions?, agentIds? }`): created whole with its first gemies, or refused whole.
+  public func createSpace(name: String, instructions: String?, agentIds: [String]) async throws {
+    var fields: [String: JSONValue] = ["name": String.encode(name)]
+    if let brief = instructions { fields["instructions"] = String.encode(brief) }
+    if !agentIds.isEmpty { fields["agentIds"] = Array.encode(agentIds) { id in String.encode(id) } }
+    if try await write("spaces", jsonObject(fields)) == none { throw ApiError.noSession }
+  }
+
+  /// Renames a space or rewrites its brief (`PATCH /spaces/:id`): only the fields given.
+  public func updateSpace(_ id: String, name: String?, instructions: String?) async throws {
+    var fields: [String: JSONValue] = [:]
+    if let text = name { fields["name"] = String.encode(text) }
+    if let brief = instructions { fields["instructions"] = String.encode(brief) }
+    if try await patch("spaces/\(id)", jsonObject(fields)) == none { throw ApiError.noSession }
+  }
+
+  /// Deletes a space and its room (`DELETE /spaces/:id`); its gemies are kept.
+  public func deleteSpace(_ id: String) async throws { let _ = try await remove("spaces/\(id)") }
+
+  /// Puts a gemie in a space, out of the one it was in (`PUT /spaces/:id/members/:agentId`), or takes it out (`DELETE`).
+  public func setSpaceMember(_ spaceId: String, _ agentId: String, _ member: Bool) async throws {
+    let path = "spaces/\(spaceId)/members/\(agentId)"
+    if member { _ = try await put(path, none) } else { _ = try await remove(path) }
+  }
+
   /// Deletes one of the person's own gemies (`DELETE /agents/:id`), with its memory and its inbox.
   public func deleteAgent(_ id: String) async throws {
     let _ = try await remove("agents/\(id)")

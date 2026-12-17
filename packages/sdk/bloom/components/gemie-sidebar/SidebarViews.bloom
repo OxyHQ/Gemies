@@ -43,15 +43,44 @@ public struct SidebarSectionTitle: View {
   }
 }
 
-/// A section of the tree (`SidebarTreeSection`): its title, 10 above its rows, the rows 2 apart. Sections are 24 apart, the sidebar's column.
+/// A section of the tree (`SidebarTreeSection`): its title, 10 above its rows, the rows 2 apart. Sections are 24 apart, the sidebar's column. A
+/// section that folds (`onOpenChange`: a space's) has its title as a disclosure, a chevron one step under it turned a quarter while open, as
+/// BloomUI's `TreeSection` draws a collapsible heading; its `actions` (a space's menu) stand at the heading's end.
 public struct SidebarSection: View {
   let title: String
   let rows: View
+  var open: Bool = true
+  var onOpenChange: ((Bool) -> Void)? = none
+  var actions: (() -> View)? = none
 
   var body: some View {
     VStack(alignment: .leading, spacing: .smPlus) {
-      SidebarSectionTitle(title: title)
-      VStack(alignment: .leading, spacing: "2xs") { rows }.frame(width: .full)
+      if onOpenChange != none || actions != none {
+        HStack(alignment: .center, spacing: .sm) {
+          if let change = onOpenChange {
+            HStack(alignment: .center, spacing: "2xs") {
+              Text(title).font(.body).weight(.medium).foreground(.muted).lines(1).shrink(.normal)
+              Icon(.arrowRightS).size(.md).foreground(.textTertiary).rotation(open ? .quarter : .none)
+            }
+            .corner(.xsPlus)
+            .when(.focused) { v in v.ring(.primary, .thick) }
+            .role(.button)
+            .accessibilityState(expanded: open)
+            .label(title)
+            .onPress { change(!open) }
+            .shrink(.normal)
+          } else {
+            Text(title).font(.body).weight(.medium).foreground(.muted).lines(1).role(.header).shrink(.normal)
+          }
+          Spacer()
+          if let menu = actions { HStack(alignment: .center, spacing: .none) { menu() }.shrink(.never) }
+        }
+        .padding(.horizontal, .xsPlus)
+        .frame(width: .full)
+      } else {
+        SidebarSectionTitle(title: title)
+      }
+      if open { VStack(alignment: .leading, spacing: "2xs") { rows }.frame(width: .full) }
     }
     .frame(width: .full)
   }

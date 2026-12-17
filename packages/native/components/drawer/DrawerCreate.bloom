@@ -8,7 +8,8 @@ struct DrawerCreateMenu: View {
   let onNewChat: () -> Void
   let onNewGemie: () -> Void
   let onNewGroup: () -> Void
-  let onWeb: () -> Void
+  /// "Build your team": a new space (`spacesUi.openCreate`).
+  let onNewSpace: () -> Void
 
   var body: some View {
     Menu(
@@ -23,7 +24,7 @@ struct DrawerCreateMenu: View {
       Item(text.createChat).icon(.sparkling).subtitle(text.createChatHint).onPress { onNewChat() }
       Item(text.createGemie).icon(.user).subtitle(text.createGemieHint).onPress { onNewGemie() }
       Item(text.createGroup).icon(.group).subtitle(text.createGroupHint).onPress { onNewGroup() }
-      Item(text.createTeam).icon(.folder).subtitle(text.createTeamHint).onPress { onWeb() }
+      Item(text.createTeam).icon(.folder).subtitle(text.createTeamHint).onPress { onNewSpace() }
     }
     .menuWidth(340.0)
   }

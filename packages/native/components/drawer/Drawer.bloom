@@ -6,7 +6,7 @@
 // Support, the Privacy Policy and the Terms of Service; Settings always) over Oxy's `ProfileButton`, whose menu adds Upgrade to Pro (not for someone who pays)
 // and Invite friends. Each row has its menu (`DrawerMenus`: under a fine pointer in place of its time); while rows are chosen their bar takes the header's place,
 // with the one row's menu or the batch's (pin, delete). A list that could not be read says so with a retry. The room around it (12 above and below, 6 across in the
-// drawer) is the shell's. Projects and folders are BloomUI's tree (`DrawerProjects`); the web's spaces are not drawn yet.
+// drawer) is the shell's. Spaces are sections of their own (`DrawerSpaces`); projects and folders are BloomUI's tree (`DrawerProjects`).
 
 import Api
 import BillingKit
@@ -132,6 +132,7 @@ public struct GemiesSidebar: View {
   private let catalogue = CatalogStore.shared
   private let selection = SidebarSelection.shared
   private let history = ChatHistoryStore.shared
+  private let spaces = SpacesStore.shared
   private let activity = ChatActivity.shared
   /// Who is doing what live, from the account's realtime connection (`useSidebarActivity`): it takes a row's second line.
   private let live = RealtimeActivityStore.shared
@@ -230,19 +231,26 @@ public struct GemiesSidebar: View {
     return out
   }
 
+  /// The person's gemies of the flat list the search keeps: those in no space (a gemie in a space is listed under it).
+  func flatGemies() -> [ApiAgent] {
+    agentsOutsideSpaces(catalogue.mine).filter { agent in searchMatches(agentName(agent), menu.query) }
+  }
+
+  /// The spaces' sections for the search (`buildSpaceSections`).
+  func drawerSpaces() -> [SpaceSection] {
+    spaceSections(planSpaces(spaces.spaces, catalogue.mine, history.conversations), query: menu.query)
+  }
+
   /// Whether a section has a row for the search: a section with none draws no title (the web's tree hides an empty section).
   func gemiesAny() -> Bool {
     if searchMatches("Alia", menu.query) { return true }
     if !drawerGroups(shellText(prefs.locale)).isEmpty { return true }
-    for agent in catalogue.mine { if searchMatches(agentName(agent), menu.query) { return true } }
-    return false
+    return !flatGemies().isEmpty
   }
 
   /// Whether anything in the lists answers the search.
   func anyMatch() -> Bool {
-    if searchMatches("Alia", menu.query) { return true }
-    if !drawerGroups(shellText(prefs.locale)).isEmpty { return true }
-    for agent in catalogue.mine { if searchMatches(agentName(agent), menu.query) { return true } }
+    if gemiesAny() || !drawerSpaces().isEmpty { return true }
     return !drawerChats().isEmpty
   }
 
@@ -286,6 +294,12 @@ public struct GemiesSidebar: View {
   }
 
   /// "Group chat": the new group's dialog, which the app root draws (`setGroupPickerOpen(true)`).
+  /// "Build your team": the new space's dialog (`spacesUi.openCreate`), which the app root draws.
+  func newSpace() {
+    menu.hide()
+    SpaceDialogState.shared.open("create", none)
+  }
+
   func newGroup() {
     menu.hide()
     GroupPickerState.shared.show()
@@ -317,6 +331,7 @@ public struct GemiesSidebar: View {
     Task {
       await loadMyGemies()
       await loadChatHistory()
+      await loadSpaces()
     }
   }
 
@@ -532,11 +547,32 @@ public struct GemiesSidebar: View {
           onNewChat: { newChat() },
           onNewGemie: { newGemie() },
           onNewGroup: { newGroup() },
-          onWeb: { web(GEMIES_WEB_URL) },
+          onNewSpace: { newSpace() },
         )
       }
     }
     .frame(width: .full)
+  }
+
+  /// One of the person's gemies as a contact row (`agentRow`): the flat list and every space draw it the same way.
+  func gemieRow(_ agent: ApiAgent, _ text: ShellText) -> some View {
+    SidebarRow(
+      title: agentName(agent),
+      // The last line of its thread, "offline" for an external gemie whose computer is away, the invitation before anything was said.
+      description: agentRowDescription(agent, activity: "", offline: text.externalOffline, noMessages: text.noAgentMessages),
+      time: "",
+      active: menu.gemie == agent.id,
+      selecting: selection.selecting,
+      checked: selection.chosen.contains(agent.id),
+      hasActions: true,
+      activity: drawerActivityLine(live.ofAgent(agent.id), name: agentName(agent), text),
+      unread: agent.unreadCount ?? 0,
+      avatar: { GemieMark(agent: agent, size: DRAWER_AVATAR) },
+      actions: { GemieRowMenu(agent: agent, selecting: false, onLeave: { menu.hide() }) },
+      onToggle: { selection.toggle(agent.id) },
+      onPress: { press(agent.id, { go(gemieChatRoute(agent.id)) }) },
+      onLongPress: { selection.choose(agent.id) },
+    )
   }
 
   /// The rows of "Your Gemies" (`agentSection`): Alia, the person's group chats, then their gemies, each kept by the search.
@@ -582,26 +618,32 @@ public struct GemiesSidebar: View {
         )
         .id(group.id)
       }
-      for agent in catalogue.mine {
-        if searchMatches(agentName(agent), menu.query) {
-          SidebarRow(
-            title: agentName(agent),
-            // The last line of its thread, "offline" for an external gemie whose computer is away, the invitation before anything was said.
-            description: agentRowDescription(agent, activity: "", offline: text.externalOffline, noMessages: text.noAgentMessages),
-            time: "",
-            active: menu.gemie == agent.id,
-            selecting: selection.selecting,
-            checked: selection.chosen.contains(agent.id),
-            hasActions: true,
-            activity: drawerActivityLine(live.ofAgent(agent.id), name: agentName(agent), text),
-            unread: agent.unreadCount ?? 0,
-            avatar: { GemieMark(agent: agent, size: DRAWER_AVATAR) },
-            actions: { GemieRowMenu(agent: agent, selecting: false, onLeave: { menu.hide() }) },
-            onToggle: { selection.toggle(agent.id) },
-            onPress: { press(agent.id, { go(gemieChatRoute(agent.id)) }) },
-            onLongPress: { selection.choose(agent.id) },
-          )
-        }
+      for agent in flatGemies() { gemieRow(agent, text).id(agent.id) }
+    }
+  }
+
+  /// A space's rows (`buildSpaceSections`): its room first, then its gemies, and in an empty space the muted "Add Gemies".
+  func spaceRows(_ section: SpaceSection, _ text: ShellText) -> some View {
+    Group {
+      if section.room {
+        SpaceRoomRow(
+          plan: section.plan,
+          text: text,
+          active: pathname == href(Route.conversation(id: section.plan.space.conversationId)),
+          onOpen: { if !selection.selecting { go(Route.conversation(id: section.plan.space.conversationId)) } },
+        )
+      }
+      for agent in section.members { gemieRow(agent, text).id(agent.id) }
+      if section.addRow {
+        SidebarChatRow(
+          title: String(localized: "spaces.addAgents", locale: prefs.locale),
+          time: "",
+          pinned: false,
+          selecting: false,
+          checked: false,
+          onPress: { SpaceDialogState.shared.open("addAgents", section.plan.space) },
+          onLongPress: {},
+        )
       }
     }
   }
@@ -647,6 +689,17 @@ public struct GemiesSidebar: View {
           )
         }
         if gemiesAny() { SidebarSection(title: text.yourGemies, rows: gemieRows(text)) }
+        // Spaces (ADR 0028): one section per space, folding, with its menu (`spaceSections`).
+        for section in drawerSpaces() {
+          SidebarSection(
+            title: section.plan.space.name,
+            rows: spaceRows(section, text),
+            open: spaces.isOpen(section.plan.space.id),
+            onOpenChange: { now in spaces.setOpen(section.plan.space.id, now) },
+            actions: { SpaceMenu(space: section.plan.space) },
+          )
+          .id(section.plan.space.id)
+        }
         let chats = drawerChats()
         if !chats.isEmpty { SidebarSection(title: text.chats, rows: chatRows(text, chats)) }
         // Projects and folders, for the chats filed in them (`tree`'s last section); a search leaves them out, as it does the pinned gemies.
@@ -657,11 +710,11 @@ public struct GemiesSidebar: View {
             onOpen: { id in press("chat:\(id)", { go(Route.conversation(id: id)) }) },
           )
         }
-        if (catalogue.mineState == .loading && catalogue.mine.isEmpty) || history.state == .loading {
+        if (catalogue.mineState == .loading && catalogue.mine.isEmpty) || history.state == .loading || spaces.state == .loading {
           SidebarRowsSkeleton(rows: 4)
         }
         // A list that could not be read says so, with the retry of both (`loadError`, `retryLists`).
-        if catalogue.mineState == .failed || history.state == .failed {
+        if catalogue.mineState == .failed || history.state == .failed || spaces.state == .failed {
           DrawerLoadError(
             message: String(localized: "sidebar.loadError", locale: prefs.locale),
             retry: String(localized: "common.tryAgain", locale: prefs.locale),
@@ -685,7 +738,7 @@ struct DrawerActions: View {
   let onNewChat: () -> Void
   let onNewGemie: () -> Void
   let onNewGroup: () -> Void
-  let onWeb: () -> Void
+  let onNewSpace: () -> Void
 
   var body: some View {
     HStack(alignment: .center, spacing: .sm) {
@@ -705,7 +758,7 @@ struct DrawerActions: View {
       .label(text.catalogue)
       .grow()
       .onPress { onCatalogue() }
-      DrawerCreateMenu(text: text, onNewChat: onNewChat, onNewGemie: onNewGemie, onNewGroup: onNewGroup, onWeb: onWeb)
+      DrawerCreateMenu(text: text, onNewChat: onNewChat, onNewGemie: onNewGemie, onNewGroup: onNewGroup, onNewSpace: onNewSpace)
       .grow()
     }
   }

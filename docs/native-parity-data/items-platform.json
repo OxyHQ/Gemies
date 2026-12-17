@@ -1331,7 +1331,7 @@
         "Espacios y proyectos en la barra (otro agente)",
         "Colapsar a iconos y ancho redimensionable en escritorio"
       ],
-      "note": "A 1280 px la barra del nativo es el mismo cajón fijo (Connectors, Gemies, New…), plegable a su carril, con los menús de cada fila y los proyectos y carpetas (TreeSection de BloomUI). Faltan los espacios y el ancho redimensionable."
+      "note": "A 1280 px la barra del nativo es el mismo cajón fijo (Connectors, Gemies, New…), plegable a su carril, con los menús de cada fila, los espacios y los proyectos y carpetas (TreeSection de BloomUI). Falta el ancho redimensionable."
     },
     {
       "id": "platform.workspace-panel",

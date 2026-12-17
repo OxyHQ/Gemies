@@ -764,7 +764,10 @@
     "installed": "Installed",
     "official": "Official",
     "community": "Community",
-    "empty": "No skills in the catalogue yet.",
+    "empty": {
+      "title": "No skills yet",
+      "message": "No skills in the catalogue yet."
+    },
     "noResults": "No skill matches that.",
     "failed": {
       "title": "Could not load the catalogue",
@@ -799,11 +802,13 @@
     "importing": "Importing…",
     "imported": {
       "one": "Imported 1 skill",
-      "other": "Imported %{count} skills"
+      "other": "Imported %{count} skills",
+      "many": "Imported"
     },
     "rejected": {
       "one": "1 skill in that repository could not be read",
-      "other": "%{count} skills in that repository could not be read"
+      "other": "%{count} skills in that repository could not be read",
+      "many": "skills in that repository could not be read"
     },
     "loadMore": "Show more",
     "uninstall": "Uninstall",
@@ -847,7 +852,9 @@
     "installedSkill": "%{name} is installed",
     "create": "Create",
     "createSignIn": "Sign in to write a skill",
-    "editSignIn": "Sign in to edit your skills"
+    "editSignIn": "Sign in to edit your skills",
+    "isInstalled": "Installed",
+    "skills": "skills"
   },
   "billing": {
     "title": "Choose your plan",
@@ -1495,5 +1502,32 @@
   "creditsFallback": {
     "notice": "You're on a lighter model until credits refresh or you add more. Tools are paused.",
     "addCredits": "Add credits"
+  },
+  "spaces": {
+    "createTitle": "New space",
+    "renameTitle": "Rename space",
+    "briefTitle": "Edit description",
+    "addAgentsTitle": "Add Gemies",
+    "name": "Name",
+    "brief": "Description",
+    "briefPlaceholder": "What is this space for?",
+    "briefHint": "Every Gemie in the space reads it.",
+    "chooseAgents": "Choose the Gemies that go in (up to {{count}})",
+    "noFreeAgents": "All your Gemies are already in a space.",
+    "general": "General",
+    "addAgents": "Add Gemies",
+    "options": "Options for {{name}}",
+    "rename": "Rename",
+    "editBrief": "Edit description",
+    "addAgent": "Add Gemie",
+    "delete": "Delete space",
+    "deleteTitle": "Delete this space?",
+    "deleteDescription": "“{{name}}” and its General conversation are deleted. Its Gemies are kept and go back to the Gemies list.",
+    "deleteFailed": "Couldn't delete the space. Try again.",
+    "moveToSpace": "Move to a space…",
+    "noSpace": "No space",
+    "full": "A space holds up to {{count}} Gemies.",
+    "inOtherSpace": "That Gemie is already in another space.",
+    "saveFailed": "Couldn't save the space. Try again."
   }
 }
