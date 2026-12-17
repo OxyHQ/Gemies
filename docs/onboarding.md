@@ -270,7 +270,7 @@ bun run --filter @alia/api db:generate   # Generate a migration from the schema
 ```
 
 `test:pg` and the integrations suite need a real PostgreSQL and read `TEST_DATABASE_URL`;
-each run creates and migrates its own throwaway database.
+each run creates and migrates its own throwaway database, and in `test:pg` every test file runs on a copy of its own.
 
 Environment: copy `.env.example` to `.env` in `packages/api/` and fill it in.
 `DATABASE_URL` is the only database variable and the API refuses to boot without
