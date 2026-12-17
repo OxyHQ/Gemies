@@ -31,7 +31,8 @@ headers="$(c -I "https://$host/")"
 echo "$headers" | grep -i -E '^HTTP|content-type|x-robots|cache-control' | tr -d '\r'
 echo "$headers" | grep -q -i 'x-robots-tag: noindex' || echo "  (no noindex: expected only once the app is on its normal domain)"
 c "https://$host/" -o "$tmp/index.html"
-grep -q '<title>' "$tmp/index.html" || bad "no <title>"
+# The title may carry the document origin's mark (`<title data-bloom-head="server">`, web.documents).
+grep -q -E '<title[ >]' "$tmp/index.html" || bad "no <title>"
 echo "== head tags"
 grep -o -E '<(title|meta (name|property)="(description|theme-color|application-name|og:[a-z:]+|twitter:[a-z:]+|apple-mobile-web-app-title)"|link rel="(manifest|icon|apple-touch-icon|canonical|preload)")[^>]*>' "$tmp/index.html" | cut -c1-170
 
@@ -58,8 +59,9 @@ echo "== chunk, deep link, missing chunk"
 chunk="$(c "https://$host/entry.js" | grep -o -E 'chunk-[a-z0-9]+\.js' | head -n 1)"
 echo "$chunk: $(c -I "https://$host/$chunk" | grep -i cache-control | tr -d '\r')"
 c -I "https://$host/$chunk" | grep -q -i 'immutable' || bad "a hashed chunk is not immutable"
-deep="$(c -o /dev/null -w '%{http_code} %{content_type}' -H 'Accept: text/html' -H 'Sec-Fetch-Mode: navigate' "https://$host/@someone")"
-echo "/@someone -> $deep"
+# A gemie that exists: with the document origin an unknown handle is a real 404 (routes/webDocuments.ts).
+deep="$(c -o /dev/null -w '%{http_code} %{content_type}' -H 'Accept: text/html' -H 'Sec-Fetch-Mode: navigate' "https://$host/@alia")"
+echo "/@alia -> $deep"
 [[ "$deep" == "200 text/html"* ]] || bad "a deep link does not answer the shell"
 missing="$(c -o /dev/null -w '%{http_code}' "https://$host/chunk-notthere.js")"
 echo "missing chunk -> $missing"
