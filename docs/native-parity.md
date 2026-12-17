@@ -120,7 +120,7 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 
 **Nuevo (Bloom)**
 
-- `packages/native`: 114 ficheros `.bloom`, 16597 líneas; 18 ficheros de prueba (147 pruebas); Kotlin/Swift/JS escrito a mano: 0.
+- `packages/native`: 114 ficheros `.bloom`, 16603 líneas; 18 ficheros de prueba (147 pruebas); Kotlin/Swift/JS escrito a mano: 0.
 - Rutas (los archivos de `app/`): `/*path`, `/@:handle/details`, `/@:handle/edit`, `/@:handle`, `/agents/:id`, `/agents/edit/:id`, `/c/:id`, `/connectors`, `/gemies`, `/`, `/notifications`, `/settings/:page`, `/shared/:token`, `/skills/:id`, `/subscribe`.
 - Páginas de ajustes que dibuja de verdad: devices/:id (el resto cae a `SettingsPageScreen`, un aviso con «Abrir en gemies.ai»).
 - Catálogos de cadenas: original en 2350, es 2350; nativo en 942, es 977 claves. Claves del nativo que no existen en el original: 263.
@@ -132,7 +132,7 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 | components/alia | 1 | 66 |
 | components/assistant | 7 | 2623 |
 | components/billing | 7 | 1572 |
-| components/catalog | 6 | 1419 |
+| components/catalog | 6 | 1420 |
 | components/chat | 1 | 97 |
 | components/connectors | 2 | 628 |
 | components/device-surfaces | 2 | 172 |
@@ -148,12 +148,12 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 | lib/account-lifecycle | 1 | 32 |
 | lib/app-realtime | 1 | 154 |
 | lib/device-push | 1 | 140 |
-| lib/navigation | 2 | 46 |
+| lib/navigation | 2 | 45 |
 | lib/session | 2 | 249 |
 | state/activity-kit | 2 | 267 |
 | state/assistant-kit | 5 | 799 |
 | state/billing-kit | 6 | 773 |
-| state/catalog-kit | 5 | 410 |
+| state/catalog-kit | 5 | 416 |
 | state/connectors-kit | 2 | 188 |
 | state/editor-kit | 1 | 301 |
 | state/local-models-kit | 6 | 665 |
@@ -168,7 +168,7 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 | `/` | `app/app/(app)/(own-toolbar)/(tabs)/index.tsx:59` | parcial | / (Route.alia) | sí | crawl | Portada igual en beta y original. Con sesión el hilo y el compositor existen; el mazo de bienvenida usa datos de ejemplo (WelcomeSuggestions), sin API. |
 | `/notifications` | `app/app/(app)/(own-toolbar)/(tabs)/notifications.tsx:41` | parcial | /notifications (Route.notifications) | sí | crawl | Sin sesión: tarjeta «Inicia sesión» (el original muestra «No notifications yet»). Con sesión solo con datos de ejemplo. |
 | `/:username/edit` | `app/app/(app)/(own-toolbar)/[username]/edit.tsx:20` | parcial | /@:handle/edit (Route.gemieEdit) | no | code | Existe y carga el editor por handle (agents.editor-screen). Sin probar con cuenta: sin sesión dice «no encontrado». |
-| `/:username` | `app/app/(app)/(own-toolbar)/[username]/index.tsx:77` | parcial | /@:handle (Route.gemie) | sí | crawl | Beta lo dibuja con el compositor. Perfil de persona (features/profile) no existe en el nativo. Sin @ (/pepe) es 404, como responde gemies.ai: el comodín de una sola parte del original solo existía en el cliente. |
+| `/:username` | `app/app/(app)/(own-toolbar)/[username]/index.tsx:77` | parcial | /@:handle (Route.gemie) | sí | crawl | Beta lo dibuja con el compositor. Perfil de persona (features/profile) no existe en el nativo. Sin @ (/pepe) es 404, como responde gemies.ai: el comodín de una sola parte del original solo existía en el cliente. /@alia es la cuenta de Oxy de Alia (@alia): se resuelve como cualquier gemie y abre su inicio por su reach. |
 | `/agents/:id` | `app/app/(app)/(own-toolbar)/agents/[id].tsx:11` | parcial | /agents/:id (Route.agents) | sí | crawl | En el nativo /agents/:id abre la ficha pública; el original abre el hilo (AgentThreadScreen). Ver agents.thread-by-id. |
 | `/agents/edit/:id` | `app/app/(app)/(own-toolbar)/agents/edit/[id].tsx:11` | parcial | /agents/edit/:id (Route.agentEdit) | no | code | El mismo editor por id (Alia abre el bloqueado). Sin probar con cuenta. |
 | `/agents` | `app/app/(app)/(own-toolbar)/agents.tsx:1` | hecho | /agents (Route.agents) | sí | code | Resumen, chips, búsqueda, dos columnas, Chat por fila, recargar y Crear. Los personajes por partes siguen en ag-avatar-parts. |
