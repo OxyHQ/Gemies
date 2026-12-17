@@ -416,9 +416,19 @@ El Worker es el de Bloom (ADR 0013 de Bloom), escrito por `bloom build web`; nad
   a cada archivo de la build en esa ruta, con 2xx o 304). Hoy hay una sola revisión; al cambiar los worklets
   hay que seguir sirviendo la que nombran los SDK anteriores (`deploy/web/site.test.mjs`).
 - **Legales**: `web.redirects` de `bloom.json`, 301 de `/terms` y `/privacy` (con o sin barra) a oxy.so.
-- **404 reales**: los da el Worker con las rutas de `packages/native/app` (`noindex`); `noindex, nofollow` en
-  todo `beta.`. Un archivo que la build no tiene (`/icon-9.png`) pedido por una imagen, un script o un fetch es un
-  404 de texto sin caché; una navegación a él, la página 404 de la app. `/pepe` sin `@` es 404: solo existe `/@:handle`.
+- **SEO por página**: `web.documents` de `bloom.json` nombra la API (`https://api.gemies.ai`, host `gemies.ai`)
+  como origen de documentos. El Worker le pide cada dirección que no es un archivo de la build con
+  `X-Bloom-Document: parts` y mezcla su respuesta en la página (`packages/api/src/routes/webDocuments.ts` en
+  `main`): título, descripción, canonical, Open Graph y JSON-LD de `/`, `/agents`, `/skills`, `/subscribe`, de
+  un gemie público (`/@handle`, `/@handle/details`, `/agents/<id>` con `noindex`), de una skill pública y de un
+  enlace compartido vivo (`noindex`); `noindex, nofollow` en las pantallas con sesión (`/c/<id>`, `/settings…`,
+  `/connectors`, `/notifications`, `/gemies`). Lo que ve una persona es siempre la app; el `body` del origen
+  solo lo ve quien no ejecuta scripts.
+- **404 reales**: los da el Worker con las rutas de `packages/native/app` (`noindex`), y el origen con su estado:
+  un gemie, una skill o un enlace que no existe, una dirección de un segmento sin `@` (`/pepe`) y cualquier otra
+  dirección desconocida son 404 aunque una ruta de la app la reclame; `noindex, nofollow` en todo `beta.`. Un
+  archivo que la build no tiene (`/icon-9.png`) pedido por una imagen, un script o un fetch es un 404 de texto sin
+  caché; una navegación a él, la página 404 de la app.
 - **`www.gemies.ai`**: `web.hostRedirects` de `bloom.json`, 301 al apex con ruta y query (308 si no es GET/HEAD),
   como el Worker de Expo. Es un dominio más del Worker de producción (`wrangler.production.toml`).
 
@@ -427,15 +437,6 @@ la build como assets; `deploy/web/verify.sh <host>` comprueba un despliegue con 
 para `wrangler dev`). `.github/scripts/check-frontend-worker-targets.mjs` impide que `deploy-web-beta.yml` toque
 otro Worker que `gemies-web` ni otro host que `beta.gemies.ai`, y que `deploy-web.yml` despliegue sin el
 interruptor o desde otra rama que `main`.
-
-Lo que falta para no perder nada al pasar (sin hacer):
-
-- **SEO por página**: sin origen de documentos (`web.documents`), cada página lleva la cabecera de la build:
-  título «Gemies», la descripción de la app y `canonical` `https://gemies.ai/` en todas. El Worker de `main`
-  daba título, descripción, canonical, Open Graph y JSON-LD por página, contenido en `<noscript>` para `/` y
-  `/agents`, `X-Robots-Tag: noindex, nofollow` en las páginas privadas y 404 a una dirección de un segmento sin
-  `@`. La vía de Bloom es un origen de documentos en la API (`routes/webDocuments.ts`, como Allo y Mention), que
-  necesita el visto bueno antes de añadirse.
 
 El paso a producción (sin hacer; lo autoriza el coordinador): fusionar `bloom` en `main` y poner
 `vars.BLOOM_WEB_DEPLOY` a `true`. El primer `deploy-web.yml` toma los dominios `gemies.ai` y `www.gemies.ai` de
