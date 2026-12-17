@@ -19,4 +19,4 @@ concurrency:
 
 jobs:
   consumers:
-    uses: OxyHQ/oxy/.github/workflows/sdk-consumers.yml@ci/sdk-consumers
+    uses: OxyHQ/oxy/.github/workflows/sdk-consumers.yml@main
