@@ -348,15 +348,14 @@
         "packages/sdk/src/lib/canvas-result.ts"
       ],
       "size": "L",
-      "blocker": "bloom:chat-chart-nodes",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "wave": 4,
-      "note": "El runtime Kotlin de Bloom no tiene LineChartCard ni ProgressBar; en la app original un lienzo abre un panel lateral (inline solo en conversaciones compartidas).",
+      "note": "En la app original un lienzo abre un panel lateral (inline solo en conversaciones compartidas). Ya no espera a Bloom: LineChartCard, BarListCard y ChartStatTiles se dibujan en la web y en Android (Bloom #2162); falta leer el lienzo del flujo y abrirlo.",
       "slices": [
         "Leer el resultado de lienzo del flujo (canvasResultOf) y abrirlo en una hoja",
-        "Nodo de gráfico (LineChartCard) en el backend Kotlin",
         "ChartRenderer sobre ese nodo con título y leyenda"
       ]
     },
@@ -392,12 +391,12 @@
       "ref": "packages/sdk/src/components/canvas/DashboardRenderer.tsx#DashboardRenderer",
       "status": "missing",
       "size": "M",
-      "blocker": "bloom:chat-chart-nodes",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 1,
       "wave": 4,
-      "note": "Tarjetas de cifras con mini gráficos; necesita los nodos de gráfico."
+      "note": "Tarjetas de cifras con mini gráficos. Ya no espera a Bloom: ChartStatTiles y las tarjetas de gráfico se dibujan en la web y en Android (Bloom #2162); falta el lienzo."
     },
     {
       "id": "chat.canvas-deck",
@@ -451,18 +450,20 @@
         "packages/sdk/src/lib/tool-icons.ts"
       ],
       "size": "L",
-      "blocker": ["bloom:chat-chart-nodes", "session"],
+      "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 3,
       "wave": 3,
       "native": [
         "packages/sdk/bloom/components/gemie-chat/ChatToolCard.bloom#ChatToolCard",
-        "packages/sdk/bloom/state/chat-kit/ToolCards.bloom#CHAT_CARD_TYPES",
+        "packages/sdk/bloom/components/gemie-chat/ChatToolCard.bloom#ChatPriceChart",
+        "packages/sdk/bloom/state/chat-kit/ToolCards.bloom#marketChart",
+        "packages/sdk/bloom/state/chat-kit/ToolCards.bloom#faircoinChart",
         "packages/sdk/bloom/state/chat-kit/ChatWork.bloom#readTools",
         "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatTailCards"
       ],
-      "note": "La tarjeta se lee del resultado guardado (cardOf, por su nombre) en el historial y del flujo en cuanto llega el resultado; va antes de las palabras en el hilo de Alia y sobre la burbuja en el de un gemie, una vez por mensaje, y una respuesta con solo tarjeta se muestra. Tiempo (°C/°F, previsión) y tarea programada (objetivo, disparador en palabras, Programada/Pausada) como el original. Mercado y FairCoin dan su precio en palabras (PriceInWords, la vía del original sin gráficos) con las notas de FairCoin: LineChartCard no lo dibuja ni el DOM ni Kotlin. La tarea programada no se abre: la app no tiene pantalla de automatizaciones (sin openAutomation, como un host del original que no la da). Los renderizadores propios de un host (tool-renderers, catalogue-tool) no están.",
+      "note": "La tarjeta se lee del resultado guardado (cardOf, por su nombre) en el historial y del flujo en cuanto llega el resultado; va antes de las palabras en el hilo de Alia y sobre la burbuja en el de un gemie, una vez por mensaje, y una respuesta con solo tarjeta se muestra. Tiempo (°C/°F, previsión) y tarea programada (objetivo, disparador en palabras, Programada/Pausada) como el original. Mercado y FairCoin son LineChartCard de BloomUI (Bloom #2162) con un periodo por serie guardada de dos puntos o más, el precio en su moneda y el eje compacto, y sus notas debajo (apertura, máximo y mínimo del día, volumen; la procedencia de FairCoin siempre); sin periodo dibujable, el precio en palabras. La tarea programada no se abre: la app no tiene pantalla de automatizaciones (sin openAutomation, como un host del original que no la da). Los renderizadores propios de un host (tool-renderers, catalogue-tool) no están.",
       "slices": [
         "Leer card.type y data del resultado de herramienta guardado con el mensaje",
         "Tarjeta del tiempo y tarea programada (Card/Item)",
@@ -483,20 +484,22 @@
         "packages/sdk/src/runtime/use-agent-activity.ts"
       ],
       "size": "L",
-      "blocker": ["bloom:chat-disclosure", "session"],
+      "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 4,
       "wave": 1,
-      "note": "Las llamadas de herramienta se guardan del historial y del flujo (nombres, argumentos por trozos, resultados) y Alia muestra «Trabajó N min» y una fila por llamada con su marca (hecho, error, sin terminar). TaskList y WebSearch (favicons) no los dibuja ni Kotlin ni el DOM (Collapsible y Accordion sí, desde Bloom f83a34b) y no hay panel de pensamiento: la línea no se abre.",
+      "note": "Portado de work-log.ts y ThreadRow: «Trabajó N min», TaskList de BloomUI (una tarea por llamada que no es web, sus argumentos como chips, el archivo de generateFile, error o sin terminar; plegada al acabar) y WebSearch (búsquedas con su recuento, páginas leídas, investigación con sus fuentes citadas; las fuentes con el favicon que trae el resultado), contados por lo que de verdad llegó (Bloom #2162). Mientras el turno trabaja: AgentProgress con las tareas y el rastro con «Trabajando». Faltan: la línea no abre el panel de pensamiento (chat.thought-panel), una página leída sin favicon del resultado lleva el punto (la SDK de Bloom de Clarity no tiene resolveFaviconUrl), la marca de cada sitio (WebSearch no la dibuja aún) y el progreso en vivo de una investigación antes de guardarse (researchProgress). Probado con pruebas; no visto con cuenta.",
       "slices": [
         "Guardar las llamadas de herramienta del mensaje en ChatMessage (historial y flujo)",
         "Etiquetas de herramienta y estado (hecho, en curso, error)",
         "Fila de resumen «Trabajó 5m» con lista de pasos plegable"
       ],
       "native": [
-        "packages/sdk/bloom/state/chat-kit/ChatWork.bloom#readTools",
-        "packages/sdk/bloom/components/gemie-chat/ChatWork.bloom#ChatWorkSummary"
+        "packages/sdk/bloom/state/chat-kit/WorkLog.bloom#taskWork",
+        "packages/sdk/bloom/state/chat-kit/WorkLog.bloom#webWork",
+        "packages/sdk/bloom/components/gemie-chat/ChatWork.bloom#ChatWorkSummary",
+        "packages/sdk/bloom/components/gemie-chat/ChatWork.bloom#ChatTailWork"
       ]
     },
     {
@@ -534,12 +537,12 @@
         "packages/sdk/src/runtime/use-step-output.ts"
       ],
       "size": "XL",
-      "blocker": ["bloom:chat-disclosure", "session"],
+      "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 3,
       "wave": 3,
-      "note": "En RN es un panel lateral o una hoja; el nativo no tiene la ruta de la hoja ni el almacén de selección.",
+      "note": "En RN es un panel lateral o una hoja; el nativo no tiene la ruta de la hoja ni el almacén de selección. Ya no espera a Bloom: el original usa Item, Collapsible, Loading, Chip y CodeBlock, que Bloom dibuja; falta la hoja de pensamiento y su almacén de selección.",
       "slices": [
         "Modelo de pasos desde las llamadas de herramienta (buildSteps, toolLabel)",
         "Hoja de pensamiento con pestaña Pasos (filas plegables)",
@@ -585,23 +588,24 @@
       "id": "chat.agent-task-card",
       "item": "Tarjeta de una ejecución de agente en curso (pasos, tiempo transcurrido)",
       "ref": "packages/sdk/src/components/thread/AgentTaskCard.tsx#AgentTaskCard",
-      "status": "partial",
+      "status": "done",
       "covers": [
         "packages/sdk/src/runtime/thread/agent-activity.ts",
         "packages/sdk/src/runtime/use-agent-activity.ts"
       ],
       "size": "M",
-      "blocker": ["bloom:chat-agent-run-nodes", "session"],
+      "blocker": ["session"],
       "noSession": false,
       "native": [
         "packages/sdk/bloom/components/gemie-chat/ChatAgentRun.bloom#ChatAgentTask",
+        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatAgentRunLine",
         "packages/sdk/bloom/state/chat-kit/AgentRun.bloom#applyActivityEvent",
         "packages/sdk/bloom/state/chat-kit/TurnRun.bloom#followAgentRun"
       ],
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "El turno lee alia.agent_turn, sigue los temas agent-session:<id> y agent:<id> del socket de la cuenta (solo si la app lo tiene abierto, como el original dentro de su proveedor) y siembra el estado con GET /agents/sessions/:id/status. Bajo la última línea: Badge de estado con el reloj y n/m del plan, la última respuesta y el error. Faltan el plan (AgentProgress) y la acción en curso (AgentThinking): ni el DOM ni Kotlin dibujan esos nodos. Tampoco está el aviso de una ejecución fallida (useAgentRunFailureToast): el hilo no tiene toasts."
+      "note": "El turno lee alia.agent_turn, sigue los temas agent-session:<id> y agent:<id> del socket de la cuenta (solo si la app lo tiene abierto, como el original dentro de su proveedor) y siembra el estado con GET /agents/sessions/:id/status. Bajo la última línea, como AgentTaskCard: Badge de estado con el reloj y n/m del plan, el plan con AgentProgress de BloomUI (Bloom #2164), la acción en curso con AgentThinking (la etiqueta de la herramienta y lo que dijo, cortado a 80), la última respuesta y el error. Una ejecución fallida se avisa con un toast de 10 s que aloja el hilo (useAgentRunFailureToast; no si el turno mismo falló). Leído en código; no visto con una ejecución real."
     },
     {
       "id": "chat.agent-work",
@@ -613,12 +617,12 @@
         "packages/sdk/src/components/thread/GemieWorking.tsx"
       ],
       "size": "M",
-      "blocker": ["bloom:chat-disclosure", "session"],
+      "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "wave": 4,
-      "note": "Solo existe el «Pepe is typing…» (ThreadWorking) y la cabecera; sin filas de trabajo."
+      "note": "Solo existe el «Pepe is typing…» (ThreadWorking) y la cabecera; sin filas de trabajo. Ya no espera a Bloom: AgentWork usa Item y Loading, que Bloom dibuja; falta portarlo (agent-work.ts)."
     },
     {
       "id": "chat.agent-result-card",
@@ -781,12 +785,12 @@
       "status": "missing",
       "covers": ["packages/sdk/src/lib/plan-markdown.ts"],
       "size": "S",
-      "blocker": ["bloom:chat-disclosure", "session"],
+      "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "Solo se muestra; el agente no espera aprobación."
+      "note": "Solo se muestra; el agente no espera aprobación. Ya no espera a Bloom: usa Card, Collapsible e Item; falta leer el evento alia.plan_preview (o la llamada planPreview guardada) y portar la tarjeta."
     },
     {
       "id": "chat.follow-up-status",
@@ -1188,9 +1192,10 @@
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "Me gusta y No me gusta en el menú: PATCH /v1/conversations/:id/messages/:id/vote, el mismo voto lo retira, y si el servidor lo rechaza vuelve atrás y avisa. Sin el aviso de agradecimiento (Kotlin no tiene Toast) ni iconos de pulgar.",
+      "note": "Me gusta y No me gusta en el menú: PATCH /v1/conversations/:id/messages/:id/vote, el mismo voto lo retira, un segundo toque mientras va no manda otro. «¡Gracias por tu opinión!» o «No se pudo guardar tu opinión» (y vuelve atrás) en un toast que aloja la pantalla del hilo (.toastHost(), Bloom #2177): sobre el compositor, con el teclado; en la hoja de Alia, dentro de la hoja. Un mensaje sin conversación avisa del fallo. Sin iconos de pulgar (chat-icons-rating).",
       "native": [
         "packages/sdk/bloom/components/gemie-chat/ChatSending.bloom#voteOn",
+        "packages/sdk/bloom/components/gemie-chat/GemieChat.bloom#GemieChat",
         "packages/sdk/bloom/lib/api/Client.bloom#voteOnMessage"
       ]
     },
@@ -2144,12 +2149,12 @@
         "packages/app/src/features/chat/runtime/save-image.ts"
       ],
       "size": "L",
-      "blocker": "bloom:chat-chart-nodes",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "wave": 4,
-      "note": "En RN abre el panel lateral de código o galería; el nativo no tiene panel de trabajo.",
+      "note": "En RN abre el panel lateral de código o galería; el nativo no tiene panel de trabajo. Ya no espera a Bloom (los nodos de gráfico existen); falta el panel de trabajo.",
       "slices": [
         "Almacén de artefactos de la conversación y hoja de lienzo",
         "Galería de imágenes con guardar en el dispositivo (saveImage)",
@@ -2583,30 +2588,6 @@
   ],
   "gaps": [
     {
-      "id": "chat-agent-run-nodes",
-      "title": "Sin AgentProgress ni AgentThinking",
-      "needs": "Nodos AgentProgress (los pasos del plan con sus anillos) y AgentThinking (la acción en curso, variante wave) en el DOM y el backend Kotlin: están en el spec del lenguaje, pero ninguno de los dos los dibuja (Bloom f83a34b)",
-      "origin": "packages/sdk/src/components/thread/AgentTaskCard.tsx#AgentTaskCard",
-      "items": ["chat.agent-task-card"],
-      "existing": ""
-    },
-    {
-      "id": "chat-disclosure",
-      "title": "Sin TaskList ni WebSearch",
-      "needs": "Nodos TaskList y WebSearch en el backend Kotlin y el DOM, para filas de pasos, plan y resumen de trabajo (hoy el resumen es una fila por llamada con su marca); Accordion y Collapsible ya los dibujan los dos (Bloom f83a34b)",
-      "origin": "packages/sdk/src/components/thought/ToolStep.tsx#ToolStep",
-      "items": ["chat.work-summary", "chat.thought-panel", "chat.agent-work", "chat.plan-preview"],
-      "existing": ""
-    },
-    {
-      "id": "chat-chart-nodes",
-      "title": "Sin gráficos en Kotlin ni en el DOM",
-      "needs": "Nodos LineChartCard, ChartStatTiles y ProgressBar en el backend Kotlin (están en el spec del lenguaje, no en ui/*.kt); LineChartCard tampoco lo dibuja el DOM (Bloom f83a34b)",
-      "origin": "packages/sdk/src/components/canvas/ChartRenderer.tsx#ChartRenderer",
-      "items": ["chat.canvas-chart", "chat.canvas-dashboard", "chat.tool-cards"],
-      "existing": ""
-    },
-    {
       "id": "chat-table-node",
       "title": "Sin tabla en Kotlin",
       "needs": "Nodo Table/DataTable con cabecera y scroll horizontal; y tablas en MarkdownParser.kt",
@@ -2700,14 +2681,6 @@
       "needs": "Los glifos thumbDown, thumbUp y refresh en Icons.kt y el nodo Rating (la credibilidad de un bloque y el menú del turno los usan)",
       "origin": "packages/sdk/src/components/thread/ThreadRow.tsx#ReplyTurn",
       "items": ["chat.turn-menu", "chat.rich-blocks"],
-      "existing": ""
-    },
-    {
-      "id": "chat-toast",
-      "title": "Sin Toast en Kotlin",
-      "needs": "Nodo Toast en el backend Kotlin, para el «¡Gracias por tu opinión!» del voto y los avisos de un turno",
-      "origin": "packages/sdk/src/hooks/useMessageVote.ts#useMessageVote",
-      "items": ["chat.vote-message"],
       "existing": ""
     },
     {

@@ -9,7 +9,8 @@
 //
 // It is a screen, drawn the same way whatever hosts it (a tab of the Gemies app, a page, Alia's sheet in any Oxy app): the thread (or
 // the welcome) declares its top toolbar and the composer is the screen's bottom toolbar, over the lines. The host gives what scrolls
-// it and its own controls (a sheet's close), never the screen.
+// it and its own controls (a sheet's close), never the screen. The screen hosts the toasts raised while it is in front (a vote's thanks, a run
+// that failed): they stand above the composer and ride the keyboard with it, in a sheet inside the sheet.
 
 import Api
 import CallUI
@@ -58,7 +59,7 @@ public struct GemieChat: View {
   var empty: (() -> View)? = none
   /// The bubble the next message replies to.
   @State private var reply: ChatReply? = none
-  /// The line over the composer: why a send, a stop or a vote did not go through.
+  /// The line over the composer: why a send or a stop did not go through.
   @State private var notice: String? = none
   private let host = ChatHost.shared
   private let calls = GemieCalls.shared
@@ -155,6 +156,7 @@ public struct GemieChat: View {
           composer(foot),
           { placement: "overlay", scrollEdge: "none", keyboard: "follow", tabs: true },
         )
+        .toastHost()
       } else {
         content(text, thread)
         .bottomToolbar(
@@ -165,6 +167,7 @@ public struct GemieChat: View {
           ),
           { placement: "overlay", scrollEdge: "none", keyboard: "follow", tabs: true },
         )
+        .toastHost()
       }
     }
     .task(id: host.signedIn) {
@@ -188,7 +191,7 @@ public struct GemieChat: View {
       onOpen: onOpen,
       onReply: { target in reply = target },
       onReact: { id, emoji in reactTo(store, id, emoji) },
-      onVote: { id, vote in Task { notice = await voteOn(store, id, vote) } },
+      onVote: { id, vote in Task { await voteOn(store, id, vote) } },
       onRegenerate: { id in regenerate(id) },
       regenerateId: thread.regenerateId,
       conversationId: conversationId,

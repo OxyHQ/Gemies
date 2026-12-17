@@ -603,7 +603,7 @@
       "item": "Ajustes › Cuentas conectadas (WhatsApp y Telegram): pantalla y estados",
       "ref": "packages/sdk/src/components/accounts/GemieConnectedAccounts.tsx#GemieConnectedAccounts",
       "status": "partial",
-      "blocker": ["bloom:sc-brand-mark", "session"],
+      "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 2,
@@ -615,11 +615,12 @@
       ],
       "native": [
         "packages/native/components/assistant/AccountsPage.bloom#AccountsPage",
+        "packages/native/components/assistant/AccountsPage.bloom#PlatformMark",
         "packages/native/state/assistant-kit/ConnectedAccounts.bloom#AccountsStore"
       ],
       "size": "S",
       "wave": 3,
-      "note": "Lista, esqueleto, fallo con «Reintentar», descripción y quitar con confirmación; el evento connections y un reset la releen. Sin la marca de la plataforma (hueco sc-brand-mark)."
+      "note": "Lista, esqueleto, fallo con «Reintentar», descripción y quitar con confirmación; el evento connections y un reset la releen. La marca de la plataforma va delante de cada cuenta, a 28, en el color de la marca como el original (Icon(.whatsapp.brand), Icon(.telegram.brand): Bloom #2168 y #2193)."
     },
     {
       "id": "accounts.connect-whatsapp",
@@ -828,14 +829,6 @@
       "needs": "Dibujo de una cuadrícula de celdas con color por semilla (Canvas o Grid de fondos) y animación opcional, en Kotlin y DOM",
       "origin": "packages/app/src/features/skills/ui/skill-cover.tsx#SkillCover",
       "items": ["skills.cover"],
-      "existing": ""
-    },
-    {
-      "id": "sc-brand-mark",
-      "title": "Marca de WhatsApp y Telegram",
-      "needs": "Un nodo que dibuje la marca de un proveedor (la de SocialButton: social-marks.ts ya tiene whatsapp y telegram) sin ser un botón, a un tamaño dado (28): la cuenta la lleva delante de su nombre. Hoy solo SocialButton la dibuja.",
-      "origin": "packages/sdk/src/components/accounts/account-parts.tsx#PlatformMark",
-      "items": ["settings.accounts", "accounts.page", "route:/settings/accounts"],
       "existing": ""
     }
   ]

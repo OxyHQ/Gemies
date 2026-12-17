@@ -55,6 +55,20 @@ public func loadConnectedAccounts() async {
   store.setFetching(false)
 }
 
+/// The platform's own mark beside its account (`PlatformMark`): WhatsApp's and Telegram's logos, filled, at 28, in the brand's own colour in either
+/// theme (`.brand`: the colour is the glyph set's, never the app's). Decorative: the name beside it says the platform.
+struct PlatformMark: View {
+  let platform: String
+
+  var body: some View {
+    if platform == "whatsapp" {
+      Icon(.whatsapp.brand).size(.xl)
+    } else if platform == "telegram" {
+      Icon(.telegram.brand).size(.xl)
+    }
+  }
+}
+
 /// One row of the list: the rhythm of a settings row (10 above and below, 10 at its end), a hairline above all but the first.
 struct AccountsRow: View {
   let first: Bool
@@ -467,6 +481,7 @@ struct ConnectedAccountRow: View {
       first: false,
       content: VStack(alignment: .leading, spacing: .md) {
         HStack(alignment: .center, spacing: .md) {
+          PlatformMark(platform: account.platform)
           VStack(alignment: .leading, spacing: "2xs") {
             Text(name).font(.sm).weight(.semibold).lines(1)
             Text(accountStatusText(account, locale)).font(.sm)

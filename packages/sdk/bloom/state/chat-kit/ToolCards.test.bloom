@@ -56,3 +56,47 @@ test("only the cards this conversation draws are cards, with their data") {
   #expect(tools[0].cardData?["place"]?.string == "Madrid")
   #expect(!tools[1].card)
 }
+
+func priceCopy(_ key: String) -> String {
+  let copy: [String: String] = [
+    "market.range.1D": "1D",
+    "market.range.1M": "1M",
+    "market.scale.billion": "%{value}B",
+    "market.open": "Open",
+    "market.dayHigh": "Day high",
+    "market.dayLow": "Day low",
+    "market.volume": "Volume (24h)",
+    "faircoin.name": "FairCoin",
+    "faircoin.symbol": "FAIR",
+    "faircoin.range.24h": "24h",
+    "faircoin.noChart": "Only one sample so far",
+    "faircoin.noSamples": "No samples",
+  ]
+  return copy[key] ?? key
+}
+
+test("a quote's periods with two points are its chart, in the switcher's order, 1D with the tool's own change") {
+  let data = try! JSON.parse(
+    "{\"name\":\"Apple\",\"symbol\":\"AAPL\",\"currency\":\"USD\",\"price\":200,\"changePct\":1.5,\"volume24h\":3500000000,\"series\":{\"1M\":[[0,100],[86400000,150]],\"1D\":[[0,190],[60000,210],[120000,180]],\"5D\":[[0,1]]}}",
+  )
+  guard let chart = marketChart(data, "en", priceCopy) else {
+    #expect(false)
+    return
+  }
+  #expect(chart.title == "Apple · AAPL")
+  #expect(chart.ranges.map { $0.id } == ["1D", "1M"])
+  #expect(chart.defaultRange == "1D")
+  #expect(chart.ranges[0].headline == 200.0)
+  #expect(chart.ranges[0].delta == 0.015)
+  #expect(chart.ranges[1].delta == 0.5)
+  let notes = marketNotes(data, "en", priceCopy)
+  #expect(notes.count == 2)
+  #expect(notes[1] == "Volume (24h) 3.5B USD")
+}
+
+test("a quote with no period of two points has no chart, and FairCoin says why") {
+  #expect(marketChart(try! JSON.parse("{\"series\":{\"1D\":[[0,1]]}}"), "en", priceCopy) == none)
+  let fair = try! JSON.parse("{\"price\":null,\"source\":\"GeckoTerminal\",\"series\":{\"24h\":[[0,1]],\"7d\":[],\"30d\":[],\"1y\":[],\"all\":[]}}")
+  #expect(faircoinChart(fair, "en", priceCopy) == none)
+  #expect(faircoinNotes(fair, "en", priceCopy).contains("Only one sample so far"))
+}

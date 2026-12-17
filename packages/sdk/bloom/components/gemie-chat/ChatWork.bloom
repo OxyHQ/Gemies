@@ -1,8 +1,11 @@
-// What a reply of Alia's did, above her words: how long the turn worked and each tool call it made (`ThreadRow.tsx`'s `TurnStatusLine` and `TaskList`). The SDK draws the
-// list with Bloom's `TaskList` and `WebSearch` nodes and the status line opens the thought panel; the Android backend has none of those nodes and the app has no thought
-// panel, so the line is plain text (as the SDK's is where the host has no panel) and each call is a row with its result's mark. Only the thread of Alia shows work: a gemie's
-// thread reads as any chat does (`showsWork`).
+// What a reply of Alia's did, above her words (`ThreadRow.tsx`): the status line of how long the turn worked (`TurnStatusLine`), what it did
+// as BloomUI's `TaskList` and where it went as its `WebSearch` trail with the sources it found (`lib/work-log.ts`, `WorkLog` of ChatKit). While
+// the turn works, its tasks are the plan's `AgentProgress` and the trail carries its working line (`ChatTailWork`). The status line opens the
+// thought panel in the original; the app has no thought panel, so the line is plain text, as the SDK's is where the host has no panel. Only the
+// thread of Alia shows work: a gemie's thread reads as any chat does (`showsWork`).
 
+import AgentLog
+import AgentTurn
 import ChatKit
 import Conversation
 
@@ -72,59 +75,122 @@ func toolLabel(_ name: String, running: Bool, _ locale: String) -> String {
   }
 }
 
-/// The words of a work summary.
-struct WorkWords {
-  let worked: String
-  let workedFor: String
-  let failed: String
-  let stopped: String
-}
-
-func workWords(_ locale: String) -> WorkWords {
-  WorkWords(
-    worked: String(localized: "thought.worked", locale: locale),
-    workedFor: String(localized: "thought.workedFor", locale: locale),
-    failed: String(localized: "chat.bloom.taskFailed", locale: locale),
-    stopped: String(localized: "chat.bloom.taskStopped", locale: locale),
-  )
-}
+/// The words of the work logs, `chat.bloom.*` and the others they say, from the SDK's catalog.
+func workT(_ locale: String) -> (String) -> String { { key in String(localized: key, locale: locale) } }
 
 /// "Worked for 5m 32s" when the server stamped the reply, else "Worked".
-func workLine(_ ms: Int, _ words: WorkWords) -> String {
-  ms < 0 ? words.worked : words.workedFor.replacingOccurrences(
-    of: "%{elapsed}",
-    with: formatElapsed(ms),
-  )
+func workLine(_ ms: Int, _ locale: String) -> String {
+  ms < 0 ? String(localized: "thought.worked", locale: locale) : String(localized: "thought.workedFor", locale: locale)
+  .replacingOccurrences(of: "%{elapsed}", with: formatElapsed(ms))
 }
 
-/// A tool row's line: its label, and how it ended when it did not end well.
-func workStep(_ tool: ChatTool, _ words: WorkWords, _ locale: String) -> String {
-  let status = toolStatus(tool, live: false)
-  let label = toolLabel(tool.name, running: status == "running", locale)
-  if status == "error" { return "\(label) · \(words.failed)" }
-  if status == "interrupted" { return "\(label) · \(words.stopped)" }
-  return label
+/// A web step's glyph (`RiBookOpenLine`, `RiSearchLine`, `RiGlobalLine`).
+func webStepGlyph(_ kind: WorkWebKind) -> Glyph {
+  switch kind {
+  case .research: return .bookOpen
+  case .search: return .search
+  case .visit: return .global
+  }
 }
 
-/// The work of one reply: its status line and a row per call.
+/// A task's glyph (`TASK_ICONS`): a file it wrote, a command it ran, else the tools.
+func taskGlyph(_ name: String) -> Glyph {
+  switch name {
+  case "generateFile", "fileEdit": return .fileText
+  case "shellExec", "codeInterpreter": return .terminalBox
+  default: return .tools
+  }
+}
+
+/// A reply's trail as BloomUI's `WebSearch` steps.
+func webSearchSteps(_ steps: [WorkWebStep]) -> [WebSearchStep] {
+  steps.map { step in
+    WebSearchStep(
+      label: step.label,
+      query: step.query,
+      icon: webStepGlyph(step.kind),
+      meta: step.meta,
+      sources: step.sources.map { WebSearchSource(title: $0.title, domain: $0.domain, href: $0.href, faviconUrl: $0.faviconUrl) },
+    )
+  }
+}
+
+/// A reply's tasks as BloomUI's `TaskList` tasks: titled by the catalogue, in their running form while their steps arrive.
+func taskListTasks(_ work: WorkTasks, _ locale: String) -> [TaskListTask] {
+  work.tasks.map { item in
+    TaskListTask(
+      title: toolLabel(item.name, running: false, locale),
+      runningTitle: toolLabel(item.name, running: true, locale),
+      icon: taskGlyph(item.name),
+      steps: item.steps.map { step in TaskListStep(label: step.label, chips: step.chips.map { TaskListChip(label: $0) }) },
+    )
+  }
+}
+
+/// The trail of where a reply went, with its working line while the turn works.
+struct ChatWebWork: View {
+  let steps: [WorkWebStep]
+  let working: Bool
+  let locale: String
+
+  var body: some View {
+    WebSearch(
+      steps: webSearchSteps(steps),
+      revealed: webWorkRevealed(steps),
+      showsWorking: working,
+      working: String(localized: "chat.working", locale: locale),
+      sourcesLabel: String(localized: "chat.sources", locale: locale),
+    )
+  }
+}
+
+/// The work of a finished reply: its status line, what it did, and where it went.
 struct ChatWorkSummary: View {
   let row: ChatRow
   private let prefs = ChatHost.shared
 
   var body: some View {
-    let words = workWords(prefs.locale)
-    let steps = workTools(row.tools)
+    let locale = prefs.locale
+    let tools = workTools(row.tools)
+    let tasks = taskWork(tools, live: false, workT(locale))
+    let web = webWork(tools, workT(locale))
     VStack(alignment: .leading, spacing: .xs) {
-      TurnStatusLine(label: workLine(row.workMs, words), hint: "", onPress: none)
-      for tool in steps {
-        HStack(alignment: .center, spacing: .sm) {
-          Icon(toolStatus(tool, live: false) == "done" ? .check : .alert)
-          .size(.sm)
-          .foreground(toolStatus(tool, live: false) == "done" ? .muted : .errorText)
-          Text(workStep(tool, words, prefs.locale)).font(.sm).foregroundStyle(.muted).lines(1).shrink(.normal)
-        }
+      TurnStatusLine(label: workLine(row.workMs, locale), hint: "", onPress: none)
+      if !tasks.tasks.isEmpty {
+        TaskList(
+          tasks: taskListTasks(tasks, locale),
+          revealed: tasks.revealed,
+          collapseOnComplete: .all,
+          showsWorking: false,
+        )
       }
+      if !web.isEmpty { ChatWebWork(steps: web, working: false, locale: locale) }
     }
     .padding(.bottom, .xs)
+  }
+}
+
+/// The work of Alia's reply while it arrives (`ThreadRow` while its turn works): its tasks as the plan's `AgentProgress`, driven by the calls as
+/// they arrive (a call done once its result is in), and its trail with the working line at its foot.
+struct ChatTailWork: View {
+  let tools: [ChatTool]
+  private let prefs = ChatHost.shared
+
+  var body: some View {
+    let locale = prefs.locale
+    let work = workTools(tools)
+    let tasks = work.filter { !isWebTool($0) }
+    let web = webWork(work, workT(locale))
+    if !tasks.isEmpty || !web.isEmpty {
+      VStack(alignment: .leading, spacing: .sm) {
+        if !tasks.isEmpty {
+          AgentProgress(
+            steps: tasks.map { toolLabel($0.name, running: true, locale) },
+            completedCount: tasks.filter { $0.state == "result" }.count,
+          )
+        }
+        if !web.isEmpty { ChatWebWork(steps: web, working: true, locale: locale) }
+      }
+    }
   }
 }

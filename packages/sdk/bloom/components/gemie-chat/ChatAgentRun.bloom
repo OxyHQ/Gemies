@@ -1,12 +1,12 @@
 // The run of a gemie's agent on the person's computer, under the thread's last line (`GemieThread.tsx`): while it works its card
-// (`AgentTaskCard.tsx`), once it ended its summary (`AgentResultCard.tsx`). A run that failed has no card, finished or still open (the
-// original tells it with a toast, `useAgentRunFailureToast`).
+// (`AgentTaskCard.tsx`), once it ended its summary (`AgentResultCard.tsx`). A run that failed has no card, finished or still open: it is
+// told with a toast (`useAgentRunFailureToast`, `ChatAgentRunLine`).
 //
-// Bloom all the way down: a `Card` whose header carries the run's status as a `Badge` with the elapsed time, an error as an `Admonition`, and
-// once it ended the plan as an `Accordion` section. The working card's plan (`AgentProgress`, its rings the checklist) and what the agent is doing
-// right now (`AgentThinking`) are Bloom nodes neither the DOM nor the Android backend draws yet: until they do, the card leaves them out rather
-// than drawing a copy of them.
+// Bloom all the way down: a `Card` whose header carries the run's status as a `Badge` with the elapsed time, the plan as BloomUI's
+// `AgentProgress` (its rings are the checklist), what the agent is doing right now as `AgentThinking`, an error as an `Admonition`, and
+// once it ended the plan as an `Accordion` section. The tool is named by its product label, never by its internal name.
 
+import AgentTurn
 import ChatKit
 
 /// The run's card: its summary once it ended, its working card until then. The thread draws it only after the run's first event and never for a run
@@ -28,7 +28,15 @@ func runWords(_ key: String, _ values: [String: String] = [:]) -> String {
   fillCardWords(String(localized: "chat.agentRun.\(key)", locale: ChatHost.shared.locale), values)
 }
 
-/// The run while it works (`AgentTaskCard`): its status and clock, how far its plan got, and what it last said.
+/// What the agent is doing now, in words: the tool's product label, and what it said about it cut at 80 characters.
+func runActionLine(_ action: AgentAction, _ locale: String) -> String {
+  let label = toolLabel(action.toolName, running: true, locale)
+  if action.content.isEmpty { return label }
+  let said = action.content.count > 80 ? "\(String(action.content.prefix(80)))…" : action.content
+  return "\(label) · \(said)"
+}
+
+/// The run while it works (`AgentTaskCard`): its status and clock, its plan, what it is doing now, and what it last said.
 struct ChatAgentTask: View {
   let activity: AgentActivity
   /// The clock runs while the agent does; a finished run keeps its last reading.
@@ -62,6 +70,13 @@ struct ChatAgentTask: View {
         }
         CardBody {
           VStack(alignment: .leading, spacing: .md) {
+            if let plan = activity.plan, !plan.items.isEmpty {
+              // A step's index is its identity in `AgentProgress`, so a plan that repeats a line keeps both.
+              AgentProgress(steps: plan.items.map { $0.text }, completedCount: plan.completed)
+            }
+            if let action = activity.currentAction, !activity.isComplete {
+              AgentThinking(label: runActionLine(action, ChatHost.shared.locale), variant: .wave)
+            }
             if let response = activity.latestResponse, !activity.isComplete {
               Text(response.count > 200 ? "\(String(response.prefix(200)))…" : response)
               .font(.sm)

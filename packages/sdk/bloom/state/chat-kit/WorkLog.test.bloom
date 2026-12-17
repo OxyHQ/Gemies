@@ -1,0 +1,103 @@
+import Api
+import ChatKit
+
+func workCopy(_ key: String) -> String {
+  let copy: [String: String] = [
+    "chat.bloom.searchedWeb": "Searched the web for",
+    "chat.bloom.visited": "Visited",
+    "chat.bloom.researched": "Researched",
+    "chat.bloom.resultCount.one": "1 result",
+    "chat.bloom.resultCount.other": "%{count} results",
+    "chat.bloom.searchCount.other": "%{count} searches",
+    "chat.bloom.noResults": "No results",
+    "chat.bloom.searchFailed": "Search failed",
+    "chat.bloom.taskInput": "With",
+    "chat.bloom.createdFile": "Created",
+    "chat.bloom.writingFile": "Writing",
+    "chat.bloom.taskFailed": "Returned an error",
+    "chat.bloom.taskStopped": "Didn't finish",
+  ]
+  return copy[key] ?? key
+}
+
+func call(_ json: String) -> ApiToolInvocation {
+  try! JSON.decode(ApiToolInvocation.self, from: json)
+}
+
+test("a search is a step with its query, its tally and its sources, each once") {
+  let tools = readTools(
+    [
+      call(
+        "{\"toolCallId\":\"s\",\"toolName\":\"webSearch\",\"state\":\"result\",\"args\":{\"query\":\" gpus \"},\"result\":{\"results\":[{\"url\":\"https://www.pcgamer.com/a\",\"title\":\"A\",\"faviconUrl\":\"https://icons/x\"},{\"url\":\"https://www.pcgamer.com/a\"},{\"url\":\"https://b.org\"}]}}",
+      ),
+      call(
+        "{\"toolCallId\":\"v\",\"toolName\":\"browse\",\"state\":\"result\",\"args\":{\"url\":\"https://x.com/p\"},\"result\":{\"title\":\"Post\"}}",
+      ),
+    ],
+  )
+  let steps = webWork(tools, workCopy)
+  #expect(steps.count == 2)
+  #expect(steps[0].label == "Searched the web for")
+  #expect(steps[0].query == "gpus")
+  #expect(steps[0].meta == "3 results")
+  #expect(steps[0].sources.map { $0.domain } == ["www.pcgamer.com", "b.org"])
+  #expect(steps[0].sources[0].faviconUrl == "https://icons/x")
+  #expect(steps[1].kind == WorkWebKind.visit)
+  #expect(steps[1].query == "x.com")
+  #expect(steps[1].sources[0].title == "Post")
+  #expect(webWorkRevealed(steps) == 4)
+}
+
+test("a search that failed or found nothing says so, and one still arriving stops the count") {
+  let tools = readTools(
+    [
+      call("{\"toolName\":\"webSearch\",\"state\":\"result\",\"result\":{\"error\":\"down\"}}"),
+      call("{\"toolName\":\"webSearch\",\"state\":\"result\",\"result\":{\"results\":[]}}"),
+      call("{\"toolName\":\"webSearch\",\"state\":\"partial-call\"}"),
+      call(
+        "{\"toolName\":\"webScraper\",\"state\":\"result\",\"result\":{\"url\":\"https://a.io\"}}",
+      ),
+    ],
+  )
+  let steps = webWork(tools, workCopy)
+  #expect(steps[0].meta == "Search failed")
+  #expect(steps[1].meta == "No results")
+  #expect(steps[2].meta == none)
+  #expect(webWorkRevealed(steps) == 2)
+}
+
+test("a research run lists the sources it cited, by their number") {
+  let tools = readTools(
+    [
+      call(
+        "{\"toolName\":\"deepResearch\",\"state\":\"result\",\"args\":{\"query\":\"q\"},\"result\":{\"totalSearches\":4,\"sources\":[{\"id\":2,\"url\":\"https://www.b.com\"},{\"id\":1,\"url\":\"https://a.com\",\"title\":\"A\"},{\"id\":1,\"url\":\"https://dup.com\"}]}}",
+      ),
+    ],
+  )
+  let step = webWork(tools, workCopy)[0]
+  #expect(step.meta == "4 searches")
+  #expect(step.sources.map { $0.title } == ["A", "b.com"])
+}
+
+test("a task carries its arguments as chips and how it ended; one still arriving stops the count") {
+  let tools = readTools(
+    [
+      call(
+        "{\"toolName\":\"generateFile\",\"state\":\"result\",\"args\":{\"filename\":\"plan.md\"},\"result\":{}}",
+      ),
+      call(
+        "{\"toolName\":\"shellExec\",\"state\":\"result\",\"args\":{\"command\":\"ls\",\"path\":\"/tmp\"},\"result\":{\"error\":\"denied\"}}",
+      ),
+      call("{\"toolName\":\"userMemory\",\"state\":\"call\",\"args\":{\"query\":\"x\"}}"),
+      call("{\"toolName\":\"fileEdit\",\"state\":\"partial-call\"}"),
+      call("{\"toolName\":\"webSearch\",\"state\":\"result\"}"),
+    ],
+  )
+  let work = taskWork(tools, live: false, workCopy)
+  #expect(work.tasks.map { $0.name } == ["generateFile", "shellExec", "userMemory", "fileEdit"])
+  #expect(work.tasks[0].steps == [WorkTaskStep(label: "Created", chips: ["plan.md"])])
+  #expect(work.tasks[1].steps[0].chips == ["/tmp", "ls"])
+  #expect(work.tasks[1].steps[1].label == "Returned an error")
+  #expect(work.tasks[2].steps[1].label == "Didn't finish")
+  #expect(work.revealed == 2 + 3 + 3)
+}
