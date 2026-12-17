@@ -28,15 +28,6 @@ export const ALIA_GEMIE_ID = '01a1cf00-cecf-7a24-868b-42b452105a6f';
 export const ROOM_GEMIE_ID = ALIA_GEMIE_ID;
 
 /**
- * What `agents.oxy_account_id` holds for Alia until Oxy gives her gemie its account (ADR 0034
- * phase 2, Oxy's contract). Not an Oxy id (Oxy's are ObjectIds), so Oxy resolves it to nobody:
- * `POST /users/by-ids` drops it, availability answers "anywhere", and nobody holds `act_as` over
- * it, so nobody can edit the row through the API. Nothing sends it to Oxy as authority: Alia's
- * Oxy calls go through the person lane (`lib/gemie-oxy-actor.ts`) and she has no mailbox.
- */
-export const ALIA_PENDING_OXY_ACCOUNT_ID = 'pending-oxy-account:alia';
-
-/**
  * The `agentId` the public wire carries for a stored gemie: Alia is `null`, as she always was.
  *
  * Applied where a response, a stream frame or a socket event names the gemie of a conversation, a

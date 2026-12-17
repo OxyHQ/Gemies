@@ -4,8 +4,15 @@ import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ALIA_GEMIE_CONFIGURATION } from '../../__tests__/support/gemies';
-import { ALIA_GEMIE_ID, ALIA_PENDING_OXY_ACCOUNT_ID } from '../../domain/alia-gemie';
-import { findAgentById, listAgentCatalogue, searchActiveAgents } from '../agents/agentRepository';
+import { ALIA_GEMIE_ID } from '../../domain/alia-gemie';
+import { ALIA_OXY_ACCOUNT_ID } from '../../__tests__/support/gemies';
+import {
+  createAgent,
+  findAgentById,
+  findHireableAgentByOxyAccountId,
+  listAgentCatalogue,
+} from '../agents/agentRepository';
+import { TEST_CHARACTER } from './support/agent-character';
 import { findAutomationDefinitionById } from '../automation/automationDefinitionRepository';
 import {
   isEmailAlertEnabled,
@@ -49,14 +56,14 @@ function statements(file: string): string[] {
     .filter((statement) => statement.replace(/--.*$/gm, '').trim() !== '');
 }
 
-describe('0135: Alia is one official, global gemie', () => {
+describe('0135, 0212: Alia is one official, global gemie with her Oxy account', () => {
   it('is seeded by id, configured as Alia, and holds no machine', async () => {
     const alia = await findAgentById(db, ALIA_GEMIE_ID);
     expect(alia).not.toBeNull();
     expect(alia).toMatchObject({
       ...ALIA_GEMIE_CONFIGURATION,
       capabilityGrants: [...ALIA_GEMIE_CONFIGURATION.capabilityGrants],
-      identity: { source: 'oxy', oxyAccountId: ALIA_PENDING_OXY_ACCOUNT_ID },
+      identity: { source: 'oxy', oxyAccountId: ALIA_OXY_ACCOUNT_ID },
       ownerOxyAccountId: null,
       systemPrompt: null,
       featureGates: {},
@@ -87,18 +94,37 @@ describe('0135: Alia is one official, global gemie', () => {
     });
   });
 
-  it('is not listed while her Oxy account is pending: no catalogue card, no search hit', async () => {
+  it('is listed once her Oxy account is there (0212): a catalogue card, public and active', async () => {
     const { agents: listed } = await listAgentCatalogue(db, { limit: 500, offset: 0 });
-    expect(listed.map((agent) => agent.id)).not.toContain(ALIA_GEMIE_ID);
-    for (const query of ['assistant', 'Oxy', 'everybody', 'Nilo']) {
-      const found = await searchActiveAgents(db, query, 50);
-      expect(found.map((agent) => agent.id)).not.toContain(ALIA_GEMIE_ID);
-    }
-    // Still public and active: everybody's default gemie, reachable with no Oxy round trip.
+    expect(listed.map((agent) => agent.id)).toContain(ALIA_GEMIE_ID);
     expect(await findAgentById(db, ALIA_GEMIE_ID)).toMatchObject({
       access: 'public',
       status: 'active',
+      isPublished: true,
+      author: ALIA_OXY_ACCOUNT_ID,
     });
+  });
+
+  it('is never hired by another gemie: her Nilo memory never reaches an agent', async () => {
+    // Listed and active with an Oxy account, yet `@alia` names no gemie a session may hire: a gemie
+    // that remembers the person in Nilo (`memory_store = 'nilo'`) answers only the person.
+    expect(await findHireableAgentByOxyAccountId(db, ALIA_OXY_ACCOUNT_ID)).toBeNull();
+
+    // A published gemie with its own memory is hired as before, and the same gemie on Nilo is not.
+    const account = `oxy-${randomUUID()}`;
+    const hired = await createAgent(db, {
+      identity: { source: 'oxy', oxyAccountId: account },
+      ownerOxyAccountId: 'owner-hire',
+      character: TEST_CHARACTER,
+      tagline: 'finds things out',
+      description: 'a published gemie',
+      authorOxyUserId: 'owner-hire',
+      category: 'research',
+      isPublished: true,
+    });
+    expect((await findHireableAgentByOxyAccountId(db, account))?.id).toBe(hired.id);
+    await db.execute(sql`update agents set memory_store = 'nilo' where id = ${hired.id}`);
+    expect(await findHireableAgentByOxyAccountId(db, account)).toBeNull();
   });
 
   it('is seeded only once: replaying the seed changes nothing', async () => {

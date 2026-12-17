@@ -3,10 +3,10 @@
  * (`aliaGemie.pgdb.test.ts` holds the two together), and an ordinary persona.
  */
 
-import { ALIA_GEMIE_ID, ALIA_PENDING_OXY_ACCOUNT_ID } from '../../domain/alia-gemie.js';
+import { ALIA_GEMIE_ID } from '../../domain/alia-gemie.js';
 import type { HydratedAgent } from '../../lib/agent-identity.js';
 
-/** The configuration 0135 gives Alia's row, beside the defaults every other gemie keeps. */
+/** The configuration 0135 gives Alia's row (listed by 0212, with her account), beside the defaults every other gemie keeps. */
 export const ALIA_GEMIE_CONFIGURATION = {
   memoryStore: 'nilo',
   reach: 'person',
@@ -14,8 +14,8 @@ export const ALIA_GEMIE_CONFIGURATION = {
   taskAuthority: 'standing',
   capabilityGrants: ['web', 'artifacts', 'memory', 'automation', 'delegation', 'agent', 'calls'],
   access: 'public',
-  // Not listed until Oxy creates her account: a card with no identity would be a regression.
-  isPublished: false,
+  // Listed since her Oxy account exists (0212): her card has a name, handle and colour.
+  isPublished: true,
   status: 'active',
 } as const;
 
@@ -67,15 +67,18 @@ function baseGemie(): HydratedAgent {
   };
 }
 
-/** Alia's gemie, hydrated the way `loadAliaGemie` returns it before Oxy knows her account. */
+/** Alia's Oxy account (`@alia`), as migration 0212 points her row at it. */
+export const ALIA_OXY_ACCOUNT_ID = '01a2830b-160e-7d1c-9de6-c174b8667183';
+
+/** Alia's gemie, hydrated the way `loadAliaGemie` returns it when Oxy could not be asked about her account. */
 export function aliaGemie(): HydratedAgent {
   return {
     ...baseGemie(),
     _id: ALIA_GEMIE_ID,
     id: ALIA_GEMIE_ID,
-    identity: { source: 'oxy', oxyAccountId: ALIA_PENDING_OXY_ACCOUNT_ID },
+    identity: { source: 'oxy', oxyAccountId: ALIA_OXY_ACCOUNT_ID },
     ownerOxyAccountId: null,
-    author: ALIA_PENDING_OXY_ACCOUNT_ID,
+    author: ALIA_OXY_ACCOUNT_ID,
     character: { preset: 'blue_beret', accessory: 'none' },
     tagline: 'Oxy’s assistant, the same one for everybody.',
     category: 'assistant',
