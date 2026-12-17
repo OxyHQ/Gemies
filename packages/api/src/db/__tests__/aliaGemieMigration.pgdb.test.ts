@@ -4,8 +4,9 @@ import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ALIA_GEMIE_CONFIGURATION } from '../../__tests__/support/gemies';
-import { ALIA_GEMIE_ID, ALIA_PENDING_OXY_ACCOUNT_ID } from '../../domain/alia-gemie';
-import { findAgentById, listAgentCatalogue, searchActiveAgents } from '../agents/agentRepository';
+import { ALIA_GEMIE_ID } from '../../domain/alia-gemie';
+import { ALIA_OXY_ACCOUNT_ID } from '../../__tests__/support/gemies';
+import { findAgentById, listAgentCatalogue } from '../agents/agentRepository';
 import { findAutomationDefinitionById } from '../automation/automationDefinitionRepository';
 import {
   isEmailAlertEnabled,
@@ -49,14 +50,14 @@ function statements(file: string): string[] {
     .filter((statement) => statement.replace(/--.*$/gm, '').trim() !== '');
 }
 
-describe('0135: Alia is one official, global gemie', () => {
+describe('0135, 0212: Alia is one official, global gemie with her Oxy account', () => {
   it('is seeded by id, configured as Alia, and holds no machine', async () => {
     const alia = await findAgentById(db, ALIA_GEMIE_ID);
     expect(alia).not.toBeNull();
     expect(alia).toMatchObject({
       ...ALIA_GEMIE_CONFIGURATION,
       capabilityGrants: [...ALIA_GEMIE_CONFIGURATION.capabilityGrants],
-      identity: { source: 'oxy', oxyAccountId: ALIA_PENDING_OXY_ACCOUNT_ID },
+      identity: { source: 'oxy', oxyAccountId: ALIA_OXY_ACCOUNT_ID },
       ownerOxyAccountId: null,
       systemPrompt: null,
       featureGates: {},
@@ -87,17 +88,14 @@ describe('0135: Alia is one official, global gemie', () => {
     });
   });
 
-  it('is not listed while her Oxy account is pending: no catalogue card, no search hit', async () => {
+  it('is listed once her Oxy account is there (0212): a catalogue card, public and active', async () => {
     const { agents: listed } = await listAgentCatalogue(db, { limit: 500, offset: 0 });
-    expect(listed.map((agent) => agent.id)).not.toContain(ALIA_GEMIE_ID);
-    for (const query of ['assistant', 'Oxy', 'everybody', 'Nilo']) {
-      const found = await searchActiveAgents(db, query, 50);
-      expect(found.map((agent) => agent.id)).not.toContain(ALIA_GEMIE_ID);
-    }
-    // Still public and active: everybody's default gemie, reachable with no Oxy round trip.
+    expect(listed.map((agent) => agent.id)).toContain(ALIA_GEMIE_ID);
     expect(await findAgentById(db, ALIA_GEMIE_ID)).toMatchObject({
       access: 'public',
       status: 'active',
+      isPublished: true,
+      author: ALIA_OXY_ACCOUNT_ID,
     });
   });
 

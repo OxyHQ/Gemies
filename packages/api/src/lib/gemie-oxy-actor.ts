@@ -15,10 +15,9 @@
  * Oxy client itself (`tools/oxy-services.ts`, whose person-lane helpers serve only her), no caller
  * writes `{ type: 'alia' }`.
  *
- * PENDING IN OXY (ADR 0034 phase 2, Oxy's contract): Oxy turns the coordinator lane into the Alia
- * gemie's own account. When that ships, this function is the one place that changes, and
- * `agents.oxy_account_id` of Alia's row gets her real account (it holds
- * `ALIA_PENDING_OXY_ACCOUNT_ID` until then).
+ * Alia's gemie has its own Oxy account (`@alia`, migration 0212), which gives her identity; she still
+ * speaks the coordinator lane, by `reach`. If Oxy ever turns that lane into her account (ADR 0034
+ * phase 2), this function is the one place that changes.
  */
 
 import type { ActorRef } from '@oxy.so/contracts';
