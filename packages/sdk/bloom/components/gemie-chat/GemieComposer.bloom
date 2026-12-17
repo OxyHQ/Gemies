@@ -29,6 +29,8 @@ public struct GemieComposer: View {
   var mode: ComposerMode = .attached
   /// The voice button's press (Alia's voice mode); none: it says voice is not there yet.
   var onVoice: (() -> Void)? = none
+  /// The conversation the power selector chooses for (`.attached`); none: the standing choice.
+  var store: ChatStore? = none
   /// The line the "+" menu leaves when an item is chosen: the app sends text only for now.
   @State private var attached: String? = none
   /// The camera panel the add menu's Camera opens (`CameraSheet`).
@@ -128,7 +130,7 @@ public struct GemieComposer: View {
           onSubmit: { _ in onSend() },
           onStop: onStop,
           leading: addMenu(),
-          modeControl: PowerSlot(),
+          modeControl: PowerSlot(store: store),
           attachments: draftTiles(ChatDraft.shared.attachments),
           onRemoveAttachment: { id in ChatDraft.shared.remove(id) },
           suggestions: draftHints(ChatDraft.shared.attachments, prefs.locale),

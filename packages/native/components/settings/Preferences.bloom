@@ -69,7 +69,8 @@ public final class Preferences {
   public private(set) var accent: String = "gemies"
   /// Whether presses give haptic feedback.
   public private(set) var haptics: Bool = true
-  /// A name of `powerLevels`: how much power the next message asks for.
+  /// How much power the next message asks for: a name of `powerLevels`, or a model on one of the person's devices (`local/…`), kept
+  /// as chosen and resolved against the connected devices per turn (`ChatHost.power(in:)`).
   public private(set) var power: String = "auto"
   /// The language the app's strings are looked up in now (a BCP 47 tag: `es-ES`; a catalog the app lacks
   /// falls back to its language, then to English). A view that reads it redraws when it changes (the strings
@@ -86,7 +87,7 @@ public final class Preferences {
     if let value = savedAccent, accentPresets.contains(value) { accent = value }
     haptics = readBoolPreference("haptics") ?? true
     let savedPower = readPreference("power")
-    if let value = savedPower, powerLevels.contains(value) { power = value }
+    if let value = savedPower, isPowerChoice(value) { power = value }
   }
 
   /// The app's colour recipe, what `.colorPreset` takes at the root of the app.
@@ -120,7 +121,7 @@ public final class Preferences {
   }
 
   public func setPower(_ value: String) {
-    if !powerLevels.contains(value) { return }
+    if !isPowerChoice(value) { return }
     power = value
     writePreference("power", value)
   }

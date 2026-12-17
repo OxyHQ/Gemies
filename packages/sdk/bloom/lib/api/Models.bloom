@@ -516,8 +516,13 @@ public struct ApiUsageWindow: Codable, Equatable {
 /// it is `true`. A feature the answer does not name is off.
 public struct ApiEntitlements: Codable, Equatable {
   public let features: JSONValue?
+  /// The account the answer is for (the original's `subjectAccountId`): an answer for another account is not this one's plan.
+  public let subjectAccountId: String?
 
-  public init(features: JSONValue?) { self.features = features }
+  public init(features: JSONValue?, subjectAccountId: String? = none) {
+    self.features = features
+    self.subjectAccountId = subjectAccountId
+  }
 
   /// Whether the plan includes `feature`.
   public func has(_ feature: String) -> Bool { features?[feature]?.bool == true }
@@ -628,6 +633,25 @@ public struct ApiDevice: Codable, Equatable, Identifiable {
 
 public struct ApiDeviceList: Codable, Equatable {
   public let devices: [ApiDevice]
+}
+
+/// A model a runtime of the person's offers (`GET /local-runtimes`): `id` is what a turn sends as `model`, spelled by the API
+/// (`local/<runtime>/<model>`, or `computer/chatgpt`), `name` the tag the person knows it by.
+public struct ApiLocalRuntimeModel: Codable, Equatable {
+  public let id: String
+  public let name: String
+}
+
+/// A runtime one of the person's devices has connected (`GET /local-runtimes`): the device's label and the models it offers. It exists
+/// while its device's realtime connection does; its address never leaves that device.
+public struct ApiLocalRuntime: Codable, Equatable, Identifiable {
+  public let id: String
+  public let label: String
+  public let models: [ApiLocalRuntimeModel]
+}
+
+public struct ApiLocalRuntimeList: Codable, Equatable {
+  public let runtimes: [ApiLocalRuntime]?
 }
 
 /// A connector of the store (`GET /mcp/registry`): a remote MCP server this deployment can connect.

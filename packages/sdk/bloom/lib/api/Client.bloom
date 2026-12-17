@@ -455,6 +455,12 @@ public struct AuthedAPI {
     try await decode("devices", [:], ApiDeviceList.self)
   }
 
+  /// The runtimes the person's devices have connected and the models each offers (`GET /local-runtimes`): what the composer's power
+  /// selector offers after the levels, on any of their devices (a phone cannot reach the laptop's `localhost`).
+  public func localRuntimes() async throws -> [ApiLocalRuntime] {
+    try await decode("local-runtimes", [:], ApiLocalRuntimeList.self).runtimes ?? []
+  }
+
   /// Disconnects a phone (`DELETE /devices/:id`): its gemies lose access to it.
   public func disconnectDevice(_ id: String) async throws { _ = try await remove("devices/\(id)") }
 

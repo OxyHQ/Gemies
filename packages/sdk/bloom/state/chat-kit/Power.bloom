@@ -1,9 +1,65 @@
+// What a person chooses for a turn instead of a model (`power-levels.ts` and `power-level-options.ts` of the original SDK): one of
+// Kaana's power levels, or a model running on one of their OWN devices (`local/<runtime>/<model>`, or the ChatGPT on their computer,
+// `computer/chatgpt`): that is their machine, not a model Gemies offers, and it stays selectable while the device is connected.
+
+import Api
+
 /// The power levels a person chooses between (Auto lets Kaana pick; `docs/model-abstraction.mdx`): never a model. The
 /// Instant level of the API is not offered (the React Native app's `SELECTABLE_POWER_LEVELS`).
 public let powerLevels: [String] = ["auto", "medium", "high", "xhigh", "pro", "ultra"]
 
-/// What a turn names as its `model` for a level: none for Auto (the API's own default), else the level.
+/// A model on one of the person's own devices, offered after the levels (the original's `DeviceModel`).
+public struct DeviceModel: Equatable {
+  /// What a turn carries as `model` (`local/<runtime>/<model>`), spelled by the API.
+  public let id: String
+  /// The tag the person knows it by, e.g. `llama3.1:8b`.
+  public let name: String
+  /// Which of their devices is running it.
+  public let deviceLabel: String
+
+  public init(id: String, name: String, deviceLabel: String) {
+    self.id = id
+    self.name = name
+    self.deviceLabel = deviceLabel
+  }
+}
+
+/// The account's connected runtimes (`GET /local-runtimes`) as the selector's entries (`useLocalModelOptions`): each model with the
+/// device running it, because the same `llama3.1:8b` on a laptop and on a desktop are two answers.
+public func deviceModels(_ runtimes: [ApiLocalRuntime]) -> [DeviceModel] {
+  var out: [DeviceModel] = []
+  for runtime in runtimes {
+    for model in runtime.models {
+      out.append(DeviceModel(id: model.id, name: model.name, deviceLabel: runtime.label))
+    }
+  }
+  return out
+}
+
+/// A model served by one of the person's own devices (`isDeviceModelId`).
+public func isDeviceModelId(_ value: String) -> Bool {
+  (value.hasPrefix("local/") && value.count > 6) || (value.hasPrefix("computer/") && value.count > 9)
+}
+
+/// What the person's standing choice may hold: a level, or one of their device models (connected or not: that is decided per turn).
+public func isPowerChoice(_ value: String) -> Bool {
+  powerLevels.contains(value) || isDeviceModelId(value)
+}
+
+/// A stored choice resolved against what can be sent now (`resolveModeSelection`): a level is itself, a device model is itself while
+/// its device is connected, anything else is Auto. `devices` is none while the person's devices are still being listed: a device model
+/// is then kept, so a slow start never moves the person off their own machine.
+public func resolvePower(_ stored: String, devices: [DeviceModel]?) -> String {
+  if powerLevels.contains(stored) { return stored }
+  if isDeviceModelId(stored) {
+    guard let listed = devices else { return stored }
+    if listed.contains(where: { device in device.id == stored }) { return stored }
+  }
+  return "auto"
+}
+
+/// What a turn names as its `model` for a choice: none for Auto (the API's own default), else the level or the device model.
 public func powerModel(_ level: String) -> String? {
-  if level == "auto" || !powerLevels.contains(level) { return none }
+  if level == "auto" || !isPowerChoice(level) { return none }
   return level
 }

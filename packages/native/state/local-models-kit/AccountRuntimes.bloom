@@ -1,0 +1,35 @@
+// Every runtime the account has connected, from any of the person's devices (`use-local-runtimes.ts` of the original): what the
+// composer's power selector offers after the levels (`ChatAccount.deviceModels`). Read from the API rather than from this device's
+// store (`LocalRuntimeStore`) on purpose: a phone cannot reach the laptop's `localhost`, so the only way it learns which models the
+// laptop runs is the announcement the laptop made when it connected. Kept by the account's realtime connection (`runtimes`, a
+// reconnection, a reset), no timer.
+
+import Api
+import ChatKit
+
+@Observable
+public final class AccountRuntimesStore {
+  /// The app's one store.
+  public static let shared = AccountRuntimesStore()
+
+  /// The account's runtimes as last listed; none before the first answer.
+  public private(set) var runtimes: [ApiLocalRuntime]? = none
+
+  public init() {}
+
+  /// What the API listed.
+  public func load(_ listed: [ApiLocalRuntime]) { runtimes = listed }
+
+  /// A read that failed: the first one lists nothing, a later one keeps what was listed (the original's query keeps its data).
+  public func failed() { if runtimes == none { runtimes = [] } }
+
+  /// The account changed or signed out: nothing is listed until the next answer.
+  public func clear() { runtimes = none }
+
+  /// The selector's entries, none while the first list is on its way: a stored device choice is not judged against a list that has
+  /// not arrived (`loading` of `useLocalModelOptions`).
+  public var models: [DeviceModel]? {
+    guard let listed = runtimes else { return none }
+    return deviceModels(listed)
+  }
+}

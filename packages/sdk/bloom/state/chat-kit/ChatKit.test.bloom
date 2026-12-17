@@ -1003,12 +1003,48 @@ test("the options of a multiple question are kept in option order, whatever the 
   #expect(toggledIndexes([0, 2], 2) == [0])
 }
 
-test("Auto asks for no model, a level asks for itself, and what is not a level asks for nothing") {
+test("Auto asks for no model, a level or a device model asks for itself, and anything else asks for nothing") {
   #expect(powerLevels.count == 6)
   #expect(powerModel("auto") == none)
   #expect(powerModel("high") == "high")
   #expect(powerModel("instant") == none)
   #expect(powerModel("gpt-5") == none)
+  #expect(powerModel("local/rt1/llama3.1:8b") == "local/rt1/llama3.1:8b")
+  #expect(powerModel("computer/chatgpt") == "computer/chatgpt")
+  #expect(powerModel("local/") == none)
+}
+
+test("the account's runtimes become the selector's device models, each with the device running it") {
+  let listed = try! JSON.decode(
+    ApiLocalRuntimeList.self,
+    from: "{\"runtimes\":[{\"id\":\"rt1\",\"label\":\"Laptop\",\"models\":[{\"id\":\"local/rt1/llama3.1:8b\",\"name\":\"llama3.1:8b\"},{\"id\":\"local/rt1/qwen3\",\"name\":\"qwen3\"}]},{\"id\":\"rt2\",\"label\":\"Desktop\",\"models\":[{\"id\":\"local/rt2/llama3.1:8b\",\"name\":\"llama3.1:8b\"}]}]}",
+  )
+  let models = deviceModels(listed.runtimes ?? [])
+  #expect(models.count == 3)
+  #expect(models[0] == DeviceModel(id: "local/rt1/llama3.1:8b", name: "llama3.1:8b", deviceLabel: "Laptop"))
+  #expect(models[2].id == "local/rt2/llama3.1:8b")
+  #expect(models[2].deviceLabel == "Desktop")
+}
+
+test("a stored choice is itself while it can be sent, a device model is kept while the devices are being listed, anything else is Auto") {
+  let laptop = [DeviceModel(id: "local/rt1/qwen3", name: "qwen3", deviceLabel: "Laptop")]
+  #expect(resolvePower("pro", devices: []) == "pro")
+  #expect(resolvePower("instant", devices: []) == "auto")
+  #expect(resolvePower("gpt-5", devices: none) == "auto")
+  #expect(resolvePower("local/rt1/qwen3", devices: laptop) == "local/rt1/qwen3")
+  #expect(resolvePower("local/rt2/qwen3", devices: laptop) == "auto")
+  #expect(resolvePower("local/rt2/qwen3", devices: none) == "local/rt2/qwen3")
+}
+
+test("the power chosen in a conversation is that conversation's: another one starts without it") {
+  let store = ChatStore(account: "power-test")
+  store.setConversation("c1")
+  store.choosePower("high")
+  #expect(store.power == "high")
+  store.setConversation("c1")
+  #expect(store.power == "high")
+  store.setConversation("c2")
+  #expect(store.power == none)
 }
 
 /// Who is in front in the account tests: what `AccountScope` follows.

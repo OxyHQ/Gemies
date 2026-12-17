@@ -260,33 +260,51 @@ func powerLabel(_ level: String, _ locale: String) -> String {
 
 func powerTitle(_ locale: String) -> String { String(localized: "power.title", locale: locale) }
 
-func powerLabels(_ locale: String) -> [String] {
-  var out: [String] = []
-  for level in powerLevels { out.append(powerLabel(level, locale)) }
+/// What the selector offers, in its order (`buildPowerLevelOptions`): the levels, then the person's device models by id.
+func powerChoices(_ devices: [DeviceModel]) -> [String] {
+  var out = powerLevels
+  for device in devices { out.append(device.id) }
   return out
 }
 
-func powerIndex(_ level: String) -> Int {
+/// The selector's words for `powerChoices`: each level's name, then each device model's own tag.
+func powerLabels(_ locale: String, _ devices: [DeviceModel]) -> [String] {
+  var out: [String] = []
+  for level in powerLevels { out.append(powerLabel(level, locale)) }
+  for device in devices { out.append(device.name) }
+  return out
+}
+
+/// Where `choice` is among `choices`, the first (Auto) when it is not there.
+func powerIndex(_ choice: String, _ choices: [String]) -> Int {
   var found = 0
   var i = 0
-  for candidate in powerLevels {
-    if candidate == level { found = i }
+  for candidate in choices {
+    if candidate == choice { found = i }
     i += 1
   }
   return found
 }
 
-/// The power selector in the pill's `modeControl` slot: `ComposerPowerControl` of the SDK, over `Preferences.power`.
+/// The power selector in the pill's `modeControl` slot: `ComposerPowerControl` of the SDK over the conversation's choice
+/// (`ChatHost.power(in:)`), with the levels and the person's device models. Nothing when the account may not choose
+/// (GemieChatContent's `canSelectPowerLevel`): Alia stays on Auto.
 struct PowerSlot: View {
+  /// The conversation the choice is for; none: the standing choice.
+  var store: ChatStore? = none
   private let prefs = ChatHost.shared
 
   var body: some View {
-    ComposerPowerControl(
-      labels: powerLabels(prefs.locale),
-      selected: powerIndex(prefs.power),
-      title: powerTitle(prefs.locale),
-      onSelect: { index in prefs.setPower(powerLevels[index]) },
-    )
+    if prefs.canSelectPower {
+      let devices = prefs.deviceModels
+      let choices = powerChoices(devices)
+      ComposerPowerControl(
+        labels: powerLabels(prefs.locale, devices),
+        selected: powerIndex(prefs.power(in: store), choices),
+        title: powerTitle(prefs.locale),
+        onSelect: { index in prefs.choosePower(choices[index], in: store) },
+      )
+    }
   }
 }
 

@@ -1,7 +1,8 @@
 // How a conversation reaches the person: the app that draws the chat (the Gemies app, Alia's sheet in any Oxy app) names it
 // once (`ChatHost.shared.configure(ChatAccount(…))`), and the chat reads it the way it read the app's session and preferences:
 // whether someone is signed in and who, the sign-in to open, the Gemies API with the account's bearer, the reader's language,
-// the power the next turn asks for and the gemies the app knows (their portraits and names in a thread).
+// the power the next turn asks for (whether they may choose it, and their own devices' models) and the gemies the app knows
+// (their portraits and names in a thread).
 
 import Api
 import ChatKit
@@ -18,9 +19,14 @@ public struct ChatAccount {
   public let access: () -> TurnAccess
   /// The reader's language (`en`, `es`…).
   public let locale: () -> String
-  /// The power level the next turn asks for (`powerLevels`), and what choosing another does.
+  /// The person's standing choice of power (a level of `powerLevels`, or one of their device models), and what choosing another does.
   public var power: () -> String = { "auto" }
   public var setPower: (String) -> Void = { _ in }
+  /// Whether the account may choose (its plan's `power-selector`, the original's `canSelectPowerLevel`): until the app says so there is
+  /// no selector and Alia stays on Auto.
+  public var canSelectPower: () -> Bool = { false }
+  /// The models of the person's own devices, offered after the levels (`deviceModels`); none while they are still being listed.
+  public var deviceModels: () -> [DeviceModel]? = { [] }
   /// A gemie the app knows, by id (the person's own and the catalogue's): its portrait and name in a thread.
   public var gemie: (String) -> ApiAgent? = { _ in none }
   /// Where the person is in the app ("Mention, on the profile of @ada"), told to Alia with each turn; none for nothing.
@@ -48,11 +54,36 @@ public final class ChatHost {
     account?.locale() ?? "en"
   }
 
-  public var power: String {
-    account?.power() ?? "auto"
+  /// Whether the composer offers a choice of power: the account may choose (`ChatAccount.canSelectPower`).
+  public var canSelectPower: Bool {
+    account?.canSelectPower() ?? false
   }
 
-  public func setPower(_ level: String) { account?.setPower(level) }
+  /// The person's device models the selector offers after the levels; none while they are still being listed.
+  public var deviceModels: [DeviceModel] {
+    guard let host = account else { return [] }
+    return host.deviceModels() ?? []
+  }
+
+  /// The power the selector shows and a turn sends in `store`'s conversation (GemieChatContent's `model`, the original app's
+  /// `useModeSelection`): Auto unless the account may choose; else the conversation's own choice, or the standing one, resolved against
+  /// the person's connected devices, since sending a device that is not connected would be refused.
+  public func power(in store: ChatStore?) -> String {
+    guard let host = account else { return "auto" }
+    if !host.canSelectPower() { return "auto" }
+    var stored = host.power()
+    if let conversation = store, let own = conversation.power { stored = own }
+    return resolvePower(stored, devices: host.deviceModels())
+  }
+
+  /// Chooses `level` (a level or a device model's id): in a stored conversation for it alone, in a new chat as the standing choice.
+  public func choosePower(_ level: String, in store: ChatStore?) {
+    if let conversation = store, conversation.conversationId != none {
+      conversation.choosePower(level)
+      return
+    }
+    account?.setPower(level)
+  }
 
   public var signedIn: Bool {
     account?.signedIn() ?? false

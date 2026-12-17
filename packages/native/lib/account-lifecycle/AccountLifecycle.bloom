@@ -11,6 +11,7 @@ import BillingKit
 import CatalogKit
 import ChatKit
 import ConnectorsKit
+import LocalModelsKit
 import SkillsKit
 
 public func resetAccountSession() {
@@ -28,4 +29,5 @@ public func resetAccountSession() {
   WritingStyleStore.shared.clear()
   AccountsStore.shared.clear()
   ExternalStore.shared.clear()
+  AccountRuntimesStore.shared.clear()
 }

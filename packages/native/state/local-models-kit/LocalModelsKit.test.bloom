@@ -2,8 +2,10 @@
 // the original's shape (v1's opt-out kept), the probe's answers, the paths and payloads of the relay, the store's probe, and the relay
 // itself over a Gemies API the test plays (`SocketIOTransport`): a request served as head, bytes and end, a failure reported, an abort
 // and a lost connection stopping the run, and the catalogue announced on a connection and withdrawn with the consent; and when the
-// chat's invite may ask (`use-local-models-invite.ts`).
+// chat's invite may ask (`use-local-models-invite.ts`); and the account's runtimes the power selector offers (`use-local-runtimes.ts`).
 
+import Api
+import ChatKit
 import LocalModelsKit
 import Realtime
 
@@ -285,4 +287,20 @@ test("the invite asks only someone signed in, on a large screen, never asked and
   #expect(!localModelsInviteEligible(signedIn: true, largeScreen: true, consent: LocalRuntimeConsent.declined, inviteSeen: false))
   #expect(!localModelsInviteEligible(signedIn: true, largeScreen: true, consent: LocalRuntimeConsent.granted, inviteSeen: false))
   #expect(!localModelsInviteEligible(signedIn: true, largeScreen: true, consent: LocalRuntimeConsent.unasked, inviteSeen: true))
+}
+
+test("the account's runtimes: nothing offered until the first list, which a failure leaves empty and a later failure keeps") {
+  let store = AccountRuntimesStore()
+  #expect(store.models == none)
+  store.failed()
+  #expect(store.models == [])
+  let listed = try! JSON.decode(
+    ApiLocalRuntimeList.self,
+    from: "{\"runtimes\":[{\"id\":\"rt1\",\"label\":\"Laptop\",\"models\":[{\"id\":\"local/rt1/qwen3\",\"name\":\"qwen3\"}]}]}",
+  )
+  store.load(listed.runtimes ?? [])
+  store.failed()
+  #expect(store.models == [DeviceModel(id: "local/rt1/qwen3", name: "qwen3", deviceLabel: "Laptop")])
+  store.clear()
+  #expect(store.models == none)
 }
