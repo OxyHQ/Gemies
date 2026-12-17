@@ -182,6 +182,28 @@ export function agentPromptName(agent: AgentIdentity): string {
 }
 
 /**
+ * The Oxy account a handle names, with its avatar's file id when it has one: `null` when Oxy knows
+ * no such handle (its 404 `Profile not found`, the caller's typo and no fault). Any other failure
+ * (Oxy down, auth, a 5xx) is thrown: a caller that must tell "no such account" from "Oxy did not
+ * answer" (gemies.ai's pages, `routes/webDocuments.ts`) can, and {@link findAgentByOxyHandle} folds
+ * it into its null.
+ */
+export async function oxyAccountOfHandle(
+  username: string,
+): Promise<{ id: string; avatar: string | null } | null> {
+  try {
+    const profile = await oxy.users.byUsername(username);
+    if (typeof profile.id !== 'string' || profile.id === '') return null;
+    const avatar =
+      typeof profile.avatar === 'string' && profile.avatar !== '' ? profile.avatar : null;
+    return { id: profile.id, avatar };
+  } catch (error: unknown) {
+    if (getErrorStatus(error) === 404) return null;
+    throw error;
+  }
+}
+
+/**
  * The agent behind an @handle — two hops, because a handle is Oxy's.
  *
  * A delegation says `@researcher`, and Alia has no column to match that against
@@ -214,16 +236,12 @@ export async function findAgentByOxyHandle(
 
   let accountId: string;
   try {
-    const profile = await oxy.users.byUsername(username);
-    if (typeof profile.id !== 'string' || profile.id === '') return null;
-    accountId = profile.id;
+    const account = await oxyAccountOfHandle(username);
+    if (account === null) return null;
+    accountId = account.id;
   } catch (error: unknown) {
-    // "No such handle" is the caller's typo, not a fault: Oxy answers 404
-    // `Profile not found`, and that is the same null as any other miss. Only
-    // what is NOT a plain not-found (Oxy down, auth, 5xx) is worth a warning.
-    if (getErrorStatus(error) !== 404) {
-      log.general.warn({ err: error, username }, 'Oxy could not resolve an agent handle');
-    }
+    // Only what is NOT a plain not-found (Oxy down, auth, 5xx) reaches here, and is worth a warning.
+    log.general.warn({ err: error, username }, 'Oxy could not resolve an agent handle');
     return null;
   }
 
