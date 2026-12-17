@@ -510,6 +510,8 @@ public struct ChatThread: View {
   /// The gemies taking part (ids and names), each opening its editor from the conversation's menu; none leaves that out.
   var editAgents: [(String, String, ApiAgent?)] = []
   var onEditAgent: ((String) -> Void)? = none
+  /// Its lines are on their way (a gemie's permanent thread, drawn with its header before they are read): bubbles' worth of grey where they go.
+  var loading: Bool = false
   /// The bubbles chosen (their row ids): with any, the thread is choosing.
   @State private var chosen: [String] = []
 
@@ -549,6 +551,7 @@ public struct ChatThread: View {
       plain: plain,
       onOpen: onOpen,
       handlers: handlers,
+      loading: loading,
     )
     .topToolbar(
       conversationToolbar(
@@ -611,6 +614,7 @@ struct ChatLines: View {
   let plain: Bool
   let onOpen: ((String) -> Void)?
   let handlers: ChatHandlers
+  var loading: Bool = false
 
   var body: some View {
     ConversationLines(
@@ -631,6 +635,8 @@ struct ChatLines: View {
       },
       tail: {
         VStack(alignment: .leading, spacing: .none) {
+          // The thread's skeleton where its turns go while they are read (`ConversationScreen`'s `loading`): never a spinner, never a page that waits.
+          if loading { ConversationSkeleton() }
           ChatTailView(tail: tail, leadName: leadName, leadAgent: leadAgent, plain: plain)
           if let activity = tail.agent { ChatAgentRunLine(activity: activity, turnFailed: tail.phase == "failed") }
           if let questions = tail.approvals { questions() }

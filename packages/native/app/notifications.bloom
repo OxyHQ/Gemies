@@ -4,7 +4,7 @@ import Routes
 import SettingsDialog
 
 /// The Activity tab (`/notifications`): the person's notifications, each opening where it points: a settings page, a gemie's
-/// page or a conversation.
+/// page (its thread for a gemie with no handle, which has no page) or a conversation.
 struct NotificationsScreen: View {
   var body: some View {
     ActivityScreen(
@@ -13,7 +13,7 @@ struct NotificationsScreen: View {
         if target.kind == "settings" {
           gemiesSettings.open(target.id)
         } else if target.kind == "agent" {
-          push(gemieDetailRoute(target.id))
+          push(gemieDetailRoute(target.id) ?? gemieChatRoute(target.id))
         } else {
           push(Route.conversation(id: target.id))
         }

@@ -1,0 +1,73 @@
+import Api
+import CatalogKit
+
+// FIXTURE data: invented gemies and chats for the theme's lookup. Never shown by the app.
+func themedGemie(_ id: String, _ handle: String?, _ color: String?, _ status: String? = none) -> ApiAgent {
+  var fields: [String] = ["\"id\":\"\(id)\"", "\"name\":\"FIXTURE \(id)\""]
+  if let h = handle { fields.append("\"handle\":\"\(h)\"") }
+  if let c = color { fields.append("\"color\":\"\(c)\"") }
+  if let s = status { fields.append("\"status\":\"\(s)\"") }
+  do { return try JSON.decode(ApiAgent.self, from: "{\(fields.joined(separator: ","))}") } catch { fatal("fixture") }
+}
+
+func themedChat(_ json: String) -> ApiConversationSummary {
+  do { return try JSON.decode(ApiConversationSummary.self, from: json) } catch { fatal("fixture") }
+}
+
+let themedMine: [ApiAgent] = [themedGemie("g1", "pepe", "#3366ff"), themedGemie("g2", none, "#00aa55")]
+let themedChats: [ApiConversationSummary] = [
+  themedChat("{\"id\":\"c1\",\"agentId\":\"g1\"}"),
+  themedChat("{\"id\":\"c2\",\"agentId\":\"g1\",\"memberAgentIds\":[\"g1\",\"g2\"]}"),
+  themedChat("{\"id\":\"c3\",\"agentId\":\"g1\",\"kind\":\"gemies\"}"),
+  themedChat("{\"id\":\"c4\"}"),
+  themedChat("{\"id\":\"c5\",\"agentId\":\"stranger\"}"),
+]
+
+test("a gemie's thread wears its colour, by handle (any number of @) or by id for one with no handle") {
+  #expect(activeGemieFor("/@pepe", mine: themedMine, conversations: [], chosen: none)?.id == "g1")
+  #expect(activeGemieFor("/@@Pepe", mine: themedMine, conversations: [], chosen: none)?.id == "g1")
+  #expect(activeGemieFor("/agents/g2", mine: themedMine, conversations: [], chosen: none)?.id == "g2")
+}
+
+test("the gemie's page, its editor, the catalogue and a gemie that is not the person's own keep the app's colour") {
+  #expect(activeGemieFor("/@pepe/details", mine: themedMine, conversations: [], chosen: none) == none)
+  #expect(activeGemieFor("/@pepe/edit", mine: themedMine, conversations: [], chosen: none) == none)
+  #expect(activeGemieFor("/agents", mine: themedMine, conversations: [], chosen: none) == none)
+  #expect(activeGemieFor("/agents/edit/g2", mine: themedMine, conversations: [], chosen: none) == none)
+  #expect(activeGemieFor("/@somebody", mine: themedMine, conversations: [], chosen: none) == none)
+  #expect(activeGemieFor("/", mine: themedMine, conversations: [], chosen: none) == none)
+}
+
+test("a direct chat of a gemie wears its colour; a group, an exchange, Alia's and a stranger's chat do not") {
+  #expect(activeGemieFor("/c/c1", mine: themedMine, conversations: themedChats, chosen: none)?.id == "g1")
+  #expect(activeGemieFor("/c/c2", mine: themedMine, conversations: themedChats, chosen: none) == none)
+  #expect(activeGemieFor("/c/c3", mine: themedMine, conversations: themedChats, chosen: none) == none)
+  #expect(activeGemieFor("/c/c4", mine: themedMine, conversations: themedChats, chosen: none) == none)
+  #expect(activeGemieFor("/c/c5", mine: themedMine, conversations: themedChats, chosen: none) == none)
+  #expect(activeGemieFor("/c/unknown", mine: themedMine, conversations: themedChats, chosen: none) == none)
+}
+
+test("the Gemies tab wears the default gemie's colour, and none without one") {
+  #expect(activeGemieFor("/gemies", mine: themedMine, conversations: [], chosen: themedMine[1])?.id == "g2")
+  #expect(activeGemieFor("/gemies", mine: themedMine, conversations: [], chosen: none) == none)
+}
+
+test("a colour that names a preset is the preset, a hex colour is the seed, anything else is neither") {
+  let preset = colorPresets()[0]
+  #expect(gemieColorPreset(preset) != none)
+  #expect(gemieColorSeed(preset) == none)
+  #expect(gemieColorPreset("#3366FF") == none)
+  #expect(gemieColorSeed("#3366FF") == "#3366ff")
+  #expect(gemieColorPreset("not a colour") == none)
+  #expect(gemieColorSeed("not a colour") == none)
+  #expect(gemieColorPreset(none) == none)
+  #expect(gemieColorSeed(none) == none)
+}
+
+test("a gemie's status is active, idle or offline, and none when the API said none or something else") {
+  #expect(gemieStatus(themedGemie("a", none, none, "active")) == "active")
+  #expect(gemieStatus(themedGemie("b", none, none, "idle")) == "idle")
+  #expect(gemieStatus(themedGemie("c", none, none, "offline")) == "offline")
+  #expect(gemieStatus(themedGemie("d", none, none, "archived")) == none)
+  #expect(gemieStatus(themedGemie("e", none, none)) == none)
+}

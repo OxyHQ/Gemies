@@ -300,6 +300,19 @@ public struct ApiThread: Codable, Equatable {
   public let threadId: String?
 }
 
+/// One stretch of a thread, asked for by its row's id (`GET /agents/threads/:threadId`, the original's `threadStretch`): the row (its id and
+/// gemie) and the conversation that stretch holds, none when it has none any more.
+public struct ApiThreadStretch: Codable, Equatable {
+  public let thread: ApiThreadRow
+  public let conversationId: String?
+}
+
+/// A thread's row as `GET /agents/threads/:threadId` answers it: the id `?threadId=` names, and the gemie it is with.
+public struct ApiThreadRow: Codable, Equatable {
+  public let id: String
+  public let agentId: String
+}
+
 /// A message of a thread's history (`GET /agents/thread/:handle/messages`): an ordinary message with the conversation it belongs to and a cursor that addresses it.
 /// `id` is the client's, which a message the server wrote never had.
 public struct ApiThreadMessage: Codable, Equatable {

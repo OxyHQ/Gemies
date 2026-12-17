@@ -239,7 +239,7 @@ public struct GemieEditorLoader: View {
   }
 
   /// The way out of a gemie that cannot be edited: the catalogue.
-  func toList() { replace(Route.agents(id: none)) }
+  func toList() { replace(Route.agents(id: none, threadId: none)) }
 
   public var body: some View {
     let locale = prefs.locale

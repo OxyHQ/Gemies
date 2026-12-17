@@ -33,6 +33,21 @@ struct RootLayout: View {
   private let menu = MenuState.shared
   /// The docked sidebar's fold, which the shell's column and the sidebar both read.
   private let sidebarState = gemiesSidebarState
+  /// The address in front: on a gemie's thread the whole app wears that gemie's colour.
+  @Environment(\.pathname) private var pathname
+  private let session = Session.shared
+  private let catalogue = CatalogStore.shared
+  private let history = ChatHistoryStore.shared
+
+  /// The gemie whose colour the app wears where it shows one of the person's gemies (`AgentThemeScope`), none elsewhere.
+  func themedGemie() -> ApiAgent? {
+    activeGemieFor(
+      pathname,
+      mine: catalogue.mine,
+      conversations: history.conversations,
+      chosen: session.signedIn ? defaultGemie(catalogue.mine, session.accountId.flatMap { id in savedDefaultGemie(id) }) : none,
+    )
+  }
 
   var body: some View {
     // Oxy's sign-in dialog, once for the whole app: every "Sign in" opens it (`Session.signIn()`).
@@ -152,8 +167,11 @@ struct RootLayout: View {
       if let name = color { prefs.setAccent(name) }
     }
     // The person's accent and appearance are the theme of the whole app; the root view of `App`
-    // is also what sets the system bars' icons for the scheme (`none` follows the device).
-    .colorPreset(prefs.colorPreset)
+    // is also what sets the system bars' icons for the scheme (`none` follows the device). On a gemie's thread (or its direct chat, or
+    // the Gemies tab showing it) the whole app, sidebar, toolbars and dialogs included, wears that gemie's colour instead (main's
+    // `AgentThemeScope`): its account's preset, or its hex as the seed over the person's preset.
+    .colorPreset(gemieColorPreset(themedGemie()?.color) ?? prefs.colorPreset)
+    .seed(gemieColorSeed(themedGemie()?.color))
     .colorScope(prefs.colorScope)
     // Whether presses vibrate is the person's setting, declared for the whole app.
     .haptics(prefs.haptics)

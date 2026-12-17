@@ -73,9 +73,9 @@ public func pushTarget(_ data: [String: String]) -> PushTarget? {
 func openPushTarget(_ target: PushTarget) {
   switch target {
   case let .gemie(handle):
-    push(Route.gemie(handle: handle))
+    push(Route.gemie(handle: handle, threadId: none))
   case let .agent(id):
-    push(Route.agents(id: id))
+    push(Route.agents(id: id, threadId: none))
   case let .page(path):
     push(href: path)
   case let .conversation(id):

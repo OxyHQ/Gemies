@@ -971,6 +971,9 @@
     "loadFailed": "No se pudo cargar este Gemie",
     "backToAgents": "Volver a Gemies",
     "retry": "Reintentar",
+    "statusActive": "Activo",
+    "statusIdle": "Inactivo",
+    "statusOffline": "Desconectado",
     "editor": {
       "close": "Cerrar",
       "lockedIdentity": "%{name} es de Oxy: aquí no se puede cambiar quién es %{name}. Lo que sí puedes es vincular tu propio WhatsApp o Telegram, y %{name} responderá allí por ti.",

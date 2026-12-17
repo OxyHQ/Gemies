@@ -1,0 +1,59 @@
+// The gemie the app wears the colour of (main's `active-agent.ts` and `agent-theme-scope.tsx`): on a gemie's thread, a direct chat that
+// belongs to one, or the Gemies tab showing the default gemie's, the whole app (sidebar, toolbar, sheets and dialogs) is drawn in that gemie's
+// colour; everywhere else it keeps the person's own. Only the person's own gemies are looked up, as the original's `useMyAgents`.
+
+import Api
+
+/// The gemie whose thread or conversation `pathname` shows, if any: `/@handle` and `/agents/<id>` are a gemie's permanent thread, `/c/<id>` is
+/// a conversation that belongs to one when it is a direct chat (not a group, not two gemies' exchange), and `/gemies` is the tab that shows
+/// the default gemie's (`chosen`). Anything else shows no gemie, so the app keeps its own theme there.
+public func activeGemieFor(
+  _ pathname: String,
+  mine: [ApiAgent],
+  conversations: [ApiConversationSummary],
+  chosen: ApiAgent?,
+) -> ApiAgent? {
+  if pathname == "/gemies" { return chosen }
+  if pathname.hasPrefix("/@") {
+    var handle = String(pathname.dropFirst(2))
+    while handle.hasPrefix("@") { handle = String(handle.dropFirst(1)) }
+    if handle.isEmpty || handle.contains("/") { return none }
+    return mine.first(where: { agent in (agent.handle ?? "").lowercased() == handle.lowercased() })
+  }
+  if pathname.hasPrefix("/agents/") {
+    let id = String(pathname.dropFirst(8))
+    if id.isEmpty || id.contains("/") { return none }
+    return mine.first(where: { agent in agent.id == id })
+  }
+  if pathname.hasPrefix("/c/") {
+    let id = String(pathname.dropFirst(3))
+    if id.isEmpty || id.contains("/") { return none }
+    guard let chat = conversations.first(where: { conversation in conversation.id == id }) else { return none }
+    // A direct chat only (`conversationDestination(chat) == 'direct'`): an exchange between gemies and a group wear no one gemie's colour.
+    if chat.kind == "gemies" || !(chat.memberAgentIds ?? []).isEmpty { return none }
+    guard let agent = chat.agentId else { return none }
+    return mine.first(where: { gemie in gemie.id == agent })
+  }
+  return none
+}
+
+/// A gemie's colour as the preset `.colorPreset` takes (`resolveProfileColor`): its account's colour names a preset (`lagoon`), or none.
+public func gemieColorPreset(_ color: String?) -> ColorPreset? {
+  guard let name = color else { return none }
+  return namedColorPreset(name.trimmed())
+}
+
+/// A gemie's colour as the seed `.seed` takes (`resolveProfileColor`): a hex colour that names no preset, or none.
+public func gemieColorSeed(_ color: String?) -> String? {
+  guard let name = color else { return none }
+  if namedColorPreset(name.trimmed()) != none { return none }
+  return seedColor(name)
+}
+
+/// The state of a gemie, as its status dot and badge say it (`agent-identity-summary.tsx`'s `STATUS_TONE`): `active`, `idle` or `offline`;
+/// none for a gemie whose status the API did not say.
+public func gemieStatus(_ agent: ApiAgent) -> String? {
+  guard let status = agent.status else { return none }
+  if status == "active" || status == "idle" || status == "offline" { return status }
+  return none
+}
