@@ -1390,7 +1390,7 @@
       "status": "done",
       "blocker": "none",
       "noSession": true,
-      "native": ["packages/sdk/bloom/components/gemie-chat/ConversationMenu.bloom#SHARED_URL"],
+      "native": ["packages/sdk/bloom/lib/api/ApiBase.bloom#gemiesSharedConversationUrl"],
       "verified": "code",
       "impact": 2,
       "note": "La ruta shared/<token> existe en el nativo y en la web nueva."
