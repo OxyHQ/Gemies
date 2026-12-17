@@ -27,8 +27,7 @@ public func gemieDetailRoute(_ id: String) -> Route {
   return Route.agents(id: id)
 }
 
-/// A gemie's editor (`agentEditRoute`): `/@handle/edit`, or `/agents/edit/<id>` for a gemie with no handle to address it by (Alia until her
-/// Oxy account exists).
+/// A gemie's editor (`agentEditRoute`): `/@handle/edit`, or `/agents/edit/<id>` for a gemie with no handle to address it by.
 public func gemieEditRoute(_ id: String) -> Route {
   if let handle = handleForAgentId(id, knownGemies()) { return Route.gemieEdit(handle: handle) }
   return Route.agentEdit(id: id)

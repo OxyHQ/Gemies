@@ -14,21 +14,27 @@ public func saveDefaultGemie(_ id: String, _ account: String) {
   defaultGemieStore.set(id, for: "default.\(account)")
 }
 
-/// The id of the gemie a handle names (`@pepe` or `pepe`, any case) among `agents`; Alia answers to `alia`. None when no gemie has it.
+/// Whether a gemie is the person's own assistant (`reach` `person`, Alia's): the app opens it as its home, `"alia"`, never as a
+/// gemie's thread. Decided by what the gemie is, never by its handle or id.
+public func isPersonsAssistant(_ agent: ApiAgent) -> Bool { agent.reach == "person" }
+
+/// The id of the gemie a handle names (`@pepe` or `pepe`, any case) among `agents`, as Oxy gives it (`@alia` is Alia's own
+/// account); the person's own assistant is `"alia"`, the app's key for her home. None when no gemie has it.
 public func agentIdForHandle(_ handle: String, _ agents: [ApiAgent]) -> String? {
   // Any number of `@` is the same handle (`@pepe` and `@@pepe` are one gemie, as the original's [username]/index.tsx strips them).
   var name = handle.lowercased()
   while name.hasPrefix("@") { name = String(name.dropFirst(1)) }
-  if name == "alia" { return "alia" }
   for agent in agents {
-    if let own = agent.handle { if own.lowercased() == name { return agent.id } }
+    if let own = agent.handle { if own.lowercased() == name { return isPersonsAssistant(agent) ? "alia" : agent.id } }
   }
   return none
 }
 
-/// The handle of the gemie with this id among `agents` (Alia's is `alia`), or none when it has none: its page then lives at `/agents/<id>`.
+/// The handle of the gemie with this id among `agents` (`"alia"` is the person's own assistant, whatever handle Oxy gives her), or none
+/// when it has none: its page then lives at `/agents/<id>`.
 public func handleForAgentId(_ id: String, _ agents: [ApiAgent]) -> String? {
-  if id == "alia" { return "alia" }
-  for agent in agents { if agent.id == id { return agent.handle } }
+  for agent in agents {
+    if id == "alia" ? isPersonsAssistant(agent) : agent.id == id { return agent.handle }
+  }
   return none
 }
