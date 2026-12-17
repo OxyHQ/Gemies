@@ -733,15 +733,19 @@
       "id": "settings.power-entitlement",
       "item": "El selector de potencia solo si el plan lo permite (power-selector)",
       "ref": "packages/app/src/features/billing/runtime/legacy-power-entitlement.ts#canSelectAliaPower",
-      "status": "missing",
+      "status": "done",
       "covers": ["packages/app/src/features/billing/runtime/use-billing.ts"],
+      "native": [
+        "packages/native/components/billing/UsageScreen.bloom#loadEntitlements",
+        "packages/native/app/_layout.bloom#canSelectPower"
+      ],
       "size": "S",
       "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 3,
       "wave": 2,
-      "note": "El nativo muestra los niveles siempre (Preferences.powerLevels); no lee /billing/entitlements."
+      "note": "power-selector de /billing/entitlements (BillingStore.entitled), leído al cambiar de cuenta y cada vez que se muestra una conversación (useEntitlements relee en cada montaje); una respuesta de otra cuenta (subjectAccountId) no cuenta y una relectura fallida conserva lo leído. Lo que canSelectAliaPower deduce cuando la respuesta no trae power-selector no hace falta: la API de esta rama lo manda siempre (account-billing-entitlements.ts). Sin probar con cuenta real."
     },
     {
       "id": "settings.limits",

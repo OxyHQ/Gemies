@@ -1984,12 +1984,15 @@
       "noSession": false,
       "native": [
         "packages/sdk/bloom/components/gemie-chat/ChatBody.bloom#PowerSlot",
-        "packages/sdk/bloom/components/gemie-chat/ChatBody.bloom#powerLabels"
+        "packages/sdk/bloom/components/gemie-chat/ChatBody.bloom#powerLabels",
+        "packages/sdk/bloom/components/gemie-chat/ChatHost.bloom#canSelectPower",
+        "packages/sdk/bloom/state/chat-kit/Power.bloom#resolvePower",
+        "packages/native/state/local-models-kit/AccountRuntimes.bloom#AccountRuntimesStore"
       ],
-      "verified": "preview",
+      "verified": "code",
       "impact": 3,
       "wave": 2,
-      "note": "Visto «Auto ⌄» al enfocar y se guarda en Preferences.power; sin la comprobación del permiso power-selector ni modelos locales del dispositivo."
+      "note": "Como el original (GemieChatContent canSelectPowerLevel, conversation-screen.tsx): el selector solo en el chat propio de Alia y con sesión y power-selector en /billing/entitlements (ChatAccount.canSelectPower; sin él no hay selector y el turno va en Auto); los seis niveles y después los modelos de los dispositivos de la cuenta (GET /local-runtimes, releído con el evento runtimes, al reconectar y tras reset); la elección guardada se resuelve contra los dispositivos conectados (un modelo se conserva mientras la lista llega) y se envía como model local/<runtime>/<modelo>; en una conversación guardada la elección es solo suya y en un chat nuevo es la de siempre; un gemie o un grupo piden la potencia por defecto. Sin probar con cuenta real (sin plan de pago ni otro dispositivo conectado): ni el selector visible ni un turno servido por otro dispositivo."
     },
     {
       "id": "chat.add-menu-camera",

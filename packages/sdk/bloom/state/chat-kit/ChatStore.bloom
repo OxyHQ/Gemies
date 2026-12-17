@@ -90,6 +90,12 @@ public final class ChatStore {
   /// read reads it first (`runStoreTurn`), so a thread loaded some other way never sends less than the conversation holds.
   public private(set) var historyRead: Bool = true
 
+  /// The power chosen in this conversation (the original's `conversationLevel`): none follows the person's standing choice. It is the
+  /// conversation's own: another conversation starts without one.
+  public private(set) var power: String? = none
+
+  public func choosePower(_ level: String) { power = level }
+
   /// The turn's task (sending it, reading its stream): cancelling it closes the connection. Held here so Stop reaches it from any screen.
   public private(set) var running: Task<Unit>? = none
 
@@ -117,9 +123,11 @@ public final class ChatStore {
   /// `fresh`: a conversation just made, which holds nothing yet.
   public func setConversation(_ id: String?, fresh: Bool = false) {
     if let left = conversationId, left != id { ChatActivity.of(account).set(left, false) }
-    // Another conversation: the run was the previous one's (`setAgentRun(null)` of the original's reset), and its history is unknown until read.
+    // Another conversation: the run and the power chosen were the previous one's (`setAgentRun(null)` of the original's reset, its
+    // `conversationLevel` of the screen), and its history is unknown until read.
     if conversationId != id {
       endAgentRun()
+      power = none
       history = []
       historyRead = id == none || fresh
     }

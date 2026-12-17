@@ -771,7 +771,7 @@
       "verified": "code",
       "impact": 4,
       "wave": 1,
-      "note": "Hecho: fila del gemie (último mensaje y no leídos, en el orden del servidor), no leídos tras un borrado, gemies releídos, presencia del ordenador externo, saldo de créditos, bandeja de Activity, cuentas conectadas, relectura tras reconectar y tras reset. Falta lo que el nativo aún no tiene como lista: runtimes locales, agentes externos, bot de Telegram y espacios. Sin probar en vivo con una cuenta real."
+      "note": "Hecho: fila del gemie (último mensaje y no leídos, en el orden del servidor), no leídos tras un borrado, gemies releídos, presencia del ordenador externo, saldo de créditos, bandeja de Activity, cuentas conectadas, relectura tras reconectar y tras reset. También los runtimes locales de la cuenta (evento runtimes, al reconectar y tras reset). Falta lo que el nativo aún no tiene como lista: agentes externos, bot de Telegram y espacios. Sin probar en vivo con una cuenta real."
     },
     {
       "id": "platform.realtime-activity",

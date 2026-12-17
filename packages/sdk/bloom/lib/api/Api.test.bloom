@@ -585,3 +585,20 @@ test("asking an answer again names the question the conversation is cut back fro
   let plain = turnBody(TurnRequest(conversationId: "c1", agentId: none, messageId: "m3", text: "Q", turnId: "t3", model: none))
   #expect(plain["truncateFrom"] == none)
 }
+
+test("the entitlements say whose plan they are, and the local runtimes list each device's models") {
+  let read = try JSON.decode(
+    ApiEntitlements.self,
+    from: "{\"subjectAccountId\":\"u1\",\"features\":{\"power-selector\":true}}",
+  )
+  #expect(read.subjectAccountId == "u1")
+  #expect(read.has("power-selector"))
+  #expect((try JSON.decode(ApiEntitlements.self, from: "{}")).subjectAccountId == none)
+  let listed = try JSON.decode(
+    ApiLocalRuntimeList.self,
+    from: "{\"runtimes\":[{\"id\":\"chatgpt\",\"label\":\"ChatGPT\",\"models\":[{\"id\":\"computer/chatgpt\",\"name\":\"ChatGPT\"}]}]}",
+  )
+  #expect(listed.runtimes?.count == 1)
+  #expect(listed.runtimes?[0].models[0].id == "computer/chatgpt")
+  #expect((try JSON.decode(ApiLocalRuntimeList.self, from: "{}")).runtimes == none)
+}

@@ -66,6 +66,7 @@ public final class BillingStore {
   public func clearAccount() {
     subscription = none
     credits = none
+    entitlements = none
     transactions = []
     accountState = .loading
     creditPacks = none

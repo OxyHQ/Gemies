@@ -1,4 +1,5 @@
 import Api
+import ChatKit
 import GemieChat
 
 test("Recent lists at most three of Alia's conversations, newest first, an untitled one by the new chat's name") {
@@ -11,4 +12,65 @@ test("Recent lists at most three of Alia's conversations, newest first, an untit
   #expect(items[0] == AliaRecentItem(id: "c1", title: "Week plan"))
   #expect(items[1].title == "New chat")
   #expect(items[2].title == "New chat")
+}
+
+/// The person's standing choice of power, as an app keeps it.
+final class PowerPrefs {
+  var standing: String = "auto"
+}
+
+/// A chat host whose account may choose power (`may`) or not, with `devices` connected (none: still being listed).
+func powerHost(_ prefs: PowerPrefs, may: Bool, devices: [DeviceModel]?) -> ChatHost {
+  let host = ChatHost()
+  host
+  .configure(
+    ChatAccount(
+      signedIn: { true },
+      accountId: { "u1" },
+      signIn: {},
+      access: {
+        TurnAccess(api: clientAPI({ gemiesClient(GEMIES_API_URL) }), authorization: { none }, refresh: { false })
+      },
+      locale: { "en" },
+      power: { prefs.standing },
+      setPower: { level in prefs.standing = level },
+      canSelectPower: { may },
+      deviceModels: { devices },
+    ),
+  )
+  return host
+}
+
+test("without the plan's power-selector there is no choice and Alia stays on Auto, whatever was chosen before") {
+  let prefs = PowerPrefs()
+  prefs.standing = "pro"
+  let host = powerHost(prefs, may: false, devices: [])
+  #expect(!host.canSelectPower)
+  #expect(host.power(in: none) == "auto")
+  #expect(!ChatHost().canSelectPower)
+}
+
+test("a new chat's choice is the standing one, and a stored conversation's is its own") {
+  let prefs = PowerPrefs()
+  let host = powerHost(prefs, may: true, devices: [])
+  let store = ChatStore(account: "power-host")
+  host.choosePower("high", in: store)
+  #expect(prefs.standing == "high")
+  #expect(host.power(in: store) == "high")
+  store.setConversation("c1")
+  host.choosePower("ultra", in: store)
+  #expect(prefs.standing == "high")
+  #expect(host.power(in: store) == "ultra")
+  #expect(host.power(in: none) == "high")
+}
+
+test("a device model is offered and sent while its device is connected, kept while they are being listed, Auto once it is gone") {
+  let laptop = DeviceModel(id: "local/rt1/qwen3", name: "qwen3", deviceLabel: "Laptop")
+  let prefs = PowerPrefs()
+  prefs.standing = laptop.id
+  #expect(powerHost(prefs, may: true, devices: [laptop]).deviceModels == [laptop])
+  #expect(powerHost(prefs, may: true, devices: [laptop]).power(in: none) == laptop.id)
+  #expect(powerHost(prefs, may: true, devices: none).power(in: none) == laptop.id)
+  #expect(powerHost(prefs, may: true, devices: none).deviceModels.isEmpty)
+  #expect(powerHost(prefs, may: true, devices: []).power(in: none) == "auto")
 }

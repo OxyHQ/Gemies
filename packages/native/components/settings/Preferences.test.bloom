@@ -36,13 +36,17 @@ test("the language Oxy resolves is the one the strings are looked up in, the dev
   #expect(prefs.locale == device)
 }
 
-test("the power a message asks for is one of the levels, and a level the app does not offer is refused") {
+test("the power a message asks for is a level or a device model, and anything else is refused") {
   let prefs = Preferences.shared
   #expect(prefs.power == "auto")
   prefs.setPower("pro")
   #expect(prefs.power == "pro")
   prefs.setPower("instant")
   #expect(prefs.power == "pro")
+  prefs.setPower("local/rt1/llama3.1:8b")
+  #expect(prefs.power == "local/rt1/llama3.1:8b")
+  prefs.setPower("gpt-5")
+  #expect(prefs.power == "local/rt1/llama3.1:8b")
   prefs.setPower("auto")
 }
 

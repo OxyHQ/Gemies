@@ -76,9 +76,15 @@ struct RootLayout: View {
     .task(id: Session.shared.accountId ?? "") {
       await loadMyGemies()
     }
-    // What the account's plan includes (the voice call's gate reads `voice-mode`), read when the account changes.
+    // What the account's plan includes (the voice call's gate reads `voice-mode`, the composer's power selector `power-selector`),
+    // read when the account changes.
     .task(id: Session.shared.accountId ?? "") {
       await loadEntitlements()
+    }
+    // The runtimes the person's devices have connected (the composer's power selector offers their models), read when the account
+    // changes; the realtime connection keeps them (`followAppRealtime`).
+    .task(id: Session.shared.accountId ?? "") {
+      await loadAccountRuntimes()
     }
     // The account's realtime connection while someone is signed in, one hold per account (docs/realtime.mdx): the drawer's chats,
     // the gemies' rows, the credits, the notifications and the connected accounts follow its events (`followAppRealtime`).
@@ -182,7 +188,8 @@ private struct AppStack: View {
 }
 
 /// How the SDK's conversations (`GemieChat`, `AliaChat`) reach the person in Gemies: the app's one session (its Oxy account), the
-/// reader's language and power from the preferences, and the gemies the catalogue holds.
+/// reader's language and power from the preferences, whether the plan lets them choose it (`power-selector`) and the models of their
+/// devices (`AccountRuntimesStore`), and the gemies the catalogue holds.
 @MainActor
 func gemiesChatAccount() -> ChatAccount {
   let session = Session.shared
@@ -202,9 +209,15 @@ func gemiesChatAccount() -> ChatAccount {
     locale: { prefs.locale },
     power: { prefs.power },
     setPower: { level in prefs.setPower(level) },
+    canSelectPower: { session.signedIn && BillingStore.shared.entitled("power-selector") },
+    deviceModels: { AccountRuntimesStore.shared.models },
     gemie: { id in knownGemie(id) },
-    // The chat's one-time local models question while a conversation is on screen (`useLocalModelsInvite(true)`).
-    whileShown: { localModelsInviteWhileShown(signedIn: session.signedIn, locale: prefs.locale) },
+    // While a conversation is on screen: the plan read again (`useEntitlements` refetches on every mount, so a plan bought since
+    // shows its selector), and the chat's one-time local models question (`useLocalModelsInvite(true)`).
+    whileShown: {
+      if session.signedIn { Task { await loadEntitlements() } }
+      return localModelsInviteWhileShown(signedIn: session.signedIn, locale: prefs.locale)
+    },
   )
 }
 

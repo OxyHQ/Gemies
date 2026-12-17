@@ -783,7 +783,7 @@
       "id": "local.serving",
       "item": "Servir turnos desde un modelo local de este dispositivo por la conexión en tiempo real, y anunciar sus modelos a los demás",
       "ref": "packages/app/src/features/local-models/runtime/use-local-runtime.ts#useLocalRuntimeProbe",
-      "status": "partial",
+      "status": "done",
       "blocker": "none",
       "noSession": false,
       "verified": "code",
@@ -801,11 +801,12 @@
         "Cliente de tiempo real y anuncio de modelos al conectar",
         "Atender una petición del servidor con fetch a localhost"
       ],
-      "note": "Sobre la conexión de la cuenta (GemiesRealtime, sin segundo socket): user-runtime:request servida con streamBytes, head, chunk como adjunto binario de Socket.IO, end o error; abort y la desconexión paran la ejecución; el catálogo se anuncia al conectar y al cambiar y se retira con el consentimiento; sondeo cada minuto (cada cinco tras fallar). Probado con un servidor simulado en LocalModelsKit.test.bloom, no contra la API ni un Ollama reales. Falta la lista de runtimes de la cuenta (GET /local-runtimes y el evento runtimes) que lee el selector de potencia del compositor para elegir un modelo de otro dispositivo (chat.power-selector).",
+      "note": "Sobre la conexión de la cuenta (GemiesRealtime, sin segundo socket): user-runtime:request servida con streamBytes, head, chunk como adjunto binario de Socket.IO, end o error; abort y la desconexión paran la ejecución; el catálogo se anuncia al conectar y al cambiar y se retira con el consentimiento; sondeo cada minuto (cada cinco tras fallar). La lista de runtimes de la cuenta (GET /local-runtimes, releída con el evento runtimes, al reconectar y tras reset) es AccountRuntimesStore, la que ofrece el selector de potencia del compositor (chat.power-selector). Probado con un servidor simulado en LocalModelsKit.test.bloom, no contra la API ni un Ollama reales.",
       "native": [
         "packages/native/state/local-models-kit/LocalRuntimeRelay.bloom#LocalRuntimeRelay",
         "packages/native/state/local-models-kit/LocalRuntimeProbe.bloom#followLocalProbe",
-        "packages/native/lib/app-realtime/AppRealtime.bloom#followLocalRuntime"
+        "packages/native/lib/app-realtime/AppRealtime.bloom#followLocalRuntime",
+        "packages/native/state/local-models-kit/AccountRuntimes.bloom#AccountRuntimesStore"
       ]
     },
     {

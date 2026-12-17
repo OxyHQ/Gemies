@@ -11,18 +11,19 @@ import ChatKit
 /// Starts a turn: the words are added to `store`'s thread, the conversation is started when there is none,
 /// and the reply is read. `agent` is the gemie's id, none for Alia. The person must be signed in.
 /// The turn carries what the composer holds (its pictures, which it then empties) unless `draft` is false: a message the app writes itself ("New gemie") leaves
-/// the composer's alone.
+/// the composer's alone. With `power` (Alia's own chat, where the selector is) it asks for the conversation's choice of power; else for the API's default.
 public func startTurn(
   _ store: ChatStore,
   _ text: String,
   agent: String?,
   reply: ChatReply? = none,
   draft: Bool = true,
+  power: Bool = false,
 ) async -> String? {
   let images = draft ? ChatDraft.shared.images() : []
   let pictures = draft ? ChatDraft.shared.pictures() : []
   if draft { ChatDraft.shared.clear() }
-  return await sendTurn(store, text, agent: agent, reply: reply, images: images, pictures: pictures)
+  return await sendTurn(store, text, agent: agent, reply: reply, images: images, pictures: pictures, power: power)
 }
 
 /// The same turn with its own pictures (`startTurn` takes the composer's).
@@ -33,6 +34,7 @@ func sendTurn(
   reply: ChatReply?,
   images: [String],
   pictures: [String],
+  power: Bool,
 ) async -> String? {
   store
   .begin(
@@ -43,12 +45,12 @@ func sendTurn(
     images: images,
     pictures: pictures,
   )
-  return await runTurn(store, agent)
+  return await runTurn(store, agent, power: power)
 }
 
 /// Asks for the last reply again (`regenerateMessage`): the thread is cut back to the question that produced it and that question goes through whole, with its
 /// pictures and the bubble it replied to, as a new turn. Returns the words a gate refused, as `startTurn` does.
-public func regenerateTurn(_ store: ChatStore, _ replyId: String, agent: String?) async -> String? {
+public func regenerateTurn(_ store: ChatStore, _ replyId: String, agent: String?, power: Bool = false) async -> String? {
   guard let prompt = store.cutBackToPrompt(of: replyId) else { return none }
   return await sendTurn(
     store,
@@ -57,6 +59,7 @@ public func regenerateTurn(_ store: ChatStore, _ replyId: String, agent: String?
     reply: prompt.reply,
     images: prompt.images,
     pictures: prompt.pictures,
+    power: power,
   )
 }
 
@@ -87,9 +90,9 @@ public func voteOn(_ store: ChatStore, _ messageId: String, _ tapped: String) as
 
 /// Sends the turn that failed again: the thread is cut back to the person's words and the turn goes under a new turn id (`retryFailedTurn`: the API keeps
 /// a receipt of the one that failed and would answer it with the same failure). Returns the words a gate refused, as `startTurn` does.
-public func retryTurn(_ store: ChatStore, agent: String?) async -> String? {
+public func retryTurn(_ store: ChatStore, agent: String?, power: Bool = false) async -> String? {
   store.resume(turnId: newUUID())
-  return await runTurn(store, agent)
+  return await runTurn(store, agent, power: power)
 }
 
 /// Stop was pressed: the server is asked to stop the turn, and the stream is cut only if it says it did (`createChatTurnControl.stop`). A turn already past its
@@ -115,13 +118,13 @@ public func stopTurn(_ store: ChatStore) async -> String? {
 }
 
 /// The turn `store` holds, through the API as the person (`runStoreTurn` of ChatKit, which every app's conversation shares), told where
-/// the person is in the app.
-func runTurn(_ store: ChatStore, _ agent: String?) async -> String? {
+/// the person is in the app; with `power`, at the conversation's choice of power (`ChatHost.power(in:)`), else at the API's default.
+func runTurn(_ store: ChatStore, _ agent: String?, power: Bool) async -> String? {
   let host = ChatHost.shared
   return await runStoreTurn(
     store,
     agent: agent,
-    model: powerModel(host.power),
+    model: power ? powerModel(host.power(in: store)) : none,
     access: host.access(),
     clientContext: host.context,
   )

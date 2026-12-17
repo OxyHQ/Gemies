@@ -46,7 +46,7 @@ Hallazgos del inventario que corrigen supuestos (todos comprobados en el código
 
 ## Resumen de una página
 
-536 ítems verificados en 6 áreas: **202 hechos** (38 %), 157 parciales, 6 stubs, **146 faltan**, 25 n/a. Sin veredicto todavía: 0 (rutas o páginas de ajustes enumeradas sin ítem). Ficheros del original sin asignar a ningún ítem: 0 de 817.
+536 ítems verificados en 6 áreas: **204 hechos** (38 %), 156 parciales, 6 stubs, **145 faltan**, 25 n/a. Sin veredicto todavía: 0 (rutas o páginas de ajustes enumeradas sin ítem). Ficheros del original sin asignar a ningún ítem: 0 de 817.
 
 | Área | Ítems | Hecho | Parcial | Stub | Falta | n/a | % hecho |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -54,9 +54,9 @@ Hallazgos del inventario que corrigen supuestos (todos comprobados en el código
 | Chat y conversación | 141 | 48 | 31 | 4 | 53 | 5 | 34 % |
 | Sesión, llamadas, voz, enlaces y plataforma | 84 | 17 | 28 | 0 | 27 | 12 | 20 % |
 | Rutas (una por pantalla del original) | 43 | 10 | 20 | 2 | 9 | 2 | 23 % |
-| Ajustes, facturación y notificaciones | 106 | 72 | 21 | 0 | 10 | 3 | 68 % |
-| Skills, conectores y cuentas | 51 | 18 | 17 | 0 | 16 | 0 | 35 % |
-| **Total** | **536** | **202** | **157** | **6** | **146** | **25** | **38 %** |
+| Ajustes, facturación y notificaciones | 106 | 73 | 21 | 0 | 9 | 3 | 69 % |
+| Skills, conectores y cuentas | 51 | 19 | 16 | 0 | 16 | 0 | 37 % |
+| **Total** | **536** | **204** | **156** | **6** | **145** | **25** | **38 %** |
 
 Rastreo en navegador (2026-12-06; 43 URL, móvil 390 px y escritorio 1280 px, sin sesión):
 
@@ -94,7 +94,7 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 
 - Rutas de Expo Router: 43 pantallas (+ layouts) en `packages/app/app`; 16 son enlaces a un modal de ajustes (`SettingsLink`).
 - Páginas de ajustes (`SettingsNavigation.bloom`): 15: general, usage, limits, connectors, accounts, storage, security, personalization, memory, proactive, skills, writing-style, external-agents, devices, local-models.
-- SDK (`packages/sdk/src`): 450 ficheros; components 226 (25390 líneas), hooks 37 (4824 líneas), lib 80 (7041 líneas), runtime 79 (14416 líneas), realtime 8 (1035 líneas). Módulos `.bloom` del SDK: 23 (7553 líneas).
+- SDK (`packages/sdk/src`): 450 ficheros; components 226 (25390 líneas), hooks 37 (4824 líneas), lib 80 (7041 líneas), runtime 79 (14416 líneas), realtime 8 (1035 líneas). Módulos `.bloom` del SDK: 23 (7677 líneas).
 - Módulos nativos propios de la app RN (`packages/app/modules`): gemie-device-actions (2 ficheros nativos, 88 líneas); gemie-system-call (6 ficheros nativos, 989 líneas); gemies-bloom (31 ficheros nativos, 3882 líneas); gemies-bloom-ios (18 ficheros nativos, 1175 líneas).
 - Plugins de Expo (`app.json`): 19; permisos de Android: CAMERA, RECORD_AUDIO, MODIFY_AUDIO_SETTINGS; modos de fondo de iOS: audio, voip, remote-notification.
 - Web: 16 ficheros en `public/`; el Worker (119 líneas) hace: hashed assets cache-control.
@@ -120,7 +120,7 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 
 **Nuevo (Bloom)**
 
-- `packages/native`: 114 ficheros `.bloom`, 16601 líneas; 18 ficheros de prueba (147 pruebas); Kotlin/Swift/JS escrito a mano: 0.
+- `packages/native`: 115 ficheros `.bloom`, 16678 líneas; 18 ficheros de prueba (148 pruebas); Kotlin/Swift/JS escrito a mano: 0.
 - Rutas (los archivos de `app/`): `/*path`, `/@:handle/details`, `/@:handle/edit`, `/@:handle`, `/agents/:id`, `/agents/edit/:id`, `/c/:id`, `/connectors`, `/gemies`, `/`, `/notifications`, `/settings/:page`, `/shared/:token`, `/skills/:id`, `/subscribe`.
 - Páginas de ajustes que dibuja de verdad: devices/:id (el resto cae a `SettingsPageScreen`, un aviso con «Abrir en gemies.ai»).
 - Catálogos de cadenas: original en 2350, es 2350; nativo en 942, es 977 claves. Claves del nativo que no existen en el original: 263.
@@ -131,8 +131,8 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 | components/activity | 2 | 326 |
 | components/alia | 1 | 66 |
 | components/assistant | 7 | 2623 |
-| components/billing | 7 | 1572 |
-| components/catalog | 6 | 1418 |
+| components/billing | 7 | 1576 |
+| components/catalog | 6 | 1419 |
 | components/chat | 1 | 97 |
 | components/connectors | 2 | 628 |
 | components/device-surfaces | 2 | 172 |
@@ -140,23 +140,23 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 | components/gemie-editor | 3 | 1964 |
 | components/local-models | 1 | 158 |
 | components/notifications | 1 | 299 |
-| components/settings | 6 | 420 |
+| components/settings | 6 | 421 |
 | components/settings-pages | 2 | 147 |
 | components/settings-surfaces | 3 | 126 |
 | components/shell | 5 | 298 |
 | components/skills | 2 | 524 |
-| lib/account-lifecycle | 1 | 32 |
-| lib/app-realtime | 1 | 154 |
+| lib/account-lifecycle | 1 | 34 |
+| lib/app-realtime | 1 | 173 |
 | lib/device-push | 1 | 140 |
 | lib/navigation | 2 | 45 |
 | lib/session | 2 | 249 |
 | state/activity-kit | 2 | 267 |
 | state/assistant-kit | 5 | 799 |
-| state/billing-kit | 6 | 773 |
+| state/billing-kit | 6 | 774 |
 | state/catalog-kit | 5 | 416 |
 | state/connectors-kit | 2 | 188 |
 | state/editor-kit | 1 | 301 |
-| state/local-models-kit | 6 | 665 |
+| state/local-models-kit | 7 | 701 |
 | state/shell-kit | 2 | 161 |
 | state/skills-kit | 2 | 112 |
 
@@ -442,7 +442,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `chat.composer-enter-key` | Enter envía y Mayús+Enter añade línea en el teclado físico (web) | `sdk/src/components/ConversationInput.tsx:86` | falta | S | bloom:chat-composer-keys | no | code | En la web nueva Enter inserta un salto de línea y no envía (comprobado escribiendo y pulsando Enter); en móvil no aplica. |
 | `chat.keyboard-shortcuts` | Atajos del chat en web: ⌘F buscar, ↑ en el compositor vacío entra en la pregunta, atajos de aprobación y de la tarjeta de preguntas | `sdk/src/hooks/useFindShortcut.ts:15` | falta | M | bloom:chat-composer-keys | no | code | Teclado físico solo en web/escritorio; el nativo no tiene manejadores de teclas globales. |
 | `chat.draft-persistence` | Borrador del compositor conservado por cuenta y conversación (texto, adjuntos y opciones del turno) | `sdk/src/runtime/composer-draft-store.ts:188` | falta | M | ninguno | no | code | El texto es @State de la pantalla (se pierde al salir); ChatDraft solo guarda adjuntos y es global, no por conversación. |
-| `chat.power-selector` | Selector de nivel de potencia dentro del compositor de Alia (Auto, Medio, Alto, Extra alto, Pro, Ultra) | `sdk/src/lib/power-level-options.ts:42` | parcial | S | ninguno | no | preview | Visto «Auto ⌄» al enfocar y se guarda en Preferences.power; sin la comprobación del permiso power-selector ni modelos locales del dispositivo. |
+| `chat.power-selector` | Selector de nivel de potencia dentro del compositor de Alia (Auto, Medio, Alto, Extra alto, Pro, Ultra) | `sdk/src/lib/power-level-options.ts:42` | parcial | S | ninguno | no | code | Como el original (GemieChatContent canSelectPowerLevel, conversation-screen.tsx): el selector solo en el chat propio de Alia y con sesión y power-selector en /billing/entitlements (ChatAccount.canSelectPower; sin él no hay selector y el turno va en Auto); los seis niveles y después los modelos de los dispositivos de la cuenta (GET /local-runtimes, releído con el evento runtimes, al reconectar y tras reset); la elección guardada se resuelve contra los dispositivos conectados (un modelo se conserva mientras la lista llega) y se envía como model local/<runtime>/<modelo>; en una conversación guardada la elección es solo suya y en un chat nuevo es la de siempre; un gemie o un grupo piden la potencia por defecto. Sin probar con cuenta real (sin plan de pago ni otro dispositivo conectado): ni el selector visible ni un turno servido por otro dispositivo. |
 | `chat.add-menu-camera` | Menú «+»: Cámara con vista previa propia, disparo, linterna y girar | `app/src/features/chat/ui/composer/add-menu.tsx:158` | hecho |  | ninguno | no | device | Documentado en emulador (v57-v58, cámara virtual) y el código sigue igual; la foto vuelve como miniatura y viaja como image_url. |
 | `chat.attach-photos` | Menú «+»: Fotos (elegir de la galería, varias) | `app/src/features/chat/ui/composer/add-menu.tsx:158` | parcial | S | ninguno | no | code | Fotos abre el selector del sistema (PhotoPicker de Bloom), lee cada foto a data: URL reducida (como la cámara) y la deja como miniatura del borrador; la que no se lee se dice y no se añade. Sin probar en dispositivo. Diferencias: el selector de Bloom pide un número (20; el original no limita) y puede ofrecer vídeos, que se descartan (Bloom: PhotoPicker solo imágenes y sin tope). |
 | `chat.attach-files` | Menú «+»: Archivos (documentos), con aviso de vacío o demasiado grande | `app/src/features/chat/ui/composer/add-menu.tsx:158` | stub | M | ninguno | no | preview | Solo está el modelo (attachmentVerdict, tope de 20 MiB) y el aviso; DocumentPicker.pick existe en la std y falta leer, mostrar y enviar el archivo. |
@@ -525,7 +525,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `platform.share-mint-link` | Crear el enlace de solo lectura de una conversación (24 h) y retirarlo | `sdk/src/hooks/useShareHandler.ts:11` | hecho | S | ninguno | no | code | Menú «⋯» de la conversación: Compartir y Dejar de compartir (POST y DELETE de /share). Probado con la vista previa solo en parte. |
 | `platform.share-link-delivery` | Entregar el enlace con la hoja de compartir del sistema (Share / navigator.share), o copiarlo | `app/src/features/chat/runtime/conversation-share.ts:17` | parcial | S | bloom:platform-share-sheet | no | code | Nativo copia al portapapeles (no hay hoja de compartir en la std); el original abre la hoja y solo copia si no hay. |
 | `platform.realtime-socket` | Una conexión Socket.IO por cuenta: token fresco, reconexión con espera, cursor y repetición de eventos (rt:sync) | `sdk/src/realtime/connection.ts:5` | hecho | XL | ninguno | no | code | Portado sobre SocketIOClient de la std de Bloom (solo WebSocket, como el original): una conexión por API con token fresco en cada conexión, reconexión de 1 a 30 s, cursor de la cuenta, rt:sync al conectar, huecos, reset, temas re-suscritos y noteSnapshot (lectura del cajón). Pruebas con un servidor simulado (Realtime.test.bloom). Diferencias: tras un handshake rechazado reintenta SocketIOClient (4 s doblando hasta 30 s, no 5 s hasta 60 s); se pausa en segundo plano y se pone al día al volver. Fuera: la fusión de mensajes del hilo abierto y las reacciones (chat.realtime-socket), la actividad (platform.realtime-activity) y el protocolo del runtime local (send/listen). Sin probar en vivo con una cuenta real. |
-| `platform.realtime-account-events` | Listas de la app al día por eventos: fila del gemie (último mensaje y no leídos), créditos, borrados, runtimes locales | `app/src/features/realtime/runtime/use-app-realtime.ts:20` | parcial | M | ninguno | no | code | Hecho: fila del gemie (último mensaje y no leídos, en el orden del servidor), no leídos tras un borrado, gemies releídos, presencia del ordenador externo, saldo de créditos, bandeja de Activity, cuentas conectadas, relectura tras reconectar y tras reset. Falta lo que el nativo aún no tiene como lista: runtimes locales, agentes externos, bot de Telegram y espacios. Sin probar en vivo con una cuenta real. |
+| `platform.realtime-account-events` | Listas de la app al día por eventos: fila del gemie (último mensaje y no leídos), créditos, borrados, runtimes locales | `app/src/features/realtime/runtime/use-app-realtime.ts:20` | parcial | M | ninguno | no | code | Hecho: fila del gemie (último mensaje y no leídos, en el orden del servidor), no leídos tras un borrado, gemies releídos, presencia del ordenador externo, saldo de créditos, bandeja de Activity, cuentas conectadas, relectura tras reconectar y tras reset. También los runtimes locales de la cuenta (evento runtimes, al reconectar y tras reset). Falta lo que el nativo aún no tiene como lista: agentes externos, bot de Telegram y espacios. Sin probar en vivo con una cuenta real. |
 | `platform.realtime-activity` | Actividad en vivo de un gemie (qué está haciendo) en la fila y la conversación | `sdk/src/realtime/activity.ts` | falta | S | ninguno | no | code | Texto corto «escribiendo…/usando X» derivado de los eventos del socket. La conexión ya existe (platform.realtime-socket: GemiesRealtime.on("activity")); falta el almacén con caducidad y el texto en la fila y la conversación. |
 | `platform.pwa-manifest` | Manifiesto de la web instalable (nombre, iconos, pantalla completa, color #004403) | `app/public/manifest.json` | hecho | S | ninguno | sí | web | Bloom escribe manifest.webmanifest desde bloom.json (iconos 192, 512 y maskable, fondo #004403; theme_color es la página del preset gemies) y la página lo enlaza. /manifest.json, el del original con sus iconos, se sirve igual desde public/. Visto en wrangler dev de la build. |
 | `platform.service-worker` | Service worker: shell sin conexión y caché estática (oxy-sw-base) y registro | `app/public/sw.js:2` | falta | M | bloom:platform-web-pwa | sí | web | Beta no sirve /sw.js (index.html) ni registra ninguno (controller = null). Sin shell offline en la web nueva. |
@@ -571,7 +571,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 
 ### Ajustes, facturación y notificaciones
 
-106 ítems: 72 hechos, 21 parciales, 0 stubs, 10 faltan, 3 n/a.
+106 ítems: 73 hechos, 21 parciales, 0 stubs, 9 faltan, 3 n/a.
 
 | ID | Ítem | Original | Estado | Tam. | Bloqueo | Sin sesión | Verif. | Nota |
 |---|---|---|---|---|---|---|---|---|
@@ -616,7 +616,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `settings.credits-usage-limit-dialog` | Diálogo al topar con un límite (ventana, proveedor, modelo bloqueado, sin créditos, ritmo) con cuenta atrás y mejorar plan o comprar | `app/src/features/billing/ui/usage-limit-dialog.tsx:13` | parcial | M | ninguno | no | code | El título, la descripción y la cuenta atrás de cada límite (créditos, ritmo, ventana, proveedor, modelo) salen en la tarjeta del turno fallido (failureWords). Faltan «Mejorar plan» y «Comprar créditos» y la presentación como diálogo. |
 | `settings.credits-low-balance-warning` | Aviso de saldo bajo (<50) y de gasto inusual tras un turno | `app/src/features/chat/runtime/use-credit-warnings.ts:59` | falta | S | ninguno | no | code | Toasts una vez por cuenta y sesión. Necesita leer credit_warning del frame de uso del turno. |
 | `settings.credits-fallback-banner` | Banda sobre el compositor cuando responde un modelo ligero por falta de créditos | `app/src/features/billing/ui/credits-fallback-banner.tsx:12` | falta | S | ninguno | no | code | Se apaga sola al llegar saldo. Necesita la señal de turno en fallback del flujo de chat. |
-| `settings.power-entitlement` | El selector de potencia solo si el plan lo permite (power-selector) | `app/src/features/billing/runtime/legacy-power-entitlement.ts:17` | falta | S | ninguno | no | code | El nativo muestra los niveles siempre (Preferences.powerLevels); no lee /billing/entitlements. |
+| `settings.power-entitlement` | El selector de potencia solo si el plan lo permite (power-selector) | `app/src/features/billing/runtime/legacy-power-entitlement.ts:17` | hecho | S | ninguno | no | code | power-selector de /billing/entitlements (BillingStore.entitled), leído al cambiar de cuenta y cada vez que se muestra una conversación (useEntitlements relee en cada montaje); una respuesta de otra cuenta (subjectAccountId) no cuenta y una relectura fallida conserva lo leído. Lo que canSelectAliaPower deduce cuando la respuesta no trae power-selector no hace falta: la API de esta rama lo manda siempre (account-billing-entitlements.ts). Sin probar con cuenta real. |
 | `settings.limits` | Uso (/settings/limits): consumo del plan por ventanas y ventana de contexto de la última conversación | `app/src/features/settings/ui/usage-section.tsx:18` | hecho | M | ninguno | no | code | UsageCard de BloomUI (el AgentLimitsCard del original) con el plan, sus límites y la ventana de contexto; su flecha abre Facturación con suscripción y los planes sin ella. Esqueleto de 112 mientras lee. Leído en código y probado (bloom test); no visto con sesión. |
 | `settings.limits-plan-usage` | Barras de uso del plan (AgentLimitsCard) y salto a Facturación o a los planes | `app/src/features/billing/model/credits-limits.ts:31` | hecho | S | ninguno | no | code | agentLimitsProps línea a línea: bolsa de Oxy vigente primero, ventana del plan (o «tras tu próximo mensaje»), créditos gratis diarios; GET /credits ya trae window y lastRefresh (ApiCredits). Con pruebas. |
 | `settings.limits-context-window` | Tarjeta de ventana de contexto de la última conversación (espacio libre) | `app/src/features/settings/ui/usage-section.tsx:1` | hecho | S | ninguno | no | code | El flujo del turno lee alia.context (también dentro de un snapshot) y guarda la última ventana de la sesión, en memoria; se borra al cambiar de cuenta. Sin tamaño de ventana no hay barra, como el original. |
@@ -684,7 +684,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 
 ### Skills, conectores y cuentas
 
-51 ítems: 18 hechos, 17 parciales, 0 stubs, 16 faltan, 0 n/a.
+51 ítems: 19 hechos, 16 parciales, 0 stubs, 16 faltan, 0 n/a.
 
 | ID | Ítem | Original | Estado | Tam. | Bloqueo | Sin sesión | Verif. | Nota |
 |---|---|---|---|---|---|---|---|---|
@@ -737,7 +737,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `external.session` | Abrir una sesión con un agente externo en una carpeta de su ordenador (con carpetas recientes y validación) | `app/src/features/connections/ui/new-session-dialog.tsx:26` | hecho | M | session | no | code | Diálogo con la carpeta, carpetas permitidas y recientes (las no permitidas se ocultan); crea la conversación, registra la carpeta y abre el hilo del gemie (gemieChatRoute). |
 | `external.chatgpt-relay` | ChatGPT en tu ordenador: código y comando, una tarjeta por ordenador con consentimiento y desconectar (con flag) | `app/src/features/settings/ui/chatgpt-relay-section.tsx:28` | hecho | M | session | no | code | Oculto con el relé apagado; un enlace chatgpt no entra en la lista de gemies (ExternalStore.agents). |
 | `local.settings` | Ajustes › Modelos locales: activar, dirección del servidor, nombre del dispositivo, probar y lista de modelos | `app/src/features/settings/ui/local-models-section.tsx:28` | hecho | M | ninguno | no | code | Activar, dirección, nombre, probar y lista, como LocalModelsSection; la etiqueta por defecto es «Chrome on macOS» en la web (Device.current). La invitación del chat (use-local-models-invite) es un toast con dos respuestas que espera, una vez, con sesión y ventana grande, mientras una conversación (GemieChat: portada de Alia, /c/:id, hilo de un gemie) está en pantalla, por ChatAccount.whileShown; se retira al salir. Sin probar contra un Ollama real ni con sesión (bloom check y bloom test, no en dispositivo). |
-| `local.serving` | Servir turnos desde un modelo local de este dispositivo por la conexión en tiempo real, y anunciar sus modelos a los demás | `app/src/features/local-models/runtime/use-local-runtime.ts:136` | parcial | L | ninguno | no | code | Sobre la conexión de la cuenta (GemiesRealtime, sin segundo socket): user-runtime:request servida con streamBytes, head, chunk como adjunto binario de Socket.IO, end o error; abort y la desconexión paran la ejecución; el catálogo se anuncia al conectar y al cambiar y se retira con el consentimiento; sondeo cada minuto (cada cinco tras fallar). Probado con un servidor simulado en LocalModelsKit.test.bloom, no contra la API ni un Ollama reales. Falta la lista de runtimes de la cuenta (GET /local-runtimes y el evento runtimes) que lee el selector de potencia del compositor para elegir un modelo de otro dispositivo (chat.power-selector). |
+| `local.serving` | Servir turnos desde un modelo local de este dispositivo por la conexión en tiempo real, y anunciar sus modelos a los demás | `app/src/features/local-models/runtime/use-local-runtime.ts:136` | hecho | L | ninguno | no | code | Sobre la conexión de la cuenta (GemiesRealtime, sin segundo socket): user-runtime:request servida con streamBytes, head, chunk como adjunto binario de Socket.IO, end o error; abort y la desconexión paran la ejecución; el catálogo se anuncia al conectar y al cambiar y se retira con el consentimiento; sondeo cada minuto (cada cinco tras fallar). La lista de runtimes de la cuenta (GET /local-runtimes, releída con el evento runtimes, al reconectar y tras reset) es AccountRuntimesStore, la que ofrece el selector de potencia del compositor (chat.power-selector). Probado con un servidor simulado en LocalModelsKit.test.bloom, no contra la API ni un Ollama reales. |
 | `channel-auth.landing` | Aterrizaje de la autorización de un canal (token en el fragmento o en parámetros) hacia /authorize | `app/app/(app)/channel-auth.tsx:13` | falta | S | ninguno | sí | code | El API redirige con #token=…&channel=…; en nativo llega por parámetros del enlace. Reenvía a /authorize (otra área) y sin datos vuelve al inicio. |
 
 ## Sin Expo: qué sustituye a cada módulo
@@ -895,7 +895,7 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `route:/:username/edit` | Editor del gemie por @handle | parcial | XL | 4 | session | 1. Cabecera y perfil (nombre, handle, avatar) 2. Secciones de contexto, trabajo y memoria 3. Secciones de skills y conectores 4. Aprobaciones, cuentas y bandeja 5. Guardado automático |
 | `route:/agents/edit/:id` | Editor del gemie por id | parcial | XL | 4 | session | 1. Ver /:username/edit |
 
-### Ola 2: flujos habituales (100)
+### Ola 2: flujos habituales (99)
 
 | ID | Qué | Estado | Tam. | Impacto | Bloqueo | Rebanadas |
 |---|---|---|---|---:|---|---|
@@ -935,7 +935,6 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `route:/settings/skills` | Ajustes: skills | parcial | S | 3 | session |  |
 | `route:/skills/:id` | Ficha de una skill | parcial | S | 3 | session |  |
 | `settings.personalization` | Personalización: idioma de respuesta, longitud, voz y personalidad, con Guardar/Cancelar | parcial | S | 3 | ninguno |  |
-| `settings.power-entitlement` | El selector de potencia solo si el plan lo permite (power-selector) | falta | S | 3 | ninguno |  |
 | `skills.catalogue` | Catálogo de skills (/skills): estantes Instaladas, Oficiales y Comunidad con su subtítulo | parcial | S | 3 | ninguno |  |
 | `skills.uninstall` | Desinstalar la skill de mi estante | falta | S | 3 | session |  |
 | `agents.drawer-chat-menu` | Menú de cada chat: renombrar, fijar, favorito, mover a proyecto o carpeta, borrar | falta | M | 3 | session |  |
@@ -1118,7 +1117,7 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `skills.edit` | Editar una skill propia: presentación (nombre, tags, visibilidad) y documento como versión nueva; borrar en dos pulsaciones | falta | L | 2 | session | 1. Ruta, carga y campos (nombre visible, descripción, instrucciones, licencia, compatibilidad, herramientas) 2. Guardar presentación (PATCH) frente a guardar versión (POST, aviso de «sin cambios») 3. Interruptor de pública y borrado con doble confirmación |
 | `route:/agents/computer/:id` | Ordenador del gemie: navegador en vivo, ficheros, actividad | falta | XL | 2 | bloom:rt-webview | 1. Actividad del ordenador (lista) 2. Ficheros del espacio de trabajo 3. Navegador en vivo (WebView) 4. Terminal |
 
-### Ola 4: cola larga (54)
+### Ola 4: cola larga (53)
 
 | ID | Qué | Estado | Tam. | Impacto | Bloqueo | Rebanadas |
 |---|---|---|---|---:|---|---|
@@ -1174,7 +1173,6 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `settings.security-audit-export` | Exportar auditoría: desde, hasta, formato JSON/CSV, resumen y descarga o compartir | falta | M | 1 | bloom:settings-share-file |  |
 | `agents.editor-telegram-bot` | Bot de Telegram propio del gemie: pegar token de @BotFather, estado, grupos, vincular a la persona, quitar | parcial | L | 1 | session | 1. Conectar con token y primer estado 2. Estado en vivo (webhook, error de sincronización) y reintentar 3. Respuestas en grupos y modo privacidad, añadir a un grupo 4. Vincular o desvincular el Telegram de la persona 5. Quién paga los turnos y quitar el bot |
 | `chat.diff-viewer` | Visor de cambios del turno: parches con líneas y numeración, árbol de archivos | falta | L | 1 | session | 1. Parser de parche unificado a líneas (añadida, borrada, contexto) 2. Vista de líneas con numeración y paginación (PatchLines) 3. Cabecera por archivo y árbol |
-| `local.serving` | Servir turnos desde un modelo local de este dispositivo por la conexión en tiempo real, y anunciar sus modelos a los demás | parcial | L | 1 | ninguno | 1. Almacén del consentimiento, dirección y nombre 2. Sondeo GET /models y clasificación del fallo 3. Cliente de tiempo real y anuncio de modelos al conectar 4. Atender una petición del servidor con fetch a localhost |
 | `chat.workspace-panel` | Panel de trabajo lateral: archivos del agente, terminal, galería, créditos y límites, uso del contexto | falta | XL | 1 | bloom:chat-webview, session | 1. Hoja con el registro de actividad del agente (AgentLogRow) 2. Terminal (xterm) necesita WebView 3. Medidor de uso del contexto (parseContextUsage) 4. Tarjeta de créditos y límites |
 
 ## Huecos de Bloom (a PR de Bloom)

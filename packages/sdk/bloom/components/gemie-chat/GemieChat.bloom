@@ -64,6 +64,10 @@ public struct GemieChat: View {
   private let host = ChatHost.shared
   private let calls = GemieCalls.shared
 
+  /// Alia's own chat offers the power selector and its turns ask for the choice; a gemie's or a group's ask for the API's default
+  /// (GemieChatContent's `personalAlia`, the same assignment as `composerMode`).
+  func offersPower() -> Bool { composerMode(agentId: agent, members: members.count) == .attached }
+
   /// Sends `words` as the person's turn: the composer's draft, or the answers of the questions Alia asked.
   func sendWords(_ words: String) {
     if words.count == 0 && ChatDraft.shared.attachments.isEmpty { return }
@@ -74,13 +78,14 @@ public struct GemieChat: View {
     draft = ""
     notice = none
     let gemie = agent
+    let power = offersPower()
     let target = reply
     reply = none
     store
     .setRunning(
       Task.run {
         _ in
-        if let back = await startTurn(store, words, agent: gemie, reply: target) { draft = back }
+        if let back = await startTurn(store, words, agent: gemie, reply: target, power: power) { draft = back }
       },
     )
   }
@@ -102,20 +107,22 @@ public struct GemieChat: View {
 
   func regenerate(_ id: String) {
     let gemie = agent
+    let power = offersPower()
     store
     .setRunning(
       Task.run {
         _ in
-        if let back = await regenerateTurn(store, id, agent: gemie) { draft = back }
+        if let back = await regenerateTurn(store, id, agent: gemie, power: power) { draft = back }
       },
     )
   }
 
   func retry() {
     let gemie = agent
+    let power = offersPower()
     store
     .setRunning(
-      Task.run { _ in if let back = await retryTurn(store, agent: gemie) { draft = back } },
+      Task.run { _ in if let back = await retryTurn(store, agent: gemie, power: power) { draft = back } },
     )
   }
 
@@ -240,6 +247,7 @@ public struct GemieChat: View {
         onClearReply: { reply = none },
         mode: composerMode(agentId: agent, members: members.count),
         onVoice: calls.configured ? { startVoice() } : none,
+        store: store,
       )
     }
   }
