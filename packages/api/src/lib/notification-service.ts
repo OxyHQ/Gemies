@@ -41,6 +41,7 @@ import { findPersonAccountOf } from '../db/integrations/connectedAccountReposito
 import { notifyAccountPerson } from './connected-accounts.js';
 import { webPush, VAPID_PUBLIC_KEY, isUnrecoverableSubscriptionError } from './web-push.js';
 import { fcmData, sendFcm } from './fcm-push.js';
+import { notificationPath } from './notification-path.js';
 import { publishAccountEvent } from './realtime/publish.js';
 import { log } from './logger.js';
 
@@ -94,6 +95,23 @@ async function resolveChannels(
   }
 
   return channels;
+}
+
+// ── What every push carries ────────────────────────────────────────
+
+/**
+ * The data every push carries, on every service (Expo, FCM, Web Push): the notification's id, type
+ * and conversation, its own data, and `path`, the app's screen a tap opens (`notificationPath`: a
+ * gemie's chat, the conversation, or the inbox). An app reads what it knows and ignores the rest.
+ */
+function pushData(notification: NotificationRow): Record<string, unknown> {
+  return {
+    notificationId: notification.id,
+    type: notification.type,
+    conversationId: notification.conversationId,
+    ...notification.data,
+    path: notificationPath(notification),
+  };
 }
 
 // ── Channel delivery implementations ───────────────────────────────
@@ -153,7 +171,7 @@ async function deliverPush(userId: string, notification: NotificationRow): Promi
 
 /**
  * Deliver to the Bloom app's Android devices through FCM. The data is what the Expo message
- * carries, as strings: the app's tap reads `agentHandle`, `agentId`, `path` and `conversationId`
+ * carries, as strings (`pushData`): the app's tap reads `path`, `agentHandle`, `agentId` and `conversationId`
  * from it. A token FCM says is gone is deactivated.
  */
 async function deliverFcmPush(
@@ -166,12 +184,7 @@ async function deliverFcmPush(
     {
       title: notification.title,
       body: notification.body,
-      data: fcmData({
-        notificationId: notification.id,
-        type: notification.type,
-        conversationId: notification.conversationId,
-        ...notification.data,
-      }),
+      data: fcmData(pushData(notification)),
       priority:
         notification.priority === 'urgent' || notification.priority === 'high' ? 'high' : 'normal',
     },
@@ -214,12 +227,7 @@ async function deliverExpoPush(
       to: t.token,
       title: notification.title,
       body: notification.body,
-      data: {
-        notificationId: notification.id,
-        type: notification.type,
-        conversationId: notification.conversationId,
-        ...notification.data,
-      },
+      data: pushData(notification),
       sound: 'default',
       priority:
         notification.priority === 'urgent' || notification.priority === 'high' ? 'high' : 'normal',
@@ -340,13 +348,12 @@ async function deliverWebPush(userId: string, notification: NotificationRow): Pr
 
   if (subscriptions.length === 0) return false;
 
+  // Flat: every key but `title` and `body` is the notification's data, `path` the screen a tap
+  // opens (the Bloom app's service worker; the Expo app's `public/sw.js`).
   const payload = JSON.stringify({
     title: notification.title,
     body: notification.body,
-    notificationId: notification.id,
-    type: notification.type,
-    conversationId: notification.conversationId,
-    ...notification.data,
+    ...pushData(notification),
   });
 
   const results = await Promise.allSettled(
