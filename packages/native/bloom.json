@@ -72,9 +72,14 @@
   // apex's: a 301 with the path and query, as the Expo Worker answered it. The site's own files (robots.txt, sitemap.xml, llms.txt,
   // the old manifest.json and its icons) are `public/`, copied as they are; the SDK's voice worklets are copied from packages/sdk
   // by deploy/web/build.sh, and `headers` gives them open CORS (every site that embeds the SDK loads them with
-  // `audioWorklet.addModule`) and a year, `immutable` (each name is the hash of its bytes). No document origin yet, so every page
-  // is the build's own head (docs/deployment.md, "La web Bloom en gemies.ai").
+  // `audioWorklet.addModule`) and a year, `immutable` (each name is the hash of its bytes). The document origin is the Gemies API
+  // (`packages/api/src/routes/webDocuments.ts` on main): the Worker asks it for every address that is no file of the build
+  // (`X-Bloom-Document: parts`) and merges its answer into the build's page: each public page's title, description, canonical,
+  // Open Graph and JSON-LD (the home, `/agents`, `/skills`, `/subscribe`, a public gemie at `/@handle` and `/@handle/details`, a
+  // public skill, a live shared link), its status (404 for an unknown gemie, skill or link and for `/pepe`), and `noindex` on the
+  // signed-in screens (docs/deployment.md, "La web Bloom en gemies.ai").
   "web": {
+    "documents": { "origin": "https://api.gemies.ai", "host": "gemies.ai" },
     "redirects": {
       "/terms": "https://oxy.so/transparency/legal/terms/",
       "/privacy": "https://oxy.so/transparency/legal/privacy/",

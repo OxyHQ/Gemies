@@ -8,6 +8,10 @@
  *
  * The asset binding is the build's directory, read as Cloudflare's asset server would serve it; the Worker adds what
  * bloom.json's `web` says (its `headers`, its `hostRedirects`), checked here on its answers and on a deployment by `verify.sh`.
+ *
+ * The document origin (`web.documents`: the API's `routes/webDocuments.ts`) is a stand-in here (`ORIGIN_PAGES`), so the
+ * test never reaches the network and checks what the Worker makes of the origin's answers: a page's head and status, an
+ * app screen's `noindex`, an origin's 404.
  */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -51,6 +55,48 @@ const ASSETS = {
       },
     });
   },
+};
+
+const DOCUMENT_TYPE = 'application/vnd.bloom.document+json; charset=utf-8';
+const PAGE_CACHE = 'public, max-age=0, s-maxage=60, stale-while-revalidate=300, stale-if-error=86400';
+const page = (title) => ({
+  document: 'page',
+  lang: 'en',
+  head: `<title data-bloom-head="server">${title}</title><link rel="canonical" href="https://gemies.ai/" data-bloom-head="server">`,
+  body: '<main data-gemies-page></main>',
+});
+const NOT_FOUND = page('404 - Page Not Found | Gemies');
+const APP = {
+  document: 'app',
+  lang: 'en',
+  head: '<meta name="robots" content="noindex, nofollow" data-bloom-head="server">',
+  body: '',
+};
+
+/** What https://api.gemies.ai answers for a path, as `routes/webDocuments.ts` does; anything else is its 404. */
+const ORIGIN_PAGES = {
+  '/': page('Gemies: AI teammates you create and put to work | Oxy'),
+  '/agents': page('Discover Gemies'),
+  '/@alia': page('Alia (@alia) | Gemies'),
+  '/@alia/details': page('About Alia (@alia) | Gemies'),
+  '/skills': page('Skills | Gemies'),
+  '/c/abc': APP,
+  '/settings': APP,
+};
+/** The paths the origin was asked for, with the header it was asked with. */
+const asked = [];
+const networkFetch = globalThis.fetch;
+globalThis.fetch = async (input, init) => {
+  const url = new URL(typeof input === 'string' ? input : input.url);
+  if (url.origin !== 'https://api.gemies.ai') return networkFetch(input, init);
+  asked.push({ path: url.pathname, parts: new Headers(init?.headers).get('X-Bloom-Document') });
+  const found = Object.hasOwn(ORIGIN_PAGES, url.pathname) ? ORIGIN_PAGES[url.pathname] : null;
+  const doc = found ?? NOT_FOUND;
+  const headers = { 'content-type': DOCUMENT_TYPE, vary: 'X-Bloom-Document' };
+  if (doc === APP) Object.assign(headers, { 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow' });
+  else if (found) headers['cache-control'] = PAGE_CACHE;
+  else Object.assign(headers, { 'cache-control': 'public, max-age=0, s-maxage=60', 'x-robots-tag': 'noindex' });
+  return new Response(JSON.stringify(doc), { status: found ? 200 : 404, headers });
 };
 
 const ask = (path, { host = 'gemies.ai', method = 'GET', headers = {} } = {}) =>
@@ -109,11 +155,11 @@ describe("the site's files (main: status.test.ts)", () => {
     });
   }
 
-  it('a file the build does not have is a 404 to a script or an image, never the app', async () => {
+  it('a file the build does not have is a 404 to a script or an image, never the app with a 200', async () => {
+    // With a document origin the origin says what the address is (Bloom ADR 0013): the API's 404 for an unknown path.
     for (const dest of ['image', 'script']) {
       const response = await ask('/icon-9.png', { headers: { 'sec-fetch-dest': dest } });
       assert.equal(response.status, 404, dest);
-      assert.ok(!(response.headers.get('content-type') ?? '').startsWith('text/html'), dest);
     }
   });
 
@@ -188,22 +234,45 @@ describe("the SDK's voice worklets (main: voice-worklets-served.test.ts)", () =>
 });
 
 describe("the app's pages (main: status.test.ts, seo.test.ts)", () => {
-  for (const path of [
-    '/',
-    '/agents',
-    '/@alia',
-    '/@alia/details',
-    '/c/abc',
-    '/settings',
-    '/shared/token',
-    '/skills',
+  for (const [path, title] of [
+    ['/', 'Gemies: AI teammates you create and put to work | Oxy'],
+    ['/agents', 'Discover Gemies'],
+    ['/@alia', 'Alia (@alia) | Gemies'],
+    ['/@alia/details', 'About Alia (@alia) | Gemies'],
+    ['/skills', 'Skills | Gemies'],
   ]) {
-    it(`${path} is the app's page, 200`, async () => {
+    it(`${path} is the app's page, 200, with the origin's head`, async () => {
       const response = await ask(path);
       assert.equal(response.status, 200);
       assert.ok(response.headers.get('content-type').startsWith('text/html'));
       assert.equal(response.headers.get('x-robots-tag'), null);
-      assert.match(await response.text(), /<title>Gemies<\/title>/);
+      const html = await response.text();
+      assert.ok(html.includes(`<title data-bloom-head="server">${title}</title>`), path);
+      assert.match(html, /entry\.js/);
+    });
+  }
+
+  it('the origin is asked for parts', async () => {
+    asked.length = 0;
+    await ask('/agents');
+    assert.deepEqual(asked, [{ path: '/agents', parts: 'parts' }]);
+  });
+
+  for (const path of ['/c/abc', '/settings']) {
+    it(`${path}, a signed-in screen, is the app's page, 200, noindex`, async () => {
+      const response = await ask(path);
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get('x-robots-tag'), 'noindex, nofollow');
+      assert.match(await response.text(), /entry\.js/);
+    });
+  }
+
+  for (const path of ['/pepe', '/@nobody', '/shared/token']) {
+    it(`${path}, which the origin says is nothing, is a 404 with noindex, its body still the app`, async () => {
+      const response = await ask(path);
+      assert.equal(response.status, 404);
+      assert.equal(response.headers.get('x-robots-tag'), 'noindex');
+      assert.match(await response.text(), /entry\.js/);
     });
   }
 
