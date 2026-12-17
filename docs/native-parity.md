@@ -46,17 +46,17 @@ Hallazgos del inventario que corrigen supuestos (todos comprobados en el código
 
 ## Resumen de una página
 
-536 ítems verificados en 6 áreas: **189 hechos** (35 %), 162 parciales, 9 stubs, **153 faltan**, 23 n/a. Sin veredicto todavía: 0 (rutas o páginas de ajustes enumeradas sin ítem). Ficheros del original sin asignar a ningún ítem: 0 de 817.
+536 ítems verificados en 6 áreas: **197 hechos** (37 %), 162 parciales, 6 stubs, **148 faltan**, 23 n/a. Sin veredicto todavía: 0 (rutas o páginas de ajustes enumeradas sin ítem). Ficheros del original sin asignar a ningún ítem: 0 de 817.
 
 | Área | Ítems | Hecho | Parcial | Stub | Falta | n/a | % hecho |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Gemies (agentes) | 111 | 36 | 39 | 1 | 33 | 2 | 32 % |
-| Chat y conversación | 141 | 45 | 32 | 5 | 54 | 5 | 32 % |
-| Sesión, llamadas, voz, enlaces y plataforma | 84 | 13 | 28 | 1 | 31 | 11 | 15 % |
+| Gemies (agentes) | 111 | 37 | 39 | 0 | 33 | 2 | 33 % |
+| Chat y conversación | 141 | 47 | 32 | 4 | 53 | 5 | 33 % |
+| Sesión, llamadas, voz, enlaces y plataforma | 84 | 18 | 28 | 0 | 27 | 11 | 21 % |
 | Rutas (una por pantalla del original) | 43 | 9 | 21 | 2 | 9 | 2 | 21 % |
 | Ajustes, facturación y notificaciones | 106 | 69 | 24 | 0 | 10 | 3 | 65 % |
 | Skills, conectores y cuentas | 51 | 17 | 18 | 0 | 16 | 0 | 33 % |
-| **Total** | **536** | **189** | **162** | **9** | **153** | **23** | **35 %** |
+| **Total** | **536** | **197** | **162** | **6** | **148** | **23** | **37 %** |
 
 Rastreo en navegador (2026-12-06; 43 URL, móvil 390 px y escritorio 1280 px, sin sesión):
 
@@ -80,11 +80,11 @@ Rastreo en navegador (2026-12-06; 43 URL, móvil 390 px y escritorio 1280 px, si
 | 8 | Registrar el token de push (FCM/APNs) y mandarlo a /notifications/push-token (`settings.push-registration-native`) | parcial | L | 1 | backend |
 | 9 | Menú «+»: Fotos (elegir de la galería, varias) (`chat.attach-photos`) | parcial | S | 1 | ninguno |
 | 10 | Menú de pulsación larga sobre un turno con las acciones del turno (`chat.turn-menu`) | parcial | S | 1 | ninguno |
-| 11 | Botón de voz del compositor (altavoz) y de la barra de un gemie para empezar la llamada (`platform.voice-button`) | stub | S | 1 | bloom:platform-audio-stream |
-| 12 | Tocar una notificación abre el hilo del gemie (/@handle), una ruta de la app o la conversación (`settings.push-tap-deep-link`) | parcial | S | 1 | backend |
-| 13 | Avatar de un personaje construido con partes (shape, eyes, eyewear, accessory) como los del API real (`agents.avatar-custom-character`) | falta | M | 1 | bloom:ag-avatar-parts |
-| 14 | Campos de perfil: nombre, tagline, descripción (`agents.editor-profile-fields`) | parcial | M | 1 | session |
-| 15 | Menú «+»: Archivos (documentos), con aviso de vacío o demasiado grande (`chat.attach-files`) | stub | M | 1 | ninguno |
+| 11 | Tocar una notificación abre el hilo del gemie (/@handle), una ruta de la app o la conversación (`settings.push-tap-deep-link`) | parcial | S | 1 | backend |
+| 12 | Avatar de un personaje construido con partes (shape, eyes, eyewear, accessory) como los del API real (`agents.avatar-custom-character`) | falta | M | 1 | bloom:ag-avatar-parts |
+| 13 | Campos de perfil: nombre, tagline, descripción (`agents.editor-profile-fields`) | parcial | M | 1 | session |
+| 14 | Menú «+»: Archivos (documentos), con aviso de vacío o demasiado grande (`chat.attach-files`) | stub | M | 1 | ninguno |
+| 15 | Menú «⋯» de la conversación: compartir, dejar de compartir, exportar, vaciar y eliminar (`chat.conversation-menu`) | parcial | M | 1 | ninguno |
 
 ## Qué se enumeró (automático)
 
@@ -94,7 +94,7 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 
 - Rutas de Expo Router: 43 pantallas (+ layouts) en `packages/app/app`; 16 son enlaces a un modal de ajustes (`SettingsLink`).
 - Páginas de ajustes (`SettingsNavigation.bloom`): 15: general, usage, limits, connectors, accounts, storage, security, personalization, memory, proactive, skills, writing-style, external-agents, devices, local-models.
-- SDK (`packages/sdk/src`): 450 ficheros; components 226 (25390 líneas), hooks 37 (4824 líneas), lib 80 (7041 líneas), runtime 79 (14416 líneas), realtime 8 (1035 líneas). Módulos `.bloom` del SDK: 22 (6610 líneas).
+- SDK (`packages/sdk/src`): 450 ficheros; components 226 (25390 líneas), hooks 37 (4824 líneas), lib 80 (7041 líneas), runtime 79 (14416 líneas), realtime 8 (1035 líneas). Módulos `.bloom` del SDK: 23 (7168 líneas).
 - Módulos nativos propios de la app RN (`packages/app/modules`): gemie-device-actions (2 ficheros nativos, 88 líneas); gemie-system-call (6 ficheros nativos, 989 líneas); gemies-bloom (31 ficheros nativos, 3882 líneas); gemies-bloom-ios (18 ficheros nativos, 1175 líneas).
 - Plugins de Expo (`app.json`): 19; permisos de Android: CAMERA, RECORD_AUDIO, MODIFY_AUDIO_SETTINGS; modos de fondo de iOS: audio, voip, remote-notification.
 - Web: 16 ficheros en `public/`; el Worker (119 líneas) hace: hashed assets cache-control.
@@ -120,10 +120,10 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 
 **Nuevo (Bloom)**
 
-- `packages/native`: 114 ficheros `.bloom`, 15954 líneas; 18 ficheros de prueba (146 pruebas); Kotlin/Swift/JS escrito a mano: 0.
-- Rutas (los archivos de `app/`): `/*path`, `/@:handle/details`, `/@:handle/edit`, `/@:handle`, `/agents/:id`, `/agents/edit/:id`, `/c/:id`, `/connectors`, `/gemies`, `/`, `/notifications`, `/settings/:page`, `/shared/:token`, `/skills/:id`, `/subscribe`.
+- `packages/native`: 115 ficheros `.bloom`, 16030 líneas; 18 ficheros de prueba (146 pruebas); Kotlin/Swift/JS escrito a mano: 0.
+- Rutas (los archivos de `app/`): `/*path`, `/@:handle/details`, `/@:handle/edit`, `/@:handle`, `/agents/:id`, `/agents/edit/:id`, `/c/:id`, `/call`, `/connectors`, `/gemies`, `/`, `/notifications`, `/settings/:page`, `/shared/:token`, `/skills/:id`, `/subscribe`.
 - Páginas de ajustes que dibuja de verdad: devices/:id (el resto cae a `SettingsPageScreen`, un aviso con «Abrir en gemies.ai»).
-- Catálogos de cadenas: original en 2350, es 2350; nativo en 883, es 918 claves. Claves del nativo que no existen en el original: 260.
+- Catálogos de cadenas: original en 2350, es 2350; nativo en 882, es 917 claves. Claves del nativo que no existen en el original: 259.
 
 | Módulo nativo (`Sources/*`) | Ficheros | Líneas |
 |---|---:|---:|
@@ -132,7 +132,7 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 | components/alia | 1 | 66 |
 | components/assistant | 7 | 2608 |
 | components/billing | 7 | 1572 |
-| components/catalog | 6 | 1400 |
+| components/catalog | 6 | 1419 |
 | components/chat | 1 | 87 |
 | components/connectors | 2 | 628 |
 | components/device-surfaces | 2 | 172 |
@@ -214,7 +214,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 
 ### Gemies (agentes)
 
-111 ítems: 36 hechos, 39 parciales, 1 stubs, 33 faltan, 2 n/a.
+111 ítems: 37 hechos, 39 parciales, 0 stubs, 33 faltan, 2 n/a.
 
 | ID | Ítem | Original | Estado | Tam. | Bloqueo | Sin sesión | Verif. | Nota |
 |---|---|---|---|---|---|---|---|---|
@@ -265,7 +265,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `agents.detail-reviews-write` | Escribir, reescribir y borrar mi reseña (estrellas + comentario; el dueño no puede) | `app/src/features/agents/ui/detail/agent-reviews-section.tsx:25` | falta | M | bloom:ag-rating, session | no | code | POST/DELETE /agents/:id/reviews con confirmación al borrar. RatingInput existe como nodo del lenguaje; sin probar en Kotlin. |
 | `agents.detail-status-toggle` | Interruptor del dueño: aceptando contrataciones / en pausa | `app/src/features/agents/runtime/use-agent-thread-actions.ts:16` | hecho | S | ninguno | no | code | Interruptor del dueño: PATCH /agents/:id/status y se vuelve a leer el gemie para que todas las listas coincidan. El «Pausar/Reanudar» por fila del cajón sigue siendo del cajón. |
 | `agents.detail-chat` | Botón Chat de la ficha: abre el hilo del gemie (solo si es público o del dueño) | `app/src/features/agents/ui/detail/agent-toolbar-actions.tsx:23` | hecho |  | ninguno | sí | preview | Botón redondo «Chat» → gemieChatRoute. Se ofrece siempre; el original lo oculta si el gemie es privado y no es del dueño (acaba en «no está aquí»). |
-| `agents.detail-call` | Botón Llamar en la ficha (la llamada de voz con el gemie) | `sdk/src/components/GemieVoiceButton.tsx:8` | stub | L | bloom:ag-call | no | preview | El botón existe en la ficha y en la barra del chat pero abre un aviso (alert). La llamada es del inventario de voz; aquí solo el punto de entrada. |
+| `agents.detail-call` | Botón Llamar en la ficha (la llamada de voz con el gemie) | `sdk/src/components/GemieVoiceButton.tsx:8` | hecho | L | ninguno | no | code | Llamar en la ficha y el teléfono de la barra del chat abren la llamada del gemie (callGemie → GemieCalls.place, la conversación de su hilo por openThread) en /call. Sin probar con sesión. |
 | `agents.detail-share` | Compartir el gemie (enlace a su página con nombre y tagline) | `app/src/features/agents/runtime/share-agent.ts:36` | falta | S | ninguno | no | code | Sin hoja de compartir en Bloom: el menú de conversación ya copia el enlace al portapapeles; igual aquí. Un gemie sin handle no tiene página que compartir. |
 | `agents.detail-edit` | Botón Editar (solo dueño): abre el editor del gemie | `app/src/features/agents/ui/detail/agent-toolbar-actions.tsx:23` | parcial | L | session | no | code | Sin probar con cuenta: el dueño inicia sesión en el Pixel. «Editar gemie» de la ficha abre el editor propio (/@handle/edit, o /agents/edit/<id> sin handle) en vez de gemies.ai. |
 | `agents.detail-computer-button` | Botón «Ordenador» en la ficha si el gemie tiene la capacidad computer | `app/src/features/agents/ui/detail/agent-toolbar-actions.tsx:23` | falta | S | bloom:ag-browser-view | no | code | Depende de la pantalla agents/computer; el botón solo aparece si grants incluye computer y el gemie es público o del dueño. |
@@ -332,7 +332,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 
 ### Chat y conversación
 
-141 ítems: 45 hechos, 32 parciales, 5 stubs, 54 faltan, 5 n/a.
+141 ítems: 47 hechos, 32 parciales, 4 stubs, 53 faltan, 5 n/a.
 
 | ID | Ítem | Original | Estado | Tam. | Bloqueo | Sin sesión | Verif. | Nota |
 |---|---|---|---|---|---|---|---|---|
@@ -455,8 +455,8 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `chat.turn-skills-connectors` | Elegir skills y conectores para el turno desde «+» (con logo y número de herramientas) | `app/src/features/chat/model/turn-selection.ts` | falta | M | ninguno | no | code | Submenús Skills y Apps del «+»; el turno nativo no manda skillNames ni mcpServerId (los datos de skills y conectores ya se leen en sus pantallas). |
 | `chat.dictation` | Dictado por micrófono: grabar con ondas, ■ transcribe, ✕ cancela, errores tipados y un reintento | `sdk/src/hooks/useDictation.ts:62` | parcial | M | ninguno | no | device | Por lotes (POST de transcripción al parar), cinco minutos y reintento, medido en emulador (v61). No hace transcripción en vivo por socket como dictation-stream. |
 | `chat.dictation-stream` | Dictado en directo: segmentos interim y finales mientras se habla (socket) | `sdk/src/lib/dictation-stream.ts` | falta | M | ninguno | no | code | Necesita PCM16 de 24 kHz del grabador y WebSocket (existe en la std); AudioRecorder da un clip, no PCM. |
-| `chat.voice-launcher-button` | Botón de voz del compositor (altavoz con rayos) que abre el modo de voz de Alia | `sdk/src/components/GemieVoiceButton.tsx:8` | stub | S | native:livekit | no | preview | El botón existe con el glifo correcto y solo dice «aún no está disponible»; la llamada es de otra área (voz). |
-| `chat.toolbar-call-button` | Botón de llamada en la barra de un gemie directo (los grupos no tienen) | `sdk/src/components/GemieChatTopToolbar.tsx:19` | falta | S | native:livekit | no | code | ChatThread acepta onCall/callLabel pero ChatBody no los pasa: el botón no se dibuja; depende de la llamada de voz. |
+| `chat.voice-launcher-button` | Botón de voz del compositor (altavoz con rayos) que abre el modo de voz de Alia | `sdk/src/components/GemieVoiceButton.tsx:8` | hecho | S | ninguno | no | code | El altavoz del compositor de Alia abre su modo de voz en el chat (la barra de voz en lugar del compositor, la transcripción en el hilo), tras la puerta. En un anfitrión que no configura GemieCalls (la hoja de Alia en otra app) sigue diciendo «aún no está disponible». Sin probar con sesión. |
+| `chat.toolbar-call-button` | Botón de llamada en la barra de un gemie directo (los grupos no tienen) | `sdk/src/components/GemieChatTopToolbar.tsx:19` | hecho | S | ninguno | no | code | El teléfono de la barra de un gemie directo (ChatThread lo dibuja con onCall) abre su llamada. Sin probar con sesión. |
 | `chat.drop-zone` | Soltar archivos sobre el compositor (arrastrar y soltar en web) con aviso de zona | `sdk/src/components/ComposerDropZone.tsx:45` | falta | S | bloom:chat-drop-paste | no | code | Solo web/escritorio; sin soltar el navegador abre el archivo y pierde el borrador. |
 | `chat.paste-files` | Pegar imágenes y archivos desde el portapapeles en el compositor (web) | `sdk/src/components/ComposerDropZone.tsx:190` | falta | S | bloom:chat-drop-paste | no | code | Solo web/escritorio; el Composer de Bloom no expone el evento de pegado. |
 | `chat.reply-banner` | Banner de respuesta sobre el campo con «Respondiendo a X» y cancelar | `sdk/src/components/ConversationInput.tsx:86` | hecho |  | ninguno | no | preview | Visto. Falta el banner «Editando mensaje» (ver chat.edit-message). |
@@ -480,7 +480,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 
 ### Sesión, llamadas, voz, enlaces y plataforma
 
-84 ítems: 13 hechos, 28 parciales, 1 stubs, 31 faltan, 11 n/a.
+84 ítems: 18 hechos, 28 parciales, 0 stubs, 27 faltan, 11 n/a.
 
 | ID | Ítem | Original | Estado | Tam. | Bloqueo | Sin sesión | Verif. | Nota |
 |---|---|---|---|---|---|---|---|---|
@@ -501,18 +501,18 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `platform.invite-code` | Canjear un código de invitación (/invite/<code>) y recibir créditos | `app/app/(app)/invite/[code].tsx:25` | falta | M | session | no | code | Sin sesión: portada «te invitaron» con registrarse/entrar; con sesión: canjea y dice los créditos. Sin ruta /invite en Route. |
 | `platform.org-invite` | Invitación a una organización (/org-invite/<token>): aviso de no disponible | `app/app/(app)/org-invite/[token].tsx:8` | falta | S | ninguno | sí | code | El original solo enseña «no disponible» y un botón a Gemies; un enlace así hoy cae en la pantalla de «página no encontrada». |
 | `platform.referrals-dialog` | Invitar amigos: crear y compartir tu código de invitación | `app/src/features/onboarding/ui/invite-dialog.tsx:72` | falta | M | session | no | code | Diálogo con tu código y enlace; necesita hoja de compartir (platform.share-link-delivery). |
-| `platform.voice-call` | Llamada de voz con un gemie (voz a voz por /v1/voice/session): marcar, hablar, colgar | `sdk/src/components/voice/GemieVoiceCall.tsx:4` | parcial | XL | bloom:platform-audio-stream | no | code | Protocolo, máquina de estados y puerta ya están en el SDK (módulo Voice) con su costura de audio (VoiceAudio) lista para el AudioStream de Bloom. Falta el audio (AudioStream aún no está en el pin de Bloom) y la pantalla. El original no usa LiveKit: es un WebSocket propio con audio PCM16. |
-| `platform.voice-button` | Botón de voz del compositor (altavoz) y de la barra de un gemie para empezar la llamada | `sdk/src/hooks/useVoiceLauncher.ts:84` | stub | S | bloom:platform-audio-stream | no | code | El botón existe con el glifo de Gemies, pero al pulsar solo muestra «soon». El lanzador (VoiceLauncher) y la llamada (VoiceCall) ya están en el SDK; no se conecta hasta tener audio: una llamada real sin micrófono abriría una sesión de voz con coste sin sonido. |
-| `platform.voice-socket` | Protocolo de la llamada: WebSocket binario (PCM16) y mensajes JSON, versión del protocolo | `sdk/src/lib/voice-protocol.ts:7` | parcial | L | bloom:platform-audio-stream | no | code | Portado al SDK (módulo Voice): tramas binarias con cabecera [u8 n][id], eventos JSON, versión 2, auth como primera trama con el token, sesión, reanudación con afterSeq, renovación del token cada 4 min, motivos de cierre (otro dispositivo, límite de tiempo) y barge-in (playback.interrupted). Pruebas portadas de voice-protocol.test.ts y voice-call.test.ts. Sin latido propio: el servidor hace ping cada 20 s y el WebSocket de la plataforma responde solo. Sin probar contra el servidor más allá de abrir sin token (responde error not-authenticated y cierra 4001). Falta usarlo en la app (necesita el audio). |
-| `platform.voice-audio-engine` | Motor de audio de la llamada: micrófono (eco, ruido, ganancia) a PCM16 24 kHz y reproducción con colchón | `sdk/src/lib/voice-audio-engine.ts:2` | falta | XL | bloom:platform-audio-stream | no | code | La std solo tiene AudioRecorder de clips (dictado). El AudioStream de Bloom (en otro PR, fuera del pin) es el motor; la costura del SDK ya existe (VoiceAudio en lib/voice/VoiceCall.bloom, con el ejemplo de cableado) y se conecta en unas líneas. |
-| `platform.voice-room-state` | Estado de la llamada (marcando, conectada, hablando, colgada) y textos de error y de fin | `sdk/src/hooks/useVoiceRoom.ts:112` | parcial | M | ninguno | no | code | Máquina de estados de la llamada en el SDK (VoiceCall: connecting, listening, user-speaking, thinking, using-tool, speaking, reconnecting, ended, error), proyecciones roomState/agentState, códigos tipados (VoiceErrorCode, con mic-blocked del AudioStream) y textos de error, fin y estado en en/es. Probado con fakes. Falta la lengua de voz regional de la app (speech-locale.ts) y useAliaVoicePresentation; sin pantalla que lo muestre. |
-| `platform.voice-session-messages` | Mensajes de la llamada: avisos de fallo, llamada movida, límite de tiempo y transcripción en el hilo | `sdk/src/components/voice/VoiceSession.tsx:21` | parcial | M | ninguno | no | code | Avisos portados (fallo como error, llamada movida, límite de tiempo, colgar sin aviso) y la transcripción en vivo un mensaje por messageId con sus herramientas; falta mostrarlos (toast, hilo) en la app. |
-| `platform.voice-call-screen` | Pantalla de llamada a pantalla completa: marcando, temporizador, silenciar, salida de audio, minimizar y restaurar | `sdk/src/components/voice/GemieCallScreen.tsx:27` | falta | M | ninguno | no | code | GemieCallBody (CallActions, CallStage) existe en el SDK y los textos de la pantalla (voiceCallWords, voiceCallDuration) también. Falta en Bloom el patrón de la pantalla de llamada inmersiva y la píldora minimizada (CallScreen, CallMinimisedPill de @oxy.so/bloom/call-ui en el original) y el audio; no se cablea hasta entonces. |
-| `platform.voice-call-controls` | Barra de voz que sustituye al compositor: estado, micrófono y colgar | `sdk/src/components/voice/VoiceControls.tsx:3` | falta | S | ninguno | no | code | Controles de voz de Bloom con el texto de estado encima. |
-| `platform.voice-launcher-gate` | Puerta antes de llamar: plan, créditos, sesión; una llamada a la vez; terminar si cambia pantalla, conversación o cuenta | `sdk/src/hooks/useVoiceLauncher.ts:8` | parcial | M | bloom:platform-audio-stream | no | code | Puerta (sesión, plan con voice-mode, créditos), aviso del bloqueo, una llamada a la vez, la petición entre pantallas (15 s, misma cuenta y gemie) y el fin al cambiar de pantalla, conversación, cuenta o gemie, en el SDK y probados. El nativo lee GET /billing/entitlements al cambiar de cuenta (BillingStore.entitled, voice-mode), aún sin botón que lo use; el tono de llamada (platform.voice-ringback) no está. |
+| `platform.voice-call` | Llamada de voz con un gemie (voz a voz por /v1/voice/session): marcar, hablar, colgar | `sdk/src/components/voice/GemieVoiceCall.tsx:4` | parcial | XL | session | no | code | Cableada de punta a punta en el SDK (GemieCalls: puerta, conversación, VoiceCall sobre el AudioStream de Bloom, avisos, reloj) y en la app (/call, la ficha y la barra del gemie, el botón de voz de Alia), web y Android; iOS en pausa (AudioStream responde unavailable). Sin probar con una sesión y un micrófono reales: ni en el Pixel ni en la web (falta iniciar sesión con una cuenta con voice-mode). El original no usa LiveKit: es un WebSocket propio con audio PCM16. |
+| `platform.voice-button` | Botón de voz del compositor (altavoz) y de la barra de un gemie para empezar la llamada | `sdk/src/hooks/useVoiceLauncher.ts:84` | hecho | S | ninguno | no | code | El altavoz del compositor de Alia abre su modo de voz en el chat (GemieCalls.place, la conversación se crea si no hay); el teléfono de la barra de un gemie y el Llamar de su ficha abren su llamada (callGemie: la conversación de su hilo, openThread si la pantalla no tiene). Pasan por la puerta (sesión, voice-mode, créditos) y su aviso. Sin probar con sesión. |
+| `platform.voice-socket` | Protocolo de la llamada: WebSocket binario (PCM16) y mensajes JSON, versión del protocolo | `sdk/src/lib/voice-protocol.ts:7` | hecho | L | ninguno | no | code | En el SDK (módulo Voice) y en uso: tramas binarias con cabecera [u8 n][id], eventos JSON, versión 2, auth como primera trama con el token (sin «Bearer », bearerToken), sesión, reanudación con afterSeq, renovación del token cada 4 min, motivos de cierre y barge-in (playback.interrupted). Pruebas portadas de voice-protocol.test.ts y voice-call.test.ts. Sin latido propio: el servidor hace ping cada 20 s y el WebSocket de la plataforma responde solo. Sin probar contra el servidor con una sesión (solo sin token: error not-authenticated y cierre 4001). |
+| `platform.voice-audio-engine` | Motor de audio de la llamada: micrófono (eco, ruido, ganancia) a PCM16 24 kHz y reproducción con colchón | `sdk/src/lib/voice-audio-engine.ts:2` | parcial | XL | bloom:platform-audio-stream-events | no | code | VoiceDevice pone la costura VoiceAudio sobre el AudioStream de Bloom (ADR 0017 de Bloom): micrófono por la vía de voz (cancelación de eco, ruido, ganancia; AudioRecord VOICE_COMMUNICATION en Android, worklets en la web), reproducción con colchón, barge-in con lo oído (interrupt), silencio del micrófono y altavoz/auricular (setRoute, solo donde el dispositivo dice la salida). Falta que la llamada sepa que el micrófono se fue a mitad (AudioStream solo lo dice en su state observado, sin aviso fuera de una vista) y silenciar la respuesta en la web (el original: «Silenciar audio de la llamada»). iOS en pausa. Sin probar con micrófono. |
+| `platform.voice-room-state` | Estado de la llamada (marcando, conectada, hablando, colgada) y textos de error y de fin | `sdk/src/hooks/useVoiceRoom.ts:112` | parcial | M | ninguno | no | code | Máquina de estados en el SDK (VoiceCall, con onState para quien la sigue fuera de una vista), proyecciones roomState/agentState, códigos tipados con sus textos en en/es, y la lengua de voz regional (speechLocale: la de la app con la región del dispositivo). Se muestra en la pantalla de llamada y en la barra de Alia. Falta useAliaVoicePresentation (el subtítulo de la voz de Alia en su hoja de otras apps). |
+| `platform.voice-session-messages` | Mensajes de la llamada: avisos de fallo, llamada movida, límite de tiempo y transcripción en el hilo | `sdk/src/components/voice/VoiceSession.tsx:21` | hecho | M | ninguno | no | code | Avisos al terminar (fallo como error, llamada movida, límite, créditos, actualización; colgar sin aviso) y el aviso del minuto final una vez, al toast de la app; la transcripción de Alia en su hilo, un mensaje por messageId, y la copia guardada en su lugar tras messages.saved (se relee la conversación). Sin probar con sesión. |
+| `platform.voice-call-screen` | Pantalla de llamada a pantalla completa: marcando, temporizador, silenciar, salida de audio, minimizar y restaurar | `sdk/src/components/voice/GemieCallScreen.tsx:27` | parcial | M | bloom:platform-call-ui, bloom:platform-call-dock-tabs | no | code | CallScreen de BloomUI en la ruta /call: marcando hasta que contesta, reloj mm:ss, reconectando, halo con el nivel de la voz, silenciar, altavoz/auricular donde el dispositivo enruta, colgar y minimizar; al salir (minimizar o atrás) la llamada sigue y la píldora del CallDock la devuelve. Faltan en CallUI el retrato del gemie y su color (solo foto o iniciales), el silenciar desactivado hasta contestar y el control de salida de audio de la web; la píldora no puede ir sobre la barra de pestañas de la app (NavigationStack no tiene accesorio): va sobre el compositor de los chats del SDK. |
+| `platform.voice-call-controls` | Barra de voz que sustituye al compositor: estado, micrófono y colgar | `sdk/src/components/voice/VoiceControls.tsx:3` | hecho | S | ninguno | no | code | GemieVoiceBar sustituye al compositor de Alia mientras dura su llamada: la línea de estado (voiceStatusText) sobre el micrófono y colgar (CallControlsRow de BloomUI), Loading mientras conecta. Termina si otra pantalla pasa delante. Sin probar con sesión. |
+| `platform.voice-launcher-gate` | Puerta antes de llamar: plan, créditos, sesión; una llamada a la vez; terminar si cambia pantalla, conversación o cuenta | `sdk/src/hooks/useVoiceLauncher.ts:8` | hecho | M | ninguno | no | code | La app configura GemieCalls (gemiesCallHost): sesión, voice-mode de GET /billing/entitlements, créditos; el bloqueo avisa y lleva a iniciar sesión o a /subscribe. Una llamada a la vez (la misma del gemie vuelve a su pantalla), termina al cambiar de cuenta, la de Alia al dejar su pantalla; la de un gemie sigue al salir de la suya (la píldora del CallDock, como en Bloom), y los créditos se releen al terminar. El tono de llamada es platform.voice-ringback. |
 | `platform.voice-ringback` | Tono de llamada saliente (425 Hz, un segundo y cuatro de silencio) mientras marca | `sdk/src/lib/gemie-ringback.ts:6` | falta | S | bloom:platform-audio-playback | no | code | Fichero gemie-ringback.wav del SDK. La std no tiene reproductor de audio. |
 | `platform.voice-sound-effects` | Sonidos de la voz: pensando, herramienta, conectar y desconectar | `sdk/src/hooks/useSoundEffects.ts:26` | falta | S | bloom:platform-audio-playback | no | code | Cuatro mp3 que la app entrega al SDK; el nativo no los empaqueta. |
-| `platform.voice-levels-wave` | Niveles de audio en vivo y onda ambiente del fondo de la llamada | `sdk/src/hooks/useAudioLevelMonitor.ts:17` | falta | M | bloom:platform-audio-stream | no | code | 20 lecturas por segundo del nivel del micrófono y de la reproducción; el fondo animado es del SDK (CallStage). |
+| `platform.voice-levels-wave` | Niveles de audio en vivo y onda ambiente del fondo de la llamada | `sdk/src/hooks/useAudioLevelMonitor.ts:17` | parcial | M | bloom:platform-ambient-wave | no | code | Los niveles vienen del AudioStream (inputLevel/outputLevel, ~25 por segundo) y mueven el halo de CallScreen (la voz que suena: la respuesta mientras habla, el micrófono si no). Falta la onda ambiente del fondo: AmbientField de Bloom no recibe nivel ni estado. |
 | `platform.speech-synthesis` | Leer en voz alta una respuesta y voz de la llamada (POST /v1/audio/speech) | `sdk/src/hooks/useTTS.ts:41` | falta | M | bloom:platform-audio-playback | no | code | Un clip por respuesta y un solo reproductor a la vez entre chats. Voces del producto (male/female), nunca nombres del proveedor. |
 | `platform.voice-system-call-android` | Llamada integrada en el sistema de Android (ConnectionService): notificación, silenciar, altavoz, colgar | `app/src/features/voice/model/system-calls.native.ts:21` | falta | L | native:telecom | no | code | El módulo Expo gemie-system-call existe solo para la app RN. En la web el original tampoco lo registra (systemCalls = undefined). |
 | `platform.voice-system-call-ios` | Llamada integrada en iOS (CallKit y modo de fondo voip) | `app/modules/gemie-system-call/ios/GemieCallProvider.swift:14` | falta | L | native:callkit | no | code | Sin build de iOS del nativo (platform.ios-build). |
@@ -808,7 +808,7 @@ Tipos: `bloom-module` = módulo nativo de Bloom que ya existe; `extern-native` =
 | `expo-web-browser` | ~58.0.6 | 2/4 | `app/src/features/chat/ui/workspace/agent-panel.tsx` | extern-native | Custom Tabs / in-app browser; auth session via OxyHost | parcial | S | native:custom-tabs | openURL abre el navegador; falta pestaña integrada. |
 | `i18n-js` | ^4.5.3 | 2/0 | `app/src/shared/i18n/index.ts` | std | Localization catalogs (Resources/Localizable) | hecho |  |  |  |
 | `react-native` | 0.88.1 | 108/128 | `app/app/(app)/(own-toolbar)/c/[id]/index.tsx` | drop | Compose (Android) / SwiftUI (iOS) / DOM through Bloom | hecho |  |  | check-apk-purity.sh lo impone. |
-| `react-native-audio-api` | 0.13.6 | 0/1 | `sdk/src/lib/voice-audio-engine.native.ts` | extern-native | Streaming PCM input/output (AudioInput/AudioOutput) for voice calls and TTS worklets | falta | XL | bloom:platform-audio-stream | Llamada de voz: PCM16 24 kHz por WebSocket; AudioRecorder solo graba clips. |
+| `react-native-audio-api` | 0.13.6 | 0/1 | `sdk/src/lib/voice-audio-engine.native.ts` | extern-native | AudioStream de la std (PCM16 en streaming de entrada y salida, ADR 0017 de Bloom) bajo VoiceDevice | hecho | XL |  | Llamada de voz: PCM16 24 kHz por WebSocket sobre AudioStream (web y Android; iOS en pausa). |
 | `react-native-gesture-handler` | ~3.3.0 | 0/0 |  | language | Compose gestures of Bloom nodes | hecho |  |  |  |
 | `react-native-keyboard-controller` | 1.22.7 | 1/2 | `app/src/shared/platform/keyboard.native.tsx` | bloom-module | Bloom keyboard handling (KeyboardOverlay, composer inset) | hecho |  |  |  |
 | `react-native-qrcode-svg` | ^6.3.21 | 1/1 | `app/app/(biglayout)/download.tsx` | na | None: only app/(biglayout)/download.tsx (web) | n/a |  |  | /download es solo de la web (decisión del dueño). |
@@ -842,13 +842,13 @@ Otros (módulos propios de la app RN, plugins de Expo y capacidades sin dependen
 | `Adaptive icon + splash` | language | Package.bloom adaptiveIcon / splash | hecho |  |  |  |
 | `@gemies/sdk (53 000 líneas de TS)` | bloom-module | packages/sdk/bloom modules (19 modules, 2 000 lines) + packages/native Sources | parcial | XL |  | El SDK TS sigue siendo la fuente de la conversación; la app nativa reimplementa lo esencial. |
 
-Estado de la lista: falta 20, parcial 17, hecho 47, n/a 3.
+Estado de la lista: falta 19, parcial 17, hecho 48, n/a 3.
 
 ## Backlog por olas
 
 La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro de una ola, impacto y luego tamaño. Un ítem con bloqueo de Bloom o nativo solo se puede empezar cuando ese hueco o módulo exista; los demás, ya. Cada línea cabe en un agente; los L/XL traen sus rebanadas (S/M). Sale de los ítems que no son `hecho` ni `n/a`.
 
-### Ola 1: lo que impide usarla en lugar de la app de hoy (44)
+### Ola 1: lo que impide usarla en lugar de la app de hoy (42)
 
 | ID | Qué | Estado | Tam. | Impacto | Bloqueo | Rebanadas |
 |---|---|---|---|---:|---|---|
@@ -862,7 +862,6 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `settings.push-registration-native` | Registrar el token de push (FCM/APNs) y mandarlo a /notifications/push-token | parcial | L | 5 | backend | 1. extern native: token FCM (Android) y APNs (iOS) y permiso de notificaciones 2. Canal «default» de importancia alta en Android 3. POST del token y reintento al cambiar de cuenta |
 | `chat.attach-photos` | Menú «+»: Fotos (elegir de la galería, varias) | parcial | S | 4 | ninguno |  |
 | `chat.turn-menu` | Menú de pulsación larga sobre un turno con las acciones del turno | parcial | S | 4 | ninguno |  |
-| `platform.voice-button` | Botón de voz del compositor (altavoz) y de la barra de un gemie para empezar la llamada | stub | S | 4 | bloom:platform-audio-stream |  |
 | `settings.push-tap-deep-link` | Tocar una notificación abre el hilo del gemie (/@handle), una ruta de la app o la conversación | parcial | S | 4 | backend |  |
 | `agents.avatar-custom-character` | Avatar de un personaje construido con partes (shape, eyes, eyewear, accessory) como los del API real | falta | M | 4 | bloom:ag-avatar-parts |  |
 | `agents.editor-profile-fields` | Campos de perfil: nombre, tagline, descripción | parcial | M | 4 | session |  |
@@ -878,7 +877,7 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `platform.api-client-auth` | Cliente de la API: bearer de Oxy, reintento tras 401, dueño de sesión y base https://api.gemies.ai | parcial | M | 4 | session |  |
 | `platform.app-identity` | Identidad de la app: id ai.gemies.app, firma del ecosistema y permisos de firma de Oxy | parcial | M | 4 | session |  |
 | `platform.realtime-account-events` | Listas de la app al día por eventos: fila del gemie (último mensaje y no leídos), créditos, borrados, runtimes locales | parcial | M | 4 | ninguno |  |
-| `platform.voice-call-screen` | Pantalla de llamada a pantalla completa: marcando, temporizador, silenciar, salida de audio, minimizar y restaurar | falta | M | 4 | ninguno |  |
+| `platform.voice-call-screen` | Pantalla de llamada a pantalla completa: marcando, temporizador, silenciar, salida de audio, minimizar y restaurar | parcial | M | 4 | bloom:platform-call-ui, bloom:platform-call-dock-tabs |  |
 | `route:/` | Inicio: portada sin sesión; con sesión, el chat con Alia y el mazo de bienvenida | parcial | M | 4 | backend |  |
 | `route:/:username` | Hilo de un gemie por @handle (o perfil de persona) | parcial | M | 4 | session |  |
 | `settings.credits-usage-limit-dialog` | Diálogo al topar con un límite (ventana, proveedor, modelo bloqueado, sin créditos, ritmo) con cuenta atrás y mejorar plan o comprar | parcial | M | 4 | ninguno |  |
@@ -889,15 +888,14 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `platform.desktop-sidebar` | Barra lateral persistente en escritorio con colapso, historial, gemies, espacios y menús contextuales | parcial | L | 4 | ninguno | 1. Historial y búsqueda de conversaciones en el cajón (otro agente: gemies) 2. Espacios y proyectos en la barra (otro agente) 3. Colapsar a iconos y ancho redimensionable en escritorio |
 | `platform.offline-conversations` | Copia sin conexión de las conversaciones por cuenta y lista del cajón que sale antes de leerla | falta | L | 4 | ninguno | 1. Persistir conversaciones y mensajes recientes por cuenta en KeyValueStore o FileStore 2. Dibujar la copia antes de la lectura y refrescar encima 3. Cola de lecturas y escrituras que esperan red (networkMode offlineFirst) |
 | `platform.sign-in-web` | Entrar en la web de Gemies con Oxy (flujo de OxyProvider en navegador) | falta | L | 4 | bloom:platform-oxy-web-session | 1. Paquete de Oxy para web en .bloom (OxyCore web) con almacenamiento de credenciales 2. Pantalla/flujo de inicio de sesión web y retorno 3. Cierre de sesión y refresco del token en el DOM |
-| `platform.voice-socket` | Protocolo de la llamada: WebSocket binario (PCM16) y mensajes JSON, versión del protocolo | parcial | L | 4 | bloom:platform-audio-stream | 1. Tipos y codificación de tramas (cliente de /v1/voice/session) 2. Conexión con token, latidos y cierre por motivo 3. Cortes del servidor: llamada movida a otro dispositivo, límite de tiempo |
 | `route:/subscribe` | Planes y suscripción (pantalla ancha) | parcial | L | 4 | session | 1. Selector de moneda 2. Tabla ancha |
 | `agents.editor-screen` | Editor del gemie como pantalla (/@handle/edit, /agents/edit/<id>) con modo perfil y modo contexto | parcial | XL | 4 | session | 1. Ruta /@handle/edit y /agents/edit/<id> con carga y estados 2. Campos de perfil y autosave 3. Aspecto (preset, partes, color) 4. Modo contexto 5. Secciones con interruptores (trabajo, aprobaciones, cuentas, conectores, skills) 6. Secciones de solo lectura (bandeja, memoria) |
-| `platform.voice-audio-engine` | Motor de audio de la llamada: micrófono (eco, ruido, ganancia) a PCM16 24 kHz y reproducción con colchón | falta | XL | 4 | bloom:platform-audio-stream | 1. Captura PCM del micrófono en Android (extern native AudioRecord con cancelación de eco) 2. Reproducción PCM en streaming (AudioTrack) con jitter buffer 3. Equivalente web (AudioWorklet desde un fichero propio con hash) 4. Selección de salida: altavoz o auricular |
-| `platform.voice-call` | Llamada de voz con un gemie (voz a voz por /v1/voice/session): marcar, hablar, colgar | parcial | XL | 4 | bloom:platform-audio-stream | 1. Cliente WebSocket del protocolo de voz (platform.voice-socket) 2. Motor de audio: captura y reproducción PCM16 24 kHz (platform.voice-audio-engine) 3. Máquina de estados de la llamada y errores (platform.voice-room-state) 4. Pantalla de llamada con GemieCallBody del SDK (platform.voice-call-screen) 5. Puerta del lanzador: plan, créditos, sesión (platform.voice-launcher-gate) |
+| `platform.voice-audio-engine` | Motor de audio de la llamada: micrófono (eco, ruido, ganancia) a PCM16 24 kHz y reproducción con colchón | parcial | XL | 4 | bloom:platform-audio-stream-events | 1. Captura PCM del micrófono en Android (extern native AudioRecord con cancelación de eco) 2. Reproducción PCM en streaming (AudioTrack) con jitter buffer 3. Equivalente web (AudioWorklet desde un fichero propio con hash) 4. Selección de salida: altavoz o auricular |
+| `platform.voice-call` | Llamada de voz con un gemie (voz a voz por /v1/voice/session): marcar, hablar, colgar | parcial | XL | 4 | session | 1. Cliente WebSocket del protocolo de voz (platform.voice-socket) 2. Motor de audio: captura y reproducción PCM16 24 kHz (platform.voice-audio-engine) 3. Máquina de estados de la llamada y errores (platform.voice-room-state) 4. Pantalla de llamada con CallScreen de BloomUI (platform.voice-call-screen) 5. Puerta del lanzador: plan, créditos, sesión (platform.voice-launcher-gate) |
 | `route:/:username/edit` | Editor del gemie por @handle | parcial | XL | 4 | session | 1. Cabecera y perfil (nombre, handle, avatar) 2. Secciones de contexto, trabajo y memoria 3. Secciones de skills y conectores 4. Aprobaciones, cuentas y bandeja 5. Guardado automático |
 | `route:/agents/edit/:id` | Editor del gemie por id | parcial | XL | 4 | session | 1. Ver /:username/edit |
 
-### Ola 2: flujos habituales (106)
+### Ola 2: flujos habituales (100)
 
 | ID | Qué | Estado | Tam. | Impacto | Bloqueo | Rebanadas |
 |---|---|---|---|---:|---|---|
@@ -919,11 +917,9 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `chat.reactions` | Reacciones con emoji: dejar o quitar una, píldoras bajo la burbuja, guardado en la cuenta | parcial | S | 3 | session |  |
 | `chat.share-link` | Compartir un enlace de solo lectura (1 a 168 horas) con la hoja de compartir del sistema | parcial | S | 3 | bloom:chat-share-sheet |  |
 | `chat.shared-conversation` | Conversación compartida por enlace: pública, de solo lectura, sin compositor | parcial | S | 3 | ninguno |  |
-| `chat.toolbar-call-button` | Botón de llamada en la barra de un gemie directo (los grupos no tienen) | falta | S | 3 | native:livekit |  |
 | `chat.turn-model` | El nivel de potencia se envía como model; un turno puede llevar skill o conector elegidos | parcial | S | 3 | ninguno |  |
 | `chat.turn-status-line` | Línea de estado del turno («Worked for 5m 32s», «Reasoning») que abre su panel de pensamiento | parcial | S | 3 | session |  |
 | `chat.unsupported-roles` | Mensajes de herramienta o sistema no se dibujan; un mensaje vacío con solo adjunto tampoco | parcial | S | 3 | session |  |
-| `chat.voice-launcher-button` | Botón de voz del compositor (altavoz con rayos) que abre el modo de voz de Alia | stub | S | 3 | native:livekit |  |
 | `chat.welcome-intro-signed-out` | Intro de bienvenida sin sesión: animación, titular, «Get started» y «Skip» | parcial | S | 3 | ninguno |  |
 | `connectors.connected-list` | Ajustes › Conectados: cada cuenta con su estado, qué gemies la usan y cuántas herramientas | parcial | S | 3 | ninguno |  |
 | `connectors.reconnect` | Reconectar una cuenta cuyo acceso caducó | parcial | S | 3 | ninguno |  |
@@ -932,7 +928,6 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `platform.share-link-delivery` | Entregar el enlace con la hoja de compartir del sistema (Share / navigator.share), o copiarlo | parcial | S | 3 | bloom:platform-share-sheet |  |
 | `platform.shared-conversation` | Conversación compartida de solo lectura (/shared/<token>), sin sesión y no indexable | parcial | S | 3 | ninguno |  |
 | `platform.sign-out` | Cerrar sesión de este dispositivo (la sesión compartida de Oxy) | parcial | S | 3 | session |  |
-| `platform.voice-call-controls` | Barra de voz que sustituye al compositor: estado, micrófono y colgar | falta | S | 3 | ninguno |  |
 | `platform.web-head-meta` | Etiquetas del <head>: título, descripción, tarjeta de compartir (og y Twitter), iconos y URL canónica | parcial | S | 3 | backend |  |
 | `route:/agents/:id` | Hilo con un gemie por id (el original abre la conversación, no la ficha) | parcial | S | 3 | ninguno |  |
 | `route:/connectors` | Tienda de conectores | parcial | S | 3 | session |  |
@@ -971,9 +966,7 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `platform.manifest-permissions` | Permisos del manifiesto: cámara, micrófono, audio, notificaciones, contactos, calendario, ubicación y modos de fondo de iOS | parcial | M | 3 | ninguno |  |
 | `platform.outbox-pending-turns` | Cola de envío: el mensaje queda «esperando/enviando/fallido» y se reintenta sin duplicar | parcial | M | 3 | ninguno |  |
 | `platform.speech-synthesis` | Leer en voz alta una respuesta y voz de la llamada (POST /v1/audio/speech) | falta | M | 3 | bloom:platform-audio-playback |  |
-| `platform.voice-launcher-gate` | Puerta antes de llamar: plan, créditos, sesión; una llamada a la vez; terminar si cambia pantalla, conversación o cuenta | parcial | M | 3 | bloom:platform-audio-stream |  |
 | `platform.voice-room-state` | Estado de la llamada (marcando, conectada, hablando, colgada) y textos de error y de fin | parcial | M | 3 | ninguno |  |
-| `platform.voice-session-messages` | Mensajes de la llamada: avisos de fallo, llamada movida, límite de tiempo y transcripción en el hilo | parcial | M | 3 | ninguno |  |
 | `route:/:username/details` | Página de detalles del gemie (acerca de, hilos, reseñas, actividad) | parcial | M | 3 | ninguno |  |
 | `route:/notifications` | Notificaciones (Activity): lista agrupada, no leídas, marcar leídas, abrir destino | parcial | M | 3 | session |  |
 | `route:/settings/accounts` | Ajustes: cuentas conectadas | parcial | M | 3 | ninguno |  |
@@ -990,7 +983,6 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `settings.skills` | Skills (/settings/skills): catálogo, detalle, importar y crear | parcial | M | 3 | ninguno |  |
 | `skills.cover` | Portada generada de la skill (cuadrícula 6x6 con paleta por semilla; animada solo en la ficha) | parcial | M | 3 | bloom:sc-cover-canvas |  |
 | `skills.detail` | Ficha de una skill: marca, nombre, publicador, descripción y secciones | parcial | M | 3 | ninguno |  |
-| `agents.detail-call` | Botón Llamar en la ficha (la llamada de voz con el gemie) | stub | L | 3 | bloom:ag-call | 1. Voz es del área de voz: aquí solo el botón y su destino |
 | `agents.detail-edit` | Botón Editar (solo dueño): abre el editor del gemie | parcial | L | 3 | session | 1. Ver agents.editor-*: el botón ya existe |
 | `agents.drawer-projects-folders` | Proyectos y carpetas del cajón: crear, editar (nombre, descripción, color), mover chats, borrar | falta | L | 3 | session | 1. Leer las colecciones de la cuenta (carpetas, proyectos, fijados, favoritos) 2. Secciones del cajón y filas de chats dentro 3. Diálogo de proyecto y de carpeta 4. Mover un chat a proyecto o carpeta y borrar con confirmación |
 | `agents.editor-look` | Aspecto: elegir personaje (preset y partes), color libre y vista del avatar | parcial | L | 3 | session | 1. Rejilla de presets con AgentAvatar 2. Selector de color libre (hex) 3. Editor de partes (forma, ojos, gafas, accesorio) 4. Vista previa del avatar en grande |
@@ -1103,7 +1095,7 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `platform.keyboard-shortcuts-dialog` | Diálogo de atajos (⌘/): navegación, compositor y chat | falta | M | 2 | bloom:platform-keyboard-shortcuts |  |
 | `platform.referrals-dialog` | Invitar amigos: crear y compartir tu código de invitación | falta | M | 2 | session |  |
 | `platform.service-worker` | Service worker: shell sin conexión y caché estática (oxy-sw-base) y registro | falta | M | 2 | bloom:platform-web-pwa |  |
-| `platform.voice-levels-wave` | Niveles de audio en vivo y onda ambiente del fondo de la llamada | falta | M | 2 | bloom:platform-audio-stream |  |
+| `platform.voice-levels-wave` | Niveles de audio en vivo y onda ambiente del fondo de la llamada | parcial | M | 2 | bloom:platform-ambient-wave |  |
 | `platform.web-worker-routing` | Worker de la web: apex canónico (www redirige), rutas /@handle sin 307 y cabecera noindex en /shared | parcial | M | 2 | bloom:platform-web-edge, backend |  |
 | `route:/agents/session/:sessionId` | Actividad de una sesión de agente | falta | M | 2 | session |  |
 | `route:/settings/devices` | Ajustes: dispositivos conectados y detalle | parcial | M | 2 | session |  |
@@ -1199,7 +1191,7 @@ Lo que el código original necesita y Bloom aún no da. «Hueco» = número en l
 | ID | Qué pide a Bloom | Código original que lo necesita | Ítems | Hueco previo |
 |---|---|---|---|---|
 | `bloom-webview` (`chat-webview` `rt-webview`) | Nodo WebView. Nodo WebView para el terminal xterm del panel de trabajo / Un nodo WebView (Compose AndroidView / WKWebView / iframe) | `app/src/features/chat/ui/workspace/agent-terminal.tsx` | `chat.workspace-panel` `route:/agents/computer/:id` | hueco 14 |
-| `bloom-websocket-socketio` (`platform-websocket`) | Socket.IO sobre el WebSocket de la std. El cliente WebSocket (texto y binario) y Socket.IO v4 sin adjuntos binarios (SocketIO.bloom: SocketIOClient) YA existen en la std de Bloom, y la conexión de tiempo real de la cuenta va sobre él (GemiesRealtime, platform.realtime-socket). Queda lo de la voz y del dispositivo que usa este hueco. | `sdk/src/realtime/connection.ts:5` | `platform.voice-call` `platform.voice-socket` `platform.device-connection` | hueco 16 (cerrado en la std, Socket.IO incluido) |
+| `bloom-websocket-socketio` (`platform-websocket`) | Socket.IO sobre el WebSocket de la std. El cliente WebSocket (texto y binario) y Socket.IO v4 sin adjuntos binarios (SocketIO.bloom: SocketIOClient) YA existen en la std de Bloom: la conexión de tiempo real de la cuenta (GemiesRealtime, platform.realtime-socket) y la llamada de voz (VoiceTransport.webSocket) van sobre él. Queda lo del dispositivo que usa este hueco. | `sdk/src/realtime/connection.ts:5` | `platform.device-connection` | hueco 16 (cerrado en la std, Socket.IO incluido) |
 | `bloom-audio-playback` (`chat-audio-playback` `platform-audio-playback`) | Reproductor de audio en la std. AudioPlayer en la biblioteca estándar (URL o archivo local, play/pausa/posición) para leer en voz alta, notas de voz y sonidos / Un AudioPlayer en la std para sonidos de la interfaz, el tono de llamada y los clips de lectura en voz alta (TTS). | `sdk/src/hooks/useTTS.ts:41`, `sdk/src/hooks/useSoundEffects.ts:26` | `chat.voice-notes` `chat.read-aloud` `chat.sounds` `platform.voice-ringback` `platform.voice-sound-effects` `platform.speech-synthesis` |  |
 | `bloom-share-sheet` (`chat-share-sheet` `platform-share-sheet` `settings-share-file`) | Hoja de compartir y guardar ficheros del sistema. Share.share(url, title) como módulo de la biblioteca estándar (Bloom ya tiene Share.kt en ui/, no .bloom) / API de la std para la hoja de compartir (Share en Android/iOS, navigator.share en web) con el resultado compartido/descartado. / API de la std para descargar un fichero en web y compartirlo con la hoja del sistema en móvil (más un campo de fecha). | `sdk/src/runtime/sharing.ts`, `app/src/features/chat/runtime/conversation-share.ts:17`, `app/src/features/settings/ui/security-section.tsx:37` | `chat.share-link` `chat.export-markdown` `platform.share-link-delivery` `settings.security-audit-export` |  |
 | `ag-avatar-parts` | AgentAvatar de un personaje por partes. AgentAvatar de Kotlin con shape, eyes, eyewear, accessory, mood y animación (hoy solo el preset, imagen fija; los vectores pesan 6 MB) | `sdk/src/lib/agent-character.ts:59` | `agents.avatar-custom-character` | hueco 34; Bloom #2159 (en el pin 338736bd) dibuja en Android todo personaje por partes: falta abrirlo en la app para cerrarlo |
@@ -1210,7 +1202,6 @@ Lo que el código original necesita y Bloom aún no da. «Hueco» = número en l
 | `ag-browser-view` | Imagen desde bytes y toque con coordenadas. Image(data/base64) que se recarga y un modificador que dé la posición del toque dentro de la vista | `app/src/features/agents/ui/computer/browser-live-view.tsx:43` | `agents.computer-browser` `agents.detail-computer-button` |  |
 | `ag-avatar-flight` | Vuelo de avatares. AvatarFlightLayer / useAvatarFlights / AvatarAnchor dibujados en Kotlin | `sdk/src/components/GemieParticipants.tsx:8` | `agents.group-first-send-flight` |  |
 | `ag-side-panel` | Panel lateral / hoja de trabajo. Contenedor de panel lateral en ancho y hoja inferior en móvil con título y cierre | `app/src/shell/workspace-panel.tsx:15` | `agents.workspace-panel` |  |
-| `ag-call` | Llamada de voz con un gemie. LiveKit y captura de audio como módulo nativo (es del inventario de voz) | `sdk/src/components/GemieVoiceButton.tsx:8` | `agents.detail-call` | hueco 15 |
 | `bloom-fcm` | Notificaciones push (FCM) en la std. Android (FCM, número del icono) y la web (Web Push con service worker propio, Badging API) ya están en Bloom. Falta APNs en iOS. | `app/src/features/notifications/runtime/use-notification-setup.ts` | `settings.push-badge-count` | hueco 13 |
 | `bloom-glyphs` | Glifos que faltan en el conjunto de Kotlin. Los ~100 glifos de Kotlin frente a los ~250 del conjunto web (plug, store, smartphone, headset, shield, file-text, login, robot2...). | `app/src/settings-icons.ts (?)` |  | huecos 24, 42, 52 |
 | `bloom-kotlin-nodes` | Nodos de @oxy.so/bloom sin equivalente en Kotlin/DOM. Los nodos del kit React que la app original usa y el backend Kotlin o el DOM aún no dibujan (ver los huecos chat-*, ag-*, settings-*). | `app/app/(app)/(own-toolbar)/(tabs)/gemies.tsx` |  | huecos 18, 21, 34, 46-62 |
@@ -1233,13 +1224,16 @@ Lo que el código original necesita y Bloom aún no da. «Hueco» = número en l
 | `chat-icons-rating` | Faltan glifos y Rating en Kotlin. Los glifos thumbDown, thumbUp y refresh en Icons.kt y el nodo Rating (la credibilidad de un bloque y el menú del turno los usan) | `sdk/src/components/thread/ThreadRow.tsx:408` | `chat.turn-menu` `chat.rich-blocks` |  |
 | `chat-toast` | Sin Toast en Kotlin. Nodo Toast en el backend Kotlin, para el «¡Gracias por tu opinión!» del voto y los avisos de un turno | `sdk/src/hooks/useMessageVote.ts:19` | `chat.vote-message` |  |
 | `chat-inapp-browser` | Sin navegador dentro de la app. Abrir un enlace del Markdown en el navegador interno (Custom Tabs, SFSafariViewController) como expo-web-browser; el nodo Markdown solo los abre fuera | `sdk/src/components/ReplyMarkdown.tsx:219` | `chat.markdown` |  |
-| `platform-audio-stream` | Audio PCM en streaming. Flujos de entrada (micrófono con cancelación de eco, PCM16 24 kHz) y de salida (reproducción con colchón) en la std; hoy solo AudioRecorder de clips. | `sdk/src/lib/voice-audio-engine.native.ts` | `platform.voice-call` `platform.voice-button` `platform.voice-audio-engine` `platform.voice-levels-wave` | hueco 15 |
 | `platform-oxy-web-session` | Sesión de Oxy en el DOM. Paquete de oxy para web en .bloom (almacenamiento de credenciales, inicio de sesión del navegador, refresco) que Session pueda usar en lugar de SessionBackend.bloom. | `app/app/_layout.tsx:7` | `platform.sign-in-web` |  |
 | `platform-keyboard-shortcuts` | Atajos de teclado globales. Modificador o nodo para registrar atajos de teclado (⌘/Ctrl+tecla) a nivel de ventana y mostrar un diálogo; solo DOM y escritorio. | `app/src/shell/command-palette.tsx:30` | `platform.command-palette` `platform.keyboard-shortcuts-dialog` |  |
 | `platform-web-pwa` | Ficheros y cabecera de la web instalable. Que el build DOM registre un service worker propio (shell sin conexión). El manifiesto, los iconos, robots.txt, sitemap.xml y el <head> ya los da la build (bloom.json y public/). | `app/worker/index.js#withShellHead (?)` | `platform.service-worker` |  |
 | `platform-error-boundary` | Límite de errores declarativo. Un nodo o modificador de Bloom que capture el fallo de una vista en Compose y en DOM y muestre una vista de recuperación con reintento. | `app/src/shell/error-boundary.tsx:8` | `platform.error-boundary` |  |
 | `platform-ota` | Actualizaciones OTA del nativo. Bloom Updates (VM de IR, ADR 0004 D4): paquete de IR firmado, política de runtime por versión y publicación a Oxy Updates. | `app/app.config.ts:51` | `platform.ota-updates` | hueco 12 |
 | `platform-web-edge` | El Worker de la web: redirección de host, forma de una ruta y cabeceras por dirección. Que web de bloom.json pueda redirigir un host entero (www.gemies.ai → gemies.ai con ruta y query), decir que una ruta solo es página con un valor de cierta forma (/[handle] solo con @, el resto 404) y dar cabeceras por dirección (CORS y caché de /sdk/voice-worklets/, hoy con public/_headers de Cloudflare). | `app/worker/index.js:32` | `platform.web-worker-routing` |  |
+| `platform-audio-stream-events` | Un AudioStream que avisa cuando se detiene solo. AudioStream solo dice que el micrófono se fue (`state` a `.stopped` sin que se pidiera) como estado observado de una vista; la llamada (VoiceCall, fuera de las vistas) no se entera y no termina con mic-unavailable. Hace falta un aviso (onState o similar) en su init. Y silenciar la salida (setOutputMuted) para el control de audio de la web. | `sdk/src/lib/voice-audio-engine.ts:2` | `platform.voice-audio-engine` |  |
+| `platform-call-ui` | CallScreen con el retrato de un gemie y controles desactivados. CallScreen de CallUI dibuja una foto o iniciales: falta un visual propio (AgentAvatar del gemie) y su color de acento (accentColor del original), controles desactivados (silenciar hasta que contesta: disabledControls) y el control de salida de audio (silenciar la respuesta donde no hay altavoz que elegir). | `sdk/src/components/voice/GemieCallScreen.tsx:27` | `platform.voice-call-screen` |  |
+| `platform-call-dock-tabs` | La píldora de la llamada sobre la barra de pestañas de NavigationStack. CallDockPill va en `BottomBar(…).accessory { }`; una app con la barra de pestañas de NavigationStack(tabs:) (Gemies) no dibuja BottomBar y NavigationStack no tiene accesorio, así que la llamada minimizada no se ve en toda la app: Gemies la pone sobre el compositor de sus chats. | `sdk/src/components/voice/GemieCallScreen.tsx:2` | `platform.voice-call-screen` |  |
+| `platform-ambient-wave` | AmbientField que sigue la voz. AmbientField de Bloom solo toma intensity y paused; la onda del original (useAmbientWave, AmbientField con waveAmplitude y agentState) necesita el nivel y quién habla. | `sdk/src/hooks/useAmbientWave.ts:68` | `platform.voice-levels-wave` |  |
 | `settings-user-agent` | Qué navegador y qué sistema. Leer el navegador y el sistema de la página (el user agent): el original nombra el dispositivo «Chrome on macOS» en el selector de los otros dispositivos y avisa en Safari, que no deja a una página https llegar a localhost. Bloom no lo expone; la web dice «This browser» y no avisa. | `app/src/features/local-models/runtime/use-local-runtime.ts:94` | `settings.local-models` `settings.local-models-list-status` `local.settings` |  |
 | `settings-window-width` | Leer el ancho de la ventana. Un modificador o entorno de Bloom con el ancho/clase de tamaño de la ventana (breakpoints) para elegir rejilla de dos columnas o el carril lateral de Ajustes. | `app/src/features/settings/ui/settings-dialog.tsx:2` | `settings.modal-presentation` `settings.subscribe-wide-grid` |  |
 | `settings-plan-card` | Tarjeta del plan de Ajustes. Un nodo SettingsPlanCard en el lenguaje (el original lo usa de @oxy.so/bloom/settings-modal/pages, con su ilustración); hoy la app compone una Card. | `app/src/features/settings/ui/general-section.tsx:7` | `settings.general-plan-card` `settings.billing-plan-card` |  |

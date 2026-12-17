@@ -481,11 +481,10 @@
     {
       "name": "react-native-audio-api",
       "kind": "extern-native",
-      "replacement": "Streaming PCM input/output (AudioInput/AudioOutput) for voice calls and TTS worklets",
-      "status": "missing",
+      "replacement": "AudioStream de la std (PCM16 en streaming de entrada y salida, ADR 0017 de Bloom) bajo VoiceDevice",
+      "status": "done",
       "size": "XL",
-      "blocker": "bloom:platform-audio-stream",
-      "note": "Llamada de voz: PCM16 24 kHz por WebSocket; AudioRecorder solo graba clips."
+      "note": "Llamada de voz: PCM16 24 kHz por WebSocket sobre AudioStream (web y Android; iOS en pausa)."
     },
     {
       "name": "react-native-gesture-handler",

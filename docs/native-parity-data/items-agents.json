@@ -744,19 +744,18 @@
       "id": "agents.detail-call",
       "item": "Botón Llamar en la ficha (la llamada de voz con el gemie)",
       "ref": "packages/sdk/src/components/GemieVoiceButton.tsx#GemieVoiceButton",
-      "status": "stub",
-      "blocker": ["bloom:ag-call"],
+      "status": "done",
+      "blocker": "none",
       "noSession": false,
-      "verified": "preview",
+      "verified": "code",
       "impact": 3,
       "native": [
         "packages/native/components/catalog/CatalogScreens.bloom#DetailAction",
-        "packages/native/components/catalog/CatalogScreens.bloom#AgentDetail"
+        "packages/native/components/catalog/CatalogScreens.bloom#callGemie"
       ],
       "size": "L",
       "wave": 3,
-      "slices": ["Voz es del área de voz: aquí solo el botón y su destino"],
-      "note": "El botón existe en la ficha y en la barra del chat pero abre un aviso (alert). La llamada es del inventario de voz; aquí solo el punto de entrada."
+      "note": "Llamar en la ficha y el teléfono de la barra del chat abren la llamada del gemie (callGemie → GemieCalls.place, la conversación de su hilo por openThread) en /call. Sin probar con sesión."
     },
     {
       "id": "agents.detail-share",
@@ -1853,14 +1852,6 @@
       "origin": "packages/app/src/shell/workspace-panel.tsx#WorkspacePanel",
       "items": ["agents.workspace-panel"],
       "existing": ""
-    },
-    {
-      "id": "ag-call",
-      "title": "Llamada de voz con un gemie",
-      "needs": "LiveKit y captura de audio como módulo nativo (es del inventario de voz)",
-      "origin": "packages/sdk/src/components/GemieVoiceButton.tsx#GemieVoiceButton",
-      "items": ["agents.detail-call"],
-      "existing": "hueco 15"
     }
   ]
 }

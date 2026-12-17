@@ -2218,7 +2218,7 @@
       "id": "chat.voice-launcher-button",
       "item": "Botón de voz del compositor (altavoz con rayos) que abre el modo de voz de Alia",
       "ref": "packages/sdk/src/components/GemieVoiceButton.tsx#GemieVoiceButton",
-      "status": "stub",
+      "status": "done",
       "covers": [
         "packages/sdk/src/hooks/useVoiceLauncher.ts",
         "packages/sdk/src/hooks/useChatVoice.ts",
@@ -2231,26 +2231,33 @@
         "packages/app/src/features/voice/model/system-calls.native.ts"
       ],
       "size": "S",
-      "blocker": "native:livekit",
+      "blocker": "none",
       "noSession": false,
-      "native": ["packages/sdk/bloom/components/gemie-chat/ChatBody.bloom#VoiceButton"],
-      "verified": "preview",
+      "native": [
+        "packages/sdk/bloom/components/gemie-chat/ChatBody.bloom#VoiceButton",
+        "packages/sdk/bloom/components/gemie-chat/GemieChat.bloom#startVoice"
+      ],
+      "verified": "code",
       "impact": 3,
       "wave": 3,
-      "note": "El botón existe con el glifo correcto y solo dice «aún no está disponible»; la llamada es de otra área (voz)."
+      "note": "El altavoz del compositor de Alia abre su modo de voz en el chat (la barra de voz en lugar del compositor, la transcripción en el hilo), tras la puerta. En un anfitrión que no configura GemieCalls (la hoja de Alia en otra app) sigue diciendo «aún no está disponible». Sin probar con sesión."
     },
     {
       "id": "chat.toolbar-call-button",
       "item": "Botón de llamada en la barra de un gemie directo (los grupos no tienen)",
       "ref": "packages/sdk/src/components/GemieChatTopToolbar.tsx#GemieChatTopToolbar",
-      "status": "missing",
+      "status": "done",
       "size": "S",
-      "blocker": "native:livekit",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 3,
       "wave": 3,
-      "note": "ChatThread acepta onCall/callLabel pero ChatBody no los pasa: el botón no se dibuja; depende de la llamada de voz."
+      "note": "El teléfono de la barra de un gemie directo (ChatThread lo dibuja con onCall) abre su llamada. Sin probar con sesión.",
+      "native": [
+        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#onCall",
+        "packages/native/components/catalog/CatalogScreens.bloom#callGemie"
+      ]
     },
     {
       "id": "chat.drop-zone",

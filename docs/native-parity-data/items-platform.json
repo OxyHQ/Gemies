@@ -276,7 +276,10 @@
       "item": "Llamada de voz con un gemie (voz a voz por /v1/voice/session): marcar, hablar, colgar",
       "ref": "packages/sdk/src/components/voice/GemieVoiceCall.tsx#GemieVoiceCall",
       "status": "partial",
-      "native": ["packages/sdk/bloom/lib/voice/VoiceCall.bloom#VoiceCall"],
+      "native": [
+        "packages/sdk/bloom/components/gemie-call/GemieCalls.bloom#GemieCalls",
+        "packages/sdk/bloom/lib/voice/VoiceCall.bloom#VoiceCall"
+      ],
       "covers": [
         "packages/sdk/src/components/voice/CallModal.tsx",
         "packages/sdk/src/components/voice/CallPresentation.tsx",
@@ -289,7 +292,7 @@
         "packages/sdk/src/lib/call-thread.ts"
       ],
       "size": "XL",
-      "blocker": "bloom:platform-audio-stream",
+      "blocker": "session",
       "noSession": false,
       "verified": "code",
       "impact": 4,
@@ -298,33 +301,34 @@
         "Cliente WebSocket del protocolo de voz (platform.voice-socket)",
         "Motor de audio: captura y reproducción PCM16 24 kHz (platform.voice-audio-engine)",
         "Máquina de estados de la llamada y errores (platform.voice-room-state)",
-        "Pantalla de llamada con GemieCallBody del SDK (platform.voice-call-screen)",
+        "Pantalla de llamada con CallScreen de BloomUI (platform.voice-call-screen)",
         "Puerta del lanzador: plan, créditos, sesión (platform.voice-launcher-gate)"
       ],
-      "note": "Protocolo, máquina de estados y puerta ya están en el SDK (módulo Voice) con su costura de audio (VoiceAudio) lista para el AudioStream de Bloom. Falta el audio (AudioStream aún no está en el pin de Bloom) y la pantalla. El original no usa LiveKit: es un WebSocket propio con audio PCM16."
+      "note": "Cableada de punta a punta en el SDK (GemieCalls: puerta, conversación, VoiceCall sobre el AudioStream de Bloom, avisos, reloj) y en la app (/call, la ficha y la barra del gemie, el botón de voz de Alia), web y Android; iOS en pausa (AudioStream responde unavailable). Sin probar con una sesión y un micrófono reales: ni en el Pixel ni en la web (falta iniciar sesión con una cuenta con voice-mode). El original no usa LiveKit: es un WebSocket propio con audio PCM16."
     },
     {
       "id": "platform.voice-button",
       "item": "Botón de voz del compositor (altavoz) y de la barra de un gemie para empezar la llamada",
       "ref": "packages/sdk/src/hooks/useVoiceLauncher.ts#useVoiceLauncher",
-      "status": "stub",
+      "status": "done",
       "native": [
-        "packages/sdk/bloom/components/gemie-chat/ChatBody.bloom#VoiceButton",
-        "packages/sdk/bloom/components/gemie-chat/GemieComposer.bloom#emptyAction"
+        "packages/sdk/bloom/components/gemie-chat/GemieComposer.bloom#onVoice",
+        "packages/sdk/bloom/components/gemie-chat/GemieChat.bloom#startVoice",
+        "packages/native/components/catalog/CatalogScreens.bloom#callGemie"
       ],
       "size": "S",
-      "blocker": "bloom:platform-audio-stream",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 4,
       "wave": 3,
-      "note": "El botón existe con el glifo de Gemies, pero al pulsar solo muestra «soon». El lanzador (VoiceLauncher) y la llamada (VoiceCall) ya están en el SDK; no se conecta hasta tener audio: una llamada real sin micrófono abriría una sesión de voz con coste sin sonido."
+      "note": "El altavoz del compositor de Alia abre su modo de voz en el chat (GemieCalls.place, la conversación se crea si no hay); el teléfono de la barra de un gemie y el Llamar de su ficha abren su llamada (callGemie: la conversación de su hilo, openThread si la pantalla no tiene). Pasan por la puerta (sesión, voice-mode, créditos) y su aviso. Sin probar con sesión."
     },
     {
       "id": "platform.voice-socket",
       "item": "Protocolo de la llamada: WebSocket binario (PCM16) y mensajes JSON, versión del protocolo",
       "ref": "packages/sdk/src/lib/voice-protocol.ts#VOICE_PROTOCOL_VERSION",
-      "status": "partial",
+      "status": "done",
       "native": [
         "packages/sdk/bloom/lib/voice/VoiceProtocol.bloom#parseVoiceServerEvent",
         "packages/sdk/bloom/lib/voice/VoiceCall.bloom#VoiceTransport"
@@ -336,7 +340,7 @@
         "packages/sdk/src/voice-messages.ts"
       ],
       "size": "L",
-      "blocker": "bloom:platform-audio-stream",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 4,
@@ -346,13 +350,13 @@
         "Conexión con token, latidos y cierre por motivo",
         "Cortes del servidor: llamada movida a otro dispositivo, límite de tiempo"
       ],
-      "note": "Portado al SDK (módulo Voice): tramas binarias con cabecera [u8 n][id], eventos JSON, versión 2, auth como primera trama con el token, sesión, reanudación con afterSeq, renovación del token cada 4 min, motivos de cierre (otro dispositivo, límite de tiempo) y barge-in (playback.interrupted). Pruebas portadas de voice-protocol.test.ts y voice-call.test.ts. Sin latido propio: el servidor hace ping cada 20 s y el WebSocket de la plataforma responde solo. Sin probar contra el servidor más allá de abrir sin token (responde error not-authenticated y cierra 4001). Falta usarlo en la app (necesita el audio)."
+      "note": "En el SDK (módulo Voice) y en uso: tramas binarias con cabecera [u8 n][id], eventos JSON, versión 2, auth como primera trama con el token (sin «Bearer », bearerToken), sesión, reanudación con afterSeq, renovación del token cada 4 min, motivos de cierre y barge-in (playback.interrupted). Pruebas portadas de voice-protocol.test.ts y voice-call.test.ts. Sin latido propio: el servidor hace ping cada 20 s y el WebSocket de la plataforma responde solo. Sin probar contra el servidor con una sesión (solo sin token: error not-authenticated y cierre 4001)."
     },
     {
       "id": "platform.voice-audio-engine",
       "item": "Motor de audio de la llamada: micrófono (eco, ruido, ganancia) a PCM16 24 kHz y reproducción con colchón",
       "ref": "packages/sdk/src/lib/voice-audio-engine.ts#AudioContext",
-      "status": "missing",
+      "status": "partial",
       "covers": [
         "packages/sdk/src/lib/voice-audio-engine.native.ts",
         "packages/sdk/src/lib/voice-audio-engine-types.ts",
@@ -362,7 +366,7 @@
         "packages/sdk/src/lib/deferred/expo-audio.web.ts"
       ],
       "size": "XL",
-      "blocker": "bloom:platform-audio-stream",
+      "blocker": ["bloom:platform-audio-stream-events"],
       "noSession": false,
       "verified": "code",
       "impact": 4,
@@ -373,7 +377,8 @@
         "Equivalente web (AudioWorklet desde un fichero propio con hash)",
         "Selección de salida: altavoz o auricular"
       ],
-      "note": "La std solo tiene AudioRecorder de clips (dictado). El AudioStream de Bloom (en otro PR, fuera del pin) es el motor; la costura del SDK ya existe (VoiceAudio en lib/voice/VoiceCall.bloom, con el ejemplo de cableado) y se conecta en unas líneas."
+      "note": "VoiceDevice pone la costura VoiceAudio sobre el AudioStream de Bloom (ADR 0017 de Bloom): micrófono por la vía de voz (cancelación de eco, ruido, ganancia; AudioRecord VOICE_COMMUNICATION en Android, worklets en la web), reproducción con colchón, barge-in con lo oído (interrupt), silencio del micrófono y altavoz/auricular (setRoute, solo donde el dispositivo dice la salida). Falta que la llamada sepa que el micrófono se fue a mitad (AudioStream solo lo dice en su state observado, sin aviso fuera de una vista) y silenciar la respuesta en la web (el original: «Silenciar audio de la llamada»). iOS en pausa. Sin probar con micrófono.",
+      "native": ["packages/sdk/bloom/lib/voice/VoiceDevice.bloom#VoiceDevice"]
     },
     {
       "id": "platform.voice-room-state",
@@ -382,7 +387,8 @@
       "status": "partial",
       "native": [
         "packages/sdk/bloom/lib/voice/VoiceCall.bloom#VoiceCall",
-        "packages/sdk/bloom/lib/voice/VoiceText.bloom#voiceStatusText"
+        "packages/sdk/bloom/lib/voice/VoiceText.bloom#voiceStatusText",
+        "packages/sdk/bloom/lib/voice/VoiceText.bloom#speechLocale"
       ],
       "covers": [
         "packages/app/src/features/voice/model/voice-error-text.ts",
@@ -396,16 +402,16 @@
       "verified": "code",
       "impact": 3,
       "wave": 3,
-      "note": "Máquina de estados de la llamada en el SDK (VoiceCall: connecting, listening, user-speaking, thinking, using-tool, speaking, reconnecting, ended, error), proyecciones roomState/agentState, códigos tipados (VoiceErrorCode, con mic-blocked del AudioStream) y textos de error, fin y estado en en/es. Probado con fakes. Falta la lengua de voz regional de la app (speech-locale.ts) y useAliaVoicePresentation; sin pantalla que lo muestre."
+      "note": "Máquina de estados en el SDK (VoiceCall, con onState para quien la sigue fuera de una vista), proyecciones roomState/agentState, códigos tipados con sus textos en en/es, y la lengua de voz regional (speechLocale: la de la app con la región del dispositivo). Se muestra en la pantalla de llamada y en la barra de Alia. Falta useAliaVoicePresentation (el subtítulo de la voz de Alia en su hoja de otras apps)."
     },
     {
       "id": "platform.voice-session-messages",
       "item": "Mensajes de la llamada: avisos de fallo, llamada movida, límite de tiempo y transcripción en el hilo",
       "ref": "packages/sdk/src/components/voice/VoiceSession.tsx#VoiceSession",
-      "status": "partial",
+      "status": "done",
       "native": [
-        "packages/sdk/bloom/lib/voice/VoiceText.bloom#voiceEndNotice",
-        "packages/sdk/bloom/lib/voice/VoiceCall.bloom#VoiceMessage"
+        "packages/sdk/bloom/components/gemie-call/GemieCalls.bloom#changed",
+        "packages/sdk/bloom/components/gemie-call/GemieCalls.bloom#callThread"
       ],
       "size": "M",
       "blocker": "none",
@@ -413,13 +419,13 @@
       "verified": "code",
       "impact": 3,
       "wave": 3,
-      "note": "Avisos portados (fallo como error, llamada movida, límite de tiempo, colgar sin aviso) y la transcripción en vivo un mensaje por messageId con sus herramientas; falta mostrarlos (toast, hilo) en la app."
+      "note": "Avisos al terminar (fallo como error, llamada movida, límite, créditos, actualización; colgar sin aviso) y el aviso del minuto final una vez, al toast de la app; la transcripción de Alia en su hilo, un mensaje por messageId, y la copia guardada en su lugar tras messages.saved (se relee la conversación). Sin probar con sesión."
     },
     {
       "id": "platform.voice-call-screen",
       "item": "Pantalla de llamada a pantalla completa: marcando, temporizador, silenciar, salida de audio, minimizar y restaurar",
       "ref": "packages/sdk/src/components/voice/GemieCallScreen.tsx#GemieCallScreen",
-      "status": "missing",
+      "status": "partial",
       "covers": [
         "packages/sdk/src/components/voice/call-backdrop-context.ts",
         "packages/sdk/src/components/voice/CallPresentation.web.tsx",
@@ -428,43 +434,48 @@
         "packages/sdk/src/components/voice/compiled-call-body.web.tsx"
       ],
       "size": "M",
-      "blocker": "none",
+      "blocker": ["bloom:platform-call-ui", "bloom:platform-call-dock-tabs"],
       "noSession": false,
       "verified": "code",
       "impact": 4,
       "wave": 3,
-      "note": "GemieCallBody (CallActions, CallStage) existe en el SDK y los textos de la pantalla (voiceCallWords, voiceCallDuration) también. Falta en Bloom el patrón de la pantalla de llamada inmersiva y la píldora minimizada (CallScreen, CallMinimisedPill de @oxy.so/bloom/call-ui en el original) y el audio; no se cablea hasta entonces."
+      "note": "CallScreen de BloomUI en la ruta /call: marcando hasta que contesta, reloj mm:ss, reconectando, halo con el nivel de la voz, silenciar, altavoz/auricular donde el dispositivo enruta, colgar y minimizar; al salir (minimizar o atrás) la llamada sigue y la píldora del CallDock la devuelve. Faltan en CallUI el retrato del gemie y su color (solo foto o iniciales), el silenciar desactivado hasta contestar y el control de salida de audio de la web; la píldora no puede ir sobre la barra de pestañas de la app (NavigationStack no tiene accesorio): va sobre el compositor de los chats del SDK.",
+      "native": [
+        "packages/sdk/bloom/components/gemie-call/GemieCallScreen.bloom#GemieCallScreen",
+        "packages/native/app/call.bloom#CallScreen"
+      ]
     },
     {
       "id": "platform.voice-call-controls",
       "item": "Barra de voz que sustituye al compositor: estado, micrófono y colgar",
       "ref": "packages/sdk/src/components/voice/VoiceControls.tsx#VoiceControls",
-      "status": "missing",
+      "status": "done",
       "size": "S",
       "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 3,
       "wave": 3,
-      "note": "Controles de voz de Bloom con el texto de estado encima."
+      "note": "GemieVoiceBar sustituye al compositor de Alia mientras dura su llamada: la línea de estado (voiceStatusText) sobre el micrófono y colgar (CallControlsRow de BloomUI), Loading mientras conecta. Termina si otra pantalla pasa delante. Sin probar con sesión.",
+      "native": ["packages/sdk/bloom/components/gemie-call/GemieVoiceBar.bloom#GemieVoiceBar"]
     },
     {
       "id": "platform.voice-launcher-gate",
       "item": "Puerta antes de llamar: plan, créditos, sesión; una llamada a la vez; terminar si cambia pantalla, conversación o cuenta",
       "ref": "packages/sdk/src/hooks/useVoiceLauncher.ts#sessionProps",
-      "status": "partial",
+      "status": "done",
       "native": [
-        "packages/sdk/bloom/lib/voice/VoiceLauncher.bloom#VoiceLauncher",
+        "packages/sdk/bloom/components/gemie-call/GemieCalls.bloom#place",
         "packages/sdk/bloom/lib/voice/VoiceLauncher.bloom#voiceGate",
-        "packages/native/components/billing/UsageScreen.bloom#loadEntitlements"
+        "packages/native/app/_layout.bloom#gemiesCallHost"
       ],
       "size": "M",
-      "blocker": "bloom:platform-audio-stream",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 3,
       "wave": 3,
-      "note": "Puerta (sesión, plan con voice-mode, créditos), aviso del bloqueo, una llamada a la vez, la petición entre pantallas (15 s, misma cuenta y gemie) y el fin al cambiar de pantalla, conversación, cuenta o gemie, en el SDK y probados. El nativo lee GET /billing/entitlements al cambiar de cuenta (BillingStore.entitled, voice-mode), aún sin botón que lo use; el tono de llamada (platform.voice-ringback) no está."
+      "note": "La app configura GemieCalls (gemiesCallHost): sesión, voice-mode de GET /billing/entitlements, créditos; el bloqueo avisa y lleva a iniciar sesión o a /subscribe. Una llamada a la vez (la misma del gemie vuelve a su pantalla), termina al cambiar de cuenta, la de Alia al dejar su pantalla; la de un gemie sigue al salir de la suya (la píldora del CallDock, como en Bloom), y los créditos se releen al terminar. El tono de llamada es platform.voice-ringback."
     },
     {
       "id": "platform.voice-ringback",
@@ -497,7 +508,7 @@
       "id": "platform.voice-levels-wave",
       "item": "Niveles de audio en vivo y onda ambiente del fondo de la llamada",
       "ref": "packages/sdk/src/hooks/useAudioLevelMonitor.ts#useAudioLevelMonitor",
-      "status": "missing",
+      "status": "partial",
       "covers": [
         "packages/sdk/src/hooks/useAudioLevels.ts",
         "packages/sdk/src/hooks/useAmbientWave.ts",
@@ -505,12 +516,13 @@
         "packages/sdk/src/lib/audio-level.ts"
       ],
       "size": "M",
-      "blocker": "bloom:platform-audio-stream",
+      "blocker": ["bloom:platform-ambient-wave"],
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "20 lecturas por segundo del nivel del micrófono y de la reproducción; el fondo animado es del SDK (CallStage)."
+      "note": "Los niveles vienen del AudioStream (inputLevel/outputLevel, ~25 por segundo) y mueven el halo de CallScreen (la voz que suena: la respuesta mientras habla, el micrófono si no). Falta la onda ambiente del fondo: AmbientField de Bloom no recibe nivel ni estado.",
+      "native": ["packages/sdk/bloom/lib/voice/VoiceDevice.bloom#voiceHaloLevel"]
     },
     {
       "id": "platform.speech-synthesis",
@@ -1467,23 +1479,10 @@
     {
       "id": "platform-websocket",
       "title": "Socket.IO sobre el WebSocket de la std",
-      "needs": "El cliente WebSocket (texto y binario) y Socket.IO v4 sin adjuntos binarios (SocketIO.bloom: SocketIOClient) YA existen en la std de Bloom, y la conexión de tiempo real de la cuenta va sobre él (GemiesRealtime, platform.realtime-socket). Queda lo de la voz y del dispositivo que usa este hueco.",
+      "needs": "El cliente WebSocket (texto y binario) y Socket.IO v4 sin adjuntos binarios (SocketIO.bloom: SocketIOClient) YA existen en la std de Bloom: la conexión de tiempo real de la cuenta (GemiesRealtime, platform.realtime-socket) y la llamada de voz (VoiceTransport.webSocket) van sobre él. Queda lo del dispositivo que usa este hueco.",
       "origin": "packages/sdk/src/realtime/connection.ts#acquireRealtime",
-      "items": ["platform.voice-call", "platform.voice-socket", "platform.device-connection"],
+      "items": ["platform.device-connection"],
       "existing": "hueco 16 (cerrado en la std, Socket.IO incluido)"
-    },
-    {
-      "id": "platform-audio-stream",
-      "title": "Audio PCM en streaming",
-      "needs": "Flujos de entrada (micrófono con cancelación de eco, PCM16 24 kHz) y de salida (reproducción con colchón) en la std; hoy solo AudioRecorder de clips.",
-      "origin": "packages/sdk/src/lib/voice-audio-engine.native.ts",
-      "items": [
-        "platform.voice-call",
-        "platform.voice-button",
-        "platform.voice-audio-engine",
-        "platform.voice-levels-wave"
-      ],
-      "existing": "hueco 15"
     },
     {
       "id": "platform-audio-playback",
@@ -1551,6 +1550,38 @@
       "needs": "Que web de bloom.json pueda redirigir un host entero (www.gemies.ai → gemies.ai con ruta y query), decir que una ruta solo es página con un valor de cierta forma (/[handle] solo con @, el resto 404) y dar cabeceras por dirección (CORS y caché de /sdk/voice-worklets/, hoy con public/_headers de Cloudflare).",
       "origin": "packages/app/worker/index.js#REDIRECT_HOSTS",
       "items": ["platform.web-worker-routing"],
+      "existing": ""
+    },
+    {
+      "id": "platform-audio-stream-events",
+      "title": "Un AudioStream que avisa cuando se detiene solo",
+      "needs": "AudioStream solo dice que el micrófono se fue (`state` a `.stopped` sin que se pidiera) como estado observado de una vista; la llamada (VoiceCall, fuera de las vistas) no se entera y no termina con mic-unavailable. Hace falta un aviso (onState o similar) en su init. Y silenciar la salida (setOutputMuted) para el control de audio de la web.",
+      "origin": "packages/sdk/src/lib/voice-audio-engine.ts#AudioContext",
+      "items": ["platform.voice-audio-engine"],
+      "existing": ""
+    },
+    {
+      "id": "platform-call-ui",
+      "title": "CallScreen con el retrato de un gemie y controles desactivados",
+      "needs": "CallScreen de CallUI dibuja una foto o iniciales: falta un visual propio (AgentAvatar del gemie) y su color de acento (accentColor del original), controles desactivados (silenciar hasta que contesta: disabledControls) y el control de salida de audio (silenciar la respuesta donde no hay altavoz que elegir).",
+      "origin": "packages/sdk/src/components/voice/GemieCallScreen.tsx#GemieCallScreen",
+      "items": ["platform.voice-call-screen"],
+      "existing": ""
+    },
+    {
+      "id": "platform-call-dock-tabs",
+      "title": "La píldora de la llamada sobre la barra de pestañas de NavigationStack",
+      "needs": "CallDockPill va en `BottomBar(…).accessory { }`; una app con la barra de pestañas de NavigationStack(tabs:) (Gemies) no dibuja BottomBar y NavigationStack no tiene accesorio, así que la llamada minimizada no se ve en toda la app: Gemies la pone sobre el compositor de sus chats.",
+      "origin": "packages/sdk/src/components/voice/GemieCallScreen.tsx#CallMinimisedPill",
+      "items": ["platform.voice-call-screen"],
+      "existing": ""
+    },
+    {
+      "id": "platform-ambient-wave",
+      "title": "AmbientField que sigue la voz",
+      "needs": "AmbientField de Bloom solo toma intensity y paused; la onda del original (useAmbientWave, AmbientField con waveAmplitude y agentState) necesita el nivel y quién habla.",
+      "origin": "packages/sdk/src/hooks/useAmbientWave.ts#useAmbientWave",
+      "items": ["platform.voice-levels-wave"],
       "existing": ""
     }
   ],
