@@ -18,6 +18,9 @@
  * those rows, 0173 narrowed the check).
  */
 export const MESSAGE_ROLES = ['user', 'assistant'] as const;
+
+/** The longest title a person can give a conversation (`PATCH /conversations/:id { title }`). */
+export const CONVERSATION_TITLE_MAX = 200;
 export type MessageRole = (typeof MESSAGE_ROLES)[number];
 
 export interface MessageReply {

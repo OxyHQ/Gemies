@@ -350,6 +350,28 @@ export async function updateConversationTitle(
 }
 
 /**
+ * The person names their conversation, reporting how many rows matched (0: not theirs, or none).
+ *
+ * The title alone, and `is_manual_title` with it, so the title the server would generate from the first
+ * messages never overwrites it. Nothing of the thread is touched: a rename that rewrote the messages
+ * (the old save-it-back rename over `POST /conversations`) wiped what a client did not hold.
+ */
+export async function renameConversation(
+  db: ApiDatabase,
+  oxyUserId: string,
+  conversationId: string,
+  title: string,
+): Promise<number> {
+  const result = await db
+    .update(conversations)
+    .set({ title, isManualTitle: true })
+    .where(
+      and(eq(conversations.oxyUserId, oxyUserId), eq(conversations.conversationId, conversationId)),
+    );
+  return result.count;
+}
+
+/**
  * Forget a thread's preview, reporting whether one was found.
  *
  * The other half of "clear conversation": `DELETE /conversations/:id/messages`
