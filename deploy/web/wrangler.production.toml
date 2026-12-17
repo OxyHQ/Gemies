@@ -5,13 +5,12 @@
 #
 # The Worker is Bloom's (Bloom ADR 0013), written by `bloom build web` beside the build: the legal redirects of
 # `packages/native/bloom.json`'s `web`, the build's files (`public/` included: robots.txt, sitemap.xml, llms.txt,
-# manifest.json, the voice worklets with `public/_headers`), and the app's page for every address a route answers, a real
+# manifest.json; the voice worklets, with `web.headers`), and the app's page for every address a route answers, a real
 # 404 (`noindex`) for one no route answers.
 #
-# `gemies.ai` is a custom domain of `gemies-app` (the Expo web app, `packages/app/wrangler.toml` on `main`) until the
-# cutover; this Worker takes it then. `www.gemies.ai` is NOT here: Bloom's Worker has no host redirect, so `www` stays a
-# custom domain of `gemies-app`, whose Worker answers it with a 301 to the apex (path and query kept), until Bloom can say it.
-# Rollback: redeploy `gemies-app` from main's last Expo commit (its config claims `gemies.ai` back).
+# `gemies.ai` and `www.gemies.ai` are custom domains of `gemies-app` (the Expo web app, `packages/app/wrangler.toml` on `main`)
+# until the cutover; this Worker takes both then. `www` gets a 301 to the apex with its path and query (`web.hostRedirects`).
+# Rollback: redeploy `gemies-app` from main's last Expo commit (its config claims both back).
 #
 # `.github/scripts/check-frontend-worker-targets.mjs` fails CI if the name or the route changes.
 name = "gemies-web-production"
@@ -29,4 +28,8 @@ not_found_handling = "none"
 
 [[routes]]
 pattern = "gemies.ai"
+custom_domain = true
+
+[[routes]]
+pattern = "www.gemies.ai"
 custom_domain = true

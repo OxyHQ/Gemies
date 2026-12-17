@@ -68,14 +68,23 @@
     "vapidPublicKey": "BIDM-amgzL4vQcBAu8SP3r12g0F2biL89wEo_zK-sLHoe-t3aYcs2APsJbwH42LuSXyl5S-TtwzVf04FfQrrxdI",
   },
   // The web app at the edge (Bloom ADR 0013): the Worker `bloom build web` writes. The legal pages live on oxy.so, as the Expo web
-  // app's Worker sent them (`LEGAL` of main's packages/app/worker/index.js): 301, a trailing slash the same address. The site's
-  // own files (robots.txt, sitemap.xml, llms.txt, the old manifest.json and its icons, the SDK's voice worklets) are `public/`,
-  // copied as they are; `public/_headers` gives the worklets open CORS and a year's cache. No document origin yet, so every page
+  // app's Worker sent them (`LEGAL` of main's packages/app/worker/index.js): 301, a trailing slash the same address. `www` is the
+  // apex's: a 301 with the path and query, as the Expo Worker answered it. The site's own files (robots.txt, sitemap.xml, llms.txt,
+  // the old manifest.json and its icons) are `public/`, copied as they are; the SDK's voice worklets are copied from packages/sdk
+  // by deploy/web/build.sh, and `headers` gives them open CORS (every site that embeds the SDK loads them with
+  // `audioWorklet.addModule`) and a year, `immutable` (each name is the hash of its bytes). No document origin yet, so every page
   // is the build's own head (docs/deployment.md, "La web Bloom en gemies.ai").
   "web": {
     "redirects": {
       "/terms": "https://oxy.so/transparency/legal/terms/",
       "/privacy": "https://oxy.so/transparency/legal/privacy/",
+    },
+    "hostRedirects": { "www.gemies.ai": "gemies.ai" },
+    "headers": {
+      "/sdk/voice-worklets/[...rest]": {
+        "Access-Control-Allow-Origin": "*",
+        "Cache-Control": "public, max-age=31536000, immutable",
+      },
     },
   },
   "dependencies": {

@@ -6,8 +6,8 @@
  *
  *   node --test deploy/web/site.test.mjs
  *
- * The asset binding is the build's directory, read as Cloudflare's asset server would serve it; what only that server
- * does (the headers of `public/_headers`) is checked here as the file it reads, and on a deployment by `verify.sh`.
+ * The asset binding is the build's directory, read as Cloudflare's asset server would serve it; the Worker adds what
+ * bloom.json's `web` says (its `headers`, its `hostRedirects`), checked here on its answers and on a deployment by `verify.sh`.
  */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -41,13 +41,7 @@ const ASSETS = {
   async fetch(request) {
     const { pathname } = new URL(request.url);
     const file = join(web, decodeURIComponent(pathname === '/' ? '/index.html' : pathname));
-    // `_headers` is the asset server's configuration, never one of its files.
-    if (
-      !file.startsWith(web) ||
-      pathname === '/_headers' ||
-      !existsSync(file) ||
-      !statSync(file).isFile()
-    ) {
+    if (!file.startsWith(web) || !existsSync(file) || !statSync(file).isFile()) {
       return new Response('Not found', { status: 404 });
     }
     return new Response(readFileSync(file), {
@@ -59,9 +53,9 @@ const ASSETS = {
   },
 };
 
-const ask = (path, { host = 'gemies.ai', method = 'GET' } = {}) =>
+const ask = (path, { host = 'gemies.ai', method = 'GET', headers = {} } = {}) =>
   worker.fetch(
-    new Request(`https://${host}${path}`, { method, redirect: 'manual' }),
+    new Request(`https://${host}${path}`, { method, headers, redirect: 'manual' }),
     { ASSETS },
     {
       waitUntil() {},
@@ -88,6 +82,14 @@ describe('the legal pages (main: legal-redirect.test.ts)', () => {
   });
 });
 
+describe('www (main: the Expo Worker kept www.gemies.ai for its 301)', () => {
+  it('is a 301 to the apex with the path and the query', async () => {
+    const response = await ask('/@alia/details?x=1', { host: 'www.gemies.ai' });
+    assert.equal(response.status, 301);
+    assert.equal(response.headers.get('location'), 'https://gemies.ai/@alia/details?x=1');
+  });
+});
+
 describe("the site's files (main: status.test.ts)", () => {
   const files = {
     '/robots.txt': 'text/plain',
@@ -106,6 +108,14 @@ describe("the site's files (main: status.test.ts)", () => {
       assert.ok(response.headers.get('content-type').startsWith(type));
     });
   }
+
+  it('a file the build does not have is a 404 to a script or an image, never the app', async () => {
+    for (const dest of ['image', 'script']) {
+      const response = await ask('/icon-9.png', { headers: { 'sec-fetch-dest': dest } });
+      assert.equal(response.status, 404, dest);
+      assert.ok(!(response.headers.get('content-type') ?? '').startsWith('text/html'), dest);
+    }
+  });
 
   it("manifest.json's icons are files of the build", async () => {
     const manifest = JSON.parse(readFileSync(join(web, 'manifest.json'), 'utf8'));
@@ -167,11 +177,13 @@ describe("the SDK's voice worklets (main: voice-worklets-served.test.ts)", () =>
     }
   });
 
-  it('gives them open CORS and a year with `_headers`, which the asset server reads', () => {
-    const rules = readFileSync(join(web, '_headers'), 'utf8').replace(/^#.*\n/gm, '');
-    const block = /^\/sdk\/voice-worklets\/\*\n((?:[ \t]+.+\n?)+)/m.exec(rules)?.[1] ?? '';
-    assert.match(block, /^\s+Access-Control-Allow-Origin: \*$/m);
-    assert.match(block, /^\s+Cache-Control: public, max-age=31536000, immutable$/m);
+  it("gives them open CORS and a year, `immutable` (bloom.json's `web.headers`)", async () => {
+    for (const file of readdirSync(served)) {
+      const response = await ask(`/sdk/voice-worklets/${file}`);
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get('access-control-allow-origin'), '*');
+      assert.equal(response.headers.get('cache-control'), 'public, max-age=31536000, immutable');
+    }
   });
 });
 

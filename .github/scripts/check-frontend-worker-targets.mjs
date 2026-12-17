@@ -27,13 +27,12 @@ const EXPECTED = [
     name: 'gemies-web',
     routes: ['beta.gemies.ai'],
   },
-  // The same app on the apex, released from `main` by `deploy-web.yml` behind `vars.BLOOM_WEB_DEPLOY`.
-  // `www.gemies.ai` stays `gemies-app`'s (main's Expo Worker redirects it to the apex): Bloom's Worker
-  // has no host redirect.
+  // The same app on the apex, released from `main` by `deploy-web.yml` behind `vars.BLOOM_WEB_DEPLOY`,
+  // and `www`, which its Worker answers with a 301 to the apex (`web.hostRedirects` in bloom.json).
   {
     file: 'deploy/web/wrangler.production.toml',
     name: 'gemies-web-production',
-    routes: ['gemies.ai'],
+    routes: ['gemies.ai', 'www.gemies.ai'],
   },
 ];
 
