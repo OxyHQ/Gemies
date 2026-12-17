@@ -364,15 +364,19 @@
       "id": "agents.theme-scope",
       "item": "La app toma el color del gemie con el que hablas (cabecera, cajón, diálogos)",
       "ref": "packages/app/src/features/agents/ui/agent-theme-scope.tsx#AgentThemeScope",
-      "status": "missing",
-      "blocker": ["bloom:ag-scoped-theme"],
+      "status": "done",
+      "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "covers": ["packages/app/src/features/agents/model/active-agent.ts"],
+      "native": [
+        "packages/native/app/_layout.bloom#RootLayout",
+        "packages/native/state/catalog-kit/ActiveGemie.bloom#activeGemieFor"
+      ],
       "size": "M",
       "wave": 3,
-      "note": "El tema es el de la persona en toda la app (.colorPreset en App); no hay tinte por gemie. No he probado .colorPreset sobre un subárbol en Kotlin."
+      "note": "Como el original, en la raíz: en /@handle, /agents/<id>, un chat directo /c/<id> de un gemie propio y /gemies (el predeterminado) toda la app lleva su color (preset o hex como seed). La ficha y el editor no, igual que el original. Sin cuenta real no se ha visto."
     },
     {
       "id": "agents.identity-names",
@@ -393,8 +397,8 @@
       "id": "agents.thread-by-handle",
       "item": "Hilo permanente con un gemie en /@handle (un hilo por pareja persona-gemie, con historial)",
       "ref": "packages/app/src/features/agents/ui/agent-thread-screen.tsx#AgentThreadScreen",
-      "status": "partial",
-      "blocker": "none",
+      "status": "done",
+      "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 5,
@@ -405,11 +409,12 @@
       "native": [
         "packages/native/components/catalog/CatalogScreens.bloom#GemieChatScreen",
         "packages/native/components/catalog/GemieByHandle.bloom#GemieByHandle",
-        "packages/sdk/bloom/lib/api/Client.bloom#openThread"
+        "packages/sdk/bloom/lib/api/Client.bloom#openThread",
+        "packages/sdk/bloom/lib/api/Client.bloom#threadStretch"
       ],
       "size": "M",
       "wave": 2,
-      "note": "/@handle abre el hilo con GET /agents/thread/:handle (o /agents/:id/thread sin handle), que crea la primera conversación, y lee el historial con GET …/messages: conversaciones anteriores con su separación y una línea para pedir la página anterior. 404 es un solo estado. No visto con cuenta real; falta el hilo ?threadId= y que el hilo se relea al empezar otra conversación."
+      "note": "/@handle abre el hilo con GET /agents/thread/:handle (o /agents/:id/thread sin handle), que crea la primera conversación, y lee el historial con GET …/messages. ?threadId= abre ese tramo solo (GET /agents/threads/:id), sin páginas anteriores; las filas de «Chats» de la ficha llevan ahí. 404 es un solo estado. Releer el hilo al aceptar otra conversación es de chat.new-conversation-offer. No visto con cuenta real."
     },
     {
       "id": "agents.thread-send",
@@ -454,35 +459,35 @@
       "id": "agents.thread-skeleton",
       "item": "Hilo con esqueleto mientras se busca el gemie (sin esperar tras un spinner)",
       "ref": "packages/app/src/features/agents/ui/agent-thread-screen.tsx#AgentThreadScreen",
-      "status": "partial",
-      "blocker": "none",
+      "status": "done",
+      "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 1,
       "native": [
-        "packages/native/components/catalog/CatalogScreens.bloom#GemieMissingScreen",
-        "packages/native/components/catalog/CatalogScreens.bloom#CatalogSkeletonRows"
+        "packages/native/components/catalog/CatalogScreens.bloom#GemieThreadSkeleton",
+        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatLines"
       ],
       "size": "S",
       "wave": 3,
-      "note": "Muestra filas de esqueleto del catálogo; el original dibuja el chat ya con el gemie que conoce el cajón y el esqueleto solo donde van los turnos."
+      "note": "El chat se dibuja enseguida: con el gemie que ya conocen las listas, su cabecera; sin él (enlace en frío), el marco del chat. El esqueleto va solo donde irán los turnos y el compositor espera a que haya hilo, como disabled={loading} del original. Sin cuenta real no se ha visto."
     },
     {
       "id": "agents.thread-by-id",
       "item": "Hilo de un gemie sin handle en /agents/<id> (gemie externo o sin cuenta Oxy)",
       "ref": "packages/app/app/(app)/(own-toolbar)/agents/[id].tsx#AgentThreadByIdScreen",
-      "status": "partial",
-      "blocker": "none",
+      "status": "done",
+      "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "native": [
-        "packages/native/app/_layout.bloom#Route",
+        "packages/native/app/agents/[[id]].bloom#AgentsScreen",
         "packages/native/lib/navigation/GemieLink.bloom#gemieChatRoute"
       ],
       "size": "S",
       "wave": 3,
-      "note": "En el nativo /agents/<id> abre la ficha, no el hilo; un gemie sin handle no tiene chat desde el cajón. Falta GET /agents/:id/thread."
+      "note": "/agents/<id> es el hilo (GET /agents/:id/thread), también con ?threadId=; un gemie sin handle no tiene ficha, como agentDetailsRoute del original (pulsar su identidad no abre nada). Sin cuenta real no se ha visto."
     },
     {
       "id": "agents.thread-starters",
@@ -572,17 +577,17 @@
       "item": "Cabecera de la ficha: retrato, nombre, @handle y autor",
       "ref": "packages/app/src/features/agents/ui/detail/agent-identity-summary.tsx#AgentIdentitySummary",
       "status": "partial",
-      "blocker": "none",
+      "blocker": ["bloom:ag-badge-attach"],
       "noSession": true,
       "verified": "web",
       "impact": 2,
       "native": [
-        "packages/native/components/catalog/CatalogScreens.bloom#AgentDetailScreen",
+        "packages/native/components/catalog/CatalogScreens.bloom#AgentDetail",
         "packages/native/components/catalog/CatalogScreens.bloom#DetailInfoRow"
       ],
       "size": "S",
       "wave": 3,
-      "note": "Retrato, nombre, @handle y tagline en la cápsula; autor en «Owner». Falta el punto/insignia de estado (activo, en pausa) y la valoración."
+      "note": "Retrato, nombre, @handle y tagline en la cápsula; autor en «Owner»; valoración (GemieRatingLine); la insignia de estado (activo, inactivo, desconectado) en su tono. Falta el punto de estado sobre el retrato: .badge no lo dibujan ni el DOM ni Compose."
     },
     {
       "id": "agents.detail-stats",
@@ -1619,14 +1624,14 @@
       "id": "agents.group-members-profile",
       "item": "Pulsar la identidad del grupo abre el perfil de los participantes",
       "ref": "packages/sdk/src/components/GemieParticipants.tsx#gemieParticipantsTitle",
-      "status": "missing",
+      "status": "na",
       "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 1,
       "size": "S",
       "wave": 4,
-      "note": "El botón de la cabecera de un gemie abre su ficha; en un grupo no hay destino (onDetail solo con un gemie)."
+      "note": "El original no lo hace: conversation-screen.tsx pasa onPress undefined a un grupo («A group has no one lead to open») y nadie pasa onProfilePress. El nativo hace lo mismo (onDetail solo con un gemie)."
     },
     {
       "id": "agents.recent-conversations",
@@ -1817,11 +1822,11 @@
       "existing": ""
     },
     {
-      "id": "ag-scoped-theme",
-      "title": "Tema por subárbol (color del gemie)",
-      "needs": ".colorPreset(String) sobre una pantalla o subárbol, no solo en la raíz App, en Kotlin y DOM",
-      "origin": "packages/app/src/features/agents/ui/agent-theme-scope.tsx#AgentThemeScope",
-      "items": ["agents.theme-scope"],
+      "id": "ag-badge-attach",
+      "title": "Badge sobre una vista (punto de estado)",
+      "needs": ".badge(Badge().dot()…placement(.bottomRight)) dibujado por el DOM y por Compose (hoy B0960 y «the runtime has no bloomBadge»)",
+      "origin": "packages/app/src/features/agents/ui/detail/agent-identity-summary.tsx#AgentIdentitySummary",
+      "items": ["agents.detail-identity"],
       "existing": ""
     },
     {

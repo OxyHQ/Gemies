@@ -10,7 +10,7 @@ struct GemieDetailScreen: View {
     GemieByHandle(
       handle: handle,
       detail: true,
-      onDetail: { gemie in push(gemieDetailRoute(gemie)) },
+      onDetail: { gemie in openGemieDetail(gemie) },
       onOpen: { conversation in push(Route.conversation(id: conversation)) },
       onChat: { gemie in push(gemieChatRoute(gemie)) },
     )

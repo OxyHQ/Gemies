@@ -448,7 +448,7 @@ public struct GemiesSidebar: View {
         DrawerActions(
           text: text,
           onSearch: { menu.toggleSearch() },
-          onCatalogue: { go(Route.agents(id: none)) },
+          onCatalogue: { go(Route.agents(id: none, threadId: none)) },
           onNewChat: { newChat() },
           onNewGemie: { newGemie() },
           onNewGroup: { newGroup() },

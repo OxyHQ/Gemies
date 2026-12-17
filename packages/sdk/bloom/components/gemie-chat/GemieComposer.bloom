@@ -31,6 +31,8 @@ public struct GemieComposer: View {
   var onVoice: (() -> Void)? = none
   /// The conversation the power selector chooses for (`.attached`); none: the standing choice.
   var store: ChatStore? = none
+  /// Nothing can be written yet: the thread it would write in is still being read (`GemieChatContent`'s `disabled={closed || loading}`).
+  var disabled: Bool = false
   /// The line the "+" menu leaves when an item is chosen: the app sends text only for now.
   @State private var attached: String? = none
   /// The camera panel the add menu's Camera opens (`CameraSheet`).
@@ -214,7 +216,7 @@ public struct GemieComposer: View {
       reply: quoted(),
       cancelReplyLabel: chatActionWords(prefs.locale).cancel,
       onCancelReply: { onClearReply?.() },
-      composer: { field() },
+      composer: { field().disabled(disabled) },
     )
     .sheet(
       cameraOpen,

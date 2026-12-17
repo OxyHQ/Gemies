@@ -1,6 +1,8 @@
 // The one place that says where a gemie is. Every link to a gemie in the app (the drawer, its rows and tiles, the cards, the exchange, the Chat
-// button of its page, the notifications) goes through these. As in production a gemie's chat is `/@handle` and its page `/@handle/details`
-// (`gemies://@pepe`, `https://gemies.ai/@pepe`); a gemie with no handle is `/agents/<id>`. The conversations that are `/c/<id>` are Alia's and the groups'.
+// button of its page, the notifications) goes through these. As in production (main's `shared/routing/agent-address.ts`) a gemie's thread is
+// `/@handle` and its page `/@handle/details` (`gemies://@pepe`, `https://gemies.ai/@pepe`); a gemie with no handle (no Oxy account: an
+// external gemie, or one whose account Oxy did not resolve) has its thread at `/agents/<id>` and no page, since only its owner opens it.
+// `?threadId=` names one stretch of the thread. The conversations that are `/c/<id>` are Alia's and the groups'.
 
 import Api
 import CatalogKit
@@ -15,20 +17,32 @@ public func knownGemies() -> [ApiAgent] {
   return known
 }
 
-/// A gemie's chat: `/@handle`, or `/agents/<id>` for a gemie that has no handle (as production's `agents/[id]`).
-public func gemieChatRoute(_ id: String) -> Route {
-  if let handle = handleForAgentId(id, knownGemies()) { return Route.gemie(handle: handle) }
-  return Route.agents(id: id)
+/// A gemie's thread (`agentThreadHref`): `/@handle`, or `/agents/<id>` for a gemie that has no handle; with `threadId`, that one stretch of it.
+public func gemieChatRoute(_ id: String, threadId: String? = none) -> Route {
+  if let handle = handleForAgentId(id, knownGemies()) {
+    if !handle.isEmpty { return Route.gemie(handle: handle, threadId: threadId) }
+  }
+  return Route.agents(id: id, threadId: threadId)
 }
 
-/// A gemie's page: `/@handle/details`, or `/agents/<id>`.
-public func gemieDetailRoute(_ id: String) -> Route {
-  if let handle = handleForAgentId(id, knownGemies()) { return Route.gemieDetail(handle: handle) }
-  return Route.agents(id: id)
+/// A gemie's page (`agentDetailsRoute`): `/@handle/details`, or none for a gemie with no handle, which has no page.
+public func gemieDetailRoute(_ id: String) -> Route? {
+  if let handle = handleForAgentId(id, knownGemies()) {
+    if !handle.isEmpty { return Route.gemieDetail(handle: handle) }
+  }
+  return none
+}
+
+/// Opens a gemie's page where it has one (`openProfile` of the original's sidebar menu): a gemie with no handle has none, and the press opens nothing.
+@MainActor
+public func openGemieDetail(_ id: String) {
+  if let route = gemieDetailRoute(id) { push(route) }
 }
 
 /// A gemie's editor (`agentEditRoute`): `/@handle/edit`, or `/agents/edit/<id>` for a gemie with no handle to address it by.
 public func gemieEditRoute(_ id: String) -> Route {
-  if let handle = handleForAgentId(id, knownGemies()) { return Route.gemieEdit(handle: handle) }
+  if let handle = handleForAgentId(id, knownGemies()) {
+    if !handle.isEmpty { return Route.gemieEdit(handle: handle) }
+  }
   return Route.agentEdit(id: id)
 }

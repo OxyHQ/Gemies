@@ -217,6 +217,7 @@ struct ChatBody: View {
         actions: actions,
         editAgents: editAgents,
         onEditAgent: onEditAgent,
+        loading: state == .loading,
       )
     } else {
       ScrollView {

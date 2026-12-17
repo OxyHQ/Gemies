@@ -46,17 +46,17 @@ Hallazgos del inventario que corrigen supuestos (todos comprobados en el código
 
 ## Resumen de una página
 
-536 ítems verificados en 6 áreas: **205 hechos** (38 %), 160 parciales, 6 stubs, **140 faltan**, 25 n/a. Sin veredicto todavía: 0 (rutas o páginas de ajustes enumeradas sin ítem). Ficheros del original sin asignar a ningún ítem: 0 de 817.
+536 ítems verificados en 6 áreas: **210 hechos** (39 %), 156 parciales, 6 stubs, **138 faltan**, 26 n/a. Sin veredicto todavía: 0 (rutas o páginas de ajustes enumeradas sin ítem). Ficheros del original sin asignar a ningún ítem: 0 de 817.
 
 | Área | Ítems | Hecho | Parcial | Stub | Falta | n/a | % hecho |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Gemies (agentes) | 111 | 37 | 40 | 0 | 31 | 3 | 33 % |
+| Gemies (agentes) | 111 | 41 | 37 | 0 | 29 | 4 | 37 % |
 | Chat y conversación | 141 | 49 | 35 | 4 | 48 | 5 | 35 % |
 | Sesión, llamadas, voz, enlaces y plataforma | 84 | 17 | 28 | 0 | 27 | 12 | 20 % |
-| Rutas (una por pantalla del original) | 43 | 10 | 20 | 2 | 9 | 2 | 23 % |
+| Rutas (una por pantalla del original) | 43 | 11 | 19 | 2 | 9 | 2 | 26 % |
 | Ajustes, facturación y notificaciones | 106 | 73 | 21 | 0 | 9 | 3 | 69 % |
 | Skills, conectores y cuentas | 51 | 19 | 16 | 0 | 16 | 0 | 37 % |
-| **Total** | **536** | **205** | **160** | **6** | **140** | **25** | **38 %** |
+| **Total** | **536** | **210** | **156** | **6** | **138** | **26** | **39 %** |
 
 Rastreo en navegador (2026-12-06; 43 URL, móvil 390 px y escritorio 1280 px, sin sesión):
 
@@ -71,20 +71,20 @@ Rastreo en navegador (2026-12-06; 43 URL, móvil 390 px y escritorio 1280 px, si
 | # | Ítem | Estado | Tamaño | Ola | Bloqueo |
 |---:|---|---|---|---:|---|
 | 1 | Historial de chats en el cajón (sin proyecto, fijados primero, hora, indicador de respuesta y no leídos) (`agents.drawer-chats-history`) | parcial | M | 1 | ninguno |
-| 2 | Hilo permanente con un gemie en /@handle (un hilo por pareja persona-gemie, con historial) (`agents.thread-by-handle`) | parcial | M | 1 | ninguno |
-| 3 | Markdown de la respuesta: títulos, listas, negrita, código en línea, enlaces y citas (`chat.markdown`) | parcial | M | 1 | bloom:chat-markdown-extend |
-| 4 | Restaurar la sesión al arrancar en frío (credencial del llavero o sesión del dispositivo) (`platform.session-restore`) | parcial | M | 1 | session |
-| 5 | Entrar con la identidad de Oxy del dispositivo (Commons, sin pantalla de contraseña) (`platform.sign-in-native`) | parcial | M | 1 | session |
-| 6 | Raíz de la app: OxyProvider (API de Oxy, client id, idioma de la cuenta), Bloom, cliente de consultas, avatares y límite de errores (`platform.oxy-provider`) | parcial | L | 1 | session |
-| 7 | Conversación por id (`route:/c/:id`) | parcial | L | 1 | session |
-| 8 | Registrar el token de push (FCM/APNs) y mandarlo a /notifications/push-token (`settings.push-registration-native`) | parcial | L | 1 | backend |
-| 9 | Menú «+»: Fotos (elegir de la galería, varias) (`chat.attach-photos`) | parcial | S | 1 | ninguno |
-| 10 | Menú de pulsación larga sobre un turno con las acciones del turno (`chat.turn-menu`) | parcial | S | 1 | ninguno |
-| 11 | Tocar una notificación abre el hilo del gemie (/@handle), una ruta de la app o la conversación (`settings.push-tap-deep-link`) | parcial | S | 1 | backend |
-| 12 | Avatar de un personaje construido con partes (shape, eyes, eyewear, accessory) como los del API real (`agents.avatar-custom-character`) | falta | M | 1 | bloom:ag-avatar-parts |
-| 13 | Campos de perfil: nombre, tagline, descripción (`agents.editor-profile-fields`) | parcial | M | 1 | session |
-| 14 | Menú «+»: Archivos (documentos), con aviso de vacío o demasiado grande (`chat.attach-files`) | stub | M | 1 | ninguno |
-| 15 | Menú «⋯» de la conversación: compartir, dejar de compartir, exportar, vaciar y eliminar (`chat.conversation-menu`) | parcial | M | 1 | ninguno |
+| 2 | Markdown de la respuesta: títulos, listas, negrita, código en línea, enlaces y citas (`chat.markdown`) | parcial | M | 1 | bloom:chat-markdown-extend |
+| 3 | Restaurar la sesión al arrancar en frío (credencial del llavero o sesión del dispositivo) (`platform.session-restore`) | parcial | M | 1 | session |
+| 4 | Entrar con la identidad de Oxy del dispositivo (Commons, sin pantalla de contraseña) (`platform.sign-in-native`) | parcial | M | 1 | session |
+| 5 | Raíz de la app: OxyProvider (API de Oxy, client id, idioma de la cuenta), Bloom, cliente de consultas, avatares y límite de errores (`platform.oxy-provider`) | parcial | L | 1 | session |
+| 6 | Conversación por id (`route:/c/:id`) | parcial | L | 1 | session |
+| 7 | Registrar el token de push (FCM/APNs) y mandarlo a /notifications/push-token (`settings.push-registration-native`) | parcial | L | 1 | backend |
+| 8 | Menú «+»: Fotos (elegir de la galería, varias) (`chat.attach-photos`) | parcial | S | 1 | ninguno |
+| 9 | Menú de pulsación larga sobre un turno con las acciones del turno (`chat.turn-menu`) | parcial | S | 1 | ninguno |
+| 10 | Tocar una notificación abre el hilo del gemie (/@handle), una ruta de la app o la conversación (`settings.push-tap-deep-link`) | parcial | S | 1 | backend |
+| 11 | Avatar de un personaje construido con partes (shape, eyes, eyewear, accessory) como los del API real (`agents.avatar-custom-character`) | falta | M | 1 | bloom:ag-avatar-parts |
+| 12 | Campos de perfil: nombre, tagline, descripción (`agents.editor-profile-fields`) | parcial | M | 1 | session |
+| 13 | Menú «+»: Archivos (documentos), con aviso de vacío o demasiado grande (`chat.attach-files`) | stub | M | 1 | ninguno |
+| 14 | Menú «⋯» de la conversación: compartir, dejar de compartir, exportar, vaciar y eliminar (`chat.conversation-menu`) | parcial | M | 1 | ninguno |
+| 15 | Dictado por micrófono: grabar con ondas, ■ transcribe, ✕ cancela, errores tipados y un reintento (`chat.dictation`) | parcial | M | 1 | ninguno |
 
 ## Qué se enumeró (automático)
 
@@ -94,7 +94,7 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 
 - Rutas de Expo Router: 43 pantallas (+ layouts) en `packages/app/app`; 16 son enlaces a un modal de ajustes (`SettingsLink`).
 - Páginas de ajustes (`SettingsNavigation.bloom`): 15: general, usage, limits, connectors, accounts, storage, security, personalization, memory, proactive, skills, writing-style, external-agents, devices, local-models.
-- SDK (`packages/sdk/src`): 450 ficheros; components 226 (25390 líneas), hooks 37 (4824 líneas), lib 80 (7041 líneas), runtime 79 (14416 líneas), realtime 8 (1035 líneas). Módulos `.bloom` del SDK: 23 (8055 líneas).
+- SDK (`packages/sdk/src`): 450 ficheros; components 226 (25390 líneas), hooks 37 (4824 líneas), lib 80 (7041 líneas), runtime 79 (14416 líneas), realtime 8 (1035 líneas). Módulos `.bloom` del SDK: 23 (8073 líneas).
 - Módulos nativos propios de la app RN (`packages/app/modules`): gemie-device-actions (2 ficheros nativos, 88 líneas); gemie-system-call (6 ficheros nativos, 989 líneas); gemies-bloom (31 ficheros nativos, 3882 líneas); gemies-bloom-ios (18 ficheros nativos, 1175 líneas).
 - Plugins de Expo (`app.json`): 19; permisos de Android: CAMERA, RECORD_AUDIO, MODIFY_AUDIO_SETTINGS; modos de fondo de iOS: audio, voip, remote-notification.
 - Web: 16 ficheros en `public/`; el Worker (119 líneas) hace: hashed assets cache-control.
@@ -120,10 +120,10 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 
 **Nuevo (Bloom)**
 
-- `packages/native`: 115 ficheros `.bloom`, 16678 líneas; 18 ficheros de prueba (148 pruebas); Kotlin/Swift/JS escrito a mano: 0.
+- `packages/native`: 116 ficheros `.bloom`, 16837 líneas; 19 ficheros de prueba (154 pruebas); Kotlin/Swift/JS escrito a mano: 0.
 - Rutas (los archivos de `app/`): `/*path`, `/@:handle/details`, `/@:handle/edit`, `/@:handle`, `/agents/:id`, `/agents/edit/:id`, `/c/:id`, `/connectors`, `/gemies`, `/`, `/notifications`, `/settings/:page`, `/shared/:token`, `/skills/:id`, `/subscribe`.
 - Páginas de ajustes que dibuja de verdad: devices/:id (el resto cae a `SettingsPageScreen`, un aviso con «Abrir en gemies.ai»).
-- Catálogos de cadenas: original en 2350, es 2350; nativo en 942, es 977 claves. Claves del nativo que no existen en el original: 263.
+- Catálogos de cadenas: original en 2350, es 2350; nativo en 945, es 980 claves. Claves del nativo que no existen en el original: 263.
 
 | Módulo nativo (`Sources/*`) | Ficheros | Líneas |
 |---|---:|---:|
@@ -132,7 +132,7 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 | components/alia | 1 | 66 |
 | components/assistant | 7 | 2623 |
 | components/billing | 7 | 1576 |
-| components/catalog | 6 | 1419 |
+| components/catalog | 6 | 1478 |
 | components/chat | 1 | 97 |
 | components/connectors | 2 | 628 |
 | components/device-surfaces | 2 | 172 |
@@ -148,12 +148,12 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 | lib/account-lifecycle | 1 | 34 |
 | lib/app-realtime | 1 | 173 |
 | lib/device-push | 1 | 140 |
-| lib/navigation | 2 | 45 |
+| lib/navigation | 2 | 59 |
 | lib/session | 2 | 249 |
 | state/activity-kit | 2 | 267 |
 | state/assistant-kit | 5 | 799 |
 | state/billing-kit | 6 | 774 |
-| state/catalog-kit | 5 | 416 |
+| state/catalog-kit | 6 | 476 |
 | state/connectors-kit | 2 | 188 |
 | state/editor-kit | 1 | 301 |
 | state/local-models-kit | 7 | 701 |
@@ -169,7 +169,7 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 | `/notifications` | `app/app/(app)/(own-toolbar)/(tabs)/notifications.tsx:41` | parcial | /notifications (Route.notifications) | sí | crawl | Sin sesión: tarjeta «Inicia sesión» (el original muestra «No notifications yet»). Con sesión solo con datos de ejemplo. |
 | `/:username/edit` | `app/app/(app)/(own-toolbar)/[username]/edit.tsx:20` | parcial | /@:handle/edit (Route.gemieEdit) | no | code | Existe y carga el editor por handle (agents.editor-screen). Sin probar con cuenta: sin sesión dice «no encontrado». |
 | `/:username` | `app/app/(app)/(own-toolbar)/[username]/index.tsx:77` | parcial | /@:handle (Route.gemie) | sí | crawl | Beta lo dibuja con el compositor. Perfil de persona (features/profile) no existe en el nativo. Sin @ (/pepe) es 404, como responde gemies.ai: el comodín de una sola parte del original solo existía en el cliente. /@alia es la cuenta de Oxy de Alia (@alia): se resuelve como cualquier gemie y abre su inicio por su reach. |
-| `/agents/:id` | `app/app/(app)/(own-toolbar)/agents/[id].tsx:11` | parcial | /agents/:id (Route.agents) | sí | crawl | En el nativo /agents/:id abre la ficha pública; el original abre el hilo (AgentThreadScreen). Ver agents.thread-by-id. |
+| `/agents/:id` | `app/app/(app)/(own-toolbar)/agents/[id].tsx:11` | hecho | /agents/:id (Route.agents) | sí | code | Como el original, /agents/:id es el hilo del gemie (GemieChatScreen por id), con ?threadId= para un tramo. Ver agents.thread-by-id. Sin cuenta real no se ha visto. |
 | `/agents/edit/:id` | `app/app/(app)/(own-toolbar)/agents/edit/[id].tsx:11` | parcial | /agents/edit/:id (Route.agentEdit) | no | code | El mismo editor por id (Alia abre el bloqueado). Sin probar con cuenta. |
 | `/agents` | `app/app/(app)/(own-toolbar)/agents.tsx:1` | hecho | /agents (Route.agents) | sí | code | Resumen, chips, búsqueda, dos columnas, Chat por fila, recargar y Crear. Los personajes por partes siguen en ag-avatar-parts. |
 | `/c/:id` | `app/app/(app)/(own-toolbar)/c/[id]/index.tsx:91` | parcial | /c/:id (Route.c) | no | crawl | Sin sesión: «Inicia sesión para leer tus conversaciones». Con sesión lee GET /conversations/:id; sin probar con cuenta real. |
@@ -214,7 +214,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 
 ### Gemies (agentes)
 
-111 ítems: 37 hechos, 40 parciales, 0 stubs, 31 faltan, 3 n/a.
+111 ítems: 41 hechos, 37 parciales, 0 stubs, 29 faltan, 4 n/a.
 
 | ID | Ítem | Original | Estado | Tam. | Bloqueo | Sin sesión | Verif. | Nota |
 |---|---|---|---|---|---|---|---|---|
@@ -241,20 +241,20 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `agents.avatar-alia` | Alia con su marca de luz (AliaLightMark) en filas y cabeceras | `sdk/src/components/GemieAvatar.tsx:6` | parcial | S | ninguno | no | preview | El nativo pinta a Alia con el preset blue_beret; el original usa la marca de luz animada. |
 | `agents.avatar-group` | Avatar de grupo: los gemies juntos en un hueco (diagonal, triángulo o cuadrado) | `app/src/shell/sidebar-group-avatar.tsx:12` | hecho |  | ninguno | no | preview | AvatarGroup .conversation a 36 y a 80 dp; visto en el cajón y en la cabecera del grupo de la vista previa. |
 | `agents.avatar-photo` | Foto del gemie (JPEG 640 px del avatar) para su bot de Telegram | `app/src/features/agents/ui/edit/sections/gemie-avatar-photo-host.tsx:14` | n/a |  | ninguno | no | code | Código muerto en main: nada llama a useGemieAvatarPhoto; el servidor dibuja la foto del bot de Telegram desde el personaje y el color (lib/gemie-telegram-bot-profile.ts, renderAgentAvatarPicture). Si hiciera falta, Bloom ya tiene ViewSnapshot.render (#2190). |
-| `agents.theme-scope` | La app toma el color del gemie con el que hablas (cabecera, cajón, diálogos) | `app/src/features/agents/ui/agent-theme-scope.tsx:26` | falta | M | bloom:ag-scoped-theme | no | code | El tema es el de la persona en toda la app (.colorPreset en App); no hay tinte por gemie. No he probado .colorPreset sobre un subárbol en Kotlin. |
+| `agents.theme-scope` | La app toma el color del gemie con el que hablas (cabecera, cajón, diálogos) | `app/src/features/agents/ui/agent-theme-scope.tsx:26` | hecho | M | session | no | code | Como el original, en la raíz: en /@handle, /agents/<id>, un chat directo /c/<id> de un gemie propio y /gemies (el predeterminado) toda la app lleva su color (preset o hex como seed). La ficha y el editor no, igual que el original. Sin cuenta real no se ha visto. |
 | `agents.identity-names` | Nombre mostrado y handle con respaldo cuando Oxy no resuelve la cuenta | `app/src/features/agents/model/identity.ts:20` | hecho |  | ninguno | sí | web | agentName usa nombre, si no handle; original acaba en «Agent». La ficha sin handle cae a /agents/<id>. |
-| `agents.thread-by-handle` | Hilo permanente con un gemie en /@handle (un hilo por pareja persona-gemie, con historial) | `app/src/features/agents/ui/agent-thread-screen.tsx:29` | parcial | M | ninguno | no | code | /@handle abre el hilo con GET /agents/thread/:handle (o /agents/:id/thread sin handle), que crea la primera conversación, y lee el historial con GET …/messages: conversaciones anteriores con su separación y una línea para pedir la página anterior. 404 es un solo estado. No visto con cuenta real; falta el hilo ?threadId= y que el hilo se relea al empezar otra conversación. |
+| `agents.thread-by-handle` | Hilo permanente con un gemie en /@handle (un hilo por pareja persona-gemie, con historial) | `app/src/features/agents/ui/agent-thread-screen.tsx:29` | hecho | M | session | no | code | /@handle abre el hilo con GET /agents/thread/:handle (o /agents/:id/thread sin handle), que crea la primera conversación, y lee el historial con GET …/messages. ?threadId= abre ese tramo solo (GET /agents/threads/:id), sin páginas anteriores; las filas de «Chats» de la ficha llevan ahí. 404 es un solo estado. Releer el hilo al aceptar otra conversación es de chat.new-conversation-offer. No visto con cuenta real. |
 | `agents.thread-send` | Escribir al gemie desde su hilo (turno con agent=id, responde él y no Alia) | `app/src/features/agents/ui/agent-thread-screen.tsx:29` | hecho |  | ninguno | no | code | GemieChat.send llama a startTurn(agent:) y reintenta con retryTurn; sin sesión avisa «inicia sesión». Con cuenta real no se ha ejecutado. |
 | `agents.thread-header` | Cabecera del hilo: cápsula con retrato, nombre y estado; el retrato abre la ficha | `app/src/features/agents/ui/agent-thread-screen.tsx:29` | hecho |  | ninguno | no | preview | Visto en /@pepe con la vista previa: capa de retrato, nombre y «escribiendo». Compartida con la ficha. |
 | `agents.thread-not-found` | Gemie inexistente o inaccesible: un solo estado «Este gemie no está aquí» | `app/src/features/agents/ui/agent-thread-screen.tsx:29` | hecho |  | ninguno | sí | web | Visto en beta con /@craft y /agents/zzz: 404 y desconocido dicen lo mismo, con barra y botón atrás propios. |
-| `agents.thread-skeleton` | Hilo con esqueleto mientras se busca el gemie (sin esperar tras un spinner) | `app/src/features/agents/ui/agent-thread-screen.tsx:29` | parcial | S | ninguno | no | code | Muestra filas de esqueleto del catálogo; el original dibuja el chat ya con el gemie que conoce el cajón y el esqueleto solo donde van los turnos. |
-| `agents.thread-by-id` | Hilo de un gemie sin handle en /agents/<id> (gemie externo o sin cuenta Oxy) | `app/app/(app)/(own-toolbar)/agents/[id].tsx:11` | parcial | S | ninguno | no | code | En el nativo /agents/<id> abre la ficha, no el hilo; un gemie sin handle no tiene chat desde el cajón. Falta GET /agents/:id/thread. |
+| `agents.thread-skeleton` | Hilo con esqueleto mientras se busca el gemie (sin esperar tras un spinner) | `app/src/features/agents/ui/agent-thread-screen.tsx:29` | hecho | S | session | no | code | El chat se dibuja enseguida: con el gemie que ya conocen las listas, su cabecera; sin él (enlace en frío), el marco del chat. El esqueleto va solo donde irán los turnos y el compositor espera a que haya hilo, como disabled={loading} del original. Sin cuenta real no se ha visto. |
+| `agents.thread-by-id` | Hilo de un gemie sin handle en /agents/<id> (gemie externo o sin cuenta Oxy) | `app/app/(app)/(own-toolbar)/agents/[id].tsx:11` | hecho | S | session | no | code | /agents/<id> es el hilo (GET /agents/:id/thread), también con ?threadId=; un gemie sin handle no tiene ficha, como agentDetailsRoute del original (pulsar su identidad no abre nada). Sin cuenta real no se ha visto. |
 | `agents.thread-starters` | Sugerencias del gemie en su chat vacío (starters) y menú de adjuntos según sus features | `sdk/src/runtime/agents.ts:145` | falta | M | ninguno | no | code | ApiAgent no lee starters ni features (GET /agents/:id/features); el chat de un gemie nuevo sale vacío y el «+» ofrece todo. |
 | `agents.username-resolution` | /@nombre decide entre gemie (bot) y perfil de persona; /@@x y /x son lo mismo | `app/app/(app)/(own-toolbar)/[username]/index.tsx:43` | parcial | S | ninguno | sí | web | Resuelve @handle y handle entre los gemies que conoce, sin mayúsculas; si no hay gemie dice «no está aquí» (nunca mira si es una persona). |
 | `agents.person-profile` | Perfil público de una persona en /@usuario (portada, foto, nombre, handle, insignia, bio) | `app/src/features/profile/ui/user-profile.tsx:19` | falta | M | session | sí | code | Usa la cuenta pública de Oxy (useUserByUsername) y AiProfileCard de Bloom. El nativo no tiene cliente del directorio de Oxy. |
 | `agents.detail-page` | Ficha del gemie (/@handle/details): identidad, hilos, información y acciones | `app/src/features/agents/ui/detail/agent-detail.tsx:2` | parcial | L | ninguno | no | preview | Hecho: hilos, información (con contrataciones), capacidades, tags e interruptor del dueño. Faltan la cuadrícula de actividad (ag-heatmap), las reseñas y la valoración (ag-rating): el backend Kotlin de Bloom no tiene Rating ni ActivityHeatmap. |
 | `agents.detail-load-states` | Ficha: esqueleto al cargar, «no está aquí» con volver, error con reintento | `app/src/features/agents/ui/detail/agent-details-page.tsx:17` | hecho |  | ninguno | sí | web | Cold start en /@handle/details lee las listas y solo entonces dice «no está aquí»; 404 distinto de fallo de red (reintentar). |
-| `agents.detail-identity` | Cabecera de la ficha: retrato, nombre, @handle y autor | `app/src/features/agents/ui/detail/agent-identity-summary.tsx:24` | parcial | S | ninguno | sí | web | Retrato, nombre, @handle y tagline en la cápsula; autor en «Owner». Falta el punto/insignia de estado (activo, en pausa) y la valoración. |
+| `agents.detail-identity` | Cabecera de la ficha: retrato, nombre, @handle y autor | `app/src/features/agents/ui/detail/agent-identity-summary.tsx:24` | parcial | S | bloom:ag-badge-attach | sí | web | Retrato, nombre, @handle y tagline en la cápsula; autor en «Owner»; valoración (GemieRatingLine); la insignia de estado (activo, inactivo, desconectado) en su tono. Falta el punto de estado sobre el retrato: .badge no lo dibujan ni el DOM ni Compose. |
 | `agents.detail-stats` | Valoración (estrellas y nº de reseñas), contrataciones y usos del gemie | `app/src/features/agents/ui/detail/agent-identity-summary.tsx:24` | parcial | S | ninguno | sí | preview | Contrataciones y usos como filas de la ficha. La valoración con estrellas necesita Rating, que Kotlin no dibuja (ag-rating). |
 | `agents.detail-about` | Sección «Acerca de» con la descripción | `app/src/features/agents/ui/detail/agent-detail.tsx:2` | hecho |  | ninguno | sí | web | Fila «About» en la tarjeta de información; no repite el tagline si la descripción ya lo dice. |
 | `agents.detail-capabilities` | Capacidades concedidas al gemie (familias: web, navegador, memoria…) como chips | `app/src/features/agents/ui/detail/agent-detail.tsx:30` | hecho | S | ninguno | sí | code | Las siete familias concedidas como chips con su nombre traducido; los permisos mcp:<id> no se muestran (probado). |
@@ -318,7 +318,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `agents.group-header` | Cabecera del grupo: avatares de los miembros juntos y sus nombres como título | `sdk/src/components/GemieParticipants.tsx:84` | hecho |  | ninguno | no | preview | Con la vista previa (preview-group). En real lee memberAgentIds entre los gemies conocidos (catálogo y propios); el original solo cuenta los propios. |
 | `agents.group-welcome` | Bienvenida de un grupo vacío sobre los retratos de sus miembros | `sdk/src/components/GemieGroupWelcome.tsx:14` | hecho |  | ninguno | no | preview | Usa el módulo GroupWelcome del SDK de Bloom dentro de ChatScreen cuando el grupo no tiene mensajes. |
 | `agents.group-first-send-flight` | Al enviar el primer mensaje de un grupo, los avatares vuelan de la bienvenida a la cabecera | `sdk/src/components/GemieParticipants.tsx:8` | falta | S | bloom:ag-avatar-flight | no | code | Coreografía de Bloom (AvatarFlightLayer/useAvatarFlights); el que responde primero aterriza en su respuesta. |
-| `agents.group-members-profile` | Pulsar la identidad del grupo abre el perfil de los participantes | `sdk/src/components/GemieParticipants.tsx:84` | falta | S | ninguno | no | code | El botón de la cabecera de un gemie abre su ficha; en un grupo no hay destino (onDetail solo con un gemie). |
+| `agents.group-members-profile` | Pulsar la identidad del grupo abre el perfil de los participantes | `sdk/src/components/GemieParticipants.tsx:84` | n/a | S | ninguno | no | code | El original no lo hace: conversation-screen.tsx pasa onPress undefined a un grupo («A group has no one lead to open») y nadie pasa onProfilePress. El nativo hace lo mismo (onDetail solo con un gemie). |
 | `agents.recent-conversations` | Bajo el saludo, las últimas conversaciones con el gemie para retomarlas | `sdk/src/components/GemieRecentConversations.tsx:28` | falta | S | ninguno | no | code | Hasta 3, con fecha corta; en la hoja de Alia las últimas de cualquier tipo. Nada mientras carga o si no hay. |
 | `agents.conversation-frame` | Marco de conversación: fondo común del chat y de la conversación entre gemies de solo lectura | `sdk/src/components/GemieConversationFrame.tsx:8` | parcial | S | ninguno | no | preview | La conversación entre gemies (kind gemies) se lee sin escribir (exchangeScreen); no hay minimizar llamada sobre el fondo. |
 | `agents.computer-page` | Pantalla «Ordenador del gemie»: estado, aviso de sin permiso, y las tres secciones | `app/src/features/agents/ui/computer/agent-computer.tsx:30` | falta | L | session | no | code | Siempre el ordenador de la persona con ese gemie (GET /agents/:id/computer). Se refresca mientras la pantalla está delante y la app activa. |
@@ -848,12 +848,11 @@ Estado de la lista: falta 19, parcial 17, hecho 48, n/a 3.
 
 La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro de una ola, impacto y luego tamaño. Un ítem con bloqueo de Bloom o nativo solo se puede empezar cuando ese hueco o módulo exista; los demás, ya. Cada línea cabe en un agente; los L/XL traen sus rebanadas (S/M). Sale de los ítems que no son `hecho` ni `n/a`.
 
-### Ola 1: lo que impide usarla en lugar de la app de hoy (42)
+### Ola 1: lo que impide usarla en lugar de la app de hoy (41)
 
 | ID | Qué | Estado | Tam. | Impacto | Bloqueo | Rebanadas |
 |---|---|---|---|---:|---|---|
 | `agents.drawer-chats-history` | Historial de chats en el cajón (sin proyecto, fijados primero, hora, indicador de respuesta y no leídos) | parcial | M | 5 | ninguno |  |
-| `agents.thread-by-handle` | Hilo permanente con un gemie en /@handle (un hilo por pareja persona-gemie, con historial) | parcial | M | 5 | ninguno |  |
 | `chat.markdown` | Markdown de la respuesta: títulos, listas, negrita, código en línea, enlaces y citas | parcial | M | 5 | bloom:chat-markdown-extend |  |
 | `platform.session-restore` | Restaurar la sesión al arrancar en frío (credencial del llavero o sesión del dispositivo) | parcial | M | 5 | session |  |
 | `platform.sign-in-native` | Entrar con la identidad de Oxy del dispositivo (Commons, sin pantalla de contraseña) | parcial | M | 5 | session |  |
@@ -895,7 +894,7 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `route:/:username/edit` | Editor del gemie por @handle | parcial | XL | 4 | session | 1. Cabecera y perfil (nombre, handle, avatar) 2. Secciones de contexto, trabajo y memoria 3. Secciones de skills y conectores 4. Aprobaciones, cuentas y bandeja 5. Guardado automático |
 | `route:/agents/edit/:id` | Editor del gemie por id | parcial | XL | 4 | session | 1. Ver /:username/edit |
 
-### Ola 2: flujos habituales (98)
+### Ola 2: flujos habituales (97)
 
 | ID | Qué | Estado | Tam. | Impacto | Bloqueo | Rebanadas |
 |---|---|---|---|---:|---|---|
@@ -928,7 +927,6 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `platform.shared-conversation` | Conversación compartida de solo lectura (/shared/<token>), sin sesión y no indexable | parcial | S | 3 | ninguno |  |
 | `platform.sign-out` | Cerrar sesión de este dispositivo (la sesión compartida de Oxy) | parcial | S | 3 | session |  |
 | `platform.web-head-meta` | Etiquetas del <head>: título, descripción, tarjeta de compartir (og y Twitter), iconos y URL canónica | parcial | S | 3 | backend |  |
-| `route:/agents/:id` | Hilo con un gemie por id (el original abre la conversación, no la ficha) | parcial | S | 3 | ninguno |  |
 | `route:/connectors` | Tienda de conectores | parcial | S | 3 | session |  |
 | `route:/gemies` | Pestaña Gemies: chat con el gemie por defecto (con sesión) o catálogo | parcial | S | 3 | session |  |
 | `route:/settings/skills` | Ajustes: skills | parcial | S | 3 | session |  |
@@ -998,12 +996,12 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `platform.ios-build` | Compilar y publicar la app en iOS | falta | XL | 3 | native:oxy-ios | 1. bloom build ios de packages/native en CI (macOS) 2. Sesión (platform.sign-in-ios), push (APNs) y llamadas (CallKit) 3. Ficha de TestFlight y release |
 | `platform.ota-updates` | Actualizaciones OTA de JS (expo-updates y Oxy Updates, canal production) | falta | XL | 3 | bloom:platform-ota | 1. Bloom Updates (VM de IR) disponible en Bloom 2. Publicar el paquete de IR desde un workflow como publish-update.yml 3. Política de runtime por versión de la app (appVersion) |
 
-### Ola 3: se nota poco o a pocos (voz, ficheros, espacios, búsqueda...) (113)
+### Ola 3: se nota poco o a pocos (voz, ficheros, espacios, búsqueda...) (111)
 
 | ID | Qué | Estado | Tam. | Impacto | Bloqueo | Rebanadas |
 |---|---|---|---|---:|---|---|
 | `accounts.page` | Ajustes › Cuentas conectadas (WhatsApp y Telegram): pantalla y estados | parcial | S | 2 | session |  |
-| `agents.detail-identity` | Cabecera de la ficha: retrato, nombre, @handle y autor | parcial | S | 2 | ninguno |  |
+| `agents.detail-identity` | Cabecera de la ficha: retrato, nombre, @handle y autor | parcial | S | 2 | bloom:ag-badge-attach |  |
 | `agents.detail-reviews-list` | Reseñas de otras personas (usuario, estrellas, comentario) | falta | S | 2 | bloom:ag-rating |  |
 | `agents.detail-stats` | Valoración (estrellas y nº de reseñas), contrataciones y usos del gemie | parcial | S | 2 | ninguno |  |
 | `agents.drawer-states` | Cajón: esqueleto de filas mientras carga y error de carga con reintento | parcial | S | 2 | ninguno |  |
@@ -1016,7 +1014,6 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `agents.editor-skills-link` | Vincular skills instaladas al gemie (o ver las de Alia) | falta | S | 2 | session |  |
 | `agents.recent-conversations` | Bajo el saludo, las últimas conversaciones con el gemie para retomarlas | falta | S | 2 | ninguno |  |
 | `agents.scheduled-work` | Autorizar el trabajo programado de los gemies propios (POST /agents/:id/work) mientras la app está abierta | falta | S | 2 | session |  |
-| `agents.thread-by-id` | Hilo de un gemie sin handle en /agents/<id> (gemie externo o sin cuenta Oxy) | parcial | S | 2 | ninguno |  |
 | `agents.username-resolution` | /@nombre decide entre gemie (bot) y perfil de persona; /@@x y /x son lo mismo | parcial | S | 2 | ninguno |  |
 | `chat.bubble-arrival-animation` | Entrada animada de cada burbuja que llega (fundido, subida y escala) y turno propio al enviar | falta | S | 2 | ninguno |  |
 | `chat.canvas-code` | Artefacto de lienzo: código con nombre de archivo | falta | S | 2 | ninguno |  |
@@ -1072,7 +1069,6 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `agents.library-files` | Biblioteca de archivos de la cuenta (documentos, imágenes, otros): listar, subir, borrar, buscar | falta | M | 2 | session |  |
 | `agents.person-profile` | Perfil público de una persona en /@usuario (portada, foto, nombre, handle, insignia, bio) | falta | M | 2 | session |  |
 | `agents.spaces-dialog` | Diálogo de espacio: crear (nombre, brief, primeros gemies), renombrar, editar brief y añadir gemies | falta | M | 2 | session |  |
-| `agents.theme-scope` | La app toma el color del gemie con el que hablas (cabecera, cajón, diálogos) | falta | M | 2 | bloom:ag-scoped-theme |  |
 | `chat.agent-work` | Trabajo de un agente de código: filas de pasos, archivos editados y salida | falta | M | 2 | session |  |
 | `chat.canvas-table` | Artefacto de lienzo: tabla de datos | falta | M | 2 | bloom:chat-table-node |  |
 | `chat.dictation-stream` | Dictado en directo: segmentos interim y finales mientras se habla (socket) | falta | M | 2 | ninguno |  |
@@ -1116,7 +1112,7 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `skills.edit` | Editar una skill propia: presentación (nombre, tags, visibilidad) y documento como versión nueva; borrar en dos pulsaciones | falta | L | 2 | session | 1. Ruta, carga y campos (nombre visible, descripción, instrucciones, licencia, compatibilidad, herramientas) 2. Guardar presentación (PATCH) frente a guardar versión (POST, aviso de «sin cambios») 3. Interruptor de pública y borrado con doble confirmación |
 | `route:/agents/computer/:id` | Ordenador del gemie: navegador en vivo, ficheros, actividad | falta | XL | 2 | bloom:rt-webview | 1. Actividad del ordenador (lista) 2. Ficheros del espacio de trabajo 3. Navegador en vivo (WebView) 4. Terminal |
 
-### Ola 4: cola larga (53)
+### Ola 4: cola larga (51)
 
 | ID | Qué | Estado | Tam. | Impacto | Bloqueo | Rebanadas |
 |---|---|---|---|---:|---|---|
@@ -1134,9 +1130,7 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `agents.editor-locked` | Editor bloqueado de Alia: identidad en texto y solo las cuentas de la persona | parcial | S | 1 | session |  |
 | `agents.editor-work` | Sección «Trabajo»: atención de la bandeja, presupuesto de despertares/hora y de dónde sale su ordenador | parcial | S | 1 | session |  |
 | `agents.group-first-send-flight` | Al enviar el primer mensaje de un grupo, los avatares vuelan de la bienvenida a la cabecera | falta | S | 1 | bloom:ag-avatar-flight |  |
-| `agents.group-members-profile` | Pulsar la identidad del grupo abre el perfil de los participantes | falta | S | 1 | ninguno |  |
 | `agents.spaces-menu` | Menú del espacio: renombrar, editar brief, añadir gemie, borrar | falta | S | 1 | session |  |
-| `agents.thread-skeleton` | Hilo con esqueleto mientras se busca el gemie (sin esperar tras un spinner) | parcial | S | 1 | ninguno |  |
 | `channel-auth.landing` | Aterrizaje de la autorización de un canal (token en el fragmento o en parámetros) hacia /authorize | falta | S | 1 | ninguno |  |
 | `chat.canvas-markdown` | Artefacto de lienzo: documento Markdown | falta | S | 1 | ninguno |  |
 | `chat.command-output` | Salida de un comando del agente (ANSI limpiada, en vivo y guardada) | falta | S | 1 | session |  |
@@ -1187,7 +1181,7 @@ Lo que el código original necesita y Bloom aún no da. «Hueco» = número en l
 | `ag-avatar-parts` | AgentAvatar de un personaje por partes. AgentAvatar de Kotlin con shape, eyes, eyewear, accessory, mood y animación (hoy solo el preset, imagen fija; los vectores pesan 6 MB) | `sdk/src/lib/agent-character.ts:59` | `agents.avatar-custom-character` | hueco 34; Bloom #2159 (en el pin 338736bd) dibuja en Android todo personaje por partes: falta abrirlo en la app para cerrarlo |
 | `ag-heatmap` | ActivityHeatmap en Kotlin. Nodo ActivityHeatmap (data de días, niveles, onPressDay) dibujado por el backend Kotlin | `app/src/features/agents/ui/detail/activity-grid.tsx:46` | `agents.detail-activity-grid` |  |
 | `ag-rating` | Rating y RatingInput en Kotlin. Nodos Rating y RatingInput dibujados por el backend Kotlin (existen en el lenguaje) | `app/src/features/agents/ui/detail/agent-reviews-section.tsx:25` | `agents.detail-reviews-list` `agents.detail-reviews-write` |  |
-| `ag-scoped-theme` | Tema por subárbol (color del gemie). .colorPreset(String) sobre una pantalla o subárbol, no solo en la raíz App, en Kotlin y DOM | `app/src/features/agents/ui/agent-theme-scope.tsx:26` | `agents.theme-scope` |  |
+| `ag-badge-attach` | Badge sobre una vista (punto de estado). .badge(Badge().dot()…placement(.bottomRight)) dibujado por el DOM y por Compose (hoy B0960 y «the runtime has no bloomBadge») | `app/src/features/agents/ui/detail/agent-identity-summary.tsx:24` | `agents.detail-identity` |  |
 | `ag-browser-view` | Imagen desde bytes y toque con coordenadas. Image(data/base64) que se recarga y un modificador que dé la posición del toque dentro de la vista | `app/src/features/agents/ui/computer/browser-live-view.tsx:43` | `agents.computer-browser` `agents.detail-computer-button` |  |
 | `ag-avatar-flight` | Vuelo de avatares. AvatarFlightLayer / useAvatarFlights / AvatarAnchor dibujados en Kotlin | `sdk/src/components/GemieParticipants.tsx:8` | `agents.group-first-send-flight` |  |
 | `ag-side-panel` | Panel lateral / hoja de trabajo. Contenedor de panel lateral en ancho y hoja inferior en móvil con título y cierre | `app/src/shell/workspace-panel.tsx:15` | `agents.workspace-panel` |  |

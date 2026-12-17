@@ -1,5 +1,5 @@
 // A gemie's screen reached by its handle (`/@handle`, `/@handle/details`): the lists are read first if the link is a cold start, so the screen shows the
-// skeleton while they are, and says "not here" only when no gemie has the handle. The person's own assistant (`reach` `person`, Alia at
+// skeleton while they are (the chat's own frame for `/@handle`), and says "not here" only when no gemie has the handle. The person's own assistant (`reach` `person`, Alia at
 // `@alia`) is `"alia"`: her chat is her home, her page the official one.
 
 import Alia
@@ -12,6 +12,8 @@ public struct GemieByHandle: View {
   public let handle: String
   /// The gemie's page rather than its chat.
   public let detail: Bool
+  /// One stretch of the chat's thread (`?threadId=`).
+  public var threadId: String? = none
   public let onDetail: (String) -> Void
   public let onOpen: (String) -> Void
   public let onChat: (String) -> Void
@@ -29,14 +31,17 @@ public struct GemieByHandle: View {
     ZStack {
       if let target = agentIdForHandle(handle, known()) {
         if detail {
-          AgentDetailScreen(id: target, onOpen: onOpen, onChat: onChat)
+          AgentDetailScreen(id: target, onChat: onChat)
         } else if target == "alia" {
           AliaHome()
         } else {
-          GemieChatScreen(id: target, onDetail: onDetail, onOpen: onOpen)
+          GemieChatScreen(id: target, threadId: threadId, onDetail: onDetail, onOpen: onOpen)
         }
-      } else {
+      } else if detail || missing {
         GemieMissingScreen(missing: missing)
+      } else {
+        // The thread is drawn at once while the handle is looked up: its frame, and the skeleton where its turns go.
+        GemieThreadSkeleton()
       }
     }
     .task(id: "\(catalogue.agents.count)-\(catalogue.mine.count)") {

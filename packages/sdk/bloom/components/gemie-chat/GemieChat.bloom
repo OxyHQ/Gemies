@@ -68,9 +68,17 @@ public struct GemieChat: View {
   /// (GemieChatContent's `personalAlia`, the same assignment as `composerMode`).
   func offersPower() -> Bool { composerMode(agentId: agent, members: members.count) == .attached }
 
+  /// The state the thread draws: a signed-in screen whose store has not been read yet is loading, not signed out.
+  func shownState() -> ChatState { store.state == .signedOut && host.signedIn ? ChatState.loading : store.state }
+
+  /// A gemie's permanent thread whose conversation is still being read: drawn with its header and skeleton, nothing sent into it yet.
+  func reading() -> Bool { always && shownState() == ChatState.loading }
+
   /// Sends `words` as the person's turn: the composer's draft, or the answers of the questions Alia asked.
   func sendWords(_ words: String) {
     if words.count == 0 && ChatDraft.shared.attachments.isEmpty { return }
+    // A gemie's thread still being read has no conversation to write in yet: what is sent would start another one beside it.
+    if reading() { return }
     if !host.signedIn {
       notice = chatText(host.locale).signedOutMessage
       return
@@ -151,7 +159,7 @@ public struct GemieChat: View {
     // What the thread and the composer draw is read here, in the body, so a change of the store or of the screen's state draws
     // them again (a view function is drawn from what it is given).
     let thread = ChatThreadState(
-      state: !spoken.isEmpty ? .ready : store.state == .signedOut && host.signedIn ? .loading : store.state,
+      state: !spoken.isEmpty ? .ready : shownState(),
       messages: callThread(always ? store.earlier + store.messages : store.messages, spoken),
       tail: chatTail(
         store,
@@ -271,6 +279,7 @@ public struct GemieChat: View {
         mode: composerMode(agentId: agent, members: members.count),
         onVoice: calls.configured ? { startVoice() } : none,
         store: store,
+        disabled: reading(),
       )
     }
   }

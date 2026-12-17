@@ -120,10 +120,12 @@ public struct GemiesOverview: View {
   }
 }
 
-/// A gemie's chat as a screen of its own (the drawer's gemie rows): its latest conversation, or an empty thread
-/// that the first message starts. Its own store, so the middle tab's conversation is left as it was.
+/// A gemie's chat as a screen of its own (the drawer's gemie rows, `/@handle`, `/agents/<id>`): its permanent thread (main's
+/// `AgentThreadScreen`), or with `threadId` one stretch of it alone. Its own store, so the middle tab's conversation is left as it was.
 public struct GemieChatScreen: View {
   let id: String
+  /// One stretch of the thread (`?threadId=`), read by itself and without the pages before it.
+  var threadId: String? = none
   let onDetail: (String) -> Void
   var onOpen: ((String) -> Void)? = none
   @State private var store: ChatStore = ChatStore()
@@ -154,6 +156,16 @@ public struct GemieChatScreen: View {
     if !session.signedIn { return }
     store.show(.loading)
     do {
+      // One stretch named by the link (`threadStretch`): its conversation alone. A row that holds none any more is not there, as a 404 is.
+      if let stretch = threadId {
+        guard let held = try await session.api().threadStretch(id: stretch).conversationId else {
+          missing = true
+          store.show(.failed)
+          return
+        }
+        store.open(try await session.api().conversation(held))
+        return
+      }
       // `/@handle` is the thread, not a link to a conversation: one per person and gemie, opened (created the first time) by its address.
       let address = ThreadAddress(handle: known?.handle, gemieId: id)
       let thread = try await session.api().openThread(address)
@@ -171,12 +183,21 @@ public struct GemieChatScreen: View {
   public var body: some View {
     ZStack {
       if let found = lookup() ?? gemie {
-        GemieThreadChat(chat: store, gemie: found, onDetail: { onDetail(found.id) }, onOpen: onOpen)
+        GemieThreadChat(
+          chat: store,
+          gemie: found,
+          onDetail: { onDetail(found.id) },
+          onOpen: onOpen,
+          stretch: threadId != none,
+        )
+      } else if missing {
+        GemieMissingScreen(missing: true)
       } else {
-        GemieMissingScreen(missing: missing)
+        // The gemie is not known yet (a link opened cold): the chat's frame at once, its skeleton where the turns go.
+        GemieThreadSkeleton()
       }
     }
-    .task(id: "\(session.accountId ?? "")-\(catalogue.threadEpoch)") { await load() }
+    .task(id: "\(session.accountId ?? "")-\(catalogue.threadEpoch)-\(threadId ?? "")") { await load() }
     .onScreenFocus { menu.focusGemie(id) }
   }
 }
@@ -191,6 +212,8 @@ struct GemieThreadChat: View {
   /// The toolbar's first button where the chat is a tab's root (the app's menu); a chat pushed over another screen has Bloom's Back there
   /// instead, alone, as the original's conversation toolbar (`navigationButton="back"`).
   var leading: (() -> View)? = none
+  /// One stretch of the thread, shown alone: no earlier pages behind it.
+  var stretch: Bool = false
   @State private var draft: String = ""
   private let prefs = Preferences.shared
   private let session = Session.shared
@@ -213,7 +236,7 @@ struct GemieThreadChat: View {
       onOpen: onOpen,
       onDetail: { _ in onDetail() },
       always: true,
-      onLoadEarlier: { loadEarlier() },
+      onLoadEarlier: stretch ? none : { loadEarlier() },
       // A gemie's chat has its call in the toolbar (the SDK's `GemieVoiceButton`); the conversation's own actions (share, Markdown, clear, delete) are
       // in the "…" of the gemie's page, as in ChatGPT's dot.
       callLabel: text.callLabel,
@@ -266,6 +289,18 @@ struct GemiesContent: View {
     } else {
       CatalogueScreen(onOpen: { gemie in onDetail(gemie) }, onChat: onChat, onCreate: onCreate)
     }
+  }
+}
+
+/// A gemie's thread before its gemie is known (a link opened cold, `/@handle` before the lists are read): the chat drawn at once, its toolbar and
+/// composer, with the thread's skeleton where the turns will be (main's `AgentThreadScreen` drawing `ConversationScreen loading`).
+struct GemieThreadSkeleton: View {
+  @State private var store: ChatStore = ChatStore()
+  @State private var draft: String = ""
+
+  var body: some View {
+    // A store not read yet is loading for a signed-in reader (`GemieChat`): the skeleton, the composer held until there is a thread.
+    GemieChat(store: store, draft: $draft, always: true)
   }
 }
 
@@ -322,8 +357,6 @@ struct CatalogSkeletonRows: View {
 /// One gemie of the catalogue: who it is, what it does, and what the person can do with it.
 public struct AgentDetailScreen: View {
   let id: String
-  /// Opens one of the gemie's threads (a conversation by its id); none leaves the rows as text.
-  var onOpen: ((String) -> Void)? = none
   /// Opens the gemie's chat (its id).
   var onChat: ((String) -> Void)? = none
   @State private var agent: ApiAgent? = none
@@ -476,7 +509,8 @@ public struct AgentDetailScreen: View {
           onSignIn: { session.signIn() },
           onEdit: { edit() },
           onStatus: { on in setStatus(gemie.id, on, text) },
-          onOpen: { thread in onOpen?.(thread) },
+          // One of the person's threads with it: that stretch, at the gemie's own address (`openThread` of `useAgentDetailActions`).
+          onOpen: { thread in push(gemieChatRoute(gemie.id, threadId: thread)) },
           more: {
             ConversationMenu(
               conversationId: threadId ?? "",
@@ -583,7 +617,13 @@ struct AgentDetail: View {
     let families = grantedFamilies(agent.capabilityGrants ?? [])
     VStack(alignment: .center, spacing: .none) {
       VStack(alignment: .center, spacing: .lg) {
-        if agent.isFeatured == true { Badge(text.official).size(.sm).tint(.accent) }
+        // Official, and the gemie's status as a word in its tone (`AgentIdentitySummary`'s name row: active, idle, offline).
+        HStack(alignment: .center, spacing: .sm) {
+          if agent.isFeatured == true { Badge(text.official).size(.sm).tint(.accent) }
+          if let status = gemieStatus(agent) {
+            Badge(gemieStatusLabel(status, prefs.locale)).size(.labelSmall).style(.subtle).tint(gemieStatusTone(status))
+          }
+        }
         // Its tagline under the identity (`agent-identity-summary.tsx`): the toolbar's subtitle says it only for a gemie with no handle, whose
         // handle is said there in its place.
         if agent.handle != none && !(agent.tagline ?? "").trimmed().isEmpty {
@@ -779,4 +819,18 @@ struct GemieRatingLine: View {
       .lines(1)
     }
   }
+}
+
+/// The tone of a gemie's status (`STATUS_TONE`): active is success, idle a warning, offline neutral.
+func gemieStatusTone(_ status: String) -> Tone {
+  if status == "active" { return .success }
+  if status == "idle" { return .warning }
+  return .neutral
+}
+
+/// A gemie's status as a word (`agents.statusActive`, `agents.statusIdle`, `agents.statusOffline`).
+func gemieStatusLabel(_ status: String, _ locale: String) -> String {
+  if status == "active" { return String(localized: "agents.statusActive", locale: locale) }
+  if status == "idle" { return String(localized: "agents.statusIdle", locale: locale) }
+  return String(localized: "agents.statusOffline", locale: locale)
 }

@@ -2,15 +2,19 @@ import Catalog
 import Navigation
 import Routes
 
-/// A gemie's chat, as production has it: `/@handle` (`gemies://@pepe`). The conversations that are `/c/<id>` are Alia's and the groups'.
+/// A gemie's thread, as production has it: `/@handle` (`gemies://@pepe`), and one stretch of it at `/@handle?threadId=<id>` (main's
+/// `[username]/index.tsx`). The conversations that are `/c/<id>` are Alia's and the groups'.
 struct GemieScreen: View {
   let handle: String
+  /// One stretch of the thread, when the link named one (a gemie's page lists them).
+  let threadId: String?
 
   var body: some View {
     GemieByHandle(
       handle: handle,
       detail: false,
-      onDetail: { gemie in push(gemieDetailRoute(gemie)) },
+      threadId: threadId,
+      onDetail: { gemie in openGemieDetail(gemie) },
       onOpen: { conversation in push(Route.conversation(id: conversation)) },
       onChat: { gemie in push(gemieChatRoute(gemie)) },
     )

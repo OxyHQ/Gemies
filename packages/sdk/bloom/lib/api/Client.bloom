@@ -143,6 +143,12 @@ public struct AuthedAPI {
     try await decode(address.path, [:], ApiThread.self)
   }
 
+  /// One stretch of a thread (`?threadId=`: a link from a gemie's page, a notification or a search), by its row's id (`GET /agents/threads/:threadId`):
+  /// which conversation it holds. A 404 is the same refusal as the thread's.
+  public func threadStretch(id: String) async throws -> ApiThreadStretch {
+    try await decode("agents/threads/\(id)", [:], ApiThreadStretch.self)
+  }
+
   /// A page of the thread's history (`GET …/messages?limit=&before=`), crossing the seams between its conversations; `before` is the cursor of the page above.
   public func threadMessages(
     _ address: ThreadAddress,

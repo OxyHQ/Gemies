@@ -9,7 +9,7 @@ struct GemiesScreen: View {
 
   var body: some View {
     GemiesOverview(
-      onDetail: { id in push(gemieDetailRoute(id)) },
+      onDetail: { id in openGemieDetail(id) },
       onOpen: { conversation in push(Route.conversation(id: conversation)) },
       onChat: { gemie in push(gemieChatRoute(gemie)) },
       onCreate: {
