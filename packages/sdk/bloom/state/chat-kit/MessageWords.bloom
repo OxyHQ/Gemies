@@ -48,15 +48,22 @@ func withoutTelegramTags(_ content: String) -> String {
 /// The words of a message for the app: without Telegram's tags and the conversation's title, trimmed; a trailing paragraph separator delivers a bubble before
 /// the next token arrives, so what follows the last one is trimmed at its end only.
 public func appWords(_ content: String) -> String {
-  let tag = "TITLE|ALIA_TITLE|TÍTULO|TITRE|TITOLO|TITEL|ЗАГОЛОВОК"
-  var cleaned = withoutTelegramTags(content)
-  if let title = try? Regex.compile(
-    "\\[(\(tag))\\].*?\\[\\/\\1\\]|<(\(tag))>.*?<\\/\\2>",
-    flags: "gi",
-  ) {
-    cleaned = title.replacing(in: cleaned, with: "")
-  }
+  let cleaned = withoutTitle(withoutTelegramTags(content))
   guard let boundary = cleaned.lastIndex(of: "\u{2029}") else { return cleaned.trimmed() }
   return cleaned.prefix(boundary + 1).trimmingStart() +
     cleaned.dropFirst(boundary + 1).trimmingEnd()
 }
+
+/// `content` without the title the model gives its conversation (`[TITLE]…[/TITLE]`, `<TITLE>…</TITLE>` and their translations), as the server strips it
+/// (`stripTitleTags` of `conversation-saver.ts`).
+func withoutTitle(_ content: String) -> String {
+  let tag = "TITLE|ALIA_TITLE|TÍTULO|TITRE|TITOLO|TITEL|ЗАГОЛОВОК"
+  guard let title = try? Regex.compile(
+    "\\[(\(tag))\\].*?\\[\\/\\1\\]|<(\(tag))>.*?<\\/\\2>",
+    flags: "gi",
+  ) else { return content }
+  return title.replacing(in: content, with: "")
+}
+
+/// A reply's words as the server stores them (`stripTitleTags`: the title out, trimmed), which is what the next turn sends back for it.
+public func storedReply(_ text: String) -> String { withoutTitle(text).trimmed() }

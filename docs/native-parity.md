@@ -94,7 +94,7 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 
 - Rutas de Expo Router: 43 pantallas (+ layouts) en `packages/app/app`; 16 son enlaces a un modal de ajustes (`SettingsLink`).
 - Páginas de ajustes (`SettingsNavigation.bloom`): 15: general, usage, limits, connectors, accounts, storage, security, personalization, memory, proactive, skills, writing-style, external-agents, devices, local-models.
-- SDK (`packages/sdk/src`): 450 ficheros; components 226 (25390 líneas), hooks 37 (4824 líneas), lib 80 (7041 líneas), runtime 79 (14416 líneas), realtime 8 (1035 líneas). Módulos `.bloom` del SDK: 23 (7375 líneas).
+- SDK (`packages/sdk/src`): 450 ficheros; components 226 (25390 líneas), hooks 37 (4824 líneas), lib 80 (7041 líneas), runtime 79 (14416 líneas), realtime 8 (1035 líneas). Módulos `.bloom` del SDK: 23 (7373 líneas).
 - Módulos nativos propios de la app RN (`packages/app/modules`): gemie-device-actions (2 ficheros nativos, 88 líneas); gemie-system-call (6 ficheros nativos, 989 líneas); gemies-bloom (31 ficheros nativos, 3882 líneas); gemies-bloom-ios (18 ficheros nativos, 1175 líneas).
 - Plugins de Expo (`app.json`): 19; permisos de Android: CAMERA, RECORD_AUDIO, MODIFY_AUDIO_SETTINGS; modos de fondo de iOS: audio, voip, remote-notification.
 - Web: 16 ficheros en `public/`; el Worker (119 líneas) hace: hashed assets cache-control.
@@ -120,7 +120,7 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 
 **Nuevo (Bloom)**
 
-- `packages/native`: 114 ficheros `.bloom`, 16603 líneas; 18 ficheros de prueba (147 pruebas); Kotlin/Swift/JS escrito a mano: 0.
+- `packages/native`: 114 ficheros `.bloom`, 16601 líneas; 18 ficheros de prueba (147 pruebas); Kotlin/Swift/JS escrito a mano: 0.
 - Rutas (los archivos de `app/`): `/*path`, `/@:handle/details`, `/@:handle/edit`, `/@:handle`, `/agents/:id`, `/agents/edit/:id`, `/c/:id`, `/connectors`, `/gemies`, `/`, `/notifications`, `/settings/:page`, `/shared/:token`, `/skills/:id`, `/subscribe`.
 - Páginas de ajustes que dibuja de verdad: devices/:id (el resto cae a `SettingsPageScreen`, un aviso con «Abrir en gemies.ai»).
 - Catálogos de cadenas: original en 2350, es 2350; nativo en 942, es 977 claves. Claves del nativo que no existen en el original: 263.
@@ -132,7 +132,7 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 | components/alia | 1 | 66 |
 | components/assistant | 7 | 2623 |
 | components/billing | 7 | 1572 |
-| components/catalog | 6 | 1420 |
+| components/catalog | 6 | 1418 |
 | components/chat | 1 | 97 |
 | components/connectors | 2 | 628 |
 | components/device-surfaces | 2 | 172 |

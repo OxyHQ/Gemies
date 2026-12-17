@@ -546,3 +546,42 @@ test("the plan's entitlements: a feature is on only when the answer says true") 
   #expect(!read.has("deep-research"))
   #expect(!(try JSON.decode(ApiEntitlements.self, from: "{}")).has("voice-mode"))
 }
+
+test("a turn carries the conversation before the person's message, after the host app's context") {
+  let body = turnBody(
+    TurnRequest(
+      conversationId: "c1",
+      agentId: none,
+      messageId: "m3",
+      text: "And now?",
+      turnId: "t3",
+      model: none,
+      clientContext: "Mention",
+      history: [
+        jsonObject(["id": String.encode("m1"), "role": String.encode("user"), "content": String.encode("Hi")]),
+        jsonObject(["id": String.encode("m2"), "role": String.encode("assistant"), "content": String.encode("Hello")]),
+      ],
+    ),
+  )
+  #expect(body["messages"]?[0]?["id"]?.string == "client-context")
+  #expect(body["messages"]?[1]?["id"]?.string == "m1")
+  #expect(body["messages"]?[2]?["content"]?.string == "Hello")
+  #expect(body["messages"]?[3]?["id"]?.string == "m3")
+  #expect(body["messages"]?[3]?["content"]?.string == "And now?")
+}
+
+test("a question's content is its words, or with pictures its parts") {
+  #expect(questionContent("Hi").string == "Hi")
+  let parts = questionContent("Look", images: ["data:image/png;base64,AA"])
+  #expect(parts[0]?["type"]?.string == "text")
+  #expect(parts[1]?["image_url"]?["url"]?.string == "data:image/png;base64,AA")
+}
+
+test("asking an answer again names the question the conversation is cut back from") {
+  let body = turnBody(
+    TurnRequest(conversationId: "c1", agentId: none, messageId: "m2", text: "Q", turnId: "t2", model: none, truncateFrom: "m1"),
+  )
+  #expect(body["truncateFrom"]?.string == "m1")
+  let plain = turnBody(TurnRequest(conversationId: "c1", agentId: none, messageId: "m3", text: "Q", turnId: "t3", model: none))
+  #expect(plain["truncateFrom"] == none)
+}

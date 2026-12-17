@@ -1,0 +1,75 @@
+// The conversation a turn carries (`buildOutboundMessages` of the SDK, `runtime/message-history.ts`): every message of the open conversation before the
+// person's new one, as the server holds it, then theirs. The server stores what a turn sends (`conversation-saver.ts`): the same history plus the new turn
+// is appended, and a history that differs from the stored one is written over it. So a turn must carry the conversation whole, never a part of it, and a
+// message is sent back as it was read (its id, its content, an answer's tool calls), never as the thread draws it. Pure: the tests run it.
+
+import Api
+
+/// A message as a turn sends it back (`formatOutboundMessage`): its id, its role and its content, and an answer's tool calls.
+public func historyMessage(
+  id: String,
+  role: String,
+  content: JSONValue,
+  calls: [ApiToolInvocation] = [],
+) -> JSONValue {
+  var fields: [String: JSONValue] = [
+    "id": String.encode(id),
+    "role": String.encode(role),
+    "content": content,
+  ]
+  if role == "assistant" && !calls.isEmpty {
+    var list: [JSONValue] = []
+    for call in calls {
+      var shape: [String: JSONValue] = ["toolName": String.encode(call.toolName)]
+      if let callId = call.toolCallId { shape["toolCallId"] = String.encode(callId) }
+      if let state = call.state { shape["state"] = String.encode(state) }
+      if let args = call.args { shape["args"] = args }
+      if let result = call.result { shape["result"] = result }
+      list.append(jsonObject(shape))
+    }
+    fields["toolInvocations"] = Array.encode(list, { item in item })
+  }
+  return jsonObject(fields)
+}
+
+/// The conversation's messages as the server holds them: each of the person's and the gemie's, whatever the thread draws of it (a message with only a
+/// file is still the conversation's, and leaving it out would write the conversation without it).
+public func conversationHistory(_ conversation: ApiConversation) -> [JSONValue] {
+  var out: [JSONValue] = []
+  for message in conversation.messages ?? [] {
+    if message.role != "user" && message.role != "assistant" { continue }
+    out
+    .append(
+      historyMessage(
+        id: message.id,
+        role: message.role,
+        content: message.content ?? JSONValue.null,
+        calls: message.toolInvocations ?? [],
+      ),
+    )
+  }
+  return out
+}
+
+/// The id of a message of the history.
+public func historyId(_ message: JSONValue) -> String { message["id"]?.string ?? "" }
+
+/// What comes before the message `id` (a turn's own question): what that turn carries ahead of it. All of it when `id` is not there.
+public func historyBefore(_ history: [JSONValue], _ id: String) -> [JSONValue] {
+  var out: [JSONValue] = []
+  for message in history {
+    if historyId(message) == id { return out }
+    out.append(message)
+  }
+  return out
+}
+
+/// The history without the message `id`.
+public func historyWithout(_ history: [JSONValue], _ id: String) -> [JSONValue] {
+  history.filter { message in historyId(message) != id }
+}
+
+/// Whether the history holds the message `id`.
+public func historyHolds(_ history: [JSONValue], _ id: String) -> Bool {
+  history.contains { message in historyId(message) == id }
+}

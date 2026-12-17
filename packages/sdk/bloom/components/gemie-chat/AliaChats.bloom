@@ -24,8 +24,7 @@ public func loadAliaConversation() async {
     }
     if let latest = found {
       let conversation = try await host.api().conversation(latest.id)
-      store.setConversation(latest.id)
-      store.load(chatMessages(conversation))
+      store.open(conversation)
     }
   } catch {
 
@@ -73,8 +72,7 @@ public final class AliaChats {
     do {
       let conversation = try await ChatHost.shared.api().conversation(id)
       store.reset()
-      store.setConversation(id)
-      store.load(chatMessages(conversation))
+      store.open(conversation)
     } catch {
 
       // The open conversation stays: the other could not be read.

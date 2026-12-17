@@ -44,11 +44,11 @@ public struct TurnAccess {
 /// (they return to the composer: the string), anything else keeps the turn with the card under it. A turn that was stopped keeps what had arrived.
 public func settleFailure(_ store: ChatStore, _ info: FailureInfo) -> String? {
   if info.code == "turn_cancelled" {
-    store.stopped(messageId: newUUID())
+    store.stopped(messageId: store.replyId)
     return none
   }
   if failureKind(info) == .locked && !store.failedPartialOrStreaming { return store.rollback() }
-  store.failTurn(info, partialMessageId: newUUID())
+  store.failTurn(info, partialMessageId: store.replyId)
   return none
 }
 
@@ -72,7 +72,15 @@ public func runStoreTurn(
   if store.conversationId == none {
     do {
       let started = try await access.api.newConversation(agent: agent)
-      store.setConversation(started.id)
+      store.setConversation(started.id, fresh: true)
+    } catch { return settleFailure(store, startFailure(error)) }
+  }
+  // The turn carries the conversation whole (`buildOutboundMessages`): a thread whose history was not read with it reads it now, since the server
+  // writes a history that differs over the stored one.
+  if let open = store.conversationId, !store.historyRead {
+    do {
+      let read = try await access.api.conversation(open)
+      if store.conversationId == open { store.adoptHistory(conversationHistory(read)) }
     } catch { return settleFailure(store, startFailure(error)) }
   }
   let request = TurnRequest(
@@ -87,6 +95,8 @@ public func runStoreTurn(
     assistantMessageId: store.replyId,
     images: store.lastImages,
     clientContext: clientContext,
+    history: store.turnHistory,
+    truncateFrom: store.cutFrom,
   )
   var refreshed = false
   while true {
@@ -115,6 +125,8 @@ public func runStoreTurn(
         messageId: store.replyId,
         text: appWords(reply.text),
         tools: readTools(reply.toolCalls),
+        stored: storedReply(reply.text),
+        calls: reply.toolCalls,
       )
       return none
     } catch let failed as TurnFailure {

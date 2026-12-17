@@ -37,14 +37,25 @@ public struct TurnRequest: Equatable {
   /// Where the person is in the host app ("Mention, on /@ada"): a system message before theirs (`client-context`, the SDK's
   /// `clientContext`), none outside an app that says so.
   public var clientContext: String? = none
+  /// The conversation before this message, as the server holds it (`TurnHistory` of ChatKit): every earlier message of the open conversation, sent
+  /// back whole (`buildOutboundMessages`). The server writes what it is sent: a history that differs from the stored one replaces it.
+  public var history: [JSONValue] = []
+  /// Asking an answer again: the question the stored conversation is cut back from (that message and everything after it) before this turn is
+  /// stored (`truncateFrom`). None for a turn that only adds.
+  public var truncateFrom: String? = none
 }
 
 /// The user message's `content`, as JSON: the text, or with pictures a list of parts (`text`, then one `image_url` per picture, as the
 /// SDK's request builds it).
-func turnContent(_ request: TurnRequest) -> String {
-  if request.images.isEmpty { return JSON.stringify(String.encode(request.text)) }
-  var parts = "{\"type\":\"text\",\"text\":\(JSON.stringify(String.encode(request.text)))}"
-  for url in request.images {
+func turnContent(_ request: TurnRequest) -> String { contentText(request.text, request.images) }
+
+/// A question's `content` (its words, and its pictures as `data:` URLs) as the turn sends it, and the server holds it.
+public func questionContent(_ text: String, images: [String] = []) -> JSONValue { JSON.parse(contentText(text, images)) }
+
+func contentText(_ text: String, _ images: [String]) -> String {
+  if images.isEmpty { return JSON.stringify(String.encode(text)) }
+  var parts = "{\"type\":\"text\",\"text\":\(JSON.stringify(String.encode(text)))}"
+  for url in images {
     parts += ",{\"type\":\"image_url\",\"image_url\":{\"url\":\(JSON.stringify(String.encode(url)))}}"
   }
   return "[\(parts)]"
@@ -61,14 +72,16 @@ func turnContext(_ request: TurnRequest) -> String {
   return "{\"id\":\"client-context\",\"role\":\"system\",\"content\":\(JSON.stringify(String.encode(context)))},"
 }
 
-/// The body of `POST /v1/chat/completions`: one user message, `stream: true`, bubbles on (a reply cut in
-/// parts at the model's paragraph separators), the conversation and the gemie when there are any.
+/// The body of `POST /v1/chat/completions`: the host app's context, the conversation so far and the person's message (`buildOutboundMessages`),
+/// `stream: true`, bubbles on (a reply cut in parts at the model's paragraph separators), the conversation and the gemie when there are any.
 public func turnBody(_ request: TurnRequest) -> JSONValue {
+  var earlier = ""
+  for message in request.history { earlier += "\(JSON.stringify(message))," }
   var fields: [String: JSONValue] = [
     "stream": Bool.encode(true),
     "turnId": String.encode(request.turnId),
     "replyLayout": String.encode("bubbles"),
-    "messages": JSON.parse("[\(turnContext(request))\(turnMessage(request))]"),
+    "messages": JSON.parse("[\(turnContext(request))\(earlier)\(turnMessage(request))]"),
   ]
   if let conversation = request.conversationId {
     fields["conversationId"] = String.encode(conversation)
@@ -76,6 +89,7 @@ public func turnBody(_ request: TurnRequest) -> JSONValue {
   if let agent = request.agentId { fields["agentId"] = String.encode(agent) }
   if let level = request.model { fields["model"] = String.encode(level) }
   if let reply = request.assistantMessageId { fields["assistantMessageId"] = String.encode(reply) }
+  if let cut = request.truncateFrom { fields["truncateFrom"] = String.encode(cut) }
   if let target = request.replyMessageId {
     fields["replyTo"] = JSON.parse(
       "{\"messageId\":\(JSON.stringify(String.encode(target))),\"segmentIndex\":\(request.replySegment)}",

@@ -79,8 +79,7 @@ func loadDefaultGemie() async {
     if ChatStore.gemie.busy { return }
     if let latest = list.conversations.first {
       let conversation = try await session.api().conversation(latest.id)
-      ChatStore.gemie.setConversation(latest.id)
-      ChatStore.gemie.load(chatMessages(conversation))
+      ChatStore.gemie.open(conversation)
     } else {
       ChatStore.gemie.setConversation(none)
       ChatStore.gemie.load([])
@@ -159,8 +158,7 @@ public struct GemieChatScreen: View {
       let address = ThreadAddress(handle: known?.handle, gemieId: id)
       let thread = try await session.api().openThread(address)
       let conversation = try await session.api().conversation(thread.conversationId)
-      store.setConversation(thread.conversationId)
-      store.load(chatMessages(conversation))
+      store.open(conversation)
       // What was said before this stretch, a page at a time: the newest page now, the rest when asked.
       await store.readEarlier(session.api(), address, active: thread.conversationId)
     } catch {
