@@ -402,17 +402,16 @@
       "id": "route:/settings/local-models",
       "item": "Ajustes: modelos locales",
       "ref": "packages/app/app/(app)/settings/local-models.tsx:2",
-      "status": "stub",
+      "status": "partial",
       "newRoute": "/settings/local-models",
       "noSession": false,
-      "verified": "crawl",
+      "verified": "code",
       "impact": 1,
-      "note": "Aviso «aún no nativa».",
-      "size": "L",
-      "blocker": "bloom:rt-local-inference",
-      "native": ["packages/native/app/settings/[[page]].bloom#SettingsDialogScreen("],
-      "wave": 4,
-      "slices": ["Lista y estado", "Descarga y borrado", "Inferencia local"]
+      "note": "Dibuja la página portada (settings.local-models); sin el aviso de Safari. El original no descarga modelos: usa el servidor local de la persona.",
+      "size": "M",
+      "blocker": ["bloom:settings-user-agent"],
+      "native": ["packages/native/components/local-models/LocalModelsPage.bloom#LocalModelsPage"],
+      "wave": 4
     },
     {
       "id": "route:/settings/memory",
@@ -660,14 +659,6 @@
       "origin": "packages/app/src/features/chat/ui/workspace/agent-terminal.tsx",
       "items": ["route:/agents/computer/:id"],
       "existing": "hueco 14"
-    },
-    {
-      "id": "rt-local-inference",
-      "title": "Inferencia local en el dispositivo",
-      "needs": "Un módulo de inferencia local (modelos descargables)",
-      "origin": "packages/app/src/features/local-models",
-      "items": ["route:/settings/local-models"],
-      "existing": ""
     }
   ]
 }

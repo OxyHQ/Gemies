@@ -1,0 +1,278 @@
+// This device's runtime, after the original's `local-runtime-migration.test.ts` and `use-local-runtime.ts`: the stored state read in
+// the original's shape (v1's opt-out kept), the probe's answers, the paths and payloads of the relay, the store's probe, and the relay
+// itself over a Gemies API the test plays (`SocketIOTransport`): a request served as head, bytes and end, a failure reported, an abort
+// and a lost connection stopping the run, and the catalogue announced on a connection and withdrawn with the consent.
+
+import LocalModelsKit
+import Realtime
+
+test("v1's explicit opt-out is kept as declined consent; enabled or absent still asks once, and `enabled` goes") {
+  let off = migrateLocalRuntimeState(
+    SavedLocalRuntimeState(enabled: false, endpoint: "http://localhost:11434/v1"),
+  )
+  #expect(off.consent == "declined")
+  #expect(off.enabled == none)
+  #expect(off.endpoint == "http://localhost:11434/v1")
+  let on = migrateLocalRuntimeState(SavedLocalRuntimeState(enabled: true, label: "Studio"))
+  #expect(on.consent == "unasked")
+  #expect(on.enabled == none)
+  #expect(on.label == "Studio")
+  #expect(migrateLocalRuntimeState(SavedLocalRuntimeState(label: "Studio")).consent == "unasked")
+}
+
+test("the stored state: nothing or unreadable is a fresh store, v2 is read as it is, an older version is migrated") {
+  let fresh = readLocalRuntime(none, fresh: "id-1")
+  #expect(fresh.consent == LocalRuntimeConsent.unasked)
+  #expect(fresh.endpoint == DEFAULT_LOCAL_ENDPOINT)
+  #expect(fresh.runtimeId == "id-1")
+  #expect(readLocalRuntime("not json", fresh: "id-2").runtimeId == "id-2")
+  let kept = readLocalRuntime(
+    "{\"state\":{\"consent\":\"granted\",\"inviteSeen\":true,\"endpoint\":\"http://127.0.0.1:1234/v1\",\"runtimeId\":\"rt-9\",\"label\":\"Studio\",\"models\":[\"a\"]},\"version\":2}",
+    fresh: "id-3",
+  )
+  #expect(kept.consent == LocalRuntimeConsent.granted)
+  #expect(kept.inviteSeen)
+  #expect(kept.endpoint == "http://127.0.0.1:1234/v1")
+  #expect(kept.runtimeId == "rt-9")
+  #expect(kept.label == "Studio")
+  #expect(kept.models == ["a"])
+  let v1 = readLocalRuntime(
+    "{\"state\":{\"enabled\":false,\"runtimeId\":\"rt-1\"},\"version\":1}",
+    fresh: "id-4",
+  )
+  #expect(v1.consent == LocalRuntimeConsent.declined)
+  #expect(v1.runtimeId == "rt-1")
+  #expect(
+    readLocalRuntime("{\"state\":{\"enabled\":true},\"version\":1}", fresh: "id-5").consent ==
+      LocalRuntimeConsent.unasked,
+  )
+}
+
+test("what is written reads back the same, in the original's envelope") {
+  let settings = LocalRuntimeSettings(
+    consent: .declined,
+    inviteSeen: true,
+    endpoint: "http://localhost:8080/v1",
+    runtimeId: "rt-2",
+    label: "Desk",
+    models: ["m1", "m2"],
+  )
+  let text = writeLocalRuntime(settings)
+  #expect(text.contains("\"version\":2"))
+  #expect(text.contains("\"state\":{"))
+  #expect(readLocalRuntime(text, fresh: "other") == settings)
+}
+
+test("the endpoint as committed, and where the models and the server's requests go") {
+  #expect(committedEndpoint("  ") == DEFAULT_LOCAL_ENDPOINT)
+  #expect(committedEndpoint(" http://localhost:1234/v1 ") == "http://localhost:1234/v1")
+  #expect(localModelsURL("http://localhost:11434/v1/") == "http://localhost:11434/v1/models")
+  #expect(localRuntimePath("/v1/chat/completions") == "chat/completions")
+  #expect(localRuntimePath("/embeddings") == "embeddings")
+  #expect(localRuntimePath(none) == "chat/completions")
+  #expect(localRuntimeMethod("post") == HTTPMethod.post)
+  #expect(localRuntimeMethod("GET") == HTTPMethod.get)
+  #expect(localRuntimeMethod("OPTIONS") == HTTPMethod.post)
+}
+
+test("a server's model list: ids that are non-empty strings, sorted; none is the empty failure") {
+  let body = JSON.parse(
+    "{\"data\":[{\"id\":\"qwen3:8b\"},{\"id\":\"\"},{\"id\":4},{},{\"id\":\"llama3.1:8b\"}]}",
+  )
+  #expect(localModelIds(body) == ["llama3.1:8b", "qwen3:8b"])
+  #expect(localProbeAnswer(body) == LocalProbeAnswer.models(["llama3.1:8b", "qwen3:8b"]))
+  #expect(
+    localProbeAnswer(JSON.parse("{\"data\":[]}")) ==
+      LocalProbeAnswer.failed(LocalRuntimeFailure.empty),
+  )
+  #expect(localProbeAnswer(JSON.parse("{}")) == LocalProbeAnswer.failed(LocalRuntimeFailure.empty))
+  #expect(nextProbeDelay(none) == LOCAL_PROBE_INTERVAL)
+  #expect(nextProbeDelay(.unreachable) == LOCAL_PROBE_BACKOFF)
+}
+
+test("the server's request and this device's offer: never the endpoint") {
+  let request = readLocalRuntimeRequest(
+    JSON.parse(
+      "{\"runId\":\"r1\",\"path\":\"/v1/chat/completions\",\"method\":\"POST\",\"body\":\"{}\"}",
+    ),
+  )
+  #expect(
+    request ==
+      LocalRuntimeRequest(runId: "r1", path: "/v1/chat/completions", method: "POST", body: "{}"),
+  )
+  #expect(readLocalRuntimeRequest(JSON.parse("{\"runId\":\"r2\",\"body\":null}"))?.method == "POST")
+  #expect(readLocalRuntimeRequest(JSON.parse("{\"path\":\"/v1/x\"}")) == none)
+  let offer = localRuntimeOffer(id: "rt-1", label: "Studio", models: ["a", "b"])
+  #expect(offer["id"]?.string == "rt-1")
+  #expect(offer["label"]?.string == "Studio")
+  #expect((offer["models"]?.array ?? []).count == 2)
+  #expect(offer["endpoint"] == none)
+  #expect(localRuntimeLabel("Desk") == "Desk")
+  #expect(!localRuntimeLabel("").isEmpty)
+}
+
+test("the store: a new address drops the last probe, an answer for an old address is dropped, a change of the offer is told") {
+  let store = LocalRuntimeStore(saved: none)
+  #expect(!store.runtimeId.isEmpty)
+  var told = 0
+  store.offerChanged = { told += 1 }
+  store.setConsent(.granted)
+  let at = store.endpoint
+  store.startProbe(at)
+  #expect(store.probing)
+  store.finishProbe(at, models: ["a"], failure: none)
+  #expect(store.ready)
+  #expect(told == 1)
+  // The same list again changes nothing to offer; a failure keeps the list it had.
+  store.finishProbe(at, models: ["a"], failure: none)
+  store.finishProbe(at, models: none, failure: .unreachable)
+  #expect(told == 1)
+  #expect(store.offered == ["a"])
+  #expect(store.failure == LocalRuntimeFailure.unreachable)
+  store.setLabel("Desk")
+  #expect(told == 2)
+  store.setEndpoint("http://localhost:1234/v1")
+  #expect(store.probed == none)
+  #expect(store.failure == none)
+  store.finishProbe(at, models: ["old"], failure: none)
+  #expect(store.probed == none)
+  #expect(store.models == ["a"])
+}
+
+/// A Gemies API the test plays: what the client sent, and the server's side of each connection.
+final class FakeRuntimeServer {
+  var sent: [String] = []
+  var deliver: ((String) -> Void)? = none
+  var drop: (() -> Void)? = none
+
+  func realtime() -> GemiesRealtime {
+    let client = SocketIOClient(
+      "https://api.test",
+      backoff: WebSocketBackoff(base: 0.0, factor: 2.0, ceiling: 0.0, jitter: 0.0),
+    )
+    client.backgroundPause = none
+    client.idleGrace = 0.0
+    let made = GemiesRealtime(client)
+    made.socket.transport = SocketIOTransport(
+      open: { _, onMessage, onClose in
+        self.deliver = onMessage
+        self.drop = onClose
+        return SocketIOLink(
+          send: { text in
+            self.sent.append(text)
+            return true
+          },
+          close: {},
+        )
+      },
+    )
+    return made
+  }
+
+  func say(_ text: String) { deliver?.(text) }
+
+  func accept() async {
+    say("0{\"sid\":\"s\",\"pingInterval\":25000,\"pingTimeout\":20000}")
+    try? await sleep(for: .milliseconds(5))
+    say("40{\"sid\":\"x\"}")
+    try? await sleep(for: .milliseconds(5))
+  }
+
+  /// The frames sent for `event`, and each binary frame right after one.
+  func frames(_ event: String) -> [String] { sent.filter { text in text.contains("\"\(event)\"") } }
+
+  func request(_ runId: String) async {
+    say(
+      "42[\"user-runtime:request\",{\"runId\":\"\(runId)\",\"path\":\"/v1/chat/completions\",\"method\":\"POST\",\"body\":\"{}\"}]",
+    )
+    try? await sleep(for: .milliseconds(10))
+  }
+}
+
+test("a request is served as its status, its bytes as a binary attachment and its end; the offer is announced and withdrawn") {
+  let server = FakeRuntimeServer()
+  let realtime = server.realtime()
+  let store = LocalRuntimeStore(saved: none)
+  store.setConsent(.granted)
+  store.finishProbe(store.endpoint, models: ["llama3.1:8b"], failure: none)
+  var asked: [String] = []
+  let fetcher = LocalRuntimeFetcher(
+    fetch: { request, endpoint, _, onHead, onChunk in
+      asked
+      .append(
+        "\(request.method) \(endpoint) \(localRuntimePath(request.path)) \(request.body ?? "")",
+      )
+      onHead(200)
+      onChunk([100, 97, 116, 97])
+    },
+  )
+  let release = realtime.hold(account: "u1", token: { "tok" })
+  let stop = LocalRuntimeRelay(realtime, store: store, fetcher: fetcher).start()
+  await server.accept()
+  // Announced on the connection, with this device's id and models and no address.
+  let offer = server.frames("subscribe-user-runtime")
+  #expect(offer.count == 1)
+  #expect(offer[0].contains("llama3.1:8b"))
+  #expect(offer[0].contains(store.runtimeId))
+  #expect(!offer[0].contains("11434"))
+  await server.request("r1")
+  #expect(asked == ["POST \(DEFAULT_LOCAL_ENDPOINT) chat/completions {}"])
+  #expect(server.frames("user-runtime:head").first?.contains("\"status\":200") == true)
+  let chunk = server.sent.firstIndex(
+    where: { text in text.hasPrefix("451-") && text.contains("\"user-runtime:chunk\"") },
+  )
+  #expect(chunk != none)
+  if let at = chunk {
+    #expect(server.sent[at].contains("\"_placeholder\":true"))
+    #expect(server.sent[at + 1] == engineIOBinaryFrame([100, 97, 116, 97]))
+  }
+  #expect(server.frames("user-runtime:end").count == 1)
+  #expect(server.frames("user-runtime:error").isEmpty)
+  // A new model list is announced again; the stop withdraws the offer.
+  store.finishProbe(store.endpoint, models: ["llama3.1:8b", "qwen3:8b"], failure: none)
+  #expect(server.frames("subscribe-user-runtime").count == 2)
+  stop()
+  #expect(server.frames("unsubscribe-user-runtime").count == 1)
+  release()
+  realtime.socket.close()
+}
+
+test("a failing local server is reported; an abort and a lost connection stop the run without one") {
+  let server = FakeRuntimeServer()
+  let realtime = server.realtime()
+  let store = LocalRuntimeStore(saved: none)
+  var stopped = 0
+  let fetcher = LocalRuntimeFetcher(
+    fetch: { request, _, signal, _, _ in
+      if request.runId == "bad" { throw LocalRuntimeRelayError(message: "connection refused") }
+      do { try await sleep(for: .seconds(30), cancellation: signal) } catch {
+        stopped += 1
+        throw error
+      }
+    },
+  )
+  let release = realtime.hold(account: "u1", token: { "tok" })
+  let relay = LocalRuntimeRelay(realtime, store: store, fetcher: fetcher)
+  let stop = relay.start()
+  await server.accept()
+  // No models yet: nothing is announced.
+  #expect(server.frames("subscribe-user-runtime").isEmpty)
+  await server.request("bad")
+  #expect(server.frames("user-runtime:error").first?.contains("connection refused") == true)
+  await server.request("slow")
+  #expect(relay.serving == ["slow"])
+  server.say("42[\"user-runtime:abort\",{\"runId\":\"slow\"}]")
+  try? await sleep(for: .milliseconds(10))
+  #expect(relay.serving.isEmpty)
+  #expect(stopped == 1)
+  await server.request("cut")
+  #expect(relay.serving == ["cut"])
+  server.drop?.()
+  try? await sleep(for: .milliseconds(10))
+  #expect(relay.serving.isEmpty)
+  #expect(stopped == 2)
+  #expect(server.frames("user-runtime:error").count == 1)
+  stop()
+  release()
+  realtime.socket.close()
+}

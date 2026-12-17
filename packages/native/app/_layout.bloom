@@ -14,6 +14,7 @@ import ChatKit
 import DevicePush
 import Drawer
 import GemieChat
+import LocalModelsKit
 import Navigation
 import OxyAccountSheet
 import Routes
@@ -81,6 +82,19 @@ struct RootLayout: View {
       let stop = followAppRealtime(account: account)
       defer { stop() }
       await Task.cancellation
+    }
+    // This device's own models (Settings → Local models) while someone is signed in and the person said yes: offered on the account's
+    // realtime connection (`followLocalRuntime`), and the local server probed now and on its schedule, again for a new address.
+    .task(id: "\(Session.shared.accountId ?? "")-\(LocalRuntimeStore.shared.consent.rawValue)") {
+      guard let account = Session.shared.accountId else { return }
+      if LocalRuntimeStore.shared.consent != .granted { return }
+      let stop = followLocalRuntime(account: account)
+      defer { stop() }
+      await Task.cancellation
+    }
+    .task(id: "\(Session.shared.accountId ?? "")-\(LocalRuntimeStore.shared.consent.rawValue)-\(LocalRuntimeStore.shared.endpoint)") {
+      if Session.shared.accountId == none { return }
+      await followLocalProbe(cancellation: Task.signal)
     }
     // This device's pushes while someone is signed in (`useNotificationSetup` of the original): the system's notification
     // prompt, the device's token told to the server for this account and again when it changes, and a tapped notification

@@ -1,0 +1,182 @@
+// This device's runtime offered to the account over the account's ONE realtime connection (`useLocalRuntime` of the original, mounted
+// once by the app while someone is signed in and the person said yes). The server assembles the turn exactly as for a hosted model and
+// hands the provider request down the connection (`user-runtime:request`); this device performs the one request to the local server
+// that only it can, and hands the answer back unread: its status (`user-runtime:head`), its body's bytes as they come
+// (`user-runtime:chunk`, a Socket.IO binary attachment the server reads as a Buffer), then `user-runtime:end`, or
+// `user-runtime:error`. `user-runtime:abort` stops a run, and a lost connection ends every run it was serving: the server has already
+// failed them.
+//
+// It also lets the person's OTHER devices use these models: the catalogue is announced (`subscribe-user-runtime`) on every connection
+// and again when it changes, since a phone cannot reach a laptop's `localhost` to ask. Withdrawing (`unsubscribe-user-runtime`) goes
+// with the person's consent, not with the connection, which stays.
+
+import Realtime
+
+/// Why the relay could not send a request to the local server.
+public struct LocalRuntimeRelayError: Error, Equatable {
+  public let message: String
+}
+
+/// How the relay reaches the local server: the server's request sent to `endpoint`, its status handed to `onHead` and its body's bytes
+/// to `onChunk` as they come, whatever the status. A test's is its own.
+public struct LocalRuntimeFetcher {
+  public let fetch: (LocalRuntimeRequest, String, TaskSignal, (Int) -> Void, ([Int]) -> Void) async throws -> Void
+
+  public init(
+    fetch: (LocalRuntimeRequest, String, TaskSignal, (Int) -> Void, ([Int]) -> Void) async throws -> Void,
+  ) { self.fetch = fetch }
+
+  /// Over `HTTPClient.streamBytes`: only `content-type` goes along (never a credential), and no timeout of its own, as the original's
+  /// `fetch`: the server gives up on a runtime that does not answer in time.
+  public static var http: LocalRuntimeFetcher {
+    LocalRuntimeFetcher(
+      fetch: { request, endpoint, signal, onHead, onChunk in
+        guard let base = URL.parse(endpointBase(endpoint)) else {
+          throw LocalRuntimeRelayError(message: "The local runtime's address is not a URL.")
+        }
+        let local = HTTPClient(
+          baseURL: base,
+          headers: ["content-type": "application/json"],
+          timeoutSeconds: 0.0,
+        )
+        _ = try await local.streamBytes(
+          localRuntimeMethod(request.method),
+          localRuntimePath(request.path),
+          text: request.body,
+          cancellation: signal,
+          onHead: { status, _ in onHead(status) },
+        ) { bytes in onChunk(bytes) }
+      },
+    )
+  }
+}
+
+/// What `user-runtime:error` says of a failure: its own words, else the original's.
+public func localRuntimeErrorMessage(_ error: Error) -> String {
+  let said = error.localizedDescription
+  return said.isEmpty ? "The local runtime failed." : said
+}
+
+/// The relay of one connection: the runs it serves, by run id.
+public final class LocalRuntimeRelay {
+  let realtime: GemiesRealtime
+  let store: LocalRuntimeStore
+  let fetcher: LocalRuntimeFetcher
+  private var runs: [String: Task<Unit>] = [:]
+
+  public init(
+    _ realtime: GemiesRealtime,
+    store: LocalRuntimeStore,
+    fetcher: LocalRuntimeFetcher = LocalRuntimeFetcher.http,
+  ) {
+    self.realtime = realtime
+    self.store = store
+    self.fetcher = fetcher
+  }
+
+  /// The runs being served now.
+  public var serving: [String] {
+    Array(runs.keys)
+  }
+
+  /// Offers this device's runtime until the call it returns, which withdraws the offer and stops every run.
+  public func start() -> () -> Void {
+    let stops: [() -> Void] = [
+      realtime.socket.on("user-runtime:request") { data in self.serve(data) },
+      realtime.socket.on("user-runtime:abort") {
+        data in
+        if let runId = data["runId"]?.string { self.abort(runId) }
+      },
+      realtime.onStatus { connected in if connected { self.announce() } else { self.stopAll() } },
+    ]
+    store.offerChanged = { self.announce() }
+    announce()
+    return {
+      for stop in stops.reversed() { stop() }
+      self.store.offerChanged = none
+      self.stopAll()
+      self.send("unsubscribe-user-runtime", jsonObject([:]))
+    }
+  }
+
+  /// The catalogue, to the account's other devices: once there is one, and only on a connection (one made later announces again).
+  public func announce() {
+    let models = store.offered
+    if models.isEmpty { return }
+    send(
+      "subscribe-user-runtime",
+      localRuntimeOffer(id: store.runtimeId, label: localRuntimeLabel(store.label), models: models),
+    )
+  }
+
+  /// Serves one request of the server from the local server: the address is the store's now, so an edit in Settings takes effect on
+  /// the next turn.
+  func serve(_ data: JSONValue) {
+    guard let request = readLocalRuntimeRequest(data) else { return }
+    let runId = request.runId
+    let endpoint = store.endpoint
+    let run: Task<Unit> = Task.run { signal in
+      do {
+        try await self.fetcher.fetch(
+          request,
+          endpoint,
+          signal,
+          {
+            status in
+            self
+            .send(
+              "user-runtime:head",
+              jsonObject(["runId": String.encode(runId), "status": Int.encode(status)]),
+            )
+          },
+          { bytes in self.chunk(runId, bytes) },
+        )
+        self.send("user-runtime:end", jsonObject(["runId": String.encode(runId)]))
+      } catch {
+        // An abort is the server or the person cancelling, and the run is already torn down at the other end.
+        if !isCancelled(error) {
+          self
+          .send(
+            "user-runtime:error",
+            jsonObject(
+              [
+                "runId": String.encode(runId),
+                "message": String.encode(localRuntimeErrorMessage(error)),
+              ],
+            ),
+          )
+        }
+      }
+      _ = self.runs.removeValue(forKey: runId)
+    }
+    runs[runId] = run
+  }
+
+  /// A piece of the answer, as bytes the server reads as a Buffer.
+  func chunk(_ runId: String, _ bytes: [Int]) {
+    if !realtime.connected { return }
+    realtime.socket
+    .emit(
+      "user-runtime:chunk",
+      jsonObject(["runId": String.encode(runId), "data": socketIOPlaceholder(0)]),
+      attachments: [bytes],
+    )
+  }
+
+  func abort(_ runId: String) {
+    runs[runId]?.cancel()
+    _ = runs.removeValue(forKey: runId)
+  }
+
+  func stopAll() {
+    for run in runs.values { run.cancel() }
+    runs = [:]
+  }
+
+  /// An event to the server now, dropped while disconnected (as the original's `send`): what must reach a later connection is sent
+  /// again from `onStatus`.
+  func send(_ event: String, _ data: JSONValue) {
+    if !realtime.connected { return }
+    realtime.socket.emit(event, data)
+  }
+}

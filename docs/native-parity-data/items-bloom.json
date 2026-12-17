@@ -77,7 +77,7 @@
     {
       "id": "bloom-websocket-socketio",
       "title": "Socket.IO sobre el WebSocket de la std",
-      "from": ["platform-websocket", "settings-websocket"]
+      "from": ["platform-websocket"]
     },
     {
       "id": "bloom-audio-playback",

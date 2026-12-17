@@ -46,17 +46,17 @@ Hallazgos del inventario que corrigen supuestos (todos comprobados en el código
 
 ## Resumen de una página
 
-536 ítems verificados en 6 áreas: **188 hechos** (35 %), 134 parciales, 13 stubs, **178 faltan**, 23 n/a. Sin veredicto todavía: 0 (rutas o páginas de ajustes enumeradas sin ítem). Ficheros del original sin asignar a ningún ítem: 0 de 817.
+536 ítems verificados en 6 áreas: **189 hechos** (35 %), 139 parciales, 10 stubs, **175 faltan**, 23 n/a. Sin veredicto todavía: 0 (rutas o páginas de ajustes enumeradas sin ítem). Ficheros del original sin asignar a ningún ítem: 0 de 817.
 
 | Área | Ítems | Hecho | Parcial | Stub | Falta | n/a | % hecho |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Gemies (agentes) | 111 | 36 | 21 | 2 | 50 | 2 | 32 % |
 | Chat y conversación | 141 | 45 | 32 | 5 | 54 | 5 | 32 % |
 | Sesión, llamadas, voz, enlaces y plataforma | 84 | 13 | 28 | 1 | 31 | 11 | 15 % |
-| Rutas (una por pantalla del original) | 43 | 9 | 18 | 3 | 11 | 2 | 21 % |
-| Ajustes, facturación y notificaciones | 106 | 68 | 19 | 1 | 15 | 3 | 64 % |
-| Skills, conectores y cuentas | 51 | 17 | 16 | 1 | 17 | 0 | 33 % |
-| **Total** | **536** | **188** | **134** | **13** | **178** | **23** | **35 %** |
+| Rutas (una por pantalla del original) | 43 | 9 | 19 | 2 | 11 | 2 | 21 % |
+| Ajustes, facturación y notificaciones | 106 | 69 | 21 | 0 | 13 | 3 | 65 % |
+| Skills, conectores y cuentas | 51 | 17 | 18 | 0 | 16 | 0 | 33 % |
+| **Total** | **536** | **189** | **139** | **10** | **175** | **23** | **35 %** |
 
 Rastreo en navegador (2026-12-06; 43 URL, móvil 390 px y escritorio 1280 px, sin sesión):
 
@@ -120,10 +120,10 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 
 **Nuevo (Bloom)**
 
-- `packages/native`: 102 ficheros `.bloom`, 13352 líneas; 16 ficheros de prueba (128 pruebas); Kotlin/Swift/JS escrito a mano: 0.
+- `packages/native`: 110 ficheros `.bloom`, 14176 líneas; 17 ficheros de prueba (137 pruebas); Kotlin/Swift/JS escrito a mano: 0.
 - Rutas (los archivos de `app/`): `/*path`, `/@:handle/details`, `/@:handle`, `/:handle`, `/agents/:id`, `/c/:id`, `/connectors`, `/gemies`, `/`, `/notifications`, `/settings/:page`, `/shared/:token`, `/skills/:id`, `/subscribe`.
 - Páginas de ajustes que dibuja de verdad: devices/:id (el resto cae a `SettingsPageScreen`, un aviso con «Abrir en gemies.ai»).
-- Catálogos de cadenas: original en 2350, es 2350; nativo en 724, es 725 claves. Claves del nativo que no existen en el original: 260.
+- Catálogos de cadenas: original en 2350, es 2350; nativo en 746, es 747 claves. Claves del nativo que no existen en el original: 260.
 
 | Módulo nativo (`Sources/*`) | Ficheros | Líneas |
 |---|---:|---:|
@@ -137,14 +137,15 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 | components/connectors | 2 | 634 |
 | components/device-surfaces | 2 | 172 |
 | components/drawer | 7 | 762 |
+| components/local-models | 1 | 158 |
 | components/notifications | 1 | 299 |
 | components/settings | 6 | 420 |
-| components/settings-pages | 2 | 144 |
+| components/settings-pages | 2 | 147 |
 | components/settings-surfaces | 3 | 126 |
 | components/shell | 5 | 298 |
 | components/skills | 2 | 524 |
 | lib/account-lifecycle | 1 | 32 |
-| lib/app-realtime | 1 | 135 |
+| lib/app-realtime | 1 | 154 |
 | lib/device-push | 1 | 131 |
 | lib/navigation | 2 | 39 |
 | lib/session | 2 | 249 |
@@ -153,6 +154,7 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 | state/billing-kit | 6 | 773 |
 | state/catalog-kit | 5 | 400 |
 | state/connectors-kit | 2 | 200 |
+| state/local-models-kit | 7 | 630 |
 | state/shell-kit | 2 | 161 |
 | state/skills-kit | 2 | 112 |
 
@@ -186,7 +188,7 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 | `/settings/general` | `app/app/(app)/settings/general.tsx:2` | hecho | /settings/general | sí | crawl | Hecha y persistente; en el original sale en un modal sobre /. |
 | `/settings` | `app/app/(app)/settings/index.tsx:2` | hecho | /settings | sí | crawl | Índice nativo con los mismos grupos; sin sesión solo General. |
 | `/settings/limits` | `app/app/(app)/settings/limits.tsx:3` | hecho | /settings/limits | no | code | Página nativa de uso y límites (LimitsPage). |
-| `/settings/local-models` | `app/app/(app)/settings/local-models.tsx:2` | stub | /settings/local-models | no | crawl | Aviso «aún no nativa». |
+| `/settings/local-models` | `app/app/(app)/settings/local-models.tsx:2` | parcial | /settings/local-models | no | code | Dibuja la página portada (settings.local-models); sin el aviso de Safari. El original no descarga modelos: usa el servidor local de la persona. |
 | `/settings/memory` | `app/app/(app)/settings/memory.tsx:2` | parcial | /settings/memory | no | crawl | Página nativa; sin probar con cuenta real. |
 | `/settings/personalization` | `app/app/(app)/settings/personalization.tsx:2` | parcial | /settings/personalization | no | crawl | Página nativa; sin probar con cuenta real. |
 | `/settings/proactive` | `app/app/(app)/settings/proactive.tsx:2` | parcial | /settings/proactive | no | crawl | Página nativa; sin probar con cuenta real. |
@@ -567,7 +569,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 
 ### Ajustes, facturación y notificaciones
 
-106 ítems: 68 hechos, 19 parciales, 1 stubs, 15 faltan, 3 n/a.
+106 ítems: 69 hechos, 21 parciales, 0 stubs, 13 faltan, 3 n/a.
 
 | ID | Ítem | Original | Estado | Tam. | Bloqueo | Sin sesión | Verif. | Nota |
 |---|---|---|---|---|---|---|---|---|
@@ -654,9 +656,9 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `settings.devices-disconnect` | Desconectar un dispositivo con confirmación destructiva | `app/src/features/settings/ui/devices-section.tsx:152` | hecho | S | ninguno | no | code | confirm() del sistema; DELETE /devices/:id. |
 | `settings.devices-permissions-edit` | Activar o quitar permisos (contactos, llamadas, ubicación, calendario, mensajes) y los gemies permitidos | `app/src/features/settings/ui/devices-section.tsx:184` | falta | M | native:device-actions | no | code | PATCH /devices/:id exige la clave del propio teléfono (X-Gemies-Device-Key), guardada en el almacén seguro del dispositivo. |
 | `settings.devices-pair-this-phone` | «Conectar este teléfono»: registrar el dispositivo y guardar su clave en el almacén seguro | `app/src/features/connections/runtime/device-connection.ts:156` | falta | L | native:device-actions | no | code | Segunda pata en plataforma.device-connection. Sin extern native: contactos, llamadas, ubicación, calendario y mensajes. |
-| `settings.local-models` | Modelos locales (/settings/local-models): ofrecer los modelos de tu máquina a Gemies | `app/src/features/settings/ui/local-models-section.tsx:28` | stub | L | bloom:settings-websocket | no | preview | Sigue en el aviso «aún no»: la página sola sería un interruptor que no hace nada. El relé (local.serving) necesita adjuntos binarios en Socket.IO de Bloom, lectura HTTP por trozos hacia localhost y la sonda no-cors (hueco settings-websocket), y en Android http en claro hacia la máquina (settings-http-local). |
-| `settings.local-models-consent-endpoint` | Interruptor de consentimiento, dirección del servidor y nombre del dispositivo | `app/src/features/settings/ui/local-models-section.tsx:86` | falta | M | bloom:settings-http-local | no | code | Un interruptor sin relé no haría nada (doc del hito 6). |
-| `settings.local-models-list-status` | Lista de modelos locales y estado, con avisos de rechazo y de Safari | `app/src/features/settings/ui/local-models-section.tsx:67` | falta | M | bloom:settings-websocket | no | code | Solo tiene sentido en web/escritorio (el navegador llama a localhost). |
+| `settings.local-models` | Modelos locales (/settings/local-models): ofrecer los modelos de tu máquina a Gemies | `app/src/features/settings/ui/local-models-section.tsx:28` | parcial | L | bloom:settings-user-agent | no | code | Página portada sección por sección: interruptor de consentimiento, dirección y nombre, «Probar conexión» con el número de modelos, los fallos (nada contesta, rechaza esta página con el comando OLLAMA_ORIGINS, estado HTTP, sin modelos) y la lista con «Gratis». Falta el aviso de Safari y el nombre del navegador en la etiqueta por defecto (Bloom no lee el user agent). Sin probar contra un Ollama real ni con sesión (bloom check y bloom test, no en dispositivo). |
+| `settings.local-models-consent-endpoint` | Interruptor de consentimiento, dirección del servidor y nombre del dispositivo | `app/src/features/settings/ui/local-models-section.tsx:86` | hecho | M | ninguno | no | code | Interruptor (consent granted/declined), dirección (vacía = la de Ollama) y nombre del dispositivo, guardados en la clave del original (alia-local-runtime, versión 2, con la migración de v1). Android habla http solo con localhost y 127.0.0.1 (cleartextHosts). |
+| `settings.local-models-list-status` | Lista de modelos locales y estado, con avisos de rechazo y de Safari | `app/src/features/settings/ui/local-models-section.tsx:67` | parcial | M | bloom:settings-user-agent | no | code | Estado conectado/no conectado, fallo clasificado con HTTPClient.reachable (no-cors en la web) y la lista de modelos. Falta el aviso de Safari: Bloom no dice qué navegador es. |
 | `settings.activity-feed` | Activity: bandeja de notificaciones agrupada por día con avatar, título, edad y resumen | `app/app/(app)/(own-toolbar)/(tabs)/notifications.tsx:41` | hecho | M | ninguno | no | preview | Secciones Hoy, 7 días y Antes con filas de la vista previa. Comparte el módulo Notifications del paquete app. Contra la API real sin probar. |
 | `settings.activity-filters` | Filtros Todo / Chats / Tareas con contador de no leídas | `app/app/(app)/(own-toolbar)/(tabs)/notifications.tsx:34` | hecho | S | ninguno | no | preview | Visto «All 2 \| Chats \| Tasks». |
 | `settings.activity-search` | Búsqueda sobre lo cargado (sin acentos) | `app/app/(app)/(own-toolbar)/(tabs)/notifications.tsx:23` | hecho | S | ninguno | no | code | Port de notification-feed.ts con 10 pruebas. |
@@ -680,7 +682,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 
 ### Skills, conectores y cuentas
 
-51 ítems: 17 hechos, 16 parciales, 1 stubs, 17 faltan, 0 n/a.
+51 ítems: 17 hechos, 18 parciales, 0 stubs, 16 faltan, 0 n/a.
 
 | ID | Ítem | Original | Estado | Tam. | Bloqueo | Sin sesión | Verif. | Nota |
 |---|---|---|---|---|---|---|---|---|
@@ -732,8 +734,8 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `external.invite` | Código de emparejamiento de un solo uso y el texto que se pega en el agente (caduca; regenerar; reconectar uno existente) | `app/src/features/connections/runtime/use-external-agents.ts:102` | hecho | M | session | no | code | POST /agents/external/pair con locale (y agentId al reconectar); la caducidad la marca una tarea a la hora del código. |
 | `external.session` | Abrir una sesión con un agente externo en una carpeta de su ordenador (con carpetas recientes y validación) | `app/src/features/connections/ui/new-session-dialog.tsx:26` | hecho | M | session | no | code | Diálogo con la carpeta, carpetas permitidas y recientes (las no permitidas se ocultan); crea la conversación, registra la carpeta y abre el hilo del gemie (gemieChatRoute). |
 | `external.chatgpt-relay` | ChatGPT en tu ordenador: código y comando, una tarjeta por ordenador con consentimiento y desconectar (con flag) | `app/src/features/settings/ui/chatgpt-relay-section.tsx:28` | hecho | M | session | no | code | Oculto con el relé apagado; un enlace chatgpt no entra en la lista de gemies (ExternalStore.agents). |
-| `local.settings` | Ajustes › Modelos locales: activar, dirección del servidor, nombre del dispositivo, probar y lista de modelos | `app/src/features/settings/ui/local-models-section.tsx:28` | stub | M | native:LocalModels | no | web | /settings/local-models cae al aviso genérico. El original distingue inalcanzable, rechazado (CORS), HTTP y vacío, y avisa de Safari. |
-| `local.serving` | Servir turnos desde un modelo local de este dispositivo por la conexión en tiempo real, y anunciar sus modelos a los demás | `app/src/features/local-models/runtime/use-local-runtime.ts:136` | falta | L | native:LocalModels | no | code | En Android http://localhost necesita permitir tráfico en claro (manifiesto). Bloom ya tiene WebSocket; falta el cliente de tiempo real de la app. |
+| `local.settings` | Ajustes › Modelos locales: activar, dirección del servidor, nombre del dispositivo, probar y lista de modelos | `app/src/features/settings/ui/local-models-section.tsx:28` | parcial | M | bloom:settings-user-agent, bloom:local-invite-toast | no | code | Activar, dirección, nombre, probar y lista, como LocalModelsSection. Faltan el aviso de Safari y el nombre del navegador (settings-user-agent), y la invitación del chat (use-local-models-invite: un toast con dos respuestas que no caduca, hueco local-invite-toast). |
+| `local.serving` | Servir turnos desde un modelo local de este dispositivo por la conexión en tiempo real, y anunciar sus modelos a los demás | `app/src/features/local-models/runtime/use-local-runtime.ts:136` | parcial | L | ninguno | no | code | Sobre la conexión de la cuenta (GemiesRealtime, sin segundo socket): user-runtime:request servida con streamBytes, head, chunk como adjunto binario de Socket.IO, end o error; abort y la desconexión paran la ejecución; el catálogo se anuncia al conectar y al cambiar y se retira con el consentimiento; sondeo cada minuto (cada cinco tras fallar). Probado con un servidor simulado en LocalModelsKit.test.bloom, no contra la API ni un Ollama reales. Falta la lista de runtimes de la cuenta (GET /local-runtimes y el evento runtimes) que lee el selector de potencia del compositor para elegir un modelo de otro dispositivo (chat.power-selector). |
 | `channel-auth.landing` | Aterrizaje de la autorización de un canal (token en el fragmento o en parámetros) hacia /authorize | `app/app/(app)/channel-auth.tsx:13` | falta | S | ninguno | sí | code | El API redirige con #token=…&channel=…; en nativo llega por parámetros del enlace. Reenvía a /authorize (otra área) y sin datos vuelve al inicio. |
 
 ## Sin Expo: qué sustituye a cada módulo
@@ -1124,7 +1126,7 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `skills.edit` | Editar una skill propia: presentación (nombre, tags, visibilidad) y documento como versión nueva; borrar en dos pulsaciones | falta | L | 2 | session | 1. Ruta, carga y campos (nombre visible, descripción, instrucciones, licencia, compatibilidad, herramientas) 2. Guardar presentación (PATCH) frente a guardar versión (POST, aviso de «sin cambios») 3. Interruptor de pública y borrado con doble confirmación |
 | `route:/agents/computer/:id` | Ordenador del gemie: navegador en vivo, ficheros, actividad | falta | XL | 2 | bloom:rt-webview | 1. Actividad del ordenador (lista) 2. Ficheros del espacio de trabajo 3. Navegador en vivo (WebView) 4. Terminal |
 
-### Ola 4: cola larga (60)
+### Ola 4: cola larga (59)
 
 | ID | Qué | Estado | Tam. | Impacto | Bloqueo | Rebanadas |
 |---|---|---|---|---:|---|---|
@@ -1177,16 +1179,15 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `chat.diff-comments` | Comentarios sobre líneas del diff que viajan con el siguiente mensaje | falta | M | 1 | session |  |
 | `chat.file-changes-card` | Tarjeta de archivos que editó el agente con +/− por archivo | falta | M | 1 | session |  |
 | `chat.turn-checkpoints` | Punto de control por turno y deshacer los cambios del agente (revertir) | falta | M | 1 | session |  |
-| `local.settings` | Ajustes › Modelos locales: activar, dirección del servidor, nombre del dispositivo, probar y lista de modelos | stub | M | 1 | native:LocalModels |  |
+| `local.settings` | Ajustes › Modelos locales: activar, dirección del servidor, nombre del dispositivo, probar y lista de modelos | parcial | M | 1 | bloom:settings-user-agent, bloom:local-invite-toast |  |
 | `platform.authorize-channel-link` | Vincular el chat de un bot (Discord) con la cuenta: /authorize | falta | M | 1 | session |  |
-| `settings.local-models-consent-endpoint` | Interruptor de consentimiento, dirección del servidor y nombre del dispositivo | falta | M | 1 | bloom:settings-http-local |  |
-| `settings.local-models-list-status` | Lista de modelos locales y estado, con avisos de rechazo y de Safari | falta | M | 1 | bloom:settings-websocket |  |
+| `route:/settings/local-models` | Ajustes: modelos locales | parcial | M | 1 | bloom:settings-user-agent |  |
+| `settings.local-models-list-status` | Lista de modelos locales y estado, con avisos de rechazo y de Safari | parcial | M | 1 | bloom:settings-user-agent |  |
 | `settings.security-audit-export` | Exportar auditoría: desde, hasta, formato JSON/CSV, resumen y descarga o compartir | falta | M | 1 | bloom:settings-share-file |  |
 | `agents.editor-telegram-bot` | Bot de Telegram propio del gemie: pegar token de @BotFather, estado, grupos, vincular a la persona, quitar | falta | L | 1 | session | 1. Conectar con token y primer estado 2. Estado en vivo (webhook, error de sincronización) y reintentar 3. Respuestas en grupos y modo privacidad, añadir a un grupo 4. Vincular o desvincular el Telegram de la persona 5. Quién paga los turnos y quitar el bot |
 | `chat.diff-viewer` | Visor de cambios del turno: parches con líneas y numeración, árbol de archivos | falta | L | 1 | session | 1. Parser de parche unificado a líneas (añadida, borrada, contexto) 2. Vista de líneas con numeración y paginación (PatchLines) 3. Cabecera por archivo y árbol |
-| `local.serving` | Servir turnos desde un modelo local de este dispositivo por la conexión en tiempo real, y anunciar sus modelos a los demás | falta | L | 1 | native:LocalModels | 1. Almacén del consentimiento, dirección y nombre 2. Sondeo GET /models y clasificación del fallo 3. Cliente de tiempo real y anuncio de modelos al conectar 4. Atender una petición del servidor con fetch a localhost |
-| `route:/settings/local-models` | Ajustes: modelos locales | stub | L | 1 | bloom:rt-local-inference | 1. Lista y estado 2. Descarga y borrado 3. Inferencia local |
-| `settings.local-models` | Modelos locales (/settings/local-models): ofrecer los modelos de tu máquina a Gemies | stub | L | 1 | bloom:settings-websocket | 1. Consentimiento y dirección del servidor local con nombre de dispositivo 2. Leer los modelos (/v1/models) y estado conectado/no conectado 3. Avisos: rechazo de origen (CORS), no alcanzable y Safari 4. Relé por WebSocket hacia el servidor de Gemies |
+| `local.serving` | Servir turnos desde un modelo local de este dispositivo por la conexión en tiempo real, y anunciar sus modelos a los demás | parcial | L | 1 | ninguno | 1. Almacén del consentimiento, dirección y nombre 2. Sondeo GET /models y clasificación del fallo 3. Cliente de tiempo real y anuncio de modelos al conectar 4. Atender una petición del servidor con fetch a localhost |
+| `settings.local-models` | Modelos locales (/settings/local-models): ofrecer los modelos de tu máquina a Gemies | parcial | L | 1 | bloom:settings-user-agent | 1. Consentimiento y dirección del servidor local con nombre de dispositivo 2. Leer los modelos (/v1/models) y estado conectado/no conectado 3. Avisos: rechazo de origen (CORS), no alcanzable y Safari 4. Relé por WebSocket hacia el servidor de Gemies |
 | `chat.workspace-panel` | Panel de trabajo lateral: archivos del agente, terminal, galería, créditos y límites, uso del contexto | falta | XL | 1 | bloom:chat-webview, session | 1. Hoja con el registro de actividad del agente (AgentLogRow) 2. Terminal (xterm) necesita WebView 3. Medidor de uso del contexto (parseContextUsage) 4. Tarjeta de créditos y límites |
 
 ## Huecos de Bloom (a PR de Bloom)
@@ -1196,7 +1197,7 @@ Lo que el código original necesita y Bloom aún no da. «Hueco» = número en l
 | ID | Qué pide a Bloom | Código original que lo necesita | Ítems | Hueco previo |
 |---|---|---|---|---|
 | `bloom-webview` (`chat-webview` `rt-webview`) | Nodo WebView. Nodo WebView para el terminal xterm del panel de trabajo / Un nodo WebView (Compose AndroidView / WKWebView / iframe) | `app/src/features/chat/ui/workspace/agent-terminal.tsx` | `chat.workspace-panel` `route:/agents/computer/:id` | hueco 14 |
-| `bloom-websocket-socketio` (`platform-websocket` `settings-websocket`) | Socket.IO sobre el WebSocket de la std. El cliente WebSocket (texto y binario) y Socket.IO v4 sin adjuntos binarios (SocketIO.bloom: SocketIOClient) YA existen en la std de Bloom, y la conexión de tiempo real de la cuenta va sobre él (GemiesRealtime, platform.realtime-socket). Queda lo de la voz y del dispositivo que usa este hueco. / La std ya tiene Socket.IO (SocketIOClient) y la app la conexión de la cuenta (GemiesRealtime, cuyo socket es público y emite). Falta para el relé de modelos locales: adjuntos binarios de Socket.IO (el relé manda la respuesta del servidor local como user-runtime:chunk con un Uint8Array, y SocketIO.bloom dice «No binary attachments»), una lectura HTTP por trozos de bytes hacia localhost para reenviarlos, y la sonda no-cors que distingue «no hay nada» de «rechaza este origen». | `sdk/src/realtime/connection.ts:5`, `app/src/features/realtime/runtime/use-app-realtime.ts:20` | `platform.voice-call` `platform.voice-socket` `platform.device-connection` `settings.local-models` `settings.local-models-list-status` | hueco 16 (cerrado en la std, Socket.IO incluido) |
+| `bloom-websocket-socketio` (`platform-websocket`) | Socket.IO sobre el WebSocket de la std. El cliente WebSocket (texto y binario) y Socket.IO v4 sin adjuntos binarios (SocketIO.bloom: SocketIOClient) YA existen en la std de Bloom, y la conexión de tiempo real de la cuenta va sobre él (GemiesRealtime, platform.realtime-socket). Queda lo de la voz y del dispositivo que usa este hueco. | `sdk/src/realtime/connection.ts:5` | `platform.voice-call` `platform.voice-socket` `platform.device-connection` | hueco 16 (cerrado en la std, Socket.IO incluido) |
 | `bloom-audio-playback` (`chat-audio-playback` `platform-audio-playback`) | Reproductor de audio en la std. AudioPlayer en la biblioteca estándar (URL o archivo local, play/pausa/posición) para leer en voz alta, notas de voz y sonidos / Un AudioPlayer en la std para sonidos de la interfaz, el tono de llamada y los clips de lectura en voz alta (TTS). | `sdk/src/hooks/useTTS.ts:41`, `sdk/src/hooks/useSoundEffects.ts:26` | `chat.voice-notes` `chat.read-aloud` `chat.sounds` `platform.voice-ringback` `platform.voice-sound-effects` `platform.speech-synthesis` |  |
 | `bloom-share-sheet` (`chat-share-sheet` `platform-share-sheet` `settings-share-file`) | Hoja de compartir y guardar ficheros del sistema. Share.share(url, title) como módulo de la biblioteca estándar (Bloom ya tiene Share.kt en ui/, no .bloom) / API de la std para la hoja de compartir (Share en Android/iOS, navigator.share en web) con el resultado compartido/descartado. / API de la std para descargar un fichero en web y compartirlo con la hoja del sistema en móvil (más un campo de fecha). | `sdk/src/runtime/sharing.ts`, `app/src/features/chat/runtime/conversation-share.ts:17`, `app/src/features/settings/ui/security-section.tsx:37` | `chat.share-link` `chat.export-markdown` `platform.share-link-delivery` `settings.security-audit-export` |  |
 | `ag-avatar-parts` | AgentAvatar de un personaje por partes. AgentAvatar de Kotlin con shape, eyes, eyewear, accessory, mood y animación (hoy solo el preset, imagen fija; los vectores pesan 6 MB) | `sdk/src/lib/agent-character.ts:59` | `agents.avatar-custom-character` `agents.editor-look` | hueco 34 (parcial: solo preset) |
@@ -1239,12 +1240,12 @@ Lo que el código original necesita y Bloom aún no da. «Hueco» = número en l
 | `platform-error-boundary` | Límite de errores declarativo. Un nodo o modificador de Bloom que capture el fallo de una vista en Compose y en DOM y muestre una vista de recuperación con reintento. | `app/src/shell/error-boundary.tsx:8` | `platform.error-boundary` |  |
 | `platform-ota` | Actualizaciones OTA del nativo. Bloom Updates (VM de IR, ADR 0004 D4): paquete de IR firmado, política de runtime por versión y publicación a Oxy Updates. | `app/app.config.ts:51` | `platform.ota-updates` | hueco 12 |
 | `platform-web-edge` | El Worker de la web: redirección de host, forma de una ruta y cabeceras por dirección. Que web de bloom.json pueda redirigir un host entero (www.gemies.ai → gemies.ai con ruta y query), decir que una ruta solo es página con un valor de cierta forma (/[handle] solo con @, el resto 404) y dar cabeceras por dirección (CORS y caché de /sdk/voice-worklets/, hoy con public/_headers de Cloudflare). | `app/worker/index.js:32` | `platform.web-worker-routing` |  |
-| `rt-local-inference` | Inferencia local en el dispositivo. Un módulo de inferencia local (modelos descargables) | `app/src/features/local-models` | `route:/settings/local-models` |  |
+| `settings-user-agent` | Qué navegador y qué sistema. Leer el navegador y el sistema de la página (el user agent): el original nombra el dispositivo «Chrome on macOS» en el selector de los otros dispositivos y avisa en Safari, que no deja a una página https llegar a localhost. Bloom no lo expone; la web dice «This browser» y no avisa. | `app/src/features/local-models/runtime/use-local-runtime.ts:94` | `settings.local-models` `settings.local-models-list-status` `local.settings` |  |
 | `settings-window-width` | Leer el ancho de la ventana. Un modificador o entorno de Bloom con el ancho/clase de tamaño de la ventana (breakpoints) para elegir rejilla de dos columnas o el carril lateral de Ajustes. | `app/src/features/settings/ui/settings-dialog.tsx:2` | `settings.modal-presentation` `settings.subscribe-wide-grid` |  |
-| `settings-http-local` | HTTP en claro hacia el servidor local. El manifiesto admite http:// de un servidor en la misma máquina/red (cleartext por dominio) para llamar a Ollama/LM Studio. | `app/src/features/settings/ui/local-models-section.tsx:28` | `settings.local-models-consent-endpoint` | hueco 40 |
 | `settings-web-service-worker` | Service worker y Push en el build web. Que el build DOM de Bloom registre un service worker propio y use PushManager (más ficheros públicos: sw.js, manifest). | `app/src/features/notifications/runtime/use-notification-setup.ts:2` | `settings.push-web` `settings.push-web-click` |  |
 | `settings-plan-card` | Tarjeta del plan de Ajustes. Un nodo SettingsPlanCard en el lenguaje (el original lo usa de @oxy.so/bloom/settings-modal/pages, con su ilustración); hoy la app compone una Card. | `app/src/features/settings/ui/general-section.tsx:7` | `settings.general-plan-card` `settings.billing-plan-card` |  |
 | `settings-display-currency` | Selector de moneda de visualización. El selector USD/EUR/FAIR de Oxy (DisplayCurrencySelector, useDisplayPrice) como nodo o módulo de Bloom. | `app/src/features/billing/ui/subscribe-shared.tsx:89` | `route:/subscribe` |  |
+| `local-invite-toast` | Toast con dos respuestas que espera. Un toast con una segunda acción (cancel: y onCancel:) y sin caducidad (que espere la respuesta): la invitación del chat pregunta una vez «Buscarlos» o «Ahora no», y cerrar el toast no responde. El toast de Bloom tiene una sola acción y duración en ms. | `app/src/features/settings/ui/local-models-section.tsx:28` | `local.settings` |  |
 | `sc-cover-canvas` | Portada generativa de la skill. Dibujo de una cuadrícula de celdas con color por semilla (Canvas o Grid de fondos) y animación opcional, en Kotlin y DOM | `app/src/features/skills/ui/skill-cover.tsx:5` | `skills.cover` |  |
 | `sc-auth-session` | Sesión de autenticación en Android: la vuelta del proveedor en su sitio. Un Browser.openAuthSession(url, returnTo) que espere la vuelta por el esquema y la devuelva a quien la abrió cerrando la Custom Tab, como openAuthSessionAsync de expo-web-browser. Hoy Browser.open abre la Custom Tab desde el contexto de la aplicación (en otra tarea) y gemies://connectors?… llega por Navigation.open, que apila la ruta sobre la pantalla de delante. La web ya hace todo el flujo. | `sdk/src/runtime/connectors.ts:353` | `connectors.connect` `connectors.reconnect` |  |
 | `sc-brand-mark` | Marca de WhatsApp y Telegram. Un nodo que dibuje la marca de un proveedor (la de SocialButton: social-marks.ts ya tiene whatsapp y telegram) sin ser un botón, a un tamaño dado (28): la cuenta la lleva delante de su nombre. Hoy solo SocialButton la dibuja. | `sdk/src/components/accounts/account-parts.tsx:25` | `settings.accounts` `accounts.page` `route:/settings/accounts` |  |

@@ -1,0 +1,79 @@
+// Asking the local server what it can run (`probeLocalRuntime` and `useLocalRuntimeProbe` of the original): `GET <endpoint>/models`,
+// and when that fails, whether anything answers there at all (`HTTPClient.reachable`, a `no-cors` GET in a browser), which is what
+// tells "nothing is running" from "a server is running and refuses this page". Read again every minute while it answers, every five
+// once it did not, and only once the person said yes: `unasked` never reaches the local server.
+
+/// What a probe found: the server's models, or why it could not say.
+public enum LocalProbeAnswer: Equatable {
+  case models([String])
+  case failed(LocalRuntimeFailure)
+}
+
+/// What a local server's model list says: its models, or that it has none.
+public func localProbeAnswer(_ body: JSONValue) -> LocalProbeAnswer {
+  let ids = localModelIds(body)
+  return ids.isEmpty ? .failed(.empty) : .models(ids)
+}
+
+/// The models the local server at `endpoint` lists, or why it could not say. A cancellation throws.
+public func probeLocalServer(
+  _ endpoint: String,
+  cancellation: TaskSignal? = none,
+) async throws -> LocalProbeAnswer {
+  guard let base = URL.parse(endpointBase(endpoint)) else { return .failed(.unreachable) }
+  do {
+    let reply = try await HTTPClient(baseURL: base).send(.get, "models", cancellation: cancellation)
+    do { return localProbeAnswer(try reply.json()) } catch {
+      return .failed(.other(error.localizedDescription))
+    }
+  } catch let refused as HTTPError { return .failed(.http(refused.status)) } catch {
+    // The caller withdrawing is not a diagnosis to report.
+    if isCancelled(error) { throw error }
+    guard let models = URL.parse(localModelsURL(endpoint)) else { return .failed(.unreachable) }
+    let answered = try await HTTPClient.reachable(models, cancellation: cancellation)
+    return .failed(answered ? .refused : .unreachable)
+  }
+}
+
+/// Probes the store's endpoint once and writes what it found (the page's "Test connection" and the relay's schedule).
+@MainActor
+public func probeLocalRuntime(cancellation: TaskSignal? = none) async {
+  let store = LocalRuntimeStore.shared
+  let at = store.endpoint
+  store.startProbe(at)
+  do {
+    switch try await probeLocalServer(at, cancellation: cancellation) {
+    case let .models(models):
+      store.finishProbe(at, models: models, failure: none)
+    case let .failed(why):
+      store.finishProbe(at, models: none, failure: why)
+    }
+  } catch {
+    if isCancelled(error) {
+      store.finishProbe(at, models: none, failure: store.failure)
+      return
+    }
+    store.finishProbe(at, models: none, failure: .other(error.localizedDescription))
+  }
+}
+
+/// How long until the next probe: a minute while it answers, five once it did not.
+public func nextProbeDelay(_ failure: LocalRuntimeFailure?) -> Double {
+  failure == none ? LOCAL_PROBE_INTERVAL : LOCAL_PROBE_BACKOFF
+}
+
+/// Probes the endpoint now and again on its schedule, until `cancellation` (the root's task: while someone is signed in and the
+/// person said yes, for one endpoint).
+@MainActor
+public func followLocalProbe(cancellation: TaskSignal? = none) async {
+  if LocalRuntimeStore.shared.consent != .granted { return }
+  while true {
+    await probeLocalRuntime(cancellation: cancellation)
+    do {
+      try await sleep(
+        for: .seconds(nextProbeDelay(LocalRuntimeStore.shared.failure)),
+        cancellation: cancellation,
+      )
+    } catch { return }
+  }
+}

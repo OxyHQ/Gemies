@@ -1,0 +1,157 @@
+// Settings → Local models (`/settings/local-models`): the web app's `LocalModelsSection` (`features/settings/ui/local-models-section.tsx`,
+// the kit's `SettingsGeneralPage`), section for section. The switch is the person's consent: nothing reaches the local server before it.
+// With it on: the server's address and this device's name, a "Test connection" row that says how many models answer, what went wrong
+// in words the person can act on (nothing running there, a server that refuses this page and the command that allows it, a status, no
+// models), and the models this device offers, each free. The state and the probe are `LocalModelsKit`'s; the relay that serves the
+// turns is the app's realtime (`followLocalRuntime`).
+
+import LocalModelsKit
+import Settings
+import SettingsDialog
+
+func localText(_ key: String, _ locale: String) -> String {
+  String(localized: "settings.localModels.\(key)", locale: locale)
+}
+
+func localText(_ key: String, _ args: [String: String], _ locale: String) -> String {
+  var text = localText(key, locale)
+  for (name, value) in args { text = text.replacingOccurrences(of: "%{\(name)}", with: value) }
+  return text
+}
+
+/// What went wrong, said in terms the person can act on; an unrecognised error keeps its own message.
+func localFailureText(
+  _ failure: LocalRuntimeFailure,
+  endpoint: String,
+  _ locale: String,
+) -> String {
+  switch failure {
+  case .unreachable:
+    localText("unreachable", ["endpoint": endpoint], locale)
+  case .refused:
+    localText("refused", ["endpoint": endpoint], locale)
+  case let .http(status):
+    localText("httpError", ["status": "\(status)"], locale)
+  case .empty:
+    localText("empty", locale)
+  case let .other(message):
+    message
+  }
+}
+
+public struct LocalModelsPage: View {
+  private let prefs = Preferences.shared
+  private let store = LocalRuntimeStore.shared
+  /// The address as last committed in its field: what "Test connection" probes.
+  @State private var draftEndpoint: String = LocalRuntimeStore.shared.endpoint
+
+  func test() {
+    store.setEndpoint(committedEndpoint(draftEndpoint))
+    Task { await probeLocalRuntime() }
+  }
+
+  func runtimeRows(_ locale: String) -> some View {
+    let models = store.offered
+    let failure = store.failure
+    let origin = localRuntimeOrigin()
+    GroupedSection {
+      GroupedSectionItem(localText("enable", locale))
+      .description(localText("enableHint", locale))
+      .wrapControl()
+      .trailing(
+        Toggle(
+          Binding(
+            get: store.consent == .granted,
+            set: { on in store.setConsent(on ? .granted : .declined) },
+          ),
+        ).label(localText("enable", locale)),
+      )
+      if store.consent == .granted {
+        GroupedSectionItem(localText("endpoint", locale))
+        .description(localText("endpointHint", locale))
+        .wrapControl()
+        .trailing(
+          SettingsTextField(
+            label: localText("endpoint", locale),
+            value: draftEndpoint,
+            onCommit: { value in
+              draftEndpoint = value
+              store.setEndpoint(committedEndpoint(value))
+            },
+            placeholder: DEFAULT_LOCAL_ENDPOINT,
+            savedToast: false,
+          ),
+        )
+        GroupedSectionItem(localText("deviceName", locale))
+        .description(localText("deviceNameHint", locale))
+        .wrapControl()
+        .trailing(
+          SettingsTextField(
+            label: localText("deviceName", locale),
+            value: store.label,
+            onCommit: { value in store.setLabel(value) },
+            savedToast: false,
+          ),
+        )
+        GroupedSectionItem(
+          models.isEmpty ? localText("notConnected", locale) : localText(
+            "connected",
+            ["count": "\(models.count)"],
+            locale,
+          ),
+        )
+        .wrapControl()
+        .trailing(
+          Button(store.probing ? localText("testing", locale) : localText("test", locale))
+            .size(.sm)
+            .style(.outline)
+            .tint(.neutral)
+            .disabled(store.probing)
+            .loading(store.probing)
+            .onPress { test() },
+        )
+        if let why = failure {
+          if why == .unreachable {
+            GroupedSectionItem(localFailureText(why, endpoint: store.endpoint, locale))
+            .description(localText("unreachableHint", locale))
+            .wrapControl()
+          } else {
+            GroupedSectionItem(localFailureText(why, endpoint: store.endpoint, locale))
+            .wrapControl()
+          }
+          if why == .refused, let page = origin {
+            GroupedSectionItem(localText("refusedHint", locale))
+            .description(localText("command", ["origin": page], locale))
+            .wrapControl()
+          }
+        }
+        if localRuntimeInSafari() {
+          GroupedSectionItem(localText("safariHint", locale)).wrapControl()
+        }
+      }
+    }
+    .separator(.line)
+  }
+
+  public var body: some View {
+    let locale = prefs.locale
+    let models = store.offered
+    VStack(spacing: "2xl") {
+      SettingsSection(none) { runtimeRows(locale) }.description(localText("description", locale))
+      if store.consent == .granted && !models.isEmpty {
+        SettingsSection(localText("modelsTitle", locale)) {
+          GroupedSection {
+            ForEach(models, id: \.self) {
+              model in
+              GroupedSectionItem(model)
+              .wrapControl()
+              .trailing(SettingsValue(localText("free", locale)).muted())
+            }
+          }
+          .separator(.line)
+        }
+        .description(localText("freeNote", locale))
+      }
+    }
+  }
+}

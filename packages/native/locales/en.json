@@ -356,6 +356,30 @@
     },
     "account": {
       "manage": "Manage"
+    },
+    "localModels": {
+      "description": "Run a model on this device and use it from Gemies. Everything else works the same — tools, memory, and your chats are still saved.",
+      "enable": "Offer this device's models",
+      "enableHint": "While Gemies is open here, your other devices can use these models too.",
+      "endpoint": "Endpoint",
+      "endpointHint": "Any local server that speaks the standard chat API — Ollama, LM Studio and vLLM all do.",
+      "deviceName": "Device name",
+      "deviceNameHint": "How this machine appears in the model picker on your phone.",
+      "test": "Test connection",
+      "testing": "Checking…",
+      "connected": "%{count} model(s) available",
+      "notConnected": "Not connected",
+      "modelsTitle": "Models on this device",
+      "free": "Free",
+      "freeNote": "Local models cost no credits. Deep research and agent mode are unavailable for them — those run on Gemies' own models.",
+      "unreachable": "Nothing is answering at %{endpoint}.",
+      "unreachableHint": "Start your model server, or check the address and port.",
+      "refused": "%{endpoint} is running, but it refused this page.",
+      "refusedHint": "Allow this origin, then restart it:",
+      "httpError": "The server answered %{status}.",
+      "empty": "The server is reachable but has no models installed.",
+      "command": "OLLAMA_ORIGINS=%{origin} ollama serve",
+      "safariHint": "Safari blocks pages from reaching localhost. Use Chrome or Firefox on this machine."
     }
   },
   "common": {
