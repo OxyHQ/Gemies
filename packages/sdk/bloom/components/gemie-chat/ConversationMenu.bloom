@@ -10,7 +10,6 @@ import GemieMark
 let SHARE_HOURS = 24
 /// A gemie's portrait on its "Edit" row: the menu's glyph box.
 let EDIT_ROW_MARK = 20.0
-let SHARED_URL = "\(GEMIES_WEB_URL)/shared"
 
 public struct ConversationWords {
   public let more: String
@@ -129,7 +128,10 @@ public struct ConversationMenu: View {
     Task {
       do {
         let token = try await session.api().shareConversation(conversationId, hours: SHARE_HOURS)
-        await Pasteboard.general.setString("\(SHARED_URL)/\(token)")
+        let url = gemiesSharedConversationUrl(token)
+        // A host app hands the link on with its own share (`GemieHost`'s `onShare`); any other copies it.
+        if GemieHost.shared.share(GemieConversationShare(conversationId: conversationId, token: token, url: url)) { return }
+        await Pasteboard.general.setString(url)
         await alert(title: words.linkCopied)
       } catch { await alert(title: words.failed) }
     }

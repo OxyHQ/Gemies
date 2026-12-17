@@ -94,7 +94,7 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 
 - Rutas de Expo Router: 43 pantallas (+ layouts) en `packages/app/app`; 16 son enlaces a un modal de ajustes (`SettingsLink`).
 - Páginas de ajustes (`SettingsNavigation.bloom`): 15: general, usage, limits, connectors, accounts, storage, security, personalization, memory, proactive, skills, writing-style, external-agents, devices, local-models.
-- SDK (`packages/sdk/src`): 450 ficheros; components 226 (25390 líneas), hooks 37 (4824 líneas), lib 80 (7041 líneas), runtime 79 (14416 líneas), realtime 8 (1035 líneas). Módulos `.bloom` del SDK: 23 (7373 líneas).
+- SDK (`packages/sdk/src`): 450 ficheros; components 226 (25390 líneas), hooks 37 (4824 líneas), lib 80 (7041 líneas), runtime 79 (14416 líneas), realtime 8 (1035 líneas). Módulos `.bloom` del SDK: 23 (7553 líneas).
 - Módulos nativos propios de la app RN (`packages/app/modules`): gemie-device-actions (2 ficheros nativos, 88 líneas); gemie-system-call (6 ficheros nativos, 989 líneas); gemies-bloom (31 ficheros nativos, 3882 líneas); gemies-bloom-ios (18 ficheros nativos, 1175 líneas).
 - Plugins de Expo (`app.json`): 19; permisos de Android: CAMERA, RECORD_AUDIO, MODIFY_AUDIO_SETTINGS; modos de fondo de iOS: audio, voip, remote-notification.
 - Web: 16 ficheros en `public/`; el Worker (119 líneas) hace: hashed assets cache-control.

@@ -43,6 +43,9 @@ public struct TurnRequest: Equatable {
   /// Asking an answer again: the question the stored conversation is cut back from (that message and everything after it) before this turn is
   /// stored (`truncateFrom`). None for a turn that only adds.
   public var truncateFrom: String? = none
+  /// The host app's `host` member (`hostRequestJSON`): its slug, the tools it declares and the outcomes of its earlier actions; none for a
+  /// chat that names no app (`GemieHost` in ChatKit builds it).
+  public var host: JSONValue? = none
 }
 
 /// The user message's `content`, as JSON: the text, or with pictures a list of parts (`text`, then one `image_url` per picture, as the
@@ -90,6 +93,7 @@ public func turnBody(_ request: TurnRequest) -> JSONValue {
   if let level = request.model { fields["model"] = String.encode(level) }
   if let reply = request.assistantMessageId { fields["assistantMessageId"] = String.encode(reply) }
   if let cut = request.truncateFrom { fields["truncateFrom"] = String.encode(cut) }
+  if let app = request.host { fields["host"] = app }
   if let target = request.replyMessageId {
     fields["replyTo"] = JSON.parse(
       "{\"messageId\":\(JSON.stringify(String.encode(target))),\"segmentIndex\":\(request.replySegment)}",
@@ -141,6 +145,8 @@ public final class StreamSink {
   public private(set) var cursor = 0
   /// Told what the turn put in the model's context window (`alia.context`), as the event's body, when it arrives.
   public var onContext: (JSONValue) -> Void = { _ in }
+  /// Told each call the model made to the host app's tools (`alia.host_action`), once per frame: a frame applied once (`cursor`) is one call.
+  public var onHostAction: (GemieHostAction) -> Void = { _ in }
 
   public init(
     onText: (String) -> Void,
@@ -159,6 +165,11 @@ public final class StreamSink {
     state.apply(event)
     if event.event == "alia.context" {
       if let body = try? JSON.parse(event.data) { onContext(body) }
+    }
+    if event.event == "alia.host_action" {
+      if let body = try? JSON.parse(event.data) {
+        if let action = readHostAction(body) { onHostAction(action) }
+      }
     }
   }
 
@@ -237,9 +248,11 @@ public func streamTurn(
   onTools: ([ApiToolInvocation]) -> Void = { _ in },
   onAgentTurn: (String, String) -> Void = { _, _ in },
   onContext: (JSONValue) -> Void = { _ in },
+  onHostAction: (GemieHostAction) -> Void = { _ in },
 ) async throws -> ChatStreamState {
   let sink = StreamSink(onText: onText, onActivity: onActivity, onTools: onTools, onAgentTurn: onAgentTurn)
   sink.onContext = onContext
+  sink.onHostAction = onHostAction
   let client = gemiesClient(api)
     .adding(header: "authorization", value: authorization)
     .adding(header: "accept", value: "text/event-stream")

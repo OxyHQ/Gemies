@@ -92,8 +92,13 @@ public func readTools(_ list: [ApiToolInvocation]?) -> [ChatTool] {
     let failed = call.state == "result" && errorSet(call.result?["error"])
     // A card by its NAME (`cardOf`): one this conversation draws, with its data.
     let named = call.state == "result" ? call.result?["card"]?["type"]?.string : none
-    let cardType = named.flatMap { CHAT_CARD_TYPES.contains($0) ? $0 : none }
-    let cardData = cardType != none ? call.result?["card"]?["data"] : none
+    let ownType = named.flatMap { CHAT_CARD_TYPES.contains($0) ? $0 : none }
+    let ownData = ownType != none ? call.result?["card"]?["data"] : none
+    // The app's own drawing of its catalogue tool (`GemieToolRenderers`) comes before any card of the SDK's: its key is the card's name, what
+    // the call was given and returned its data.
+    let rendered = renderedCard(call)
+    let cardType = rendered ?? ownType
+    let cardData = rendered != none ? jsonObject(["input": call.args ?? JSONValue.null, "output": call.result ?? JSONValue.null]) : ownData
     out
     .append(
       ChatTool(

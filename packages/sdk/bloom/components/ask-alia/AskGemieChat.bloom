@@ -1,0 +1,45 @@
+// Another gemie's conversation in the app's one sheet (`AskAlia.shared.ask(gemie:)`: "Ask Sindi" in Homiio), the React SDK's sheet opened on an
+// agent's key. It is the one conversation view of every chat (`GemieChat`), on the conversation the sheet holds with that gemie: its name over
+// the thread, its portrait on its replies, its empty state while nothing was said, and a new conversation once there is one to leave. The
+// host app's tools, its drawings of its tools' results and its upsell come with every turn from ChatKit's `GemieHost`, as for Alia.
+
+import Api
+import ChatKit
+import GemieChat
+
+/// The sheet's screen on the gemie `agent`.
+struct AskGemieChat: View {
+  /// The gemie, by id.
+  let agent: String
+  /// What the composer holds: the sheet's, which a launcher fills.
+  @Binding var draft: String
+  /// The gemie as the API reads it, once read: its name and portrait.
+  @State private var lead: ApiAgent? = none
+  private let host = ChatHost.shared
+
+  var body: some View {
+    let ask = AskAlia.shared
+    let chat = ask.thread(of: agent)
+    let name = lead.map { found in agentName(found) } ?? ""
+    let newChat = String(localized: "chat.newChat", locale: host.locale)
+    GemieChat(
+      store: chat,
+      draft: $draft,
+      agent: agent,
+      lead: lead,
+      title: name,
+      placeholder: chatText(host.locale).placeholder,
+      conversationId: chat.conversationId,
+      onCleared: { chat.load([]) },
+      onDeleted: { ask.startOver(agent) },
+      actions: {
+        ButtonGroup {
+          if !chat.messages.isEmpty || chat.conversationId != none {
+            Button(Icon(.editBox).label(newChat)).shape(.circle).label(newChat).onPress { ask.startOver(agent) }
+          }
+        }
+      },
+    )
+    .task(id: agent) { lead = await ask.loadGemie(agent) }
+  }
+}

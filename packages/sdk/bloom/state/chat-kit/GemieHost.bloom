@@ -1,0 +1,315 @@
+// The app a conversation is embedded in (`GemieAskProvider`'s `app`, `hostTools`, `toolRenderers`, `onFeatureLocked` and `onShare`, and the
+// runtime's `onTurnStart` and `onTurnEnd`), in Bloom: what an app that is not Gemies brings to every turn its chats send. Two registries, each
+// configured once by the app and read by the turn and the thread, never glue in the app:
+//
+//  - `GemieHost`: the app's slug (it labels the conversations its turns start), its tools a gemie may call on its screen (docs/agent-embedding.md
+//    §2), and hearing when a turn starts and ends, when a gemie's feature gate refuses a turn (the app's upsell) and when a conversation is
+//    shared. A call reaches the tool's `perform` once per call, whatever the stream repeats; its outcome rides the conversation's next request
+//    (`runStoreTurn`), or, for a tool that awaits its result, is answered at once on the turn's `host-results` route.
+//  - `GemieToolRenderers`: the app's own drawing of a catalogue tool's result, by `<app>:<tool>` (`homiio:searchListings` for
+//    `oxy_homiio__searchListings`, §3), drawn in the turn in place of the generic step and before any card of the SDK's.
+//
+// The Gemies app configures neither: its turns declare no host, and its thread draws the SDK's cards only.
+
+import Api
+
+/// One of the app's tools a gemie may call: what the model is told (its name, a description and the JSON Schema of its input, with an object
+/// root) and what the app does when it is called. `perform` says what came of it; a tool that `awaitsResult` is read in the same turn (its
+/// outcome's `result` goes back to the model at once).
+public struct GemieHostTool {
+  public let name: String
+  public let description: String
+  public let inputSchema: JSONValue
+  public let perform: (GemieHostAction) async -> GemieHostOutcome
+  public var awaitsResult: Bool = false
+}
+
+/// A conversation's read-only link, as `shareConversation` minted it: what the app's share hands on.
+public struct GemieConversationShare: Equatable {
+  public let conversationId: String
+  /// What `GET /v1/shared/:token` reads it by.
+  public let token: String
+  /// The one shared-conversation page (`gemiesSharedConversationUrl`).
+  public let url: String
+}
+
+/// One turn as the app hears of it: its conversation (none until the turn started one), the gemie it went to (none: Alia), its id, and
+/// whether one of the app's tools was `applied` in it (only known when it ended).
+public struct GemieHostTurn: Equatable {
+  public let conversationId: String?
+  public let gemie: String?
+  public let turnId: String
+  public var acted: Bool = false
+}
+
+/// What the app brings to every turn its chats send.
+public struct GemieHostApp {
+  /// The app's slug (`^[a-z][a-z0-9-]{0,31}$`): the model sees its tools as `host_<app>__<name>`, and the conversations its turns start are
+  /// its own.
+  public let app: String
+  /// Its tools, at most 16 (`HOST_TOOLS_MAX`). What its screen shows is not part of them: that is the turn's client context
+  /// (`AskAliaHost.context`, `ChatAccount.context`).
+  public var tools: [GemieHostTool] = []
+  /// A turn was sent (a host tool's staleness is measured from here). Every turn of every chat the app draws, with its conversation and
+  /// gemie.
+  public var onTurnStart: (GemieHostTurn) -> Void = { _ in }
+  /// The turn stopped (its answer was written, it failed or it was stopped) and its tools' calls were performed. What waited for the
+  /// answer runs now, only where a tool acted (`turn.acted`: closing the sheet over the page a tool changed).
+  public var onTurnEnd: (GemieHostTurn) -> Void = { _ in }
+  /// A gemie's feature gate refused the turn (`feature_entitlement_required`), by the feature's key: the app shows its own upsell, and the
+  /// person's words go back to the composer.
+  public var onFeatureLocked: (String) -> Void = { _ in }
+  /// The person shared a conversation: the app hands the link on (its share sheet); none copies it, as the menu does by itself.
+  public var onShare: ((GemieConversationShare) -> Void)? = none
+}
+
+/// The app's host: its tools, its turn hooks and the outcomes of the actions it performed, held until a request of their conversation carries
+/// them.
+public final class GemieHost {
+  public static let shared = GemieHost()
+
+  /// What the app configured; none in an app that is no host (the Gemies app).
+  public private(set) var host: GemieHostApp? = none
+  /// The tools the turns declare: the configured ones that are valid, the first 16.
+  public private(set) var tools: [GemieHostTool] = []
+  /// Why a configured tool (or the app's slug) was left out: a declaration the server would refuse fails the whole turn (`invalid_host`), so
+  /// it is never sent.
+  public private(set) var refused: [String] = []
+  /// The calls already performed, by id: each is performed once.
+  var performed: [String: Bool] = [:]
+  /// The outcomes waiting for their conversation's next request, oldest first, by conversation.
+  var ready: [String: [JSONValue]] = [:]
+  /// Each conversation's calls, performed one after another in the order the model made them: the last one's task.
+  var chains: [String: Task<Unit>] = [:]
+  /// The turns in which a tool was `applied`, by turn id.
+  var actedTurns: [String: Bool] = [:]
+
+  public init() {}
+
+  /// The app's host, once (at its root, beside `AskAlia.shared.configure`). A tool the server would refuse (its name, its description, its
+  /// schema, a second of one name, past 16) is left out and said in `refused`; a slug it would refuse leaves the app no host.
+  public func configure(_ app: GemieHostApp) {
+    var kept: [GemieHostTool] = []
+    var problems: [String] = []
+    if !hostAppValid(app.app) {
+      refused = ["The app \"\(app.app)\" is not ^[a-z][a-z0-9-]{0,31}$."]
+      host = none
+      tools = []
+      return
+    }
+    for tool in app.tools {
+      if let problem = hostToolProblem(name: tool.name, description: tool.description, inputSchema: tool.inputSchema) {
+        problems.append(problem)
+      } else if kept.contains(where: { held in held.name == tool.name }) {
+        problems.append("The tool \"\(tool.name)\" is declared twice.")
+      } else if kept.count >= HOST_TOOLS_MAX {
+        problems.append("The tool \"\(tool.name)\" is past the \(HOST_TOOLS_MAX) a turn declares.")
+      } else {
+        kept.append(tool)
+      }
+    }
+    host = app
+    tools = kept
+    refused = problems
+  }
+
+  /// The app's slug, none when it is no host.
+  public var app: String? {
+    host?.app
+  }
+
+  /// The outcomes `conversation`'s next request carries, oldest first (at most `HOST_OUTCOMES_MAX`).
+  public func outcomes(_ conversation: String?) -> [JSONValue] {
+    let held = ready[conversation ?? ""] ?? []
+    return held.count > HOST_OUTCOMES_MAX ? Array(held.prefix(HOST_OUTCOMES_MAX)) : held
+  }
+
+  /// The `host` member of a request that carries `outcomes`, none when the app is no host.
+  public func request(_ outcomes: [JSONValue]) -> JSONValue? {
+    guard let app = self.app else { return none }
+    var declared: [JSONValue] = []
+    for tool in tools {
+      declared
+      .append(hostToolJSON(name: tool.name, description: tool.description, inputSchema: tool.inputSchema, awaitsResult: tool.awaitsResult))
+    }
+    return hostRequestJSON(app: app, tools: declared, outcomes: outcomes)
+  }
+
+  /// The server took a request of `conversation` that carried its first `count` outcomes: those are delivered, the rest wait.
+  public func delivered(_ conversation: String?, _ count: Int) {
+    if count == 0 { return }
+    let key = conversation ?? ""
+    let held = ready[key] ?? []
+    ready[key] = count >= held.count ? [] : Array(held.dropFirst(count))
+  }
+
+  /// A request of `conversation` was refused as it stood (a 400: the server will refuse the same body again). Its outcomes are dropped, so
+  /// the next turn is not refused for them too; when the refusal names a tool (`invalid_host`, `tools.<index or name>…`), that tool is left
+  /// out of every later turn and said in `refused`.
+  public func refusedRequest(_ conversation: String?, code: String, message: String) {
+    // The key apart: Android's Kotlin read `ready[conversation ?? ""] = []` as `conversation ?: ("" to …)` (a Bloom emitter bug).
+    let key = conversation ?? ""
+    ready[key] = []
+    if code != "invalid_host" { return }
+    guard let named = refusedHostTool(message) else { return }
+    let index = Int(named)
+    var kept: [GemieHostTool] = []
+    for (at, tool) in tools.enumerated() {
+      if at == index || tool.name == named {
+        refused.append("The server refused the tool \"\(tool.name)\": \(message)")
+      } else {
+        kept.append(tool)
+      }
+    }
+    tools = kept
+  }
+
+  /// Performs `action`, made in the turn `turnId` of `conversation`, after the calls before it in that conversation (`take`), so their effects
+  /// and outcomes keep the model's order; `settle` waits for them.
+  public func dispatch(
+    _ action: GemieHostAction,
+    conversation: String?,
+    turnId: String,
+    answer: (JSONValue) async throws -> Void,
+  ) {
+    let key = conversation ?? ""
+    let before = chains[key]
+    chains[key] = Task.run {
+      _ in
+      if let previous = before { let _ = try? await previous.value() }
+      if await self.take(action, conversation: conversation, answer: answer) == GemieHostOutcomeKind.applied {
+        self.actedTurns[turnId] = true
+      }
+    }
+  }
+
+  /// Waits until every call of `conversation` dispatched so far was performed and its outcome queued: the next request reads them all.
+  public func settle(_ conversation: String?) async {
+    guard let last = chains[conversation ?? ""] else { return }
+    let _ = try? await last.value()
+  }
+
+  /// What came of `action`, by the rules every host keeps: a call to another app, or to a tool this app did not declare, is `rejected` without
+  /// asking the app; any other is the tool's `perform`.
+  public func perform(_ action: GemieHostAction) async -> GemieHostOutcome {
+    guard let app = self.app, action.app == app else {
+      return GemieHostOutcome(outcome: .rejected, detail: "This app did not declare that tool.")
+    }
+    guard let tool = tools.first(where: { held in held.name == action.name }) else {
+      return GemieHostOutcome(outcome: .rejected, detail: "Unknown tool \"\(action.name)\".")
+    }
+    return await tool.perform(action)
+  }
+
+  /// Performs `action`, made in a turn of `conversation`, once: its outcome waits for the conversation's next request, or, when the model
+  /// waits for it, is sent at once with `answer` (the turn's `host-results`, never retried: a failed send leaves the model reading that the app
+  /// did not answer in time). What came of it, none when the call had already been performed and nothing was done.
+  public func take(
+    _ action: GemieHostAction,
+    conversation: String?,
+    answer: (JSONValue) async throws -> Void,
+  ) async -> GemieHostOutcomeKind? {
+    if performed[action.toolCallId] == true { return none }
+    performed[action.toolCallId] = true
+    let outcome = await perform(action)
+    if action.awaitsResult {
+      do { try await answer(hostAnswerJSON(action.toolCallId, outcome)) } catch {}
+      return outcome.outcome
+    }
+    let key = conversation ?? ""
+    var held = ready[key] ?? []
+    held.append(hostOutcomeJSON(action.toolCallId, outcome))
+    ready[key] = held
+    return outcome.outcome
+  }
+
+  /// A turn was sent.
+  public func turnStarted(_ turn: GemieHostTurn) { host?.onTurnStart(turn) }
+
+  /// The turn stopped, whatever ended it, once its calls were performed: the app hears whether a tool acted in it.
+  public func turnEnded(_ turn: GemieHostTurn) {
+    var ended = turn
+    ended.acted = actedTurns[turn.turnId] == true
+    let _ = actedTurns.removeValue(forKey: turn.turnId)
+    host?.onTurnEnd(ended)
+  }
+
+  /// A gemie's feature gate refused the turn: the app's upsell, by the feature's key.
+  public func featureLocked(_ feature: String) { host?.onFeatureLocked(feature) }
+
+  /// Hands a minted link to the app's share: true when the app took it, false when it has none (the menu copies it).
+  public func share(_ link: GemieConversationShare) -> Bool {
+    guard let hand = host?.onShare else { return false }
+    hand(link)
+    return true
+  }
+
+  /// Forgets the app's host and what its calls left (an app that stops being one; the tests).
+  public func reset() {
+    host = none
+    tools = []
+    refused = []
+    performed = [:]
+    ready = [:]
+    chains = [:]
+    actedTurns = [:]
+  }
+}
+
+/// A catalogue tool's result as the app's renderer receives it: the app and tool its canonical name names, its call's id, what it was called
+/// with and what it returned.
+public struct GemieToolResult {
+  public let app: String
+  public let tool: String
+  public let toolCallId: String
+  public let input: JSONValue?
+  public let output: JSONValue?
+}
+
+/// The app's own drawings of its catalogue tools' results, by `<app>:<tool>` (`toolRendererKey`): drawn in the turn in place of the generic
+/// step, for the lead's calls and a consulted gemie's alike.
+@Observable
+public final class GemieToolRenderers {
+  public static let shared = GemieToolRenderers()
+  var views: [String: (GemieToolResult) -> View] = [:]
+
+  public init() {}
+
+  /// Draws the results of the tool `key` (`homiio:searchListings`) with `view`, in place of any earlier drawing of that key.
+  public func register(_ key: String, _ view: (GemieToolResult) -> View) { views[key] = view }
+
+  /// Whether the app draws the results of `key`.
+  public func has(_ key: String) -> Bool { views[key] != none }
+
+  /// The app's drawing of `key`, none when it has none.
+  public func renderer(_ key: String) -> ((GemieToolResult) -> View)? { views[key] }
+
+  /// Forgets every drawing (the tests).
+  public func reset() { views = [:] }
+}
+
+/// The result of a call the app draws (`readTools` made its card `<app>:<tool>`, with `{input, output}`), none for any other card.
+public func gemieToolResult(_ tool: ChatTool) -> GemieToolResult? {
+  guard let key = tool.cardType, let parsed = rendererKeyParts(key) else { return none }
+  return GemieToolResult(
+    app: parsed.0,
+    tool: parsed.1,
+    toolCallId: tool.id,
+    input: tool.cardData?["input"],
+    output: tool.cardData?["output"],
+  )
+}
+
+/// The app and tool of a renderer key (`homiio:searchListings`), none for a name with no colon (the SDK's own cards).
+func rendererKeyParts(_ key: String) -> (String, String)? {
+  let parts = key.components(separatedBy: ":")
+  if parts.count != 2 || parts[0].isEmpty || parts[1].isEmpty { return none }
+  return (parts[0], parts[1])
+}
+
+/// The card of a call the app draws: its renderer key, when the call has its result and the app registered a drawing for its tool.
+func renderedCard(_ call: ApiToolInvocation) -> String? {
+  if call.state != "result" { return none }
+  guard let key = toolRendererKey(call.toolName) else { return none }
+  return GemieToolRenderers.shared.has(key) ? key : none
+}

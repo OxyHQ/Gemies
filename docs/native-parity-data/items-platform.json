@@ -696,7 +696,7 @@
         "packages/sdk/src/runtime/sharing.ts"
       ],
       "native": [
-        "packages/sdk/bloom/components/gemie-chat/ConversationMenu.bloom#SHARED_URL",
+        "packages/sdk/bloom/lib/api/ApiBase.bloom#gemiesSharedConversationUrl",
         "packages/sdk/bloom/lib/api/Client.bloom#shareConversation"
       ],
       "size": "S",
@@ -712,7 +712,7 @@
       "item": "Entregar el enlace con la hoja de compartir del sistema (Share / navigator.share), o copiarlo",
       "ref": "packages/app/src/features/chat/runtime/conversation-share.ts#deliverShareLink",
       "status": "partial",
-      "native": ["packages/sdk/bloom/components/gemie-chat/ConversationMenu.bloom#SHARED_URL"],
+      "native": ["packages/sdk/bloom/state/chat-kit/GemieHost.bloom#onShare"],
       "size": "S",
       "blocker": "bloom:platform-share-sheet",
       "noSession": false,

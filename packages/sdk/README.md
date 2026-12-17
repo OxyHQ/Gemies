@@ -294,6 +294,42 @@ AskAlia.shared.ask(prompt: "Tell me about @ada")
 AskAliaButton(label: "Ask Alia")
 ```
 
+The same sheet opens on any other gemie the app offers, by its id (`useAskGemie().ask(key, turn)`): it then holds that gemie's
+conversation (its name, portrait and thread), kept while the app runs; asking with no gemie is Alia again.
+
+```swift
+AskAlia.shared.ask(gemie: SINDI_ID)                                   // "Ask Sindi"
+AskAlia.shared.ask(gemie: SINDI_ID, prompt: "Is this flat a fair price?")
+AskAlia.shared.openDraft("Flats in Barcelona under 1,200", gemie: SINDI_ID)
+AskAlia.shared.dismiss()                                              // a host tool's page change, once the turn ended
+```
+
+What the app brings to every turn (`app`, `hostTools`, `toolRenderers`, `onFeatureLocked`, `onShare` and the runtime's
+`onTurnStart`/`onTurnEnd`) is ChatKit's two registries, configured once beside `configure` (`import ChatKit`):
+
+```swift
+GemieHost.shared.configure(GemieHostApp(
+  app: "homiio",                          // labels the conversations its turns start; the model sees host_homiio__<name>
+  tools: [GemieHostTool(name: "apply_search", description: "…", inputSchema: schema, perform: { action in
+    // action.toolCallId, action.name, action.input (JSONValue)
+    return GemieHostOutcome(outcome: .applied, detail: "Done: the page under this chat now shows it.")
+  })],
+  onTurnStart: { turn in … },                    // every turn of every chat: turn.conversationId, turn.gemie, turn.turnId
+  onTurnEnd: { turn in if turn.acted { AskAlia.shared.dismiss() } },   // only where a tool changed the page
+  onFeatureLocked: { feature in openUpsell() }, onShare: { link in share(link.url) },
+))
+GemieToolRenderers.shared.register("homiio:searchListings") { result in ListingCards(result.output) }
+```
+
+A call reaches `perform` once, after the conversation's calls before it (`applied | inline | rejected | stale | failed`, with a line
+for the model); its outcome rides the conversation's next request, which waits for every call made before it, or, for a tool
+declared with `awaitsResult: true`, is answered at once with its `result`. Limits are counted in UTF-16 units, as the server
+counts them. A request the server refuses (a 400) drops the outcomes it carried, and a tool an `invalid_host` names is left out. A call to
+a tool the app did not declare is `rejected` without asking it, and a declaration the server would refuse is left out and said in
+`GemieHost.shared.refused`. A renderer draws a catalogue tool's result (`oxy_homiio__searchListings` is `homiio:searchListings`)
+in the turn in place of its step; it receives `GemieToolResult` (`app`, `tool`, `toolCallId`, `input`, `output`). What the screen
+shows is the turn's client context (`AskAliaHost.context`). The shared-conversation link is `gemiesSharedConversationUrl(token)`.
+
 `access` is the account's calls to the Gemies API (`TurnAccess`, `clientAPI` over the account's `HTTPClient`). The sheet holds
 Alia's current conversation in the SDK's one conversation view, the one the Gemies app draws: `AliaChat` over `GemieChat`
 (`bloom/components/gemie-chat`: the thread, the composer, the welcome and the turn), which reaches the person through the

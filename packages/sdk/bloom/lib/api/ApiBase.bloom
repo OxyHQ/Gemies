@@ -7,6 +7,10 @@ public let GEMIES_API_URL = "https://api.gemies.ai"
 /// The Gemies web app, whose pages the native app opens for what it does not draw yet.
 public let GEMIES_WEB_URL = "https://gemies.ai"
 
+/// The one public page of a shared conversation (`gemiesSharedConversationUrl` of the SDK's `lib/origins.ts`), for every gemie and every app:
+/// the link a share hands on, by the token `shareConversation` minted.
+public func gemiesSharedConversationUrl(_ token: String) -> String { "\(GEMIES_WEB_URL)/shared/\(percentEncoded(token))" }
+
 /// An `HTTPClient` on the Gemies API at `api`, with no bearer: an Oxy account's `client(_:)` adds the person's. One that is not an
 /// absolute URL stops here, loudly: never production in its place.
 public func gemiesClient(_ api: String) -> HTTPClient {
