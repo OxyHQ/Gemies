@@ -96,6 +96,7 @@ public func runStoreTurn(
     images: store.lastImages,
     clientContext: clientContext,
     history: store.turnHistory,
+    truncateFrom: store.cutFrom,
   )
   var refreshed = false
   while true {

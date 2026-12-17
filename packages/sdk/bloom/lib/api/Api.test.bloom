@@ -576,3 +576,12 @@ test("a question's content is its words, or with pictures its parts") {
   #expect(parts[0]?["type"]?.string == "text")
   #expect(parts[1]?["image_url"]?["url"]?.string == "data:image/png;base64,AA")
 }
+
+test("asking an answer again names the question the conversation is cut back from") {
+  let body = turnBody(
+    TurnRequest(conversationId: "c1", agentId: none, messageId: "m2", text: "Q", turnId: "t2", model: none, truncateFrom: "m1"),
+  )
+  #expect(body["truncateFrom"]?.string == "m1")
+  let plain = turnBody(TurnRequest(conversationId: "c1", agentId: none, messageId: "m3", text: "Q", turnId: "t3", model: none))
+  #expect(plain["truncateFrom"] == none)
+}

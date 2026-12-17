@@ -40,6 +40,9 @@ public struct TurnRequest: Equatable {
   /// The conversation before this message, as the server holds it (`TurnHistory` of ChatKit): every earlier message of the open conversation, sent
   /// back whole (`buildOutboundMessages`). The server writes what it is sent: a history that differs from the stored one replaces it.
   public var history: [JSONValue] = []
+  /// Asking an answer again: the question the stored conversation is cut back from (that message and everything after it) before this turn is
+  /// stored (`truncateFrom`). None for a turn that only adds.
+  public var truncateFrom: String? = none
 }
 
 /// The user message's `content`, as JSON: the text, or with pictures a list of parts (`text`, then one `image_url` per picture, as the
@@ -86,6 +89,7 @@ public func turnBody(_ request: TurnRequest) -> JSONValue {
   if let agent = request.agentId { fields["agentId"] = String.encode(agent) }
   if let level = request.model { fields["model"] = String.encode(level) }
   if let reply = request.assistantMessageId { fields["assistantMessageId"] = String.encode(reply) }
+  if let cut = request.truncateFrom { fields["truncateFrom"] = String.encode(cut) }
   if let target = request.replyMessageId {
     fields["replyTo"] = JSON.parse(
       "{\"messageId\":\(JSON.stringify(String.encode(target))),\"segmentIndex\":\(request.replySegment)}",

@@ -238,6 +238,7 @@ public final class ChatStore {
         messages = Array(messages.prefix(i))
         // The turn that asks again carries the conversation up to before the question: the server writes it over the stored one, the old answer gone.
         if historyHolds(history, prompt.id) { history = historyBefore(history, prompt.id) } else { historyRead = false }
+        pendingCut = prompt.id
         return prompt
       }
       i -= 1
@@ -279,6 +280,10 @@ public final class ChatStore {
 
   /// The last question as the server will hold it (its content as the turn sends it).
   var lastWire: JSONValue? = none
+  /// The question the thread was cut back from to ask it again (`cutBackToPrompt`), until the next turn takes it; and the one that turn names
+  /// (`truncateFrom` of the request): the server cuts the stored conversation back from it too, the only way a turn removes messages.
+  var pendingCut: String? = none
+  public private(set) var cutFrom: String? = none
 
   /// The person's words join the thread at once and the reply is awaited. `content` is the message as the turn sends it; none: its words and pictures
   /// (`questionContent`).
@@ -310,6 +315,8 @@ public final class ChatStore {
     let asked = historyMessage(id: messageId, role: "user", content: content ?? questionContent(text, images: images))
     lastWire = asked
     history = history + [asked]
+    cutFrom = pendingCut
+    pendingCut = none
     state = .ready
     lastText = text
     lastMessageId = messageId
@@ -503,6 +510,8 @@ public final class ChatStore {
     lastReply = none
     lastImages = []
     lastWire = none
+    pendingCut = none
+    cutFrom = none
     history = []
     historyRead = true
     votes = [:]

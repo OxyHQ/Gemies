@@ -1213,4 +1213,10 @@ test("a gate's refusal, a retry and asking again keep the history the thread's: 
   let prompt = store.cutBackToPrompt(of: reply)
   #expect(prompt?.id == "u1")
   #expect(store.history.isEmpty)
+  // The turn that asks again names the cut; the one after it does not.
+  store.begin(text: "Q1", messageId: "u2", turnId: "t3")
+  #expect(store.cutFrom == "u1")
+  store.finish(messageId: store.replyId, text: "A2", stored: "A2")
+  store.begin(text: "Q3", messageId: "u3", turnId: "t4")
+  #expect(store.cutFrom == none)
 }
