@@ -8,6 +8,9 @@ name: Bloom pin
 # check on the head and merges that commit only when all passed, and only when no Bloom changelog fragment since the pin says
 # it changes what apps already see; otherwise it waits for a person and names each change and its opt-in.
 #
+# The `oxy` job moves the app's oxy pin (`packages/native/pins/oxy.pin`) to oxy's `main` the same way, through ONE pull
+# request, `pin-oxy/bloom` (OxyHQ/oxy dep-pin.yml; oxy docs/engineering/build-and-deploy.md#the-sdk-pins).
+#
 # It lives on `main` because GitHub starts `schedule` and `workflow_run` workflows only from the default branch.
 #
 # Why: Bloom #2066 changed the existing bottom bar in place and mention.org's mobile bottom bar broke with no change of
@@ -44,3 +47,20 @@ jobs:
       after-merge: deploy-web-beta.yml
     # No App credentials, as oxy-autobump.yml: this repository holds none, and deployWorkflow.test.ts allows a workflow only the
     # secrets it names (the job token here).
+
+  # oxy's OxyCore and OxyServices, at oxy's `main`.
+  oxy:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.event == 'push'
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+      checks: read
+      statuses: read
+    uses: OxyHQ/oxy/.github/workflows/dep-pin.yml@main
+    with:
+      repo: oxy
+      pin-file: packages/native/pins/oxy.pin
+      base: bloom
+      ci-workflows: android-kotlin-bloom.yml
+      after-merge: deploy-web-beta.yml
