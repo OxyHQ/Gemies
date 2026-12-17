@@ -1536,7 +1536,7 @@ Con el pin de Bloom de `bloom-pin/bloom` (Bloom `338736bd`), el chat usa lo que 
 - **Mercado y FairCoin**: `LineChartCard` con un periodo por serie guardada (Bloom #2162).
 - **Toasts del hilo**: `GemieChat` declara `.toastHost()` (Bloom #2177); el voto agradece o avisa con un toast sobre el compositor. Los
   `toast` de las páginas de ajustes no necesitan anfitrión (no están en una hoja): los dibuja la raíz, como antes.
-- **Cuentas conectadas**: la marca de WhatsApp y Telegram (Bloom #2168), en la tinta del texto (hueco `sc-brand-color`).
+- **Cuentas conectadas**: la marca de WhatsApp y Telegram en su color (`Icon(.whatsapp.brand)`, Bloom #2168 y #2193).
 - `catch let e as T` (Bloom #2167) y los métodos sobrecargados de Kotlin (Bloom #2153): no había rodeos ni comentarios que los citaran.
 
 ## CI

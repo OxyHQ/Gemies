@@ -46,7 +46,7 @@ Hallazgos del inventario que corrigen supuestos (todos comprobados en el código
 
 ## Resumen de una página
 
-536 ítems verificados en 6 áreas: **201 hechos** (38 %), 158 parciales, 6 stubs, **146 faltan**, 25 n/a. Sin veredicto todavía: 0 (rutas o páginas de ajustes enumeradas sin ítem). Ficheros del original sin asignar a ningún ítem: 0 de 817.
+536 ítems verificados en 6 áreas: **202 hechos** (38 %), 157 parciales, 6 stubs, **146 faltan**, 25 n/a. Sin veredicto todavía: 0 (rutas o páginas de ajustes enumeradas sin ítem). Ficheros del original sin asignar a ningún ítem: 0 de 817.
 
 | Área | Ítems | Hecho | Parcial | Stub | Falta | n/a | % hecho |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -54,9 +54,9 @@ Hallazgos del inventario que corrigen supuestos (todos comprobados en el código
 | Chat y conversación | 141 | 48 | 31 | 4 | 53 | 5 | 34 % |
 | Sesión, llamadas, voz, enlaces y plataforma | 84 | 17 | 28 | 0 | 27 | 12 | 20 % |
 | Rutas (una por pantalla del original) | 43 | 10 | 20 | 2 | 9 | 2 | 23 % |
-| Ajustes, facturación y notificaciones | 106 | 71 | 22 | 0 | 10 | 3 | 67 % |
+| Ajustes, facturación y notificaciones | 106 | 72 | 21 | 0 | 10 | 3 | 68 % |
 | Skills, conectores y cuentas | 51 | 18 | 17 | 0 | 16 | 0 | 35 % |
-| **Total** | **536** | **201** | **158** | **6** | **146** | **25** | **38 %** |
+| **Total** | **536** | **202** | **157** | **6** | **146** | **25** | **38 %** |
 
 Rastreo en navegador (2026-12-06; 43 URL, móvil 390 px y escritorio 1280 px, sin sesión):
 
@@ -183,7 +183,7 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 | `/invite/:code` | `app/app/(app)/invite/[code].tsx:27` | falta | (no existe) | no | crawl | Sin pantalla. |
 | `/org-invite/:token` | `app/app/(app)/org-invite/[token].tsx:8` | n/a | (no existe) | no | crawl | La pantalla original solo dice «no disponible»; no hace falta reproducirla más que como página genérica. |
 | `/reset-password` | `app/app/(app)/reset-password.tsx:16` | falta | (no existe) | no | crawl | Ver /forgot-password. |
-| `/settings/accounts` | `app/app/(app)/settings/accounts.tsx:2` | parcial | /settings/accounts | no | code | Página nativa de cuentas conectadas, con la marca de WhatsApp y Telegram delante de cada cuenta (en la tinta del texto: hueco sc-brand-color). |
+| `/settings/accounts` | `app/app/(app)/settings/accounts.tsx:2` | parcial | /settings/accounts | no | code | Página nativa de cuentas conectadas, con la marca de WhatsApp y Telegram en su color delante de cada cuenta. |
 | `/settings/connectors` | `app/app/(app)/settings/connectors.tsx:2` | parcial | /settings/connectors | no | crawl | Página nativa; sin probar con cuenta real. |
 | `/settings/devices` | `app/app/(app)/settings/devices.tsx:2` | parcial | /settings/devices | no | crawl | Página nativa. El original en gemies.ai responde «no existe» a esta URL sin sesión. |
 | `/settings/external-agents` | `app/app/(app)/settings/external-agents.tsx:2` | hecho | /settings/external-agents | no | code | Página nativa: conectar, conectados, enrutar por un ordenador y ChatGPT en tu ordenador. |
@@ -571,7 +571,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 
 ### Ajustes, facturación y notificaciones
 
-106 ítems: 71 hechos, 22 parciales, 0 stubs, 10 faltan, 3 n/a.
+106 ítems: 72 hechos, 21 parciales, 0 stubs, 10 faltan, 3 n/a.
 
 | ID | Ítem | Original | Estado | Tam. | Bloqueo | Sin sesión | Verif. | Nota |
 |---|---|---|---|---|---|---|---|---|
@@ -622,7 +622,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `settings.limits-context-window` | Tarjeta de ventana de contexto de la última conversación (espacio libre) | `app/src/features/settings/ui/usage-section.tsx:1` | hecho | S | ninguno | no | code | El flujo del turno lee alia.context (también dentro de un snapshot) y guarda la última ventana de la sesión, en memoria; se borra al cambiar de cuenta. Sin tamaño de ventana no hay barra, como el original. |
 | `settings.connectors` | Conectados (/settings/connectors): cuentas de conectores con estado, quién las usa, reconectar, renombrar y desconectar | `app/src/features/settings/ui/connectors-section.tsx:12` | parcial | M | ninguno | no | preview | Lista (estado, «Used by») y Desconectar con confirmación. Sin reconectar ni renombrar; conectar abre la web (OAuth). Detalle: otro agente. |
 | `settings.connectors-browse` | Tienda de conectores (/connectors) enlazada desde Conectados («Browse connectors») | `app/src/features/settings/ui/connectors-section.tsx:19` | hecho | S | ninguno | no | preview | Botón que empuja Route.connectors; la tienda tiene búsqueda y categorías. El conectar de verdad es web. |
-| `settings.accounts` | Cuentas conectadas (/settings/accounts): WhatsApp y Telegram, a qué gemies se conceden y quién responde | `app/src/features/settings/ui/accounts-section.tsx:10` | parcial | S | bloom:sc-brand-color | no | code | Portado de GemieConnectedAccounts fila a fila: la marca de la plataforma (Bloom #2168) delante de cada cuenta, lista con estado y último mensaje, quitar, concesiones, quién contesta y a quién, conectar WhatsApp (QR) y Telegram (pasos). La marca va en la tinta del texto, no en el color de WhatsApp o Telegram (hueco sc-brand-color). Leído en código y probado; no visto con sesión. |
+| `settings.accounts` | Cuentas conectadas (/settings/accounts): WhatsApp y Telegram, a qué gemies se conceden y quién responde | `app/src/features/settings/ui/accounts-section.tsx:10` | hecho | S | ninguno | no | code | Portado de GemieConnectedAccounts fila a fila: la marca de la plataforma en su color (Icon(.whatsapp.brand), Icon(.telegram.brand); Bloom #2168 y #2193) delante de cada cuenta, lista con estado y último mensaje, quitar, concesiones, quién contesta y a quién, conectar WhatsApp (QR) y Telegram (pasos). Leído en código y probado; no visto con sesión. |
 | `settings.storage` | Almacenamiento (/settings/storage): tabla de archivos de la biblioteca | `app/src/features/settings/ui/storage-section.tsx:55` | parcial | L | ninguno | no | code | La página nativa existe (StoragePage, solo lectura): biblioteca filtrada por tipo, abrir y copiar enlace. Borrar un archivo sigue en la web. |
 | `settings.storage-file-actions` | Acciones por archivo: abrir, copiar enlace y borrar | `app/src/features/settings/ui/storage-section.tsx:39` | falta | S | ninguno | no | code | Borrar con toast de éxito/fallo; enlace al portapapeles. |
 | `settings.storage-signed-out` | Almacenamiento sin sesión: aviso con descripción | `app/src/features/settings/ui/storage-section.tsx:140` | hecho | S | ninguno | sí | web | El aviso genérico «Sign in to manage this» con botón de iniciar sesión; no son los textos del original. |
@@ -727,7 +727,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `connectors.rename` | Poner nombre a una cuenta («Trabajo», correo) para distinguir varias del mismo proveedor | `sdk/src/runtime/connectors.ts:396` | falta | S | session | no | code | Diálogo de una línea; la etiqueta sale en la tienda, en la lista y en el editor de cada gemie. |
 | `connectors.grant-row` | Fila con interruptor para conceder una cuenta o skill a un gemie (logo, nombre, detalle) | `sdk/src/components/connectors/GrantSwitchRow.tsx:7` | falta | S | ninguno | no | code | Pieza común de los editores de gemie (conectores, skills, cuentas); existe GroupedSectionItem con Toggle para componerla. |
 | `connectors.tool-lookup` | Saber a qué conector pertenece una herramienta (logo y nombre en la llamada del chat) | `sdk/src/runtime/connectors.ts:448` | falta | S | session | no | code | Lo usa el chat para dibujar la llamada con el logo del conector; del área de chat, aquí solo el origen de los datos. |
-| `accounts.page` | Ajustes › Cuentas conectadas (WhatsApp y Telegram): pantalla y estados | `sdk/src/components/accounts/GemieConnectedAccounts.tsx:447` | parcial | S | bloom:sc-brand-color, session | no | code | Lista, esqueleto, fallo con «Reintentar», descripción y quitar con confirmación; el evento connections y un reset la releen. La marca de la plataforma (.whatsappFill, .telegramFill, Bloom #2168) va delante de cada cuenta, a 28, en la tinta del texto: el original la pintaba en el color de la marca (hueco sc-brand-color). |
+| `accounts.page` | Ajustes › Cuentas conectadas (WhatsApp y Telegram): pantalla y estados | `sdk/src/components/accounts/GemieConnectedAccounts.tsx:447` | parcial | S | session | no | code | Lista, esqueleto, fallo con «Reintentar», descripción y quitar con confirmación; el evento connections y un reset la releen. La marca de la plataforma va delante de cada cuenta, a 28, en el color de la marca como el original (Icon(.whatsapp.brand), Icon(.telegram.brand): Bloom #2168 y #2193). |
 | `accounts.connect-whatsapp` | Conectar WhatsApp: código de emparejamiento o QR y espera a que se complete | `sdk/src/components/accounts/GemieConnectedAccounts.tsx:137` | hecho | M | session | no | code | POST /me/accounts y el código (QRCodeView de Bloom, 224 con su margen) releído cada 4 s hasta que deja de esperar; al conectar o caducar avisa y relee la lista. Cancelar borra la cuenta a medias. |
 | `accounts.connect-telegram` | Conectar Telegram: pasos con enlace al bot, y cuenta pendiente que se conserva | `sdk/src/components/accounts/GemieConnectedAccounts.tsx:108` | hecho | M | session | no | code | Los dos pasos con «Abrir Telegram» y su código; una cuenta de Telegram a medias conserva sus pasos y se sigue consultando. |
 | `accounts.answering` | Qué gemie contesta una cuenta por su cuenta y a quién (todos, elegidos, nadie), respuestas en grupos y chats elegidos | `sdk/src/components/accounts/GemieConnectedAccounts.tsx:257` | hecho | M | session | no | code | Selects de quién contesta, a quién y en grupos (no en Telegram), chats elegidos con interruptores y el aviso de Telegram sin permiso para responder; PATCH dibujado al momento y deshecho si falla. |
@@ -1000,11 +1000,11 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `platform.ios-build` | Compilar y publicar la app en iOS | falta | XL | 3 | native:oxy-ios | 1. bloom build ios de packages/native en CI (macOS) 2. Sesión (platform.sign-in-ios), push (APNs) y llamadas (CallKit) 3. Ficha de TestFlight y release |
 | `platform.ota-updates` | Actualizaciones OTA de JS (expo-updates y Oxy Updates, canal production) | falta | XL | 3 | bloom:platform-ota | 1. Bloom Updates (VM de IR) disponible en Bloom 2. Publicar el paquete de IR desde un workflow como publish-update.yml 3. Política de runtime por versión de la app (appVersion) |
 
-### Ola 3: se nota poco o a pocos (voz, ficheros, espacios, búsqueda...) (114)
+### Ola 3: se nota poco o a pocos (voz, ficheros, espacios, búsqueda...) (113)
 
 | ID | Qué | Estado | Tam. | Impacto | Bloqueo | Rebanadas |
 |---|---|---|---|---:|---|---|
-| `accounts.page` | Ajustes › Cuentas conectadas (WhatsApp y Telegram): pantalla y estados | parcial | S | 2 | bloom:sc-brand-color, session |  |
+| `accounts.page` | Ajustes › Cuentas conectadas (WhatsApp y Telegram): pantalla y estados | parcial | S | 2 | session |  |
 | `agents.detail-identity` | Cabecera de la ficha: retrato, nombre, @handle y autor | parcial | S | 2 | ninguno |  |
 | `agents.detail-reviews-list` | Reseñas de otras personas (usuario, estrellas, comentario) | falta | S | 2 | bloom:ag-rating |  |
 | `agents.detail-stats` | Valoración (estrellas y nº de reseñas), contrataciones y usos del gemie | parcial | S | 2 | ninguno |  |
@@ -1050,7 +1050,6 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `route:/invite/:code` | Canjear un código de invitación (créditos de referido) | falta | S | 2 | session |  |
 | `route:/reset-password` | Restablecer contraseña con token | falta | S | 2 | ninguno |  |
 | `route:/skills/import` | Importar una skill desde GitHub | parcial | S | 2 | session |  |
-| `settings.accounts` | Cuentas conectadas (/settings/accounts): WhatsApp y Telegram, a qué gemies se conceden y quién responde | parcial | S | 2 | bloom:sc-brand-color |  |
 | `settings.credits-fallback-banner` | Banda sobre el compositor cuando responde un modelo ligero por falta de créditos | falta | S | 2 | ninguno |  |
 | `settings.credits-low-balance-warning` | Aviso de saldo bajo (<50) y de gasto inusual tras un turno | falta | S | 2 | ninguno |  |
 | `settings.email-alerts-agent-mailbox` | Interruptor de buzón proactivo por gemie en su editor (setEnabled(agentId)) | falta | S | 2 | ninguno |  |
@@ -1227,7 +1226,6 @@ Lo que el código original necesita y Bloom aún no da. «Hueco» = número en l
 | `settings-plan-card` | Tarjeta del plan de Ajustes. Un nodo SettingsPlanCard en el lenguaje (el original lo usa de @oxy.so/bloom/settings-modal/pages, con su ilustración); hoy la app compone una Card. | `app/src/features/settings/ui/general-section.tsx:7` | `settings.general-plan-card` `settings.billing-plan-card` |  |
 | `settings-display-currency` | Selector de moneda de visualización. El selector USD/EUR/FAIR de Oxy (DisplayCurrencySelector, useDisplayPrice) como nodo o módulo de Bloom. | `app/src/features/billing/ui/subscribe-shared.tsx:89` | `route:/subscribe` |  |
 | `sc-cover-canvas` | Portada generativa de la skill. Dibujo de una cuadrícula de celdas con color por semilla (Canvas o Grid de fondos) y animación opcional, en Kotlin y DOM | `app/src/features/skills/ui/skill-cover.tsx:5` | `skills.cover` |  |
-| `sc-brand-color` | Color de marca de WhatsApp y Telegram. Los glifos de marca (.whatsapp, .telegram) se dibujan en una sola tinta, la del texto; el original pinta cada logo en su color (#25D366, #26A5E4) en cualquier tema. Bloom no tiene un rol de color de marca y la app no puede poner un color literal: falta un modo de dibujar la marca de un proveedor en su color (como SocialButton, sin ser un botón). | `sdk/src/components/accounts/account-parts.tsx:25` | `settings.accounts` `accounts.page` |  |
 
 ## Rastreo de URLs (abierto con un navegador, sin sesión)
 

@@ -306,7 +306,7 @@
       "noSession": false,
       "verified": "code",
       "impact": 3,
-      "note": "Página nativa de cuentas conectadas, con la marca de WhatsApp y Telegram delante de cada cuenta (en la tinta del texto: hueco sc-brand-color).",
+      "note": "Página nativa de cuentas conectadas, con la marca de WhatsApp y Telegram en su color delante de cada cuenta.",
       "size": "M",
       "blocker": "none",
       "native": ["packages/native/components/assistant/AccountsPage.bloom#AccountsPage"],

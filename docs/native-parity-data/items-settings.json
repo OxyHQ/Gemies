@@ -834,7 +834,7 @@
       "id": "settings.accounts",
       "item": "Cuentas conectadas (/settings/accounts): WhatsApp y Telegram, a qué gemies se conceden y quién responde",
       "ref": "packages/app/src/features/settings/ui/accounts-section.tsx#AccountsSection",
-      "status": "partial",
+      "status": "done",
       "covers": ["packages/app/app/(app)/settings/accounts.tsx"],
       "native": [
         "packages/native/components/assistant/AccountsPage.bloom#AccountsPage",
@@ -842,12 +842,12 @@
         "packages/sdk/bloom/lib/api/ConnectedAccounts.bloom#connectedAccounts"
       ],
       "size": "S",
-      "blocker": ["bloom:sc-brand-color"],
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "Portado de GemieConnectedAccounts fila a fila: la marca de la plataforma (Bloom #2168) delante de cada cuenta, lista con estado y último mensaje, quitar, concesiones, quién contesta y a quién, conectar WhatsApp (QR) y Telegram (pasos). La marca va en la tinta del texto, no en el color de WhatsApp o Telegram (hueco sc-brand-color). Leído en código y probado; no visto con sesión."
+      "note": "Portado de GemieConnectedAccounts fila a fila: la marca de la plataforma en su color (Icon(.whatsapp.brand), Icon(.telegram.brand); Bloom #2168 y #2193) delante de cada cuenta, lista con estado y último mensaje, quitar, concesiones, quién contesta y a quién, conectar WhatsApp (QR) y Telegram (pasos). Leído en código y probado; no visto con sesión."
     },
     {
       "id": "settings.storage",

@@ -55,16 +55,16 @@ public func loadConnectedAccounts() async {
   store.setFetching(false)
 }
 
-/// The platform's own mark beside its account (`PlatformMark`): WhatsApp's and Telegram's logos, filled, at 28. Bloom draws a glyph in one ink,
-/// the text's, so it is not in the brand's own colour as the original's was. Decorative: the name beside it says the platform.
+/// The platform's own mark beside its account (`PlatformMark`): WhatsApp's and Telegram's logos, filled, at 28, in the brand's own colour in either
+/// theme (`.brand`: the colour is the glyph set's, never the app's). Decorative: the name beside it says the platform.
 struct PlatformMark: View {
   let platform: String
 
   var body: some View {
     if platform == "whatsapp" {
-      Icon(.whatsappFill).size(.xl)
+      Icon(.whatsapp.brand).size(.xl)
     } else if platform == "telegram" {
-      Icon(.telegramFill).size(.xl)
+      Icon(.telegram.brand).size(.xl)
     }
   }
 }
