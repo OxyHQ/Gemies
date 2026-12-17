@@ -38,6 +38,10 @@ public struct ChatMessage: Equatable, Identifiable {
   public var tools: [ChatTool] = []
   /// The conversation it belongs to, for a message of a thread's history (an earlier stretch); empty for the open conversation's own.
   public var conversationId: String = ""
+  /// The plan the agent showed before it worked (`alia.plan_preview`): only a reply this screen streamed has one, as in the original.
+  public var plan: [PlanStep] = []
+  /// The model reasoned during the turn (the stream's reasoning): a reply that used no tools says so in its status line ("Reasoning").
+  public var reasoned: Bool = false
 }
 
 /// One line of the thread: a day's label, or a bubble.
@@ -79,6 +83,9 @@ public struct ChatRow: Equatable, Identifiable {
   public var conversationId: String = ""
   /// The bubble follows another of the same speaker's (`continuesMessageAuthor`, and the bubbles of one message).
   public var continues: Bool = false
+  /// The plan of the message, over its first bubble, and whether its turn reasoned (on its first bubble).
+  public var plan: [PlanStep] = []
+  public var reasoned: Bool = false
 }
 
 /// A quote kept as "Craft: Hello" cut into the name and the words; a quote with no name is all words.

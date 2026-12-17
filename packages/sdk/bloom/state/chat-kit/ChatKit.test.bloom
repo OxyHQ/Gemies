@@ -1256,3 +1256,59 @@ test("a gate's refusal, a retry and asking again keep the history the thread's: 
   store.begin(text: "Q3", messageId: "u3", turnId: "t4")
   #expect(store.cutFrom == none)
 }
+
+test("a plan and reasoning of the reply join the message it becomes, and a new turn starts without them") {
+  let store = ChatStore()
+  store.begin(text: "Plan it", messageId: "u1", turnId: "t1")
+  store.setLiveWork(plan: [PlanStep(action: "Look", description: "around")], reasoned: true)
+  #expect(store.livePlan.count == 1)
+  store.finish(messageId: store.replyId, text: "Done", stored: "Done")
+  #expect(store.messages[1].plan[0].action == "Look")
+  #expect(store.messages[1].reasoned)
+  #expect(store.livePlan.isEmpty)
+  store.begin(text: "Again", messageId: "u2", turnId: "t2")
+  #expect(store.liveReasoned == false)
+}
+
+test("a CLI's question waits once, is answered once, and closes with a turn that fails or a conversation that changes") {
+  let request = readApprovalRequest(
+    JSON.parse("{\"requestId\":\"r1\",\"agentId\":\"cli\",\"tool\":\"Bash\",\"summary\":\"ls\",\"expiresAt\":\"2026-12-17T10:00:00Z\"}"),
+  )!
+  let store = ChatStore()
+  store.setConversation("c1", fresh: true)
+  store.begin(text: "Run it", messageId: "u1", turnId: "t1")
+  store.addApproval(request)
+  store.addApproval(request)
+  #expect(store.approvals.count == 1)
+  #expect(store.pendingApproval?.requestId == "r1")
+  #expect(store.beginApprovalAnswer("r1", steering: true))
+  #expect(store.beginApprovalAnswer("r1", steering: false) == false)
+  #expect(store.approvalSteering == ["r1"])
+  store.endApprovalAnswer("r1", sent: false)
+  #expect(store.approvalFailed == ["r1"])
+  #expect(store.approvalSteering.isEmpty)
+  store.resolveApproval("r1", "deny", feedback: "not now")
+  store.resolveApproval("r1", "allow")
+  #expect(store.approvals[0].outcome == "deny")
+  #expect(store.approvals[0].feedback == "not now")
+  store.addApproval(readApprovalRequest(JSON.parse("{\"requestId\":\"r2\",\"agentId\":\"cli\",\"tool\":\"Edit\",\"expiresAt\":\"2026-12-17T10:00:00Z\"}"))!)
+  store.fail("network")
+  #expect(store.approvals[1].outcome == "ended")
+  store.setConversation("c2")
+  #expect(store.approvals.isEmpty)
+}
+
+
+test("a plan as Markdown: its title, then the steps numbered, a description under its step") {
+  let text = planMarkdown("Here's my plan", [PlanStep(action: "Search", description: "the web\n for it"), PlanStep(action: "Write")])
+  #expect(text == "# Here's my plan\n\n1. Search\n   the web\n   for it\n2. Write\n")
+}
+
+test("the line over the composer says a first message waiting for its conversation, or a reply steering the turn") {
+  let store = ChatStore()
+  #expect(store.followUp == none)
+  store.begin(text: "Hi", messageId: "u1", turnId: "t1")
+  #expect(store.followUp == "queued")
+  store.setConversation("c1", fresh: true)
+  #expect(store.followUp == none)
+}

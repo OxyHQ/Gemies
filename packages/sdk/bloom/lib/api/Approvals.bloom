@@ -1,0 +1,238 @@
+// A coding CLI asking its own user for permission, in the conversation (Gemies ADR 0043 §5), ported from the SDK's `runtime/approvals.ts` and the
+// app's `decide-approval.ts`. During a turn with an external agent (Claude Code on the person's computer) the CLI may stop and ask whether it
+// can run something there; the stream carries `alia.cli_permission_request` (which tool, on what, the answers it offers) and
+// `alia.cli_permission_resolved` (answered, timed out, or the turn went on). This is the third-party CLI's prompt to the person who runs it, on
+// their own machine: not an Oxy grant. Pure, except the three calls at the end.
+
+/// What the person answers with: `allow` this once, `allow_session` this tool on this target for the conversation's session, `deny` (with the words
+/// the agent is told), `cancel` (no, and stop the turn).
+public let APPROVAL_DECISIONS: [String] = ["allow", "allow_session", "deny", "cancel"]
+
+/// One way to answer. `id` and `label` are the agent's own when it offered the option: the label is shown as given and the id goes back as given.
+/// A built-in option has no label (empty); the thread names it in the person's language.
+public struct ApprovalOption: Equatable {
+  public let id: String
+  public let kind: String
+  public var label: String = ""
+}
+
+/// A question and where it stands: `pending`, or how it ended (a decision, `expired` or `ended`).
+public struct ApprovalEntry: Equatable, Identifiable {
+  public let requestId: String
+  public let agentId: String
+  /// The CLI's tool: `Bash`, `Edit`…
+  public let tool: String
+  /// What it would act on (a command, a path), as the daemon reported it; empty when it said nothing.
+  public var summary: String = ""
+  public let expiresAt: String
+  /// What can be answered: always at least one way to say no.
+  public let options: [ApprovalOption]
+  public var outcome: String = "pending"
+  /// The person did not answer: their earlier "allow for this session" did.
+  public var auto: Bool = false
+  /// What the person told the agent with a denial, kept to show beside the answer.
+  public var feedback: String = ""
+
+  public var id: String {
+    requestId
+  }
+}
+
+/// An answer the stream reports (`alia.cli_permission_resolved`).
+public struct ApprovalResolution: Equatable {
+  public let requestId: String
+  public let outcome: String
+  public let auto: Bool
+}
+
+/// What the person allowed for the rest of a conversation's session: one tool on one path or URL, until it expires or is taken back.
+public struct ApprovalGrant: Codable, Equatable, Identifiable {
+  public let id: String
+  public let tool: String
+  public let target: String
+  public let expiresAt: String
+}
+
+struct ApprovalGrantList: Codable, Equatable {
+  let grants: [ApprovalGrant]
+}
+
+/// A text of at most `max` characters, or empty.
+func boundedText(_ value: JSONValue?, _ max: Int) -> String {
+  guard let text = value?.string else { return "" }
+  return text.count > max ? String(text.prefix(max)) : text
+}
+
+/// What a server that predates the options offers: a yes and a no.
+public let DEFAULT_APPROVAL_OPTIONS = [ApprovalOption(id: "allow", kind: "allow"), ApprovalOption(id: "deny", kind: "deny")]
+
+/// The options of a request frame, as given and only bounded. One without a usable id or kind is dropped; a request left with no way to say no
+/// gets one, so a card never traps the person (`parseOptions`).
+func approvalOptions(_ raw: JSONValue?) -> [ApprovalOption] {
+  guard let list = raw?.array else { return DEFAULT_APPROVAL_OPTIONS }
+  var options: [ApprovalOption] = []
+  var index = 0
+  for item in list {
+    if index >= 8 { break }
+    index += 1
+    let id = item["id"]?.string ?? ""
+    let kind = item["kind"]?.string ?? ""
+    if id.isEmpty || id.count > 80 || !APPROVAL_DECISIONS.contains(kind) { continue }
+    if options.contains(where: { $0.id == id }) { continue }
+    options.append(ApprovalOption(id: id, kind: kind, label: boundedText(item["label"], 80).trimmed()))
+  }
+  if options.isEmpty { return DEFAULT_APPROVAL_OPTIONS }
+  if !options.contains(where: { $0.kind == "deny" || $0.kind == "cancel" }) {
+    options.append(ApprovalOption(id: options.contains(where: { $0.id == "deny" }) ? "gemies:deny" : "deny", kind: "deny"))
+  }
+  return options
+}
+
+/// The request of an `alia.cli_permission_request` frame, or none when the frame is not one (`parseApprovalRequest`).
+public func readApprovalRequest(_ data: JSONValue) -> ApprovalEntry? {
+  let requestId = boundedText(data["requestId"], 100)
+  let agentId = boundedText(data["agentId"], 100)
+  let tool = boundedText(data["tool"], 80)
+  let expiresAt = boundedText(data["expiresAt"], 40)
+  if requestId.isEmpty || agentId.isEmpty || tool.isEmpty || expiresAt.isEmpty { return none }
+  if Date.parse(iso8601: expiresAt) == none { return none }
+  return ApprovalEntry(
+    requestId: requestId,
+    agentId: agentId,
+    tool: tool,
+    summary: boundedText(data["summary"], 200),
+    expiresAt: expiresAt,
+    options: approvalOptions(data["options"]),
+  )
+}
+
+/// The answer of an `alia.cli_permission_resolved` frame, or none when the frame is not one (`parseApprovalResolved`).
+public func readApprovalResolution(_ data: JSONValue) -> ApprovalResolution? {
+  let requestId = boundedText(data["requestId"], 100)
+  if requestId.isEmpty { return none }
+  let decision = data["decision"]?.string ?? ""
+  if !APPROVAL_DECISIONS.contains(decision) && decision != "expired" && decision != "ended" { return none }
+  return ApprovalResolution(requestId: requestId, outcome: decision, auto: data["auto"]?.bool == true)
+}
+
+/// A request arrived: waiting, once. A repeat of one already here changes nothing.
+public func withApprovalRequest(_ list: [ApprovalEntry], _ request: ApprovalEntry) -> [ApprovalEntry] {
+  if list.contains(where: { $0.requestId == request.requestId }) { return list }
+  return list + [request]
+}
+
+/// A request was answered. The first answer stands; an unknown request is ignored.
+public func withApprovalOutcome(
+  _ list: [ApprovalEntry],
+  _ requestId: String,
+  _ outcome: String,
+  auto: Bool = false,
+  feedback: String = "",
+) -> [ApprovalEntry] {
+  list.map { entry in
+    if entry.requestId != requestId || entry.outcome != "pending" { return entry }
+    var next = entry
+    next.outcome = outcome
+    if auto { next.auto = true }
+    if !feedback.isEmpty { next.feedback = feedback }
+    return next
+  }
+}
+
+/// Every question still waiting ends as `outcome`: for when the stream cannot say it (it broke, the turn was stopped, the conversation changed).
+public func settlePendingApprovals(_ list: [ApprovalEntry], _ outcome: String) -> [ApprovalEntry] {
+  list.map { entry in
+    if entry.outcome != "pending" { return entry }
+    var next = entry
+    next.outcome = outcome
+    return next
+  }
+}
+
+/// The oldest question still waiting.
+public func firstPendingApproval(_ list: [ApprovalEntry]) -> ApprovalEntry? { list.first(where: { $0.outcome == "pending" }) }
+
+/// Where an option is laid out: no on the left, yes on the right (`LAYOUT_RANK`); options of one kind keep the agent's order.
+func approvalRank(_ kind: String) -> Int {
+  switch kind {
+  case "cancel": return 0
+  case "deny": return 1
+  case "allow_session": return 2
+  default: return 3
+  }
+}
+
+public func orderedApprovalOptions(_ options: [ApprovalOption]) -> [ApprovalOption] {
+  var out: [ApprovalOption] = []
+  for rank in 0..<4 {
+    for option in options { if approvalRank(option.kind) == rank { out.append(option) } }
+  }
+  return out
+}
+
+/// The option to send for a decision: the first the question offers of that kind.
+public func approvalOptionOfKind(_ entry: ApprovalEntry, _ kind: String) -> ApprovalOption? { entry.options.first(where: { $0.kind == kind }) }
+
+/// What a keyboard shortcut answers (`approvalShortcut`): `y` approves once, `a` allows for the session, `n` declines, or stops when that is all
+/// the question offers.
+public func approvalShortcutOption(_ entry: ApprovalEntry, _ key: String) -> ApprovalOption? {
+  switch key {
+  case "y": return approvalOptionOfKind(entry, "allow")
+  case "a": return approvalOptionOfKind(entry, "allow_session")
+  case "n": return approvalOptionOfKind(entry, "deny") ?? approvalOptionOfKind(entry, "cancel")
+  default: return none
+  }
+}
+
+/// The key of a built-in option (`APPROVAL_SHORTCUT_KEYS`): empty for an option that has none.
+public func approvalShortcutKey(_ kind: String) -> String {
+  switch kind {
+  case "allow": return "y"
+  case "allow_session": return "a"
+  case "deny": return "n"
+  default: return ""
+  }
+}
+
+/// The question is no longer open (answered elsewhere, or its time ran out): the card reads "Timed out" instead of offering a retry.
+public struct ApprovalExpired: Error, Equatable {}
+
+extension AuthedAPI {
+  /// The person's answer to the CLI's question (`POST /agents/external/:agentId/approvals/:requestId`, `decideApproval`): a 404 or a 409 is a question
+  /// no longer open (`ApprovalExpired`). Sending the same answer again is harmless.
+  public func decideApproval(
+    _ agentId: String,
+    _ requestId: String,
+    decision: String,
+    optionId: String = "",
+    feedback: String = "",
+  ) async throws {
+    var fields: [String: JSONValue] = ["decision": String.encode(decision)]
+    if !optionId.isEmpty { fields["optionId"] = String.encode(optionId) }
+    if !feedback.isEmpty { fields["feedback"] = String.encode(feedback) }
+    do {
+      let _ = try await write(
+        "agents/external/\(percentEncoded(agentId))/approvals/\(percentEncoded(requestId))",
+        jsonObject(fields),
+      )
+    } catch {
+      if error.httpStatus == 404 || error.httpStatus == 409 { throw ApprovalExpired() }
+      throw error
+    }
+  }
+
+  /// What the person allowed for the rest of this conversation's session (`GET /agents/external/:agentId/approval-grants`).
+  public func approvalGrants(_ agentId: String, conversationId: String) async throws -> [ApprovalGrant] {
+    let list = try await decode(
+      "agents/external/\(percentEncoded(agentId))/approval-grants",
+      ["conversationId": conversationId],
+      ApprovalGrantList.self,
+    )
+    return list.grants
+  }
+
+  /// Takes one allowance back: the next such question is asked again.
+  public func revokeApprovalGrant(_ agentId: String, _ grantId: String) async throws {
+    let _ = try await remove("agents/external/\(percentEncoded(agentId))/approval-grants/\(percentEncoded(grantId))")
+  }
+}

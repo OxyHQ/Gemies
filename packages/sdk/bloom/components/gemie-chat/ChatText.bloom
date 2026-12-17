@@ -164,6 +164,11 @@ public func chatTail(
     workingLabel: lead.isEmpty ? "" : "\(lead) \(text.typingSuffix.replacingOccurrences(of: "…", with: ""))".trimmed(),
     tools: store.liveTools,
     agent: store.agentRun == none ? none : store.agentActivity,
+    plan: store.livePlan,
+    approvals: store.approvals.isEmpty && store.approvalGrants.isEmpty
+      ? none
+      : { ChatApprovalCards(store: store, agentName: lead.isEmpty ? "Alia" : lead) },
+    approvalCount: store.approvals.count * 10 + store.approvalGrants.count,
     onRetry: retry,
     onDismiss: dismiss,
   )

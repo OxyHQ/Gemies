@@ -163,7 +163,39 @@
     },
     "thanksFeedback": "¡Gracias por tu opinión!",
     "working": "Trabajando",
-    "sources": "Fuentes"
+    "sources": "Fuentes",
+    "approval": {
+      "bar": {
+        "more": "%{count} más esperando",
+        "replyHint": "Responde abajo para rechazar y decirle a %{agent} por qué.",
+        "title": "%{agent} espera para ejecutar %{tool}"
+      },
+      "grant": "Permitido en esta sesión — %{tool}",
+      "option": {
+        "allow": "Aprobar",
+        "allow_session": "Permitir siempre en esta sesión",
+        "cancel": "Detener",
+        "deny": "Rechazar"
+      },
+      "replyPlaceholder": "Rechaza y dile a %{agent} por qué…",
+      "resolved": {
+        "allow": "%{tool}: aprobado",
+        "allow_session": "%{tool}: permitido en esta sesión",
+        "auto": "%{tool}: permitido, como indicaste para esta sesión",
+        "cancel": "%{tool}: detenido",
+        "deny": "%{tool}: rechazado",
+        "ended": "%{tool}: cerrado con el turno",
+        "expired": "%{tool}: sin respuesta a tiempo"
+      },
+      "revoke": "Revocar",
+      "sendFailed": "No se pudo enviar tu respuesta. Inténtalo de nuevo.",
+      "title": "%{agent} quiere ejecutar %{tool}"
+    },
+    "followUp": {
+      "queued": "Esperando para enviar tu mensaje…",
+      "steering": "Enviando tu respuesta a %{agent}…"
+    },
+    "copiedToClipboard": "Copiado al portapapeles"
   },
   "power": {
     "title": "Potencia",
@@ -330,7 +362,8 @@
   },
   "thought": {
     "worked": "Trabajó",
-    "workedFor": "Trabajó durante %{elapsed}"
+    "workedFor": "Trabajó durante %{elapsed}",
+    "reasoning": "Razonamiento"
   },
   "tasks": {
     "tool": {
@@ -468,5 +501,13 @@
       "thunderstorm": "Tormenta"
     },
     "toggleUnit": "Cambiar unidad de temperatura"
+  },
+  "planCard": {
+    "title": "Este es mi plan",
+    "collapse": "Contraer el plan",
+    "copy": "Copiar el plan",
+    "download": "Descargar el plan en Markdown",
+    "downloadFailed": "No se pudo descargar el plan",
+    "expand": "Desplegar el plan"
   }
 }

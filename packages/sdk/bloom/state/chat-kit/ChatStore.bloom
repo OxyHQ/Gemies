@@ -60,6 +60,17 @@ public final class ChatStore {
   public private(set) var thinking: Bool = false
   /// The tool calls of the reply while it arrives (the cards it draws as their results come back); the finished message carries its own.
   public private(set) var liveTools: [ChatTool] = []
+  /// The plan the reply showed before it worked, and whether it reasoned, while it arrives; the finished message carries them.
+  public private(set) var livePlan: [PlanStep] = []
+  public private(set) var liveReasoned: Bool = false
+  /// A coding CLI's questions to its own user in this conversation (`approvals`, ADR 0043 §5): this turn's and any still waiting, and what is
+  /// happening to the answers (`useApprovalActions`): on their way, carrying words for the agent (a reply steering the turn), or not sent.
+  public private(set) var approvals: [ApprovalEntry] = []
+  public private(set) var approvalSending: [String] = []
+  public private(set) var approvalSteering: [String] = []
+  public private(set) var approvalFailed: [String] = []
+  /// What the person allowed for the conversation's session, each to be taken back.
+  public private(set) var approvalGrants: [ApprovalGrant] = []
   /// The run the conversation's last turn started for its gemie's agent on the person's computer (`agentRun`), and what it has done so far
   /// (`useAgentActivity`); none while there is none. A run outlives its turn: it is the conversation's until another starts or the conversation changes.
   public private(set) var agentRun: ChatAgentRun? = none
@@ -128,6 +139,7 @@ public final class ChatStore {
     if conversationId != id {
       endAgentRun()
       power = none
+      clearApprovals()
       history = []
       historyRead = id == none || fresh
     }
@@ -351,6 +363,8 @@ public final class ChatStore {
     stopping = false
     pending = ""
     liveTools = []
+    livePlan = []
+    liveReasoned = false
   }
 
   /// Stop was pressed.
@@ -375,6 +389,62 @@ public final class ChatStore {
   public func setWorking(_ on: Bool) { working = on }
 
   public func setLiveTools(_ tools: [ChatTool]) { liveTools = tools }
+
+  /// The reply's plan and whether it reasoned, as the stream has them.
+  public func setLiveWork(plan: [PlanStep], reasoned: Bool) {
+    if plan != livePlan { livePlan = plan }
+    if reasoned != liveReasoned { liveReasoned = reasoned }
+  }
+
+  /// A CLI asked (`alia.cli_permission_request`): waiting, once.
+  public func addApproval(_ request: ApprovalEntry) { approvals = withApprovalRequest(approvals, request) }
+
+  /// A question was answered: by the stream (`alia.cli_permission_resolved`) or by the person here. The first answer stands.
+  public func resolveApproval(_ requestId: String, _ outcome: String, auto: Bool = false, feedback: String = "") {
+    approvals = withApprovalOutcome(approvals, requestId, outcome, auto: auto, feedback: feedback)
+  }
+
+  /// The person's answer is on its way: false when one already is, or the question is no longer waiting (two presses, or one in the card and one in
+  /// the bar, send one answer).
+  public func beginApprovalAnswer(_ requestId: String, steering: Bool) -> Bool {
+    guard let entry = approvals.first(where: { $0.requestId == requestId }) else { return false }
+    if entry.outcome != "pending" || approvalSending.contains(requestId) { return false }
+    approvalSending = approvalSending + [requestId]
+    if steering { approvalSteering = approvalSteering + [requestId] }
+    approvalFailed = approvalFailed.filter { $0 != requestId }
+    return true
+  }
+
+  /// The answer arrived, or not (`sent` false: offered again, with a line saying so).
+  public func endApprovalAnswer(_ requestId: String, sent: Bool) {
+    approvalSending = approvalSending.filter { $0 != requestId }
+    approvalSteering = approvalSteering.filter { $0 != requestId }
+    if !sent { approvalFailed = approvalFailed + [requestId] }
+  }
+
+  public func setApprovalGrants(_ grants: [ApprovalGrant]) { approvalGrants = grants }
+
+  /// What the line over the composer says (`followUp` of `GemieChatContent`): `steering` while a reply to a CLI's question is on its way into the
+  /// running turn, `queued` while the first message waits for its new conversation; none otherwise.
+  public var followUp: String? {
+    if !approvalSteering.isEmpty { return "steering" }
+    if turn == .sending && conversationId == none { return "queued" }
+    return none
+  }
+
+  /// The oldest question still waiting: the one the composer's bar and the keys are about.
+  public var pendingApproval: ApprovalEntry? {
+    firstPendingApproval(approvals)
+  }
+
+  /// Another conversation, or none: its questions are not this one's.
+  func clearApprovals() {
+    approvals = []
+    approvalSending = []
+    approvalSteering = []
+    approvalFailed = []
+    approvalGrants = []
+  }
 
   /// A turn started a run of its gemie's agent: the run is followed from now (`release` stops it), from nothing done.
   public func startAgentRun(_ run: ChatAgentRun, release: () -> Void) {
@@ -415,6 +485,7 @@ public final class ChatStore {
   /// The turn was stopped: the words that had arrived are the person's to keep, under `messageId` (the turn's `replyId`, the id the server stores
   /// the reply under).
   public func stopped(messageId: String) {
+    approvals = settlePendingApprovals(approvals, "ended")
     if pending.trimmed().isEmpty {
       dismiss()
     } else {
@@ -447,10 +518,14 @@ public final class ChatStore {
           author: author,
           media: media,
           tools: tools,
+          plan: livePlan,
+          reasoned: liveReasoned,
         ),
       ]
     pending = ""
     liveTools = []
+    livePlan = []
+    liveReasoned = false
     working = false
     thinking = false
     stopping = false
@@ -464,12 +539,16 @@ public final class ChatStore {
     let kept = pending
     if !kept.trimmed().isEmpty && !partialMessageId.isEmpty {
       messages = messages +
-        [ChatMessage(id: partialMessageId, role: "assistant", text: appWords(kept), tools: liveTools)]
+        [ChatMessage(id: partialMessageId, role: "assistant", text: appWords(kept), tools: liveTools, plan: livePlan, reasoned: liveReasoned)]
       history = history + [historyMessage(id: partialMessageId, role: "assistant", content: String.encode(storedReply(kept)))]
       partialId = partialMessageId
     }
     pending = ""
     liveTools = []
+    livePlan = []
+    liveReasoned = false
+    // The stream can no longer say how a question ended: nobody is waiting on it now.
+    approvals = settlePendingApprovals(approvals, "ended")
     working = false
     thinking = false
     stopping = false
@@ -484,6 +563,9 @@ public final class ChatStore {
   /// The person dismissed the failure: the thread is as it was.
   public func dismiss() {
     liveTools = []
+    livePlan = []
+    liveReasoned = false
+    approvals = settlePendingApprovals(approvals, "ended")
     working = false
     thinking = false
     stopping = false
@@ -505,6 +587,9 @@ public final class ChatStore {
     turn = .idle
     pending = ""
     liveTools = []
+    livePlan = []
+    liveReasoned = false
+    clearApprovals()
     endAgentRun()
     working = false
     thinking = false
