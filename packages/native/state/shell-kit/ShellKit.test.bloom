@@ -43,3 +43,21 @@ test("the docked sidebar folds and unfolds, apart from the narrow drawer's open 
   menu.toggleCollapsed()
   #expect(menu.collapsed == false)
 }
+
+test("a chat's new title is saved only when something new is typed") {
+  #expect(renameSavable("Launch plan", "Plan"))
+  #expect(renameSavable("  ", "Plan") == false)
+  #expect(renameSavable(" Plan ", "Plan") == false)
+}
+
+test("renaming opens on the chat's title and closes forgetting it") {
+  let rename = ChatRename()
+  var told = ""
+  rename.open("c1", title: "Plan", onRenamed: { title in told = title })
+  #expect(rename.conversationId == "c1")
+  #expect(rename.draft == "Plan")
+  rename.renamed?("Launch")
+  #expect(told == "Launch")
+  rename.close()
+  #expect(rename.conversationId == none)
+}

@@ -1,0 +1,207 @@
+// Invite friends for credits (`invite-dialog.tsx` and `use-referrals.ts` of the original): the link to share, a code to redeem, and who joined.
+// Bloom's dialog (from the bottom, centred from `md`) with the three tabs as a segmented control. The account menu's "Invite friends" opens it
+// (`InviteState`); the app root draws it once.
+
+import Api
+import Session
+import Settings
+import ShellKit
+
+/// Where the invitation link can be posted, and the address that posts it there (`SHARE_TARGETS`).
+struct InviteTarget {
+  let name: String
+  let url: (String, String) -> String
+}
+
+func inviteTargets() -> [InviteTarget] {
+  [
+    InviteTarget(name: "X", url: { link, text in "https://twitter.com/intent/tweet?text=\(percentEncoded(text))&url=\(percentEncoded(link))" }),
+    InviteTarget(name: "LinkedIn", url: { link, _ in "https://www.linkedin.com/sharing/share-offsite/?url=\(percentEncoded(link))" }),
+    InviteTarget(name: "WhatsApp", url: { link, text in "https://wa.me/?text=\(percentEncoded("\(text)\n\(link)"))" }),
+    InviteTarget(name: "Telegram", url: { link, text in "https://t.me/share/url?url=\(percentEncoded(link))&text=\(percentEncoded(text))" }),
+    InviteTarget(name: "Facebook", url: { link, _ in "https://www.facebook.com/sharer/sharer.php?u=\(percentEncoded(link))" }),
+    InviteTarget(name: "Reddit", url: { link, text in "https://reddit.com/submit?url=\(percentEncoded(link))&title=\(percentEncoded(text))" }),
+    InviteTarget(
+      name: "Pinterest",
+      url: { link, text in "https://pinterest.com/pin/create/button/?url=\(percentEncoded(link))&description=\(percentEncoded(text))" },
+    ),
+  ]
+}
+
+public struct InviteDialog: View {
+  private let invite = InviteState.shared
+  private let prefs = Preferences.shared
+  @State private var tab: String = "share"
+
+  public var body: some View {
+    let locale = prefs.locale
+    Dialog(
+      VStack(alignment: .leading, spacing: .lg) {
+        VStack(alignment: .center, spacing: .none) { IconCircle(.handHeart).size(.lg) }.frame(width: .full)
+        Segmented(
+          $tab,
+          Option("share", String(localized: "dialogs.invite.tabShare", locale: locale)),
+          Option("redeem", String(localized: "dialogs.invite.tabRedeem", locale: locale)),
+          Option("history", String(localized: "dialogs.invite.tabHistory", locale: locale)),
+        )
+        .label(String(localized: "dialogs.invite.title", locale: locale))
+        if tab == "share" {
+          InviteShareTab()
+        } else if tab == "redeem" {
+          InviteRedeemTab()
+        } else {
+          InviteHistoryTab()
+        }
+      },
+    )
+    .title(String(localized: "dialogs.invite.title", locale: locale))
+    .message(String(localized: "dialogs.invite.description", locale: locale))
+    .presented(
+      Binding(
+        get: invite.open,
+        set: { on in
+          if !on {
+            invite.close()
+            tab = "share"
+          }
+        },
+      ),
+    )
+  }
+}
+
+/// The link to share (`ShareTab`): copied, posted on a network, or handed to the system's share sheet, and what it has earned.
+struct InviteShareTab: View {
+  private let prefs = Preferences.shared
+  @State private var info: ApiReferralInfo? = none
+  @State private var copied: Bool = false
+  @Environment(\.openURL) private var openURL
+
+  func copy() {
+    guard let link = info?.inviteUrl else { return }
+    Task {
+      await Pasteboard.general.setString(link)
+      copied = true
+      try? await sleep(for: .seconds(2))
+      copied = false
+    }
+  }
+
+  var body: some View {
+    let locale = prefs.locale
+    let link = info?.inviteUrl ?? ""
+    let text = String(localized: "dialogs.invite.shareText", locale: locale)
+    VStack(alignment: .leading, spacing: .lg) {
+      // The link is a field's height of placeholder until it is read; the buttons wait disabled.
+      if link.isEmpty {
+        Skeleton("rect").frame(width: .full, height: "3xl").corner(.md)
+      } else {
+        // The field and its button side by side: Kotlin's `InputGroupAddon` takes words only, not a button (the original's `InputGroupAddon`).
+        HStack(alignment: .center, spacing: .sm) {
+          TextField(Binding(get: link, set: { _ in }), String(localized: "dialogs.invite.linkLabel", locale: locale)).editable(false).grow()
+          Button(Icon(.fileCopy), Text(String(localized: copied ? "dialogs.invite.copied" : "dialogs.invite.copy", locale: locale)))
+          .style(.subtle)
+          .tint(.neutral)
+          .size(.compact)
+          .onPress { copy() }
+        }
+      }
+      ChipRow {
+        for target in inviteTargets() {
+          Chip(Text(target.name))
+          .size(.xl)
+          .disabled(link.isEmpty)
+          .onPress { if let url = URL(string: target.url(link, text)) { openURL(url) } }
+          .id(target.name)
+        }
+      }
+      .label(String(localized: "dialogs.invite.shareOn", locale: locale))
+      Button(Icon(.share), Text(String(localized: "dialogs.invite.share", locale: locale)))
+      .disabled(link.isEmpty)
+      .onPress { Task { _ = await share(url: link, text: text) } }
+      GroupedSection {
+        GroupedSectionItem(String(localized: "dialogs.invite.creditsEarned", locale: locale)).value("\(info?.totalCreditsEarned ?? 0)")
+        GroupedSectionItem(String(localized: "dialogs.invite.referrals", locale: locale)).value("\(info?.totalReferrals ?? 0)")
+      }
+      .separator(.line)
+    }
+    .task { info = try? await Session.shared.api().referrals() }
+  }
+}
+
+/// Someone else's code to redeem (`RedeemTab`): the credits it gives, or that it is not valid.
+struct InviteRedeemTab: View {
+  private let prefs = Preferences.shared
+  @State private var code: String = ""
+  @State private var redeeming: Bool = false
+
+  func submit() {
+    let typed = code.trimmed()
+    if typed.isEmpty || redeeming { return }
+    let locale = prefs.locale
+    redeeming = true
+    Task {
+      do {
+        let credits = try await Session.shared.api().redeemInviteCode(typed)
+        toast.success(String(localized: "dialogs.invite.redeemSuccess", count: Double(credits), locale: locale))
+        code = ""
+      } catch { toast.error(String(localized: "dialogs.invite.redeemInvalid", locale: locale)) }
+      redeeming = false
+    }
+  }
+
+  var body: some View {
+    let locale = prefs.locale
+    HStack(alignment: .center, spacing: .sm) {
+      TextField($code, String(localized: "dialogs.invite.codeLabel", locale: locale))
+      .autocapitalize(.none)
+      .autocorrect(false)
+      .onSubmit { submit() }
+      .grow()
+      Button(String(localized: "dialogs.invite.redeem", locale: locale))
+      .size(.compact)
+      .disabled(code.trimmed().isEmpty)
+      .loading(redeeming)
+      .onPress { submit() }
+    }
+  }
+}
+
+/// Who joined with the person's invitation (`HistoryTab`): each one and the credits it gave, newest as the server lists them.
+struct InviteHistoryTab: View {
+  private let prefs = Preferences.shared
+  @State private var history: ApiReferralHistory? = none
+  @State private var loaded: Bool = false
+
+  var body: some View {
+    let locale = prefs.locale
+    VStack(alignment: .leading, spacing: .none) {
+      if !loaded {
+        Skeleton("rect").frame(width: .full, height: "5xl").corner(.md)
+      } else if (history?.referrals ?? []).isEmpty {
+        EmptyState(String(localized: "dialogs.invite.noReferrals", locale: locale)).icon(.userHeart).style(.compact)
+      } else {
+        GroupedSection {
+          for referral in history?.referrals ?? [] {
+            GroupedSectionItem(referral.email ?? String(localized: "common.user", locale: locale))
+            .description(referralDay(referral.creditedAt))
+            .value("+\(referral.creditsAwarded ?? 0)")
+            .id("\(referral.userId)-\(referral.creditedAt ?? "")")
+          }
+        }
+        .separator(.line)
+      }
+    }
+    .frame(width: .full)
+    .task {
+      history = try? await Session.shared.api().referralHistory()
+      loaded = true
+    }
+  }
+}
+
+/// The day someone joined, as the reader writes a date.
+func referralDay(_ iso: String?) -> String {
+  guard let text = iso, let date = Date.parse(iso8601: text) else { return "" }
+  return date.formatted(date: .numeric)
+}

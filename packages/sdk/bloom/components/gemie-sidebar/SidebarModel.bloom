@@ -56,3 +56,83 @@ public func selectionPlan(_ chosen: [String], _ pinnable: [String], _ pinned: [S
   }
   return SelectionPlan(canPin: eligible > 1 && eligible == chosen.count, pin: !allPinned, count: chosen.count)
 }
+
+/// What a gemie row's menu offers, in its order (`GemieRowMenu` of `sidebar-gemie-menu.tsx`, after the "Select" the sidebar puts first while
+/// nothing is chosen): its page and Share when it has a page (a handle), Edit for its owner, Move to a space when the person has spaces, the pin,
+/// the default gemie and Pause or Resume for its owner (not a gemie connected from a computer, nor one that is offline), then apart its
+/// deletion for its owner. `-` is the line between them. A gemie's computer is not offered: the app has no screen for it.
+public func gemieMenuKeys(
+  hasPage: Bool,
+  owner: Bool,
+  external: Bool,
+  offline: Bool,
+  paused: Bool,
+  spaces: Bool,
+  selecting: Bool,
+) -> [String] {
+  var keys: [String] = []
+  if !selecting { keys.append("select") }
+  if hasPage { keys.append("profile") }
+  if owner { keys.append("edit") }
+  if hasPage { keys.append("share") }
+  if spaces { keys.append("space") }
+  keys.append("pin")
+  if owner { keys.append("default") }
+  if owner && !external && !offline { keys.append(paused ? "resume" : "pause") }
+  if owner {
+    keys.append("-")
+    keys.append("delete")
+  }
+  return keys
+}
+
+/// What a chat row's menu offers, in its order (`ConversationMenu` of `sidebar-menus.tsx`): Rename, the pin, the favourite, Move to a project and to
+/// a folder when the person has any, then apart its deletion.
+public func chatMenuKeys(projects: Bool, folders: Bool, selecting: Bool) -> [String] {
+  var keys: [String] = []
+  if !selecting { keys.append("select") }
+  keys.append("rename")
+  keys.append("pin")
+  keys.append("favorite")
+  if projects { keys.append("project") }
+  if folders { keys.append("folder") }
+  keys.append("-")
+  keys.append("delete")
+  return keys
+}
+
+/// A chosen row that a batch can delete (`SidebarSelectionDeleteTarget`): its key, its name, and what it is (`chat`, `gemie`, `space`, `project`,
+/// `folder`), which says what goes with it.
+public struct SelectionTarget: Equatable {
+  public let key: String
+  public let label: String
+  public let kind: String
+
+  public init(key: String, label: String, kind: String) {
+    self.key = key
+    self.label = label
+    self.kind = kind
+  }
+}
+
+/// The chosen rows a batch can act on, in the order they were chosen (`selectionTargets`): those `available` names; the rest are left alone.
+public func selectionTargets(_ chosen: [String], _ available: [SelectionTarget]) -> [SelectionTarget] {
+  var out: [SelectionTarget] = []
+  for key in chosen {
+    if let target = available.first(where: { candidate in candidate.key == key }) { out.append(target) }
+  }
+  return out
+}
+
+/// How a batch ended (`useSidebarSelectionBatch`'s toasts): all done, none, or some of each.
+public enum BatchOutcome: Equatable {
+  case done
+  case failed
+  case partial
+}
+
+public func batchOutcome(total: Int, completed: Int) -> BatchOutcome {
+  if completed == total { return .done }
+  if completed == 0 { return .failed }
+  return .partial
+}

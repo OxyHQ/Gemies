@@ -302,6 +302,49 @@ public struct AuthedAPI {
     let _ = try await remove("conversations/\(id)")
   }
 
+  /// Renames the conversation (`PATCH conversations/:id { title }`): the title alone, kept as the person's (the server never replaces it with
+  /// one it generates). Nothing of the thread is sent: a rename that saved the thread back over `POST /conversations` replaced the stored
+  /// messages with what the client held. A conversation between two gemies is refused (403).
+  public func renameConversation(_ id: String, title: String) async throws {
+    if try await patch("conversations/\(id)", jsonObject(["title": String.encode(title)])) == none { throw ApiError.noSession }
+  }
+
+  /// Pins or unpins a conversation on the person's account (`PATCH conversations/:id { pinned }`): how the account files its conversations now.
+  public func setConversationPinned(_ id: String, _ pinned: Bool) async throws -> ApiCollections {
+    try await marks(id, ["pinned": Bool.encode(pinned)])
+  }
+
+  /// Makes a conversation one of the person's favourites, or not (`PATCH conversations/:id { favorite }`).
+  public func setConversationFavorite(_ id: String, _ favorite: Bool) async throws -> ApiCollections {
+    try await marks(id, ["favorite": Bool.encode(favorite)])
+  }
+
+  func marks(_ id: String, _ fields: [String: JSONValue]) async throws -> ApiCollections {
+    guard let body = try await patch("conversations/\(id)", jsonObject(fields)) else { throw ApiError.noSession }
+    return try JSON.decode(ApiCollections.self, from: JSON.stringify(body))
+  }
+
+  /// The person's invitation (`GET /referrals`): their link and code, and what it has earned them.
+  public func referrals() async throws -> ApiReferralInfo { try await decode("referrals", [:], ApiReferralInfo.self) }
+
+  /// Who joined with the person's invitation (`GET /referrals/history`).
+  public func referralHistory() async throws -> ApiReferralHistory {
+    try await decode("referrals/history", [:], ApiReferralHistory.self)
+  }
+
+  /// Redeems someone's invite code (`POST /referrals/redeem`): the credits it gave the person.
+  public func redeemInviteCode(_ code: String) async throws -> Int {
+    guard let body = try await write("referrals/redeem", jsonObject(["inviteCode": String.encode(code)])) else {
+      throw ApiError.noSession
+    }
+    return body["creditsAwarded"]?.int ?? 0
+  }
+
+  /// Deletes one of the person's own gemies (`DELETE /agents/:id`), with its memory and its inbox.
+  public func deleteAgent(_ id: String) async throws {
+    let _ = try await remove("agents/\(id)")
+  }
+
   /// The skills on the person's shelf (`GET /skills/installed`).
   public func installedSkills() async throws -> ApiSkillPage {
     try await decode("skills/installed", [:], ApiSkillPage.self)

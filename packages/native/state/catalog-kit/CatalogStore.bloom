@@ -49,6 +49,12 @@ public final class CatalogStore {
     mine = mine.map { held in held.id == agent.id ? agent : held }
   }
 
+  /// A gemie the person deleted: it leaves the catalogue and the person's own.
+  public func forget(_ agentId: String) {
+    agents = agents.filter { held in held.id != agentId }
+    mine = mine.filter { held in held.id != agentId }
+  }
+
   /// An edit of how a gemie looks, shown everywhere the moment it is made (`useAgentLivePreview`'s `show`): its rows, its chat's toolbar
   /// and its page draw it from here. Only the fields given change; the save, a pause later, only confirms it.
   public func showLook(_ agentId: String, name: String?, tagline: String?, character: ApiCharacter?, color: String?) {

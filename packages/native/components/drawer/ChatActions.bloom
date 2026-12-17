@@ -1,0 +1,108 @@
+// What a chat's menu does (`useSidebarProps` of `sidebar.tsx`: `togglePin`, `toggleFavorite`, `askDeleteConversation`, and the rename dialog of
+// `sidebar-menus.tsx`). The pins and favourites are the account's: each change answers with how the account files its chats now, which the
+// history keeps (the realtime `collections` event says the same to every other device).
+
+import Api
+import ChatKit
+import Routes
+import Session
+import Settings
+import ShellKit
+
+/// Pins or unpins a chat on the person's account.
+@MainActor
+func setChatPinned(_ id: String, _ pinned: Bool, locale: String) {
+  Task {
+    do { ChatHistoryStore.shared.file(try await Session.shared.api().setConversationPinned(id, pinned)) } catch {
+      toast.error(String(localized: "sidebar.collectionsError", locale: locale))
+    }
+  }
+}
+
+/// Makes a chat one of the person's favourites, or not.
+@MainActor
+func setChatFavorite(_ id: String, _ favorite: Bool, locale: String) {
+  Task {
+    do { ChatHistoryStore.shared.file(try await Session.shared.api().setConversationFavorite(id, favorite)) } catch {
+      toast.error(String(localized: "sidebar.collectionsError", locale: locale))
+    }
+  }
+}
+
+/// Deletes a chat after asking (`askDeleteConversation`): its pin, favourite and folder go with it on the server.
+@MainActor
+func askDeleteChat(_ id: String, title: String, fallback: String, pathname: String, locale: String) {
+  Task {
+    let sure = await confirm(
+      title: String(localized: "sidebar.deleteChatTitle", locale: locale),
+      message: String(
+        localized: "sidebar.deleteChatDescription",
+        args: ["title": title.trimmed().isEmpty ? fallback : title],
+        locale: locale,
+      ),
+      confirmLabel: String(localized: "common.delete", locale: locale),
+      cancelLabel: String(localized: "common.cancel", locale: locale),
+      destructive: true,
+    )
+    if !sure { return }
+    if !(await deleteChat(id, pathname: pathname)) { toast.error(String(localized: "sidebar.selection.deleteFailed", count: 1, locale: locale)) }
+  }
+}
+
+/// Deletes a chat without asking (the batch asks once for all): it leaves the list, and when it is the one on screen the app goes home, as there
+/// is nothing left to show. True once it is gone.
+@MainActor
+func deleteChat(_ id: String, pathname: String) async -> Bool {
+  do { try await Session.shared.api().deleteConversation(id) } catch { return false }
+  ChatHistoryStore.shared.forget(id)
+  if pathname == href(Route.conversation(id: id)) { replace(Route.alia) }
+  return true
+}
+
+/// The chat rename's dialog (`RenameConversationDialog`): the title in a field, Save once something new is typed. The app root draws it once;
+/// `ChatRename` opens it. The row says the new title at once; a refusal puts the old one back and says so.
+public struct RenameChatDialog: View {
+  private let rename = ChatRename.shared
+  private let prefs = Preferences.shared
+
+  func save() {
+    guard let id = rename.conversationId else { return }
+    if !renameSavable(rename.draft, rename.original) { return }
+    let title = rename.draft.trimmed()
+    let before = rename.original
+    let locale = prefs.locale
+    let tell = rename.renamed
+    rename.close()
+    tell?(title)
+    ChatHistoryStore.shared.retitle(id, title)
+    Task {
+      do { try await Session.shared.api().renameConversation(id, title: title) } catch {
+        tell?(before)
+        ChatHistoryStore.shared.retitle(id, before)
+        toast.error(String(localized: "sidebar.renameFailed", locale: locale))
+      }
+    }
+  }
+
+  public var body: some View {
+    let locale = prefs.locale
+    Dialog(
+      TextField(Binding(get: rename.draft, set: { value in rename.draft = value }), String(localized: "sidebar.renameLabel", locale: locale))
+      .autoFocus()
+      .onSubmit { save() },
+    )
+    .title(String(localized: "sidebar.renameTitle", locale: locale))
+    .buttons(
+      [
+        { label: String(localized: "common.cancel", locale: locale), color: "cancel" },
+        {
+          label: String(localized: "common.save", locale: locale),
+          disabled: !renameSavable(rename.draft, rename.original),
+          shouldCloseOnPress: false,
+          onPress: { save() },
+        },
+      ],
+    )
+    .presented(Binding(get: rename.conversationId != none, set: { on in if !on { rename.close() } }))
+  }
+}

@@ -764,14 +764,18 @@
       "id": "agents.detail-share",
       "item": "Compartir el gemie (enlace a su página con nombre y tagline)",
       "ref": "packages/app/src/features/agents/runtime/share-agent.ts#shareAgent",
-      "status": "missing",
+      "status": "done",
       "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 3,
       "size": "S",
       "wave": 2,
-      "note": "Sin hoja de compartir en Bloom: el menú de conversación ya copia el enlace al portapapeles; igual aquí. Un gemie sin handle no tiene página que compartir."
+      "note": "Botón «Compartir» en la ficha (y en el menú de su fila del cajón): `share(url:title:text:)` de Bloom con https://gemies.ai/@handle/details, el nombre y «nombre — tagline»; donde no hay hoja se copia y lo dice. Un gemie sin handle no tiene página ni botón. `gemieShareContent` probado.",
+      "native": [
+        "packages/native/components/catalog/GemieActions.bloom#shareGemie",
+        "packages/native/state/catalog-kit/CatalogModel.bloom#gemieShareContent"
+      ]
     },
     {
       "id": "agents.detail-edit",
@@ -1224,14 +1228,15 @@
       "id": "agents.delete-gemie",
       "item": "Borrar un gemie propio (confirmación, cierra su editor y sale de sus pantallas)",
       "ref": "packages/app/src/shell/sidebar-gemie-menu.tsx#useGemieRowHandlers",
-      "status": "missing",
+      "status": "done",
       "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 3,
       "size": "S",
       "wave": 2,
-      "note": "DELETE del gemie con diálogo destructivo y toast. Hoy solo se puede en gemies.ai."
+      "note": "Desde el menú de su fila: confirmación destructiva, DELETE /agents/:id, sale de las listas, si su chat, ficha o editor está delante vuelve a Alia, y aviso «X se ha eliminado» (o el fallo). También en el borrado en lote. Sin probar con cuenta real.",
+      "native": ["packages/native/components/catalog/GemieActions.bloom#askDeleteGemie"]
     },
     {
       "id": "agents.drawer-gemies",
@@ -1253,7 +1258,7 @@
       "item": "Fila del gemie con su último mensaje, «X está escribiendo…» en vivo y contador de no leídos",
       "ref": "packages/app/src/shell/sidebar.tsx#UnreadBadge",
       "status": "partial",
-      "blocker": "none",
+      "blocker": ["native:realtime"],
       "noSession": false,
       "verified": "preview",
       "impact": 3,
@@ -1261,21 +1266,25 @@
       "native": ["packages/native/components/drawer/Drawer.bloom#GemiesSidebar"],
       "size": "M",
       "wave": 2,
-      "note": "La fila muestra el tagline fijo. Faltan lastMessage/unreadCount (en GET /agents/me) y la actividad en vivo (sin cliente de tiempo real; Bloom ya tiene WebSocket)."
+      "note": "La fila muestra la última línea (lastMessage de GET /agents/me) y el contador de no leídos, al día con los eventos `conversation`. Falta «X está escribiendo…»: el evento `activity` existe en el contrato (RealtimeContract) pero no hay almacén de actividad en el SDK de Bloom (paquete de tiempo real)."
     },
     {
       "id": "agents.drawer-row-menu",
       "item": "Menú «⋯» de la fila: ficha, editar, ordenador, compartir, mover a espacio, pausar, borrar, predeterminado",
       "ref": "packages/app/src/shell/sidebar-gemie-menu.tsx#GemieRowMenu",
       "status": "partial",
-      "blocker": "none",
+      "blocker": ["session"],
       "noSession": false,
-      "verified": "preview",
+      "verified": "code",
       "impact": 3,
-      "native": ["packages/native/components/drawer/Drawer.bloom#DrawerRowActions"],
+      "native": [
+        "packages/native/components/drawer/DrawerMenus.bloom#GemieRowMenu",
+        "packages/native/components/drawer/DrawerMenus.bloom#AliaRowMenu",
+        "packages/native/components/catalog/GemieActions.bloom#askDeleteGemie"
+      ],
       "size": "M",
       "wave": 2,
-      "note": "Solo «Fijar/Desfijar» y «Seleccionar». Falta el resto; compartir, borrar y pausar tienen su ítem propio."
+      "note": "El «⋯» de cada gemie (bajo puntero fino en lugar de la hora; en el móvil, con la fila elegida por pulsación larga, en la barra de selección) ofrece Seleccionar, ficha, editar, compartir, fijar, predeterminado, pausar/reanudar y borrar, según `gemieMenuKeys` (probado); el de Alia, editar. Falta «Mover a un espacio» (llega con los espacios) y «Ordenador»: la app no tiene la pantalla agents/computer. Sin probar con cuenta real."
     },
     {
       "id": "agents.pinned-gemies",
@@ -1303,18 +1312,19 @@
       "item": "Selección múltiple de filas (pulsación larga) con barra de «N seleccionados» y fijar a la vez",
       "ref": "packages/app/src/shell/sidebar-selection-actions.ts#sidebarSelectionActions",
       "status": "partial",
-      "blocker": "none",
+      "blocker": ["session"],
       "noSession": false,
-      "verified": "preview",
+      "verified": "code",
       "impact": 1,
       "covers": ["packages/app/src/shell/sidebar-session.ts"],
       "native": [
         "packages/native/components/drawer/Drawer.bloom#DrawerSelectionBar",
+        "packages/native/components/drawer/DrawerMenus.bloom#DrawerBatchMenu",
         "packages/native/components/catalog/SidebarSelection.bloom#SidebarSelection"
       ],
       "size": "S",
       "wave": 4,
-      "note": "Elegir, fijar y desfijar en bloque funcionan; el original también borra en lote chats y proyectos."
+      "note": "Con una fila elegida la barra muestra su propio menú; con varias, fijar o desfijar juntos (gemies en este dispositivo, chats en la cuenta) y borrar en lote chats, grupos y gemies propios con una confirmación que lista lo que se va y avisos de hecho/fallo/parcial (`selectionTargets`, `batchOutcome`, probados). Faltan proyectos, carpetas y espacios en el lote (llegan con ellos). Sin probar con cuenta real."
     },
     {
       "id": "agents.drawer-search",
@@ -1351,7 +1361,7 @@
       "item": "Historial de chats en el cajón (sin proyecto, fijados primero, hora, indicador de respuesta y no leídos)",
       "ref": "packages/app/src/shell/sidebar-history.ts#conversationsForHistory",
       "status": "partial",
-      "blocker": "none",
+      "blocker": ["bloom:ag-sidebar-end-reached"],
       "noSession": false,
       "verified": "code",
       "impact": 5,
@@ -1368,13 +1378,13 @@
       ],
       "size": "M",
       "wave": 1,
-      "note": "El cajón lista las conversaciones reales (GET /conversations + fijados, favoritos y proyectos de /conversations/collections) en el orden del original, con hora, indicador de respuesta (solo en este dispositivo) y contador de no leídos; 12 pruebas de bloom test. No probado con cuenta real ni en dispositivo. Falta: más páginas al desplazar (Bloom: ScrollView.onEndReached en Kotlin; hoy solo se cargan más al buscar), actividad en vivo de otras sesiones (sin tiempo real), proyectos y carpetas (los chats archivados en ellos no salen en la lista plana, como en el original, pero la app aún no dibuja esos grupos) y el menú de cada chat."
+      "note": "El cajón lista las conversaciones reales (GET /conversations + fijados, favoritos y proyectos de /conversations/collections) en el orden del original, con hora, indicador de respuesta (solo en este dispositivo), contador de no leídos y su menú; 12 pruebas de bloom test. No probado con cuenta real ni en dispositivo. Falta: más páginas al desplazar (el ScrollView de BloomUI `Sidebar` no expone `onEndReached`; hoy solo se cargan más al buscar), actividad en vivo de otras sesiones (sin tiempo real) y proyectos y carpetas (los chats archivados en ellos no salen en la lista plana, como en el original, pero la app aún no dibuja esos grupos)."
     },
     {
       "id": "agents.drawer-chat-menu",
       "item": "Menú de cada chat: renombrar, fijar, favorito, mover a proyecto o carpeta, borrar",
       "ref": "packages/app/src/shell/sidebar-menus.tsx#ConversationMenu",
-      "status": "missing",
+      "status": "partial",
       "blocker": ["session"],
       "noSession": false,
       "verified": "code",
@@ -1382,7 +1392,11 @@
       "covers": ["packages/app/src/shell/sidebar-menus.tsx"],
       "size": "M",
       "wave": 3,
-      "note": "El menú «⋯» de la conversación abierta (compartir, Markdown, vaciar, borrar) existe en otro lado; falta el de las filas del cajón."
+      "note": "Cada chat (y cada grupo) tiene su «⋯»: renombrar (diálogo de Bloom, PATCH /conversations/:id { title }, solo el título: #406), fijar, favorito (PATCH /conversations/:id) y borrar con confirmación. Falta mover a proyecto o carpeta, que llega con los proyectos. Sin probar con cuenta real.",
+      "native": [
+        "packages/native/components/drawer/DrawerMenus.bloom#ChatRowMenu",
+        "packages/native/components/drawer/ChatActions.bloom#RenameChatDialog"
+      ]
     },
     {
       "id": "agents.drawer-projects-folders",
@@ -1490,14 +1504,18 @@
       "id": "agents.drawer-upgrade-invite",
       "item": "«Mejorar a Pro» e «Invitar amigos» en el cajón (con el diálogo de invitación)",
       "ref": "packages/app/src/shell/sidebar.tsx#SidebarView",
-      "status": "missing",
+      "status": "done",
       "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "size": "M",
       "wave": 3,
-      "note": "Se salta Pro si ya es de pago; invitar abre InviteDialog (onboarding). La suscripción es del área de facturación."
+      "note": "El menú de la cuenta (ProfileButton) lleva «Mejorar a Pro» (abre /subscribe; se omite si ya paga, según `planHolding` de lo que la raíz lee al cambiar de cuenta) e «Invitar amigos», que abre InviteDialog: enlace con copiar, redes, hoja de compartir, créditos ganados; canjear código; historial (GET/POST /referrals). Un código rechazado dice «no válido», no el motivo del servidor. Sin probar con cuenta real.",
+      "native": [
+        "packages/native/components/drawer/Drawer.bloom#GemiesSidebar",
+        "packages/native/components/drawer/InviteDialog.bloom#InviteDialog"
+      ]
     },
     {
       "id": "agents.drawer-bottom-bar",
@@ -1518,15 +1536,15 @@
       "id": "agents.drawer-states",
       "item": "Cajón: esqueleto de filas mientras carga y error de carga con reintento",
       "ref": "packages/app/src/shell/sidebar.tsx#Sidebar",
-      "status": "partial",
-      "blocker": "none",
+      "status": "done",
+      "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 2,
-      "native": ["packages/native/components/drawer/Drawer.bloom#GemiesSidebar"],
+      "native": ["packages/native/components/drawer/Drawer.bloom#DrawerLoadError"],
       "size": "S",
       "wave": 3,
-      "note": "Hay SidebarRowsSkeleton con sesión; no hay mensaje de fallo ni reintento de las listas."
+      "note": "Esqueleto de filas mientras cargan los gemies o el historial, y si alguna lista falla, «No se ha podido actualizar la barra lateral» con «Reintentar» que lee las dos otra vez. Sin probar con cuenta real."
     },
     {
       "id": "agents.primary-tabs",
@@ -1851,6 +1869,14 @@
       "needs": "Contenedor de panel lateral en ancho y hoja inferior en móvil con título y cierre",
       "origin": "packages/app/src/shell/workspace-panel.tsx#WorkspacePanel",
       "items": ["agents.workspace-panel"],
+      "existing": ""
+    },
+    {
+      "id": "ag-sidebar-end-reached",
+      "title": "El Sidebar de BloomUI no avisa al llegar al final",
+      "needs": "Un `onEndReached` de BloomUI `Sidebar` que pase al ScrollView de su contenido (el ScrollView ya lo tiene en web y Kotlin)",
+      "origin": "packages/app/src/shell/sidebar.tsx#useSidebarProps",
+      "items": ["agents.drawer-chats-history"],
       "existing": ""
     }
   ]

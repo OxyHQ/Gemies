@@ -386,7 +386,11 @@
     "tryAgain": "Try Again",
     "all": "All",
     "noResults": "No results found",
-    "saving": "Saving..."
+    "saving": "Saving...",
+    "delete": "Delete",
+    "cancel": "Cancel",
+    "save": "Save",
+    "user": "User"
   },
   "tabs": {
     "alia": "Alia",
@@ -1188,7 +1192,22 @@
         "syncFailed": "Telegram does not show %{name}’s latest name, description or picture yet. It keeps trying by itself.",
         "retrySync": "Try again now"
       }
-    }
+    },
+    "viewProfile": "View profile",
+    "edit": "Edit",
+    "share": "Share",
+    "pause": "Pause",
+    "resume": "Resume",
+    "delete": "Delete Gemie",
+    "deleteTitle": "Delete {{name}}?",
+    "deleteDescription": "{{name}} is deleted, with its memory and its inbox. This cannot be undone.",
+    "deleted": "{{name}} was deleted",
+    "deleteFailed": "Could not delete the Gemie",
+    "statusUpdateFailed": "Could not update the status",
+    "linkCopied": "Link copied",
+    "shareFailed": "Could not share the Gemie",
+    "options": "Options for {{name}}",
+    "chatUnavailable": "This Gemie can't be opened yet"
   },
   "models": {
     "localInvite": {
@@ -1196,6 +1215,84 @@
       "body": "If you run Ollama, LM Studio or similar, your Gemies can answer with it. Nothing is sent to your machine until you say yes.",
       "accept": "Look for them",
       "decline": "Not now"
+    }
+  },
+  "sidebar": {
+    "rename": "Rename",
+    "renameTitle": "Rename chat",
+    "renameLabel": "Chat name",
+    "pin": "Pin",
+    "unpin": "Unpin",
+    "addFavorite": "Add to favorites",
+    "removeFavorite": "Remove from favorites",
+    "deleteChat": "Delete chat",
+    "deleteChatTitle": "Delete this chat?",
+    "deleteChatDescription": "“{{title}}” and its messages will be deleted. This cannot be undone.",
+    "selectChat": "Select chat",
+    "selectItem": "Select",
+    "loadError": "Could not refresh your sidebar.",
+    "collectionsError": "Could not save that change to your folders. Try again.",
+    "upgradeToPro": "Upgrade to Pro",
+    "inviteFriends": "Invite friends",
+    "defaultGemie": "Default Gemie",
+    "setDefaultGemie": "Set as default Gemie",
+    "chatOptions": "Options for {{title}}",
+    "selection": {
+      "options": "Selection options",
+      "clear": "Clear selection",
+      "pinChats": "Pin chats",
+      "unpinChats": "Unpin chats",
+      "pinned_one": "1 chat is pinned.",
+      "pinned_other": "{{count}} chats are pinned.",
+      "unpinned_one": "1 chat is unpinned.",
+      "unpinned_other": "{{count}} chats are unpinned.",
+      "pinFailed_one": "Could not pin 1 chat.",
+      "pinFailed_other": "Could not pin {{count}} chats.",
+      "unpinFailed_one": "Could not unpin 1 chat.",
+      "unpinFailed_other": "Could not unpin {{count}} chats.",
+      "pinPartial": "Pinned {{completed}}. Could not pin {{failed}}.",
+      "unpinPartial": "Unpinned {{completed}}. Could not unpin {{failed}}.",
+      "delete": "Delete selection",
+      "deleteItems_one": "Delete 1 item",
+      "deleteItems_other": "Delete {{count}} items",
+      "deleteTitle_one": "Delete 1 item?",
+      "deleteTitle_other": "Delete {{count}} items?",
+      "deleteEffect": {
+        "chat": "• Chat “{{label}}” and its messages",
+        "gemie": "• Gemie “{{label}}”, its memory and inbox",
+        "space": "• Space “{{label}}” and its General conversation. Remaining Gemies return to your list.",
+        "project": "• Project “{{label}}”. Its remaining chats return to Chats.",
+        "folder": "• Folder “{{label}}”. Its remaining chats return to Chats."
+      },
+      "deleteIrreversible": "This cannot be undone.",
+      "deleted_one": "Deleted 1 item.",
+      "deleted_other": "Deleted {{count}} items.",
+      "deleteFailed_one": "Could not delete 1 item.",
+      "deleteFailed_other": "Could not delete {{count}} items.",
+      "deletePartial": "Deleted {{deleted}}. Could not delete {{failed}}."
+    },
+    "renameFailed": "Couldn't rename the chat. Try again."
+  },
+  "dialogs": {
+    "invite": {
+      "title": "Invite to get credits",
+      "description": "Share your invitation link with friends, get 500 credits each.",
+      "tabShare": "Share",
+      "tabRedeem": "Redeem",
+      "tabHistory": "History",
+      "linkLabel": "Invitation link",
+      "copy": "Copy",
+      "copied": "Copied!",
+      "shareOn": "Share on",
+      "share": "Share invite link",
+      "shareText": "Check out Gemies — sign up with my link and we both get 500 credits!",
+      "creditsEarned": "Credits earned",
+      "referrals": "Referrals",
+      "codeLabel": "Invite code",
+      "redeem": "Redeem",
+      "redeemSuccess": "You got {{count}} credits!",
+      "redeemInvalid": "Invalid invite code",
+      "noReferrals": "No referrals yet"
     }
   }
 }

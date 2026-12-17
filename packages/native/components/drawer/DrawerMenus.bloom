@@ -1,0 +1,314 @@
+// The menus of the drawer's rows (`sidebar-gemie-menu.tsx`, `sidebar-menus.tsx` and the selection of `sidebar.tsx`), Bloom's `Menu` on the
+// sidebar's "⋯" (`MoreTrigger`): a gemie's, Alia's and a chat's (a group's too, which is a conversation), and the batch of several chosen rows.
+// What each offers is `gemieMenuKeys` / `chatMenuKeys` of GemieSidebar (pure, tested); a row's menu shows under a fine pointer in place of its
+// time, and while one row is chosen in the bar that takes the header's place (a long press chooses it on a phone), without "Select".
+
+import Api
+import Catalog
+import CatalogKit
+import ChatKit
+import GemieSidebar
+import Navigation
+import Routes
+import Session
+import Settings
+import ShellKit
+import Voice
+
+/// The "⋯" every row menu opens from (`MoreTrigger`): the sidebar's subtle round button.
+struct DrawerMore: View {
+  let label: String
+
+  var body: some View {
+    Button(Icon(.more)).shape(.circle).style(.subtle).tint(.neutral).size(.compact).label(label)
+  }
+}
+
+/// A gemie row's menu (`GemieRowMenu`): its page, edit it, share it, pin it, make it the default, pause or resume it, delete it. Every gemie the
+/// drawer lists is the person's own (`GET /agents/me` lists the gemies they author), so the owner's actions are offered. Its computer is not:
+/// the app has no screen for it.
+struct GemieRowMenu: View {
+  let agent: ApiAgent
+  let selecting: Bool
+  let onLeave: () -> Void
+  private let selection = SidebarSelection.shared
+  private let prefs = Preferences.shared
+  private let session = Session.shared
+  @Environment(\.pathname) private var pathname
+
+  func pins() -> [String] { selection.pins ?? [] }
+
+  func isDefault() -> Bool {
+    defaultGemie(CatalogStore.shared.mine, session.accountId.flatMap { account in savedDefaultGemie(account) })?.id == agent.id
+  }
+
+  func go(_ route: Route) {
+    onLeave()
+    push(route)
+  }
+
+  var body: some View {
+    let locale = prefs.locale
+    let text = shellText(locale)
+    let pinned = pins().contains(agent.id)
+    let current = isDefault()
+    let paused = agent.status == "idle"
+    let keys = gemieMenuKeys(
+      hasPage: gemieShareContent(agent) != none,
+      owner: true,
+      external: agent.external != none,
+      offline: agent.status == "offline",
+      paused: paused,
+      spaces: false,
+      selecting: selecting,
+    )
+    Menu(DrawerMore(label: String(localized: "agents.options", args: ["name": agentName(agent)], locale: locale))) {
+      for key in keys {
+        if key == "-" {
+          Divider()
+        } else if key == "select" {
+          Item(String(localized: "sidebar.selectItem", locale: locale)).onPress { selection.choose(agent.id) }
+        } else if key == "profile" {
+          Item(String(localized: "agents.viewProfile", locale: locale)).onPress { if let page = gemieDetailRoute(agent.id) { go(page) } }
+        } else if key == "edit" {
+          Item(String(localized: "agents.edit", locale: locale)).onPress { go(gemieEditRoute(agent.id)) }
+        } else if key == "share" {
+          Item(String(localized: "agents.share", locale: locale)).onPress { shareGemie(agent, locale: locale) }
+        } else if key == "pin" {
+          Item(pinned ? text.unpinGemie : text.pinGemie).onPress { selection.setPinned([agent.id], !pinned, from: pins()) }
+        } else if key == "default" {
+          Item(String(localized: current ? "sidebar.defaultGemie" : "sidebar.setDefaultGemie", locale: locale))
+          .disabled(current)
+          .onPress { makeDefaultGemie(agent.id) }
+        } else if key == "pause" || key == "resume" {
+          Item(String(localized: paused ? "agents.resume" : "agents.pause", locale: locale))
+          .onPress { setGemiePaused(agent.id, !paused, locale: locale) }
+        } else if key == "delete" {
+          Item(String(localized: "agents.delete", locale: locale))
+          .destructive()
+          .onPress {
+            selection.clear()
+            askDeleteGemie(agent, pathname: pathname, locale: locale)
+          }
+        }
+      }
+    }
+    // A menu reads its rows once: it is drawn again when what they say changes.
+    .id("gemie-\(agent.id)-\(pinned)-\(current)-\(agent.status ?? "")-\(selecting)")
+  }
+}
+
+/// Alia's row's menu (`AliaRowMenu`): her editor, which opens with her identity locked and the person's own connected accounts on her. She has
+/// no page, space or delete here.
+struct AliaRowMenu: View {
+  let selecting: Bool
+  let onLeave: () -> Void
+  private let selection = SidebarSelection.shared
+  private let prefs = Preferences.shared
+
+  var body: some View {
+    let locale = prefs.locale
+    Menu(DrawerMore(label: String(localized: "agents.options", args: ["name": "Alia"], locale: locale))) {
+      if !selecting {
+        Item(String(localized: "sidebar.selectItem", locale: locale)).onPress { selection.choose("alia") }
+      }
+      Item(String(localized: "agents.edit", locale: locale))
+      .onPress {
+        onLeave()
+        push(gemieEditRoute(ALIA_GEMIE_ID))
+      }
+    }
+    .id("alia-\(selecting)")
+  }
+}
+
+/// A chat's menu (`ConversationMenu`): rename it, pin it, make it a favourite, delete it. `key` is its row's (`chat:<id>`, or `group:<id>` for a
+/// group, which is a conversation too).
+struct ChatRowMenu: View {
+  let key: String
+  let conversationId: String
+  let title: String
+  let selecting: Bool
+  private let selection = SidebarSelection.shared
+  private let history = ChatHistoryStore.shared
+  private let prefs = Preferences.shared
+  @Environment(\.pathname) private var pathname
+
+  var body: some View {
+    let locale = prefs.locale
+    let pinned = (history.collections?.pinned ?? []).contains(conversationId)
+    let favorite = (history.collections?.favorites ?? []).contains(conversationId)
+    let fallback = shellText(locale).newConversation
+    let name = title.trimmed().isEmpty ? fallback : title
+    Menu(DrawerMore(label: String(localized: "sidebar.chatOptions", args: ["title": name], locale: locale))) {
+      for item in chatMenuKeys(projects: false, folders: false, selecting: selecting) {
+        if item == "-" {
+          Divider()
+        } else if item == "select" {
+          Item(String(localized: "sidebar.selectChat", locale: locale)).onPress { selection.choose(key) }
+        } else if item == "rename" {
+          Item(String(localized: "sidebar.rename", locale: locale))
+          .onPress {
+            selection.clear()
+            ChatRename.shared.open(conversationId, title: title)
+          }
+        } else if item == "pin" {
+          Item(String(localized: pinned ? "sidebar.unpin" : "sidebar.pin", locale: locale))
+          .onPress { setChatPinned(conversationId, !pinned, locale: locale) }
+        } else if item == "favorite" {
+          Item(String(localized: favorite ? "sidebar.removeFavorite" : "sidebar.addFavorite", locale: locale))
+          .onPress { setChatFavorite(conversationId, !favorite, locale: locale) }
+        } else if item == "delete" {
+          Item(String(localized: "sidebar.deleteChat", locale: locale))
+          .destructive()
+          .onPress {
+            selection.clear()
+            askDeleteChat(conversationId, title: title, fallback: fallback, pathname: pathname, locale: locale)
+          }
+        }
+      }
+    }
+    .id("chat-\(conversationId)-\(pinned)-\(favorite)-\(selecting)")
+  }
+}
+
+/// The menu of several chosen rows (`useSidebarSelectionBatch`): pin or unpin them together when they are all gemies, or all chats; delete the
+/// ones that can be deleted; clear the choice. Everything waits while a batch is on its way.
+struct DrawerBatchMenu: View {
+  let text: ShellText
+  let gemiePlan: SelectionPlan
+  let chatPlan: SelectionPlan
+  let targets: [SelectionTarget]
+  let chats: [String]
+  let pins: [String]
+  private let selection = SidebarSelection.shared
+  private let prefs = Preferences.shared
+  @Environment(\.pathname) private var pathname
+
+  var body: some View {
+    let locale = prefs.locale
+    let busy = selection.pending
+    Menu(DrawerMore(label: text.selectionOptions)) {
+      if gemiePlan.canPin {
+        Item(gemiePlan.pin ? text.pinSelected : text.unpinSelected)
+        .icon(.pushpin)
+        .disabled(busy)
+        .onPress { selection.setPinned(selection.chosen, gemiePlan.pin, from: pins) }
+      } else if chatPlan.canPin {
+        Item(String(localized: chatPlan.pin ? "sidebar.selection.pinChats" : "sidebar.selection.unpinChats", locale: locale))
+        .icon(.pushpin)
+        .disabled(busy)
+        .onPress { pinChats(chats, chatPlan.pin, locale: locale) }
+      }
+      if !targets.isEmpty {
+        Item(
+          targets.count == selection.chosen.count
+            ? String(localized: "sidebar.selection.delete", locale: locale)
+            : String(localized: "sidebar.selection.deleteItems", count: targets.count, locale: locale),
+        )
+        .destructive()
+        .disabled(busy)
+        .onPress { deleteChosen(targets, pathname: pathname, locale: locale) }
+      }
+      Item(text.clearSelection).icon(.close).disabled(busy).onPress { selection.clear() }
+    }
+    .id("batch-\(selection.chosen.count)-\(gemiePlan.canPin)-\(gemiePlan.pin)-\(chatPlan.canPin)-\(chatPlan.pin)-\(targets.count)-\(busy)")
+  }
+}
+
+/// Pins or unpins the chosen chats on the person's account, one after the other (each answer replaces how the account files them), then says
+/// how many it could (`setPinned` of the batch). The ones it could not stay chosen.
+@MainActor
+func pinChats(_ keys: [String], _ pinned: Bool, locale: String) {
+  let selection = SidebarSelection.shared
+  if selection.pending { return }
+  selection.setPending(true)
+  Task {
+    var done: [String] = []
+    for key in keys {
+      let id = String(key.dropFirst(5))
+      do {
+        ChatHistoryStore.shared.file(try await Session.shared.api().setConversationPinned(id, pinned))
+        done.append(key)
+      } catch {}
+    }
+    selection.drop(done)
+    selection.setPending(false)
+    let failed = keys.count - done.count
+    switch batchOutcome(total: keys.count, completed: done.count) {
+    case .done:
+      toast.success(String(localized: pinned ? "sidebar.selection.pinned" : "sidebar.selection.unpinned", count: done.count, locale: locale))
+    case .failed:
+      toast.error(String(localized: pinned ? "sidebar.selection.pinFailed" : "sidebar.selection.unpinFailed", count: failed, locale: locale))
+    case .partial:
+      toast.error(
+        String(
+          localized: pinned ? "sidebar.selection.pinPartial" : "sidebar.selection.unpinPartial",
+          args: ["completed": "\(done.count)", "failed": "\(failed)"],
+          locale: locale,
+        ),
+      )
+    }
+  }
+}
+
+/// Deletes the chosen rows that can be deleted after asking once, listing what goes with each (`askDelete` of the batch), one after the other;
+/// then says how many it could. The ones it could not stay chosen.
+@MainActor
+func deleteChosen(_ targets: [SelectionTarget], pathname: String, locale: String) {
+  let selection = SidebarSelection.shared
+  if selection.pending || targets.isEmpty { return }
+  selection.setPending(true)
+  Task {
+    var effects: [String] = []
+    for target in targets {
+      effects.append(String(localized: "sidebar.selection.deleteEffect.\(target.kind)", args: ["label": target.label], locale: locale))
+    }
+    effects.append("")
+    effects.append(String(localized: "sidebar.selection.deleteIrreversible", locale: locale))
+    let sure = await confirm(
+      title: String(localized: "sidebar.selection.deleteTitle", count: targets.count, locale: locale),
+      message: effects.joined(separator: "\n"),
+      confirmLabel: String(localized: "common.delete", locale: locale),
+      cancelLabel: String(localized: "common.cancel", locale: locale),
+      destructive: true,
+    )
+    if !sure {
+      selection.setPending(false)
+      return
+    }
+    var done: [String] = []
+    for target in targets {
+      if await deleteTarget(target, pathname: pathname) { done.append(target.key) }
+    }
+    selection.drop(done)
+    selection.setPending(false)
+    let failed = targets.count - done.count
+    switch batchOutcome(total: targets.count, completed: done.count) {
+    case .done:
+      toast.success(String(localized: "sidebar.selection.deleted", count: done.count, locale: locale))
+    case .failed:
+      toast.error(String(localized: "sidebar.selection.deleteFailed", count: failed, locale: locale))
+    case .partial:
+      toast.error(
+        String(
+          localized: "sidebar.selection.deletePartial",
+          args: ["deleted": "\(done.count)", "failed": "\(failed)"],
+          locale: locale,
+        ),
+      )
+    }
+  }
+}
+
+/// One row of the batch, by what it is: a chat or a group (its conversation), or one of the person's gemies.
+@MainActor
+func deleteTarget(_ target: SelectionTarget, pathname: String) async -> Bool {
+  if target.key.hasPrefix("chat:") { return await deleteChat(String(target.key.dropFirst(5)), pathname: pathname) }
+  if target.key.hasPrefix("group:") { return await deleteChat(String(target.key.dropFirst(6)), pathname: pathname) }
+  if target.kind == "gemie" {
+    guard let agent = CatalogStore.shared.mine.first(where: { held in held.id == target.key }) else { return false }
+    return await deleteGemie(agent, pathname: pathname)
+  }
+  return false
+}

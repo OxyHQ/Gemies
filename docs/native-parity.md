@@ -46,17 +46,17 @@ Hallazgos del inventario que corrigen supuestos (todos comprobados en el código
 
 ## Resumen de una página
 
-536 ítems verificados en 6 áreas: **210 hechos** (39 %), 156 parciales, 6 stubs, **138 faltan**, 26 n/a. Sin veredicto todavía: 0 (rutas o páginas de ajustes enumeradas sin ítem). Ficheros del original sin asignar a ningún ítem: 0 de 817.
+536 ítems verificados en 6 áreas: **217 hechos** (40 %), 154 parciales, 6 stubs, **133 faltan**, 26 n/a. Sin veredicto todavía: 0 (rutas o páginas de ajustes enumeradas sin ítem). Ficheros del original sin asignar a ningún ítem: 0 de 817.
 
 | Área | Ítems | Hecho | Parcial | Stub | Falta | n/a | % hecho |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Gemies (agentes) | 111 | 41 | 37 | 0 | 29 | 4 | 37 % |
-| Chat y conversación | 141 | 49 | 35 | 4 | 48 | 5 | 35 % |
-| Sesión, llamadas, voz, enlaces y plataforma | 84 | 17 | 28 | 0 | 27 | 12 | 20 % |
+| Gemies (agentes) | 111 | 45 | 37 | 0 | 25 | 4 | 41 % |
+| Chat y conversación | 141 | 51 | 34 | 4 | 47 | 5 | 36 % |
+| Sesión, llamadas, voz, enlaces y plataforma | 84 | 18 | 27 | 0 | 27 | 12 | 21 % |
 | Rutas (una por pantalla del original) | 43 | 11 | 19 | 2 | 9 | 2 | 26 % |
 | Ajustes, facturación y notificaciones | 106 | 73 | 21 | 0 | 9 | 3 | 69 % |
 | Skills, conectores y cuentas | 51 | 19 | 16 | 0 | 16 | 0 | 37 % |
-| **Total** | **536** | **210** | **156** | **6** | **138** | **26** | **39 %** |
+| **Total** | **536** | **217** | **154** | **6** | **133** | **26** | **40 %** |
 
 Rastreo en navegador (2026-12-06; 43 URL, móvil 390 px y escritorio 1280 px, sin sesión):
 
@@ -70,7 +70,7 @@ Rastreo en navegador (2026-12-06; 43 URL, móvil 390 px y escritorio 1280 px, si
 
 | # | Ítem | Estado | Tamaño | Ola | Bloqueo |
 |---:|---|---|---|---:|---|
-| 1 | Historial de chats en el cajón (sin proyecto, fijados primero, hora, indicador de respuesta y no leídos) (`agents.drawer-chats-history`) | parcial | M | 1 | ninguno |
+| 1 | Historial de chats en el cajón (sin proyecto, fijados primero, hora, indicador de respuesta y no leídos) (`agents.drawer-chats-history`) | parcial | M | 1 | bloom:ag-sidebar-end-reached |
 | 2 | Markdown de la respuesta: títulos, listas, negrita, código en línea, enlaces y citas (`chat.markdown`) | parcial | M | 1 | bloom:chat-markdown-extend |
 | 3 | Restaurar la sesión al arrancar en frío (credencial del llavero o sesión del dispositivo) (`platform.session-restore`) | parcial | M | 1 | session |
 | 4 | Entrar con la identidad de Oxy del dispositivo (Commons, sin pantalla de contraseña) (`platform.sign-in-native`) | parcial | M | 1 | session |
@@ -94,7 +94,7 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 
 - Rutas de Expo Router: 43 pantallas (+ layouts) en `packages/app/app`; 16 son enlaces a un modal de ajustes (`SettingsLink`).
 - Páginas de ajustes (`SettingsNavigation.bloom`): 15: general, usage, limits, connectors, accounts, storage, security, personalization, memory, proactive, skills, writing-style, external-agents, devices, local-models.
-- SDK (`packages/sdk/src`): 450 ficheros; components 226 (25390 líneas), hooks 37 (4824 líneas), lib 80 (7041 líneas), runtime 79 (14416 líneas), realtime 8 (1035 líneas). Módulos `.bloom` del SDK: 23 (8073 líneas).
+- SDK (`packages/sdk/src`): 450 ficheros; components 226 (25390 líneas), hooks 37 (4824 líneas), lib 80 (7041 líneas), runtime 79 (14416 líneas), realtime 8 (1035 líneas). Módulos `.bloom` del SDK: 23 (8276 líneas).
 - Módulos nativos propios de la app RN (`packages/app/modules`): gemie-device-actions (2 ficheros nativos, 88 líneas); gemie-system-call (6 ficheros nativos, 989 líneas); gemies-bloom (31 ficheros nativos, 3882 líneas); gemies-bloom-ios (18 ficheros nativos, 1175 líneas).
 - Plugins de Expo (`app.json`): 19; permisos de Android: CAMERA, RECORD_AUDIO, MODIFY_AUDIO_SETTINGS; modos de fondo de iOS: audio, voip, remote-notification.
 - Web: 16 ficheros en `public/`; el Worker (119 líneas) hace: hashed assets cache-control.
@@ -120,10 +120,10 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 
 **Nuevo (Bloom)**
 
-- `packages/native`: 116 ficheros `.bloom`, 16837 líneas; 19 ficheros de prueba (154 pruebas); Kotlin/Swift/JS escrito a mano: 0.
+- `packages/native`: 121 ficheros `.bloom`, 17740 líneas; 19 ficheros de prueba (158 pruebas); Kotlin/Swift/JS escrito a mano: 0.
 - Rutas (los archivos de `app/`): `/*path`, `/@:handle/details`, `/@:handle/edit`, `/@:handle`, `/agents/:id`, `/agents/edit/:id`, `/c/:id`, `/connectors`, `/gemies`, `/`, `/notifications`, `/settings/:page`, `/shared/:token`, `/skills/:id`, `/subscribe`.
 - Páginas de ajustes que dibuja de verdad: devices/:id (el resto cae a `SettingsPageScreen`, un aviso con «Abrir en gemies.ai»).
-- Catálogos de cadenas: original en 2350, es 2350; nativo en 945, es 980 claves. Claves del nativo que no existen en el original: 263.
+- Catálogos de cadenas: original en 2350, es 2350; nativo en 1032, es 1067 claves. Claves del nativo que no existen en el original: 280.
 
 | Módulo nativo (`Sources/*`) | Ficheros | Líneas |
 |---|---:|---:|
@@ -132,11 +132,11 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 | components/alia | 1 | 66 |
 | components/assistant | 7 | 2623 |
 | components/billing | 7 | 1576 |
-| components/catalog | 6 | 1478 |
-| components/chat | 1 | 97 |
+| components/catalog | 7 | 1582 |
+| components/chat | 1 | 102 |
 | components/connectors | 2 | 628 |
 | components/device-surfaces | 2 | 172 |
-| components/drawer | 7 | 762 |
+| components/drawer | 10 | 1474 |
 | components/gemie-editor | 3 | 1964 |
 | components/local-models | 1 | 158 |
 | components/notifications | 1 | 299 |
@@ -153,11 +153,11 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 | state/activity-kit | 2 | 267 |
 | state/assistant-kit | 5 | 799 |
 | state/billing-kit | 6 | 774 |
-| state/catalog-kit | 6 | 476 |
+| state/catalog-kit | 6 | 502 |
 | state/connectors-kit | 2 | 188 |
 | state/editor-kit | 1 | 301 |
 | state/local-models-kit | 7 | 701 |
-| state/shell-kit | 2 | 161 |
+| state/shell-kit | 3 | 213 |
 | state/skills-kit | 2 | 112 |
 
 ## Rutas del original, una a una
@@ -214,7 +214,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 
 ### Gemies (agentes)
 
-111 ítems: 41 hechos, 37 parciales, 0 stubs, 29 faltan, 4 n/a.
+111 ítems: 45 hechos, 37 parciales, 0 stubs, 25 faltan, 4 n/a.
 
 | ID | Ítem | Original | Estado | Tam. | Bloqueo | Sin sesión | Verif. | Nota |
 |---|---|---|---|---|---|---|---|---|
@@ -266,7 +266,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `agents.detail-status-toggle` | Interruptor del dueño: aceptando contrataciones / en pausa | `app/src/features/agents/runtime/use-agent-thread-actions.ts:16` | hecho | S | ninguno | no | code | Interruptor del dueño: PATCH /agents/:id/status y se vuelve a leer el gemie para que todas las listas coincidan. El «Pausar/Reanudar» por fila del cajón sigue siendo del cajón. |
 | `agents.detail-chat` | Botón Chat de la ficha: abre el hilo del gemie (solo si es público o del dueño) | `app/src/features/agents/ui/detail/agent-toolbar-actions.tsx:23` | hecho |  | ninguno | sí | preview | Botón redondo «Chat» → gemieChatRoute. Se ofrece siempre; el original lo oculta si el gemie es privado y no es del dueño (acaba en «no está aquí»). |
 | `agents.detail-call` | Botón Llamar en la ficha (la llamada de voz con el gemie) | `sdk/src/components/GemieVoiceButton.tsx:8` | hecho | L | ninguno | no | code | Llamar en la ficha y el teléfono de la barra del chat abren la llamada del gemie (callGemie → GemieCalls.place, la conversación de su hilo por openThread), su pantalla presentada sobre la app. Sin probar con sesión. |
-| `agents.detail-share` | Compartir el gemie (enlace a su página con nombre y tagline) | `app/src/features/agents/runtime/share-agent.ts:36` | falta | S | ninguno | no | code | Sin hoja de compartir en Bloom: el menú de conversación ya copia el enlace al portapapeles; igual aquí. Un gemie sin handle no tiene página que compartir. |
+| `agents.detail-share` | Compartir el gemie (enlace a su página con nombre y tagline) | `app/src/features/agents/runtime/share-agent.ts:36` | hecho | S | ninguno | no | code | Botón «Compartir» en la ficha (y en el menú de su fila del cajón): `share(url:title:text:)` de Bloom con https://gemies.ai/@handle/details, el nombre y «nombre — tagline»; donde no hay hoja se copia y lo dice. Un gemie sin handle no tiene página ni botón. `gemieShareContent` probado. |
 | `agents.detail-edit` | Botón Editar (solo dueño): abre el editor del gemie | `app/src/features/agents/ui/detail/agent-toolbar-actions.tsx:23` | parcial | L | session | no | code | Sin probar con cuenta: el dueño inicia sesión en el Pixel. «Editar gemie» de la ficha abre el editor propio (/@handle/edit, o /agents/edit/<id> sin handle) en vez de gemies.ai. |
 | `agents.detail-computer-button` | Botón «Ordenador» en la ficha si el gemie tiene la capacidad computer | `app/src/features/agents/ui/detail/agent-toolbar-actions.tsx:23` | falta | S | bloom:ag-browser-view | no | code | Depende de la pantalla agents/computer; el botón solo aparece si grants incluye computer y el gemie es público o del dueño. |
 | `agents.detail-pin` | Fijar o desfijar el gemie desde su ficha (atajo del cajón) | `app/src/shell/pinned-gemies.tsx:23` | hecho |  | ninguno | no | preview | La ficha tiene «Fijar/Desfijar» (botón y fila); el original lo hace desde el menú de la fila del cajón. Comparten el almacén y el límite de 6. |
@@ -293,25 +293,25 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `agents.editor-memory` | Memoria del gemie sobre la persona: leer, corregir (tipo, importancia, sensibilidad, fechas) y olvidar | `app/src/features/agents/ui/edit/sections/agent-memory-section.tsx:247` | parcial | M | session | no | code | Sin probar con cuenta: el dueño inicia sesión en el Pixel. Leer con su origen y vigencia, corregir (texto, tipo, importancia, sensibilidad, fechas AAAA-MM-DD; seguimiento solo donde el API lo acepta) y olvidar una o todas tras confirmar. |
 | `agents.editor-external-variant` | Editor de un gemie externo (sin cuenta Oxy): solo conectores y aprobaciones | `app/src/features/agents/ui/edit/sections/agent-editor-sections.tsx:23` | parcial | S | session | no | code | Sin probar con cuenta: el dueño inicia sesión en el Pixel. Sin cuenta Oxy: sin handle, solo aprobaciones y conectores. |
 | `agents.editor-panel` | Editor como panel derecho junto a la conversación (desde md) y que sigue al gemie en pantalla | `app/src/features/agents/ui/agent-editor-panel.tsx:27` | n/a |  | ninguno | no | code | Patrón de escritorio web. El nativo usa la pantalla apilada (como /@handle/edit del original en móvil); no hay panel derecho. |
-| `agents.delete-gemie` | Borrar un gemie propio (confirmación, cierra su editor y sale de sus pantallas) | `app/src/shell/sidebar-gemie-menu.tsx:57` | falta | S | session | no | code | DELETE del gemie con diálogo destructivo y toast. Hoy solo se puede en gemies.ai. |
+| `agents.delete-gemie` | Borrar un gemie propio (confirmación, cierra su editor y sale de sus pantallas) | `app/src/shell/sidebar-gemie-menu.tsx:57` | hecho | S | session | no | code | Desde el menú de su fila: confirmación destructiva, DELETE /agents/:id, sale de las listas, si su chat, ficha o editor está delante vuelve a Alia, y aviso «X se ha eliminado» (o el fallo). También en el borrado en lote. Sin probar con cuenta real. |
 | `agents.drawer-gemies` | Cajón: sección «Tus gemies» con Alia primero y los gemies propios (avatar, nombre, tagline) | `app/src/shell/sidebar.tsx:174` | hecho |  | ninguno | no | preview | En escritorio (1280) y móvil con la vista previa; con cuenta real, código leído. Solo con sesión (el original igual). |
-| `agents.drawer-row-preview` | Fila del gemie con su último mensaje, «X está escribiendo…» en vivo y contador de no leídos | `app/src/shell/sidebar.tsx:793` | parcial | M | ninguno | no | preview | La fila muestra el tagline fijo. Faltan lastMessage/unreadCount (en GET /agents/me) y la actividad en vivo (sin cliente de tiempo real; Bloom ya tiene WebSocket). |
-| `agents.drawer-row-menu` | Menú «⋯» de la fila: ficha, editar, ordenador, compartir, mover a espacio, pausar, borrar, predeterminado | `app/src/shell/sidebar-gemie-menu.tsx:166` | parcial | M | ninguno | no | preview | Solo «Fijar/Desfijar» y «Seleccionar». Falta el resto; compartir, borrar y pausar tienen su ítem propio. |
+| `agents.drawer-row-preview` | Fila del gemie con su último mensaje, «X está escribiendo…» en vivo y contador de no leídos | `app/src/shell/sidebar.tsx:793` | parcial | M | native:realtime | no | preview | La fila muestra la última línea (lastMessage de GET /agents/me) y el contador de no leídos, al día con los eventos `conversation`. Falta «X está escribiendo…»: el evento `activity` existe en el contrato (RealtimeContract) pero no hay almacén de actividad en el SDK de Bloom (paquete de tiempo real). |
+| `agents.drawer-row-menu` | Menú «⋯» de la fila: ficha, editar, ordenador, compartir, mover a espacio, pausar, borrar, predeterminado | `app/src/shell/sidebar-gemie-menu.tsx:166` | parcial | M | session | no | code | El «⋯» de cada gemie (bajo puntero fino en lugar de la hora; en el móvil, con la fila elegida por pulsación larga, en la barra de selección) ofrece Seleccionar, ficha, editar, compartir, fijar, predeterminado, pausar/reanudar y borrar, según `gemieMenuKeys` (probado); el de Alia, editar. Falta «Mover a un espacio» (llega con los espacios) y «Ordenador»: la app no tiene la pantalla agents/computer. Sin probar con cuenta real. |
 | `agents.pinned-gemies` | Gemies fijados: cuadrícula de 3 en el cajón (hasta 6), orden de la persona, guardada en el dispositivo | `app/src/shell/pinned-gemies.tsx:23` | parcial | S | ninguno | no | preview | Cuadrícula, límite y orden igual (misma GemiePins). Alia no se puede fijar aquí; un fijado de un gemie borrado no se poda y no avisa al llenar. |
-| `agents.drawer-multiselect` | Selección múltiple de filas (pulsación larga) con barra de «N seleccionados» y fijar a la vez | `app/src/shell/sidebar-selection-actions.ts:28` | parcial | S | ninguno | no | preview | Elegir, fijar y desfijar en bloque funcionan; el original también borra en lote chats y proyectos. |
+| `agents.drawer-multiselect` | Selección múltiple de filas (pulsación larga) con barra de «N seleccionados» y fijar a la vez | `app/src/shell/sidebar-selection-actions.ts:28` | parcial | S | session | no | code | Con una fila elegida la barra muestra su propio menú; con varias, fijar o desfijar juntos (gemies en este dispositivo, chats en la cuenta) y borrar en lote chats, grupos y gemies propios con una confirmación que lista lo que se va y avisos de hecho/fallo/parcial (`selectionTargets`, `batchOutcome`, probados). Faltan proyectos, carpetas y espacios en el lote (llegan con ellos). Sin probar con cuenta real. |
 | `agents.drawer-search` | Búsqueda en el cajón que filtra gemies y chats, sin sección vacía | `app/src/shell/sidebar.tsx:177` | hecho |  | ninguno | no | preview | menuMatches filtra Alia, gemies y (en la vista previa) chats; «Sin resultados» si nada coincide. Solo sobre lo cargado. |
 | `agents.drawer-group-rows` | Los grupos (chats con varios gemies) como filas-contacto con avatares juntos | `app/src/shell/sidebar.tsx:177` | parcial | M | ninguno | no | code | Los grupos reales (conversaciones con 2 o más miembros, fuera de espacios) salen tras Alia en «Tus Gemies» con las caras de sus tres primeros miembros, su título y el último mensaje; la búsqueda mira título y miembros. Sin el menú de la conversación (fijar, mover, borrar), como los chats nativos. Sin probar con cuenta real. |
-| `agents.drawer-chats-history` | Historial de chats en el cajón (sin proyecto, fijados primero, hora, indicador de respuesta y no leídos) | `app/src/shell/sidebar-history.ts:18` | parcial | M | ninguno | no | code | El cajón lista las conversaciones reales (GET /conversations + fijados, favoritos y proyectos de /conversations/collections) en el orden del original, con hora, indicador de respuesta (solo en este dispositivo) y contador de no leídos; 12 pruebas de bloom test. No probado con cuenta real ni en dispositivo. Falta: más páginas al desplazar (Bloom: ScrollView.onEndReached en Kotlin; hoy solo se cargan más al buscar), actividad en vivo de otras sesiones (sin tiempo real), proyectos y carpetas (los chats archivados en ellos no salen en la lista plana, como en el original, pero la app aún no dibuja esos grupos) y el menú de cada chat. |
-| `agents.drawer-chat-menu` | Menú de cada chat: renombrar, fijar, favorito, mover a proyecto o carpeta, borrar | `app/src/shell/sidebar-menus.tsx:58` | falta | M | session | no | code | El menú «⋯» de la conversación abierta (compartir, Markdown, vaciar, borrar) existe en otro lado; falta el de las filas del cajón. |
+| `agents.drawer-chats-history` | Historial de chats en el cajón (sin proyecto, fijados primero, hora, indicador de respuesta y no leídos) | `app/src/shell/sidebar-history.ts:18` | parcial | M | bloom:ag-sidebar-end-reached | no | code | El cajón lista las conversaciones reales (GET /conversations + fijados, favoritos y proyectos de /conversations/collections) en el orden del original, con hora, indicador de respuesta (solo en este dispositivo), contador de no leídos y su menú; 12 pruebas de bloom test. No probado con cuenta real ni en dispositivo. Falta: más páginas al desplazar (el ScrollView de BloomUI `Sidebar` no expone `onEndReached`; hoy solo se cargan más al buscar), actividad en vivo de otras sesiones (sin tiempo real) y proyectos y carpetas (los chats archivados en ellos no salen en la lista plana, como en el original, pero la app aún no dibuja esos grupos). |
+| `agents.drawer-chat-menu` | Menú de cada chat: renombrar, fijar, favorito, mover a proyecto o carpeta, borrar | `app/src/shell/sidebar-menus.tsx:58` | parcial | M | session | no | code | Cada chat (y cada grupo) tiene su «⋯»: renombrar (diálogo de Bloom, PATCH /conversations/:id { title }, solo el título: #406), fijar, favorito (PATCH /conversations/:id) y borrar con confirmación. Falta mover a proyecto o carpeta, que llega con los proyectos. Sin probar con cuenta real. |
 | `agents.drawer-projects-folders` | Proyectos y carpetas del cajón: crear, editar (nombre, descripción, color), mover chats, borrar | `app/src/features/projects/ui/project-edit-dialog.tsx:35` | falta | L | session | no | code | Colecciones de la cuenta, iguales en cada dispositivo. import-local-collections migra datos locales antiguos de la web y no aplica al nativo. |
 | `agents.spaces-sidebar` | Espacios: carpetas de gemies con su sala «General» y los gemies dentro | `app/src/shell/use-sidebar-spaces.tsx:34` | falta | L | session | no | code | ADR 0028. Un espacio tiene nombre, instrucciones, hasta SPACE_MAX_AGENTS gemies y una sala (conversación) propia. |
 | `agents.spaces-dialog` | Diálogo de espacio: crear (nombre, brief, primeros gemies), renombrar, editar brief y añadir gemies | `app/src/features/spaces/ui/space-dialog.tsx:27` | falta | M | session | no | code | Errores space_full y agent_in_other_space con su frase. Solo ofrece gemies propios que no estén en otro espacio. |
 | `agents.spaces-menu` | Menú del espacio: renombrar, editar brief, añadir gemie, borrar | `app/src/shell/sidebar-space-menus.tsx:7` | falta | S | session | no | code | Añadir gemie se oculta cuando el espacio está lleno. |
 | `agents.drawer-create-menu` | Menú «+» de crear: nuevo chat, gemie, grupo y espacio, cada uno con su explicación | `app/src/shell/sidebar-create-options.tsx:11` | parcial | S | ninguno | no | preview | Nuevo chat funciona; Gemie abre el chat de Alia con el primer mensaje; Grupo abre el diálogo del grupo; Equipo (espacios) sigue abriendo gemies.ai. En la web del nativo no salen los textos de ayuda (.subtitle no se dibuja en DOM). |
 | `agents.drawer-links` | Pie del cajón: Soporte, Privacidad, Términos, Ajustes y Conectores | `app/src/shell/sidebar.tsx:177` | hecho |  | ninguno | sí | preview | Cuatro botones en el pie y una fila Conectores; «Obtén la app» solo en la web (como el original). |
-| `agents.drawer-upgrade-invite` | «Mejorar a Pro» e «Invitar amigos» en el cajón (con el diálogo de invitación) | `app/src/shell/sidebar.tsx:177` | falta | M | session | no | code | Se salta Pro si ya es de pago; invitar abre InviteDialog (onboarding). La suscripción es del área de facturación. |
+| `agents.drawer-upgrade-invite` | «Mejorar a Pro» e «Invitar amigos» en el cajón (con el diálogo de invitación) | `app/src/shell/sidebar.tsx:177` | hecho | M | session | no | code | El menú de la cuenta (ProfileButton) lleva «Mejorar a Pro» (abre /subscribe; se omite si ya paga, según `planHolding` de lo que la raíz lee al cambiar de cuenta) e «Invitar amigos», que abre InviteDialog: enlace con copiar, redes, hoja de compartir, créditos ganados; canjear código; historial (GET/POST /referrals). Un código rechazado dice «no válido», no el motivo del servidor. Sin probar con cuenta real. |
 | `agents.drawer-bottom-bar` | Barra inferior del cajón: Nuevo, búsqueda y cuenta | `app/src/shell/sidebar-bottom-toolbar-controls.tsx:5` | hecho |  | ninguno | no | preview | Nuevo (lima), búsqueda y cuenta/entrar; visto en escritorio con la vista previa. |
-| `agents.drawer-states` | Cajón: esqueleto de filas mientras carga y error de carga con reintento | `app/src/shell/sidebar.tsx:1` | parcial | S | ninguno | no | code | Hay SidebarRowsSkeleton con sesión; no hay mensaje de fallo ni reintento de las listas. |
+| `agents.drawer-states` | Cajón: esqueleto de filas mientras carga y error de carga con reintento | `app/src/shell/sidebar.tsx:1` | hecho | S | session | no | code | Esqueleto de filas mientras cargan los gemies o el historial, y si alguna lista falla, «No se ha podido actualizar la barra lateral» con «Reintentar» que lee las dos otra vez. Sin probar con cuenta real. |
 | `agents.primary-tabs` | Destinos principales: Alia, Gemies y Notificaciones como pestañas | `app/src/shell/primary-destinations.ts:1` | hecho |  | ninguno | sí | preview | Tres pestañas con punto de no leído en Actividad; las del original se llaman index, gemies y notifications. |
 | `agents.hover-prefetch` | Precarga de hilo y conversación al pasar el ratón por una fila | `app/src/shell/hover-intent.ts:14` | n/a |  | ninguno | no | code | Optimización de puntero de la web (150 ms de intención); el nativo no tiene hover. |
 | `agents.group-picker` | Elegir 2 a 6 gemies propios para un grupo (vista del grupo y chips) y empezarlo | `app/src/features/agents/ui/group-picker-dialog.tsx:28` | parcial | M | ninguno | no | code | «Grupo» del «+» abre el diálogo: SelectedAgentPreview de BloomUI con los elegidos (uno, trío o anillo) y su texto, y los gemies propios como filas a marcar (2 a 6, en el orden elegido); «Empezar el grupo (N)» hace POST /conversations/new con agentIds y abre /c/<id>; si falla, lo avisa. Faltan los vuelos de avatares y «Iniciar un grupo» desde el menú del chat. Sin probar con cuenta real. |
@@ -332,7 +332,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 
 ### Chat y conversación
 
-141 ítems: 49 hechos, 35 parciales, 4 stubs, 48 faltan, 5 n/a.
+141 ítems: 51 hechos, 34 parciales, 4 stubs, 47 faltan, 5 n/a.
 
 | ID | Ítem | Original | Estado | Tam. | Bloqueo | Sin sesión | Verif. | Nota |
 |---|---|---|---|---|---|---|---|---|
@@ -404,13 +404,13 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `chat.vote-message` | Me gusta y no me gusta sobre una respuesta (pulsar de nuevo lo retira) | `sdk/src/hooks/useMessageVote.ts:19` | hecho | S | ninguno | no | code | Me gusta y No me gusta en el menú: PATCH /v1/conversations/:id/messages/:id/vote, el mismo voto lo retira, un segundo toque mientras va no manda otro. «¡Gracias por tu opinión!» o «No se pudo guardar tu opinión» (y vuelve atrás) en un toast que aloja la pantalla del hilo (.toastHost(), Bloom #2177): sobre el compositor, con el teclado; en la hoja de Alia, dentro de la hoja. Un mensaje sin conversación avisa del fallo. Sin iconos de pulgar (chat-icons-rating). |
 | `chat.read-aloud` | Leer una respuesta en voz alta (TTS) con parar, y bloqueo durante una llamada | `sdk/src/hooks/useReadAloud.ts:39` | falta | M | bloom:chat-audio-playback | no | code | POST de voz y reproducción del clip; el nativo no tiene reproductor de audio (Bloom solo graba). |
 | `chat.sounds` | Sonidos de apoyo (pensando, herramienta, conectar, colgar) del modo de voz | `sdk/src/hooks/useSoundEffects.ts:26` | falta | S | bloom:chat-audio-playback | no | code | Solo suenan dentro de una llamada de voz; no hay sonido al enviar o recibir en el chat original. |
-| `chat.conversation-menu` | Menú «⋯» de la conversación: compartir, dejar de compartir, exportar, vaciar y eliminar | `app/src/features/chat/ui/chat-top-toolbar-actions.tsx:36` | parcial | M | ninguno | no | code | Están compartir, dejar de compartir, exportar, vaciar y eliminar con confirmación; faltan buscar, buscar en la conversación, saltar a turno, panel, terminal, uso y editar gemie. |
-| `chat.share-link` | Compartir un enlace de solo lectura (1 a 168 horas) con la hoja de compartir del sistema | `sdk/src/runtime/sharing.ts` | parcial | S | bloom:chat-share-sheet | no | code | Crea el enlace de 24 h fijas y lo copia al portapapeles con un aviso; la hoja de compartir no está en la std (comentario de ConversationMenu). |
+| `chat.conversation-menu` | Menú «⋯» de la conversación: compartir, dejar de compartir, exportar, vaciar y eliminar | `app/src/features/chat/ui/chat-top-toolbar-actions.tsx:36` | parcial | M | ninguno | no | code | Están renombrar, compartir (hoja del sistema), dejar de compartir, exportar (.md), vaciar y eliminar con confirmación, y editar a los gemies que participan; faltan buscar en el hilo, buscar en la conversación, saltar a un turno y uso (panel y terminal son del paquete de escritorio). |
+| `chat.share-link` | Compartir un enlace de solo lectura (1 a 168 horas) con la hoja de compartir del sistema | `sdk/src/runtime/sharing.ts` | hecho | S | session | no | code | Crea el enlace de 24 h (como el original, que también los acuña de 24 h) y lo entrega con `share(url:title:text:)` de Bloom: la hoja del sistema, o el portapapeles con el aviso «Enlace copiado» y lo que se ve con él. «Dejar de compartir» avisa con su descripción. Sin probar con cuenta real. |
 | `chat.stop-sharing` | Dejar de compartir el enlace de la conversación | `sdk/src/runtime/sharing.ts` | hecho |  | session | no | code | Avisa si falla; la original además distingue 404 («no estaba compartida»). |
-| `chat.export-markdown` | Exportar la conversación como documento Markdown (archivo con nombre y fecha) | `sdk/src/runtime/thread/conversation-export.ts:86` | parcial | S | bloom:chat-share-sheet | no | code | Copia el Markdown al portapapeles; la original entrega un .md (exportFilename, título, usuario) por la hoja de compartir. |
+| `chat.export-markdown` | Exportar la conversación como documento Markdown (archivo con nombre y fecha) | `sdk/src/runtime/thread/conversation-export.ts:86` | parcial | S | session | no | code | «Exportar como Markdown» guarda un .md con `saveFile(data:name:type:)` (la descarga en la web, «guardar como» en Android), con el título como encabezado, «_Exported AAAA-MM-DD_» y el nombre `titulo-AAAA-MM-DD.md` (probados). Falta: las imágenes como enlaces y la lista de fuentes bajo cada respuesta (las filas del hilo no las llevan aquí), y las letras con acento se quitan del nombre en vez de plegarse (café → caf-…): la std de Bloom no tiene normalización Unicode (NFD). |
 | `chat.clear-conversation` | Vaciar la conversación (con confirmación «no se puede deshacer») | `sdk/src/components/GemieChatContent.tsx:159` | hecho |  | session | no | code | confirm() nativo y borrado en servidor y pantalla. |
 | `chat.delete-conversation` | Eliminar la conversación (con confirmación) | `app/src/features/chat/ui/conversation-actions.tsx:21` | hecho |  | session | no | code | Tras borrar vuelve atrás (dismiss). |
-| `chat.rename-conversation` | Cambiar el título de la conversación | `app/src/shell/sidebar-menus.tsx` | falta | S | ninguno | no | code | La original lo hace desde el menú de la barra lateral (shell); el nativo no ofrece renombrar en ningún sitio. |
+| `chat.rename-conversation` | Cambiar el título de la conversación | `app/src/shell/sidebar-menus.tsx` | hecho | S | session | no | code | Desde el menú de la fila en el cajón y desde el «⋯» de la conversación: el diálogo de Bloom con el título, Guardar cuando hay algo nuevo, y PATCH /conversations/:id { title } (solo el título, marcado como del usuario; nunca los mensajes). La ruta es la de #406 (en producción); si el servidor lo rechaza, la fila vuelve al título anterior con el aviso. La fila y la barra lo dicen al instante. Sin probar con cuenta real. |
 | `chat.new-conversation` | Empezar una conversación nueva con Alia o con un gemie sin borrar la anterior | `sdk/src/components/GemieChatContent.tsx:159` | hecho |  | ninguno | no | code | Botón «New» del cajón y la pestaña Alia sin hilo; el primer turno crea la conversación (newConversation). |
 | `chat.shared-conversation` | Conversación compartida por enlace: pública, de solo lectura, sin compositor | `sdk/src/components/GemieSharedConversation.tsx:25` | parcial | S | ninguno | sí | web | Funciona sin sesión (404 real comprobado en beta.gemies.ai); solo texto: sin artefactos de lienzo inline ni imágenes del enlace. |
 | `chat.share-open-url` | Enlace de la conversación compartida: /shared/<token> en gemies.ai | `sdk/src/runtime/sharing.ts` | hecho |  | ninguno | sí | code | La ruta shared/<token> existe en el nativo y en la web nueva. |
@@ -480,7 +480,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 
 ### Sesión, llamadas, voz, enlaces y plataforma
 
-84 ítems: 17 hechos, 28 parciales, 0 stubs, 27 faltan, 12 n/a.
+84 ítems: 18 hechos, 27 parciales, 0 stubs, 27 faltan, 12 n/a.
 
 | ID | Ítem | Original | Estado | Tam. | Bloqueo | Sin sesión | Verif. | Nota |
 |---|---|---|---|---|---|---|---|---|
@@ -523,7 +523,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `platform.app-links-https` | Enlaces https://gemies.ai/… que abren la app (App Links y enlaces universales) | `app/app.config.ts:11` | n/a | M | ninguno | sí | code | El original tampoco los declara (sin intentFilters ni associatedDomains en app.json/app.config.ts): un enlace https abre el navegador. Conviene hacerlo al sustituir la app. |
 | `platform.shared-conversation` | Conversación compartida de solo lectura (/shared/<token>), sin sesión y no indexable | `app/app/(biglayout)/shared/[token].tsx:20` | parcial | S | ninguno | sí | web | Con token inválido sale «Este enlace ya no funciona» (visto en beta). No se ha leído un enlace válido real ni sus artefactos de canvas; falta noindex (meta robots). |
 | `platform.share-mint-link` | Crear el enlace de solo lectura de una conversación (24 h) y retirarlo | `sdk/src/hooks/useShareHandler.ts:11` | hecho | S | ninguno | no | code | Menú «⋯» de la conversación: Compartir y Dejar de compartir (POST y DELETE de /share). Probado con la vista previa solo en parte. |
-| `platform.share-link-delivery` | Entregar el enlace con la hoja de compartir del sistema (Share / navigator.share), o copiarlo | `app/src/features/chat/runtime/conversation-share.ts:17` | parcial | S | bloom:platform-share-sheet | no | code | Nativo copia al portapapeles (no hay hoja de compartir en la std); el original abre la hoja y solo copia si no hay. |
+| `platform.share-link-delivery` | Entregar el enlace con la hoja de compartir del sistema (Share / navigator.share), o copiarlo | `app/src/features/chat/runtime/conversation-share.ts:17` | hecho | S | ninguno | no | code | `share(url:title:text:)` de Bloom (Browser.bloom): navigator.share en la web, ACTION_SEND en Android, y el portapapeles donde no hay hoja (`.copied`, que el aviso dice), como `deliverShareLink`; una app anfitriona del SDK lo entrega con su `onShare` (GemieHost). |
 | `platform.realtime-socket` | Una conexión Socket.IO por cuenta: token fresco, reconexión con espera, cursor y repetición de eventos (rt:sync) | `sdk/src/realtime/connection.ts:5` | hecho | XL | ninguno | no | code | Portado sobre SocketIOClient de la std de Bloom (solo WebSocket, como el original): una conexión por API con token fresco en cada conexión, reconexión de 1 a 30 s, cursor de la cuenta, rt:sync al conectar, huecos, reset, temas re-suscritos y noteSnapshot (lectura del cajón). Pruebas con un servidor simulado (Realtime.test.bloom). Diferencias: tras un handshake rechazado reintenta SocketIOClient (4 s doblando hasta 30 s, no 5 s hasta 60 s); se pausa en segundo plano y se pone al día al volver. Fuera: la fusión de mensajes del hilo abierto y las reacciones (chat.realtime-socket), la actividad (platform.realtime-activity) y el protocolo del runtime local (send/listen). Sin probar en vivo con una cuenta real. |
 | `platform.realtime-account-events` | Listas de la app al día por eventos: fila del gemie (último mensaje y no leídos), créditos, borrados, runtimes locales | `app/src/features/realtime/runtime/use-app-realtime.ts:20` | parcial | M | ninguno | no | code | Hecho: fila del gemie (último mensaje y no leídos, en el orden del servidor), no leídos tras un borrado, gemies releídos, presencia del ordenador externo, saldo de créditos, bandeja de Activity, cuentas conectadas, relectura tras reconectar y tras reset. También los runtimes locales de la cuenta (evento runtimes, al reconectar y tras reset). Falta lo que el nativo aún no tiene como lista: agentes externos, bot de Telegram y espacios. Sin probar en vivo con una cuenta real. |
 | `platform.realtime-activity` | Actividad en vivo de un gemie (qué está haciendo) en la fila y la conversación | `sdk/src/realtime/activity.ts` | falta | S | ninguno | no | code | Texto corto «escribiendo…/usando X» derivado de los eventos del socket. La conexión ya existe (platform.realtime-socket: GemiesRealtime.on("activity")); falta el almacén con caducidad y el texto en la fila y la conversación. |
@@ -852,7 +852,7 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 
 | ID | Qué | Estado | Tam. | Impacto | Bloqueo | Rebanadas |
 |---|---|---|---|---:|---|---|
-| `agents.drawer-chats-history` | Historial de chats en el cajón (sin proyecto, fijados primero, hora, indicador de respuesta y no leídos) | parcial | M | 5 | ninguno |  |
+| `agents.drawer-chats-history` | Historial de chats en el cajón (sin proyecto, fijados primero, hora, indicador de respuesta y no leídos) | parcial | M | 5 | bloom:ag-sidebar-end-reached |  |
 | `chat.markdown` | Markdown de la respuesta: títulos, listas, negrita, código en línea, enlaces y citas | parcial | M | 5 | bloom:chat-markdown-extend |  |
 | `platform.session-restore` | Restaurar la sesión al arrancar en frío (credencial del llavero o sesión del dispositivo) | parcial | M | 5 | session |  |
 | `platform.sign-in-native` | Entrar con la identidad de Oxy del dispositivo (Commons, sin pantalla de contraseña) | parcial | M | 5 | session |  |
@@ -894,12 +894,10 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `route:/:username/edit` | Editor del gemie por @handle | parcial | XL | 4 | session | 1. Cabecera y perfil (nombre, handle, avatar) 2. Secciones de contexto, trabajo y memoria 3. Secciones de skills y conectores 4. Aprobaciones, cuentas y bandeja 5. Guardado automático |
 | `route:/agents/edit/:id` | Editor del gemie por id | parcial | XL | 4 | session | 1. Ver /:username/edit |
 
-### Ola 2: flujos habituales (97)
+### Ola 2: flujos habituales (93)
 
 | ID | Qué | Estado | Tam. | Impacto | Bloqueo | Rebanadas |
 |---|---|---|---|---:|---|---|
-| `agents.delete-gemie` | Borrar un gemie propio (confirmación, cierra su editor y sale de sus pantallas) | falta | S | 3 | session |  |
-| `agents.detail-share` | Compartir el gemie (enlace a su página con nombre y tagline) | falta | S | 3 | ninguno |  |
 | `agents.drawer-create-menu` | Menú «+» de crear: nuevo chat, gemie, grupo y espacio, cada uno con su explicación | parcial | S | 3 | ninguno |  |
 | `agents.listing-row` | Fila del catálogo: avatar, nombre con «by autor», tagline y botón Chat | parcial | S | 3 | ninguno |  |
 | `agents.pinned-gemies` | Gemies fijados: cuadrícula de 3 en el cajón (hasta 6), orden de la persona, guardada en el dispositivo | parcial | S | 3 | ninguno |  |
@@ -914,7 +912,6 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `chat.mode-deep-research` | Interruptor «Investigación profunda» del menú «+» | falta | S | 3 | ninguno |  |
 | `chat.power-selector` | Selector de nivel de potencia dentro del compositor de Alia (Auto, Medio, Alto, Extra alto, Pro, Ultra) | parcial | S | 3 | ninguno |  |
 | `chat.reactions` | Reacciones con emoji: dejar o quitar una, píldoras bajo la burbuja, guardado en la cuenta | parcial | S | 3 | session |  |
-| `chat.share-link` | Compartir un enlace de solo lectura (1 a 168 horas) con la hoja de compartir del sistema | parcial | S | 3 | bloom:chat-share-sheet |  |
 | `chat.shared-conversation` | Conversación compartida por enlace: pública, de solo lectura, sin compositor | parcial | S | 3 | ninguno |  |
 | `chat.turn-model` | El nivel de potencia se envía como model; un turno puede llevar skill o conector elegidos | parcial | S | 3 | ninguno |  |
 | `chat.turn-status-line` | Línea de estado del turno («Worked for 5m 32s», «Reasoning») que abre su panel de pensamiento | parcial | S | 3 | session |  |
@@ -923,7 +920,6 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `connectors.reconnect` | Reconectar una cuenta cuyo acceso caducó | parcial | S | 3 | ninguno |  |
 | `platform.connection-banner` | Aviso de conexión perdida/recuperada | parcial | S | 3 | ninguno |  |
 | `platform.native-purity-gate` | Puerta de pureza del binario: ni JavaScript ni librerías RN/Expo en el APK/AAB | parcial | S | 3 | ninguno |  |
-| `platform.share-link-delivery` | Entregar el enlace con la hoja de compartir del sistema (Share / navigator.share), o copiarlo | parcial | S | 3 | bloom:platform-share-sheet |  |
 | `platform.shared-conversation` | Conversación compartida de solo lectura (/shared/<token>), sin sesión y no indexable | parcial | S | 3 | ninguno |  |
 | `platform.sign-out` | Cerrar sesión de este dispositivo (la sesión compartida de Oxy) | parcial | S | 3 | session |  |
 | `platform.web-head-meta` | Etiquetas del <head>: título, descripción, tarjeta de compartir (og y Twitter), iconos y URL canónica | parcial | S | 3 | backend |  |
@@ -934,10 +930,10 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `settings.personalization` | Personalización: idioma de respuesta, longitud, voz y personalidad, con Guardar/Cancelar | parcial | S | 3 | ninguno |  |
 | `skills.catalogue` | Catálogo de skills (/skills): estantes Instaladas, Oficiales y Comunidad con su subtítulo | parcial | S | 3 | ninguno |  |
 | `skills.uninstall` | Desinstalar la skill de mi estante | falta | S | 3 | session |  |
-| `agents.drawer-chat-menu` | Menú de cada chat: renombrar, fijar, favorito, mover a proyecto o carpeta, borrar | falta | M | 3 | session |  |
+| `agents.drawer-chat-menu` | Menú de cada chat: renombrar, fijar, favorito, mover a proyecto o carpeta, borrar | parcial | M | 3 | session |  |
 | `agents.drawer-group-rows` | Los grupos (chats con varios gemies) como filas-contacto con avatares juntos | parcial | M | 3 | ninguno |  |
-| `agents.drawer-row-menu` | Menú «⋯» de la fila: ficha, editar, ordenador, compartir, mover a espacio, pausar, borrar, predeterminado | parcial | M | 3 | ninguno |  |
-| `agents.drawer-row-preview` | Fila del gemie con su último mensaje, «X está escribiendo…» en vivo y contador de no leídos | parcial | M | 3 | ninguno |  |
+| `agents.drawer-row-menu` | Menú «⋯» de la fila: ficha, editar, ordenador, compartir, mover a espacio, pausar, borrar, predeterminado | parcial | M | 3 | session |  |
+| `agents.drawer-row-preview` | Fila del gemie con su último mensaje, «X está escribiendo…» en vivo y contador de no leídos | parcial | M | 3 | native:realtime |  |
 | `agents.editor-autosave` | Autoguardado con espera de 1 s, un aviso que se reemplaza y escritura a Oxy y a Gemies por separado | parcial | M | 3 | session |  |
 | `agents.group-picker` | Elegir 2 a 6 gemies propios para un grupo (vista del grupo y chips) y empezarlo | parcial | M | 3 | ninguno |  |
 | `agents.thread-starters` | Sugerencias del gemie en su chat vacío (starters) y menú de adjuntos según sus features | falta | M | 3 | ninguno |  |
@@ -996,7 +992,7 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `platform.ios-build` | Compilar y publicar la app en iOS | falta | XL | 3 | native:oxy-ios | 1. bloom build ios de packages/native en CI (macOS) 2. Sesión (platform.sign-in-ios), push (APNs) y llamadas (CallKit) 3. Ficha de TestFlight y release |
 | `platform.ota-updates` | Actualizaciones OTA de JS (expo-updates y Oxy Updates, canal production) | falta | XL | 3 | bloom:platform-ota | 1. Bloom Updates (VM de IR) disponible en Bloom 2. Publicar el paquete de IR desde un workflow como publish-update.yml 3. Política de runtime por versión de la app (appVersion) |
 
-### Ola 3: se nota poco o a pocos (voz, ficheros, espacios, búsqueda...) (111)
+### Ola 3: se nota poco o a pocos (voz, ficheros, espacios, búsqueda...) (108)
 
 | ID | Qué | Estado | Tam. | Impacto | Bloqueo | Rebanadas |
 |---|---|---|---|---:|---|---|
@@ -1004,7 +1000,6 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `agents.detail-identity` | Cabecera de la ficha: retrato, nombre, @handle y autor | parcial | S | 2 | bloom:ag-badge-attach |  |
 | `agents.detail-reviews-list` | Reseñas de otras personas (usuario, estrellas, comentario) | falta | S | 2 | bloom:ag-rating |  |
 | `agents.detail-stats` | Valoración (estrellas y nº de reseñas), contrataciones y usos del gemie | parcial | S | 2 | ninguno |  |
-| `agents.drawer-states` | Cajón: esqueleto de filas mientras carga y error de carga con reintento | parcial | S | 2 | ninguno |  |
 | `agents.editor-approvals` | Aprobación de acciones de las herramientas de Gemies (interruptor por gemie) | parcial | S | 2 | session |  |
 | `agents.editor-connectors-grants` | Qué cuentas de conectores (Notion, Linear…) puede usar este gemie, y «Ver conectores» | parcial | S | 2 | session |  |
 | `agents.editor-handle` | Editar el @handle del gemie (hasta 32 caracteres, propuesto al crearlo) | parcial | S | 2 | session |  |
@@ -1020,14 +1015,13 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `chat.composer-placeholder-states` | Textos del campo según el estado: grupo, editar, responder a la pregunta del agente, límite de uso | parcial | S | 2 | ninguno |  |
 | `chat.drop-zone` | Soltar archivos sobre el compositor (arrastrar y soltar en web) con aviso de zona | falta | S | 2 | bloom:chat-drop-paste |  |
 | `chat.exchange-thread` | Conversación entre dos gemies, de solo lectura, con retratos y aviso | parcial | S | 2 | ninguno |  |
-| `chat.export-markdown` | Exportar la conversación como documento Markdown (archivo con nombre y fecha) | parcial | S | 2 | bloom:chat-share-sheet |  |
+| `chat.export-markdown` | Exportar la conversación como documento Markdown (archivo con nombre y fecha) | parcial | S | 2 | session |  |
 | `chat.follow-up-status` | Línea «en cola» o «dirigiendo» sobre el compositor mientras el mensaje espera su turno | parcial | S | 2 | session |  |
 | `chat.mode-ghost` | Modo fantasma (conversación sin memoria) del menú «+» | falta | S | 2 | ninguno |  |
 | `chat.open-agent-context` | Desde el menú de la conversación: editar el gemie, abrir su contexto, empezar un grupo, ir a notificaciones | falta | S | 2 | ninguno |  |
 | `chat.paste-files` | Pegar imágenes y archivos desde el portapapeles en el compositor (web) | falta | S | 2 | bloom:chat-drop-paste |  |
 | `chat.plan-preview` | Tarjeta de plan que el agente muestra antes de trabajar (plegable, copiar, descargar .md) | parcial | S | 2 | session |  |
 | `chat.poll-vote` | Votar en una encuesta y ver el recuento confirmado | falta | S | 2 | backend |  |
-| `chat.rename-conversation` | Cambiar el título de la conversación | falta | S | 2 | ninguno |  |
 | `chat.reply-jump` | Tocar la cita de una respuesta salta a la burbuja original y la resalta | falta | S | 2 | ninguno |  |
 | `chat.scroll-latest` | Botón «Volver a lo último» cuando se ha subido; el hilo sigue al final al llegar texto | parcial | S | 2 | ninguno |  |
 | `chat.turn-list` | Lista de turnos de la conversación para saltar a uno | falta | S | 2 | ninguno |  |
@@ -1063,7 +1057,6 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `agents.computer-files` | /workspace del gemie en solo lectura: carpetas, tamaños, subir un nivel y «encender el ordenador» | falta | M | 2 | session |  |
 | `agents.default-gemie-choice` | Elegir el gemie predeterminado (se guarda en la cuenta, igual en todos los dispositivos) | parcial | M | 2 | session |  |
 | `agents.detail-activity-grid` | Cuadrícula de actividad (interacciones por día, las semanas que caben) | falta | M | 2 | bloom:ag-heatmap |  |
-| `agents.drawer-upgrade-invite` | «Mejorar a Pro» e «Invitar amigos» en el cajón (con el diálogo de invitación) | falta | M | 2 | session |  |
 | `agents.editor-context` | Modo contexto del editor: instrucciones (system prompt), memoria y skills del gemie | falta | M | 2 | session |  |
 | `agents.editor-memory` | Memoria del gemie sobre la persona: leer, corregir (tipo, importancia, sensibilidad, fechas) y olvidar | parcial | M | 2 | session |  |
 | `agents.library-files` | Biblioteca de archivos de la cuenta (documentos, imágenes, otros): listar, subir, borrar, buscar | falta | M | 2 | session |  |
@@ -1122,7 +1115,7 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `agents.computer-activity` | Actividad del ordenador: comandos (estado, código de salida) y acciones del navegador (quién, sitio) | falta | S | 1 | session |  |
 | `agents.conversation-frame` | Marco de conversación: fondo común del chat y de la conversación entre gemies de solo lectura | parcial | S | 1 | ninguno |  |
 | `agents.detail-computer-button` | Botón «Ordenador» en la ficha si el gemie tiene la capacidad computer | falta | S | 1 | bloom:ag-browser-view |  |
-| `agents.drawer-multiselect` | Selección múltiple de filas (pulsación larga) con barra de «N seleccionados» y fijar a la vez | parcial | S | 1 | ninguno |  |
+| `agents.drawer-multiselect` | Selección múltiple de filas (pulsación larga) con barra de «N seleccionados» y fijar a la vez | parcial | S | 1 | session |  |
 | `agents.editor-accounts-grants` | Qué cuentas de WhatsApp y Telegram de la persona puede usar este gemie (un interruptor cada una) | parcial | S | 1 | session |  |
 | `agents.editor-external-variant` | Editor de un gemie externo (sin cuenta Oxy): solo conectores y aprobaciones | parcial | S | 1 | session |  |
 | `agents.editor-hears` | Qué oye el gemie: nuevos correos (de la persona y de su buzón), otras suscripciones y aviso de lo importante | parcial | S | 1 | session |  |
@@ -1177,7 +1170,7 @@ Lo que el código original necesita y Bloom aún no da. «Hueco» = número en l
 | `bloom-webview` (`chat-webview` `rt-webview`) | Nodo WebView. Nodo WebView para el terminal xterm del panel de trabajo / Un nodo WebView (Compose AndroidView / WKWebView / iframe) | `app/src/features/chat/ui/workspace/agent-terminal.tsx` | `chat.workspace-panel` `route:/agents/computer/:id` | hueco 14 |
 | `bloom-websocket-socketio` (`platform-websocket`) | Socket.IO sobre el WebSocket de la std. El cliente WebSocket (texto y binario) y Socket.IO v4 sin adjuntos binarios (SocketIO.bloom: SocketIOClient) YA existen en la std de Bloom: la conexión de tiempo real de la cuenta (GemiesRealtime, platform.realtime-socket) y la llamada de voz (VoiceTransport.webSocket) van sobre él. Queda lo del dispositivo que usa este hueco. | `sdk/src/realtime/connection.ts:5` | `platform.device-connection` | hueco 16 (cerrado en la std, Socket.IO incluido) |
 | `bloom-audio-playback` (`chat-audio-playback` `platform-audio-playback`) | Reproductor de audio en la std. AudioPlayer en la biblioteca estándar (URL o archivo local, play/pausa/posición) para leer en voz alta, notas de voz y sonidos / Un AudioPlayer en la std para sonidos de la interfaz, el tono de llamada y los clips de lectura en voz alta (TTS). | `sdk/src/hooks/useTTS.ts:41`, `sdk/src/hooks/useSoundEffects.ts:26` | `chat.voice-notes` `chat.read-aloud` `chat.sounds` `platform.voice-ringback` `platform.voice-sound-effects` `platform.speech-synthesis` |  |
-| `bloom-share-sheet` (`chat-share-sheet` `platform-share-sheet` `settings-share-file`) | Hoja de compartir y guardar ficheros del sistema. Share.share(url, title) como módulo de la biblioteca estándar (Bloom ya tiene Share.kt en ui/, no .bloom) / API de la std para la hoja de compartir (Share en Android/iOS, navigator.share en web) con el resultado compartido/descartado. / API de la std para descargar un fichero en web y compartirlo con la hoja del sistema en móvil (más un campo de fecha). | `sdk/src/runtime/sharing.ts`, `app/src/features/chat/runtime/conversation-share.ts:17`, `app/src/features/settings/ui/security-section.tsx:37` | `chat.share-link` `chat.export-markdown` `platform.share-link-delivery` `settings.security-audit-export` |  |
+| `bloom-share-sheet` (`chat-share-sheet` `platform-share-sheet` `settings-share-file`) | Hoja de compartir y guardar ficheros del sistema. Share.share(url, title) como módulo de la biblioteca estándar (Bloom ya tiene Share.kt en ui/, no .bloom) / API de la std para la hoja de compartir (Share en Android/iOS, navigator.share en web) con el resultado compartido/descartado. / API de la std para descargar un fichero en web y compartirlo con la hoja del sistema en móvil (más un campo de fecha). | `sdk/src/runtime/sharing.ts`, `app/src/features/chat/runtime/conversation-share.ts:17`, `app/src/features/settings/ui/security-section.tsx:37` | `chat.share-link` `chat.export-markdown` `platform.share-link-delivery` `settings.security-audit-export` | Browser.bloom `share(url:title:text:)` y Documents.bloom `saveFile(data:name:type:)` de la std (en el pin); la app los usa |
 | `ag-avatar-parts` | AgentAvatar de un personaje por partes. AgentAvatar de Kotlin con shape, eyes, eyewear, accessory, mood y animación (hoy solo el preset, imagen fija; los vectores pesan 6 MB) | `sdk/src/lib/agent-character.ts:59` | `agents.avatar-custom-character` | hueco 34; Bloom #2159 (en el pin 338736bd) dibuja en Android todo personaje por partes: falta abrirlo en la app para cerrarlo |
 | `ag-heatmap` | ActivityHeatmap en Kotlin. Nodo ActivityHeatmap (data de días, niveles, onPressDay) dibujado por el backend Kotlin | `app/src/features/agents/ui/detail/activity-grid.tsx:46` | `agents.detail-activity-grid` |  |
 | `ag-rating` | Rating y RatingInput en Kotlin. Nodos Rating y RatingInput dibujados por el backend Kotlin (existen en el lenguaje) | `app/src/features/agents/ui/detail/agent-reviews-section.tsx:25` | `agents.detail-reviews-list` `agents.detail-reviews-write` |  |
@@ -1185,6 +1178,7 @@ Lo que el código original necesita y Bloom aún no da. «Hueco» = número en l
 | `ag-browser-view` | Imagen desde bytes y toque con coordenadas. Image(data/base64) que se recarga y un modificador que dé la posición del toque dentro de la vista | `app/src/features/agents/ui/computer/browser-live-view.tsx:43` | `agents.computer-browser` `agents.detail-computer-button` |  |
 | `ag-avatar-flight` | Vuelo de avatares. AvatarFlightLayer / useAvatarFlights / AvatarAnchor dibujados en Kotlin | `sdk/src/components/GemieParticipants.tsx:8` | `agents.group-first-send-flight` |  |
 | `ag-side-panel` | Panel lateral / hoja de trabajo. Contenedor de panel lateral en ancho y hoja inferior en móvil con título y cierre | `app/src/shell/workspace-panel.tsx:15` | `agents.workspace-panel` |  |
+| `ag-sidebar-end-reached` | El Sidebar de BloomUI no avisa al llegar al final. Un `onEndReached` de BloomUI `Sidebar` que pase al ScrollView de su contenido (el ScrollView ya lo tiene en web y Kotlin) | `app/src/shell/sidebar.tsx:174` | `agents.drawer-chats-history` |  |
 | `bloom-fcm` | Notificaciones push (FCM) en la std. Android (FCM, número del icono) y la web (Web Push con service worker propio, Badging API) ya están en Bloom. Falta APNs en iOS. | `app/src/features/notifications/runtime/use-notification-setup.ts` | `settings.push-badge-count` | hueco 13 |
 | `bloom-glyphs` | Glifos que faltan en el conjunto de Kotlin. Los ~100 glifos de Kotlin frente a los ~250 del conjunto web (plug, store, smartphone, headset, shield, file-text, login, robot2...). | `app/src/settings-icons.ts (?)` |  | huecos 24, 42, 52 |
 | `bloom-kotlin-nodes` | Nodos de @oxy.so/bloom sin equivalente en Kotlin/DOM. Los nodos del kit React que la app original usa y el backend Kotlin o el DOM aún no dibujan (ver los huecos chat-*, ag-*, settings-*). | `app/app/(app)/(own-toolbar)/(tabs)/gemies.tsx` |  | huecos 18, 21, 34, 46-62 |

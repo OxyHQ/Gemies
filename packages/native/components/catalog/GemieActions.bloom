@@ -1,0 +1,89 @@
+// What a gemie's row menu and its page do (`useGemieRowHandlers` of `sidebar-gemie-menu.tsx` and `use-agent-detail-actions.ts`): no action
+// exists only in the sidebar, so both call these. Share hands its page to the system's share sheet; pausing and deleting are its owner's.
+
+import Api
+import CatalogKit
+import Navigation
+import Routes
+import Session
+
+/// Shares a gemie's page (`shareAgent` and `useAnswerShare`): the system's share sheet, or the clipboard where there is none, which the toast
+/// then says. A gemie with no handle has no page to share.
+@MainActor
+public func shareGemie(_ agent: ApiAgent, locale: String) {
+  guard let content = gemieShareContent(agent) else {
+    toast.error(String(localized: "agents.chatUnavailable", locale: locale))
+    return
+  }
+  Task {
+    switch await share(url: content.url, title: content.title, text: content.text) {
+    case .copied:
+      toast.success(String(localized: "agents.linkCopied", locale: locale))
+    case .failed:
+      toast.error(String(localized: "agents.shareFailed", locale: locale))
+    default:
+      break
+    }
+  }
+}
+
+/// Pauses one of the person's gemies (`idle`: it stops what it is running and takes no tasks until resumed) or resumes it, then reads it again
+/// so its row and its page say so.
+@MainActor
+public func setGemiePaused(_ agentId: String, _ paused: Bool, locale: String) {
+  let session = Session.shared
+  Task {
+    do {
+      try await session.api().setAgentStatus(agentId, active: !paused)
+      CatalogStore.shared.replace(try await session.api().ownAgent(id: agentId))
+    } catch { toast.error(String(localized: "agents.statusUpdateFailed", locale: locale)) }
+  }
+}
+
+/// Makes a gemie the person's default (kept on this device by account), and reads its conversation for the middle tab.
+@MainActor
+public func makeDefaultGemie(_ agentId: String) {
+  if let account = Session.shared.accountId { saveDefaultGemie(agentId, account) }
+  Task { await loadDefaultGemie() }
+}
+
+/// Whether `pathname` is one of this gemie's screens (`isGemiePath`): its chat, its page or its editor.
+func isGemiePath(_ pathname: String, _ agentId: String) -> Bool {
+  let chat = href(gemieChatRoute(agentId))
+  let page = gemieDetailRoute(agentId).map { route in href(route) } ?? ""
+  return pathname == chat || pathname.hasPrefix("\(chat)/") || (!page.isEmpty && pathname == page) ||
+    pathname == href(gemieEditRoute(agentId))
+}
+
+/// Deletes one of the person's own gemies after asking (`askDelete`): its memory and its inbox go with it. Once deleted it leaves the lists, and
+/// a screen of it in front (its chat, its page, its editor) gives way to Alia's: they would show a gemie that is gone.
+@MainActor
+public func askDeleteGemie(_ agent: ApiAgent, pathname: String, locale: String) {
+  let name = agentName(agent)
+  Task {
+    let sure = await confirm(
+      title: String(localized: "agents.deleteTitle", args: ["name": name], locale: locale),
+      message: String(localized: "agents.deleteDescription", args: ["name": name], locale: locale),
+      confirmLabel: String(localized: "common.delete", locale: locale),
+      cancelLabel: String(localized: "common.cancel", locale: locale),
+      destructive: true,
+    )
+    if !sure { return }
+    if !(await deleteGemie(agent, pathname: pathname)) {
+      toast.error(String(localized: "agents.deleteFailed", locale: locale))
+      return
+    }
+    toast.success(String(localized: "agents.deleted", args: ["name": name], locale: locale))
+  }
+}
+
+/// Deletes a gemie without asking (the sidebar's batch asks once for all): true once it is gone.
+@MainActor
+public func deleteGemie(_ agent: ApiAgent, pathname: String) async -> Bool {
+  do { try await Session.shared.api().deleteAgent(agent.id) } catch { return false }
+  // Its screens first, while the lists still know its handle to say where they are.
+  let leave = isGemiePath(pathname, agent.id)
+  CatalogStore.shared.forget(agent.id)
+  if leave { replace(Route.alia) }
+  return true
+}

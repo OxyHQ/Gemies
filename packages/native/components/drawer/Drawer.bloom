@@ -3,10 +3,13 @@
 // `contentPadding`) given what is Gemies' own. Its header is the Gemies mark and name (home) with the close control (the drawer's) or the collapse control (docked);
 // its toolbar the search and the three buttons (search, the catalogue, the lime "+"); its destination Connectors; its content the person's gemies, Alia first, and the
 // person's chats (`ChatHistoryStore`: the ones filed nowhere, pinned first, and the group chats, listed with the gemies) when there is a session; its secondary rows (without a session Get the app on the web,
-// Support, the Privacy Policy and the Terms of Service; Settings always) over Oxy's `ProfileButton`. While rows are chosen their bar takes the header's place. The room
-// around it (12 above and below, 6 across in the drawer) is the shell's. The web's projects, folders and spaces are not drawn: the native app has no list of them yet.
+// Support, the Privacy Policy and the Terms of Service; Settings always) over Oxy's `ProfileButton`, whose menu adds Upgrade to Pro (not for someone who pays)
+// and Invite friends. Each row has its menu (`DrawerMenus`: under a fine pointer in place of its time); while rows are chosen their bar takes the header's place,
+// with the one row's menu or the batch's (pin, delete). A list that could not be read says so with a retry. The room around it (12 above and below, 6 across in the
+// drawer) is the shell's. The web's projects, folders and spaces are not drawn: the native app has no list of them yet.
 
 import Api
+import BillingKit
 import Catalog
 import CatalogKit
 import ChatKit
@@ -31,17 +34,14 @@ let SUPPORT_URL = "https://oxy.so/help"
 let PRIVACY_URL = "https://oxy.so/legal/privacy"
 let TERMS_URL = "https://oxy.so/legal/terms"
 
-/// The bar that takes the header's place while rows are chosen (the web's `contextualTopToolbar`): cancel, the row's name or "N selected" and the
-/// options of what is chosen.
+/// The bar that takes the header's place while rows are chosen (the web's `contextualTopToolbar`): cancel, the row's name or "N selected" and,
+/// at its end, the menu of what is chosen: the row's own menu for one row, the batch's for several.
 struct DrawerSelectionBar: View {
   let title: String
   let text: ShellText
-  let canPin: Bool
-  let pin: Bool
-  /// How many rows are chosen: the options' menu is read again when it changes (a menu reads its items once).
-  let count: Int
   let onCancel: () -> Void
-  let onPin: () -> Void
+  let menu: () -> View
+  private let selection = SidebarSelection.shared
 
   var body: some View {
     HStack(alignment: .center, spacing: .sm) {
@@ -51,50 +51,10 @@ struct DrawerSelectionBar: View {
       .tint(.neutral)
       .size(.compact)
       .label(text.cancelSelection)
+      .disabled(selection.pending)
       .onPress { onCancel() }
       Text(title).font(.headline).weight(.semibold).lines(1).grow()
-      Menu(
-        Button(Icon(.more))
-          .shape(.circle)
-          .style(.subtle)
-          .tint(.neutral)
-          .size(.compact)
-          .label(text.selectionOptions),
-      ) {
-        if canPin {
-          Item(pin ? text.pinSelected : text.unpinSelected).icon(.pushpin).onPress { onPin() }
-        }
-        Item(text.clearSelection).icon(.close).onPress { onCancel() }
-      }
-      .id("options-\(count)-\(canPin)-\(pin)")
-    }
-  }
-}
-
-/// A row's options under a fine pointer, where the time was (`GemieRowMenu`, the part the app can do): pin or unpin a gemie, and choose the row.
-struct DrawerRowActions: View {
-  let text: ShellText
-  let key: String
-  let canPin: Bool
-  let pinned: Bool
-  let pins: [String]
-  private let selection = SidebarSelection.shared
-
-  var body: some View {
-    Menu(
-      Button(Icon(.more))
-        .shape(.circle)
-        .style(.subtle)
-        .tint(.neutral)
-        .size(.compact)
-        .label(text.rowOptions),
-    ) {
-      if canPin {
-        Item(pinned ? text.unpinGemie : text.pinGemie)
-        .icon(.pushpin)
-        .onPress { selection.setPinned([key], !pinned, from: pins) }
-      }
-      Item(text.select).icon(.checkboxCircleFill).onPress { selection.choose(key) }
+      menu()
     }
   }
 }
@@ -349,9 +309,46 @@ public struct GemiesSidebar: View {
     return out
   }
 
-  /// The account menu's own rows (sidebar.tsx's `menuItems`: the links with `inAccountMenu`): Get the app on the web, Support.
+  /// The lists read again after a failure: the person's gemies and their chats.
+  func retryLists() {
+    Task {
+      await loadMyGemies()
+      await loadChatHistory()
+    }
+  }
+
+  /// Whether the person is on a paid plan (or holds one through Oxy): "Upgrade to Pro" is then left out.
+  func paying() -> Bool {
+    planHolding(BillingStore.shared.subscription, BillingStore.shared.credits, now: Date.now).active
+  }
+
+  /// The account menu's own rows (sidebar.tsx's `menuItems`: upgrading, and the links with `inAccountMenu`): Upgrade to Pro (not for someone who
+  /// pays already), Invite friends, Get the app on the web, Support.
   func accountMenuItems(_ text: ShellText) -> [OxyAccountMenuItem] {
     var items: [OxyAccountMenuItem] = []
+    if !paying() {
+      items
+      .append(
+        OxyAccountMenuItem(
+          key: "upgrade",
+          label: String(localized: "sidebar.upgradeToPro", locale: prefs.locale),
+          icon: .star,
+          onPress: { go(Route.subscribe) },
+        ),
+      )
+    }
+    items
+    .append(
+      OxyAccountMenuItem(
+        key: "invite",
+        label: String(localized: "sidebar.inviteFriends", locale: prefs.locale),
+        icon: .gift,
+        onPress: {
+          menu.hide()
+          InviteState.shared.show()
+        },
+      ),
+    )
     if DRAWER_GET_APP {
       items
       .append(
@@ -373,6 +370,99 @@ public struct GemiesSidebar: View {
       ),
     )
     return items
+  }
+
+  /// The chosen chats' keys (`chat:<id>`).
+  func chosenChats() -> [String] {
+    var out: [String] = []
+    for key in selection.chosen { if key.hasPrefix("chat:") { out.append(key) } }
+    return out
+  }
+
+  /// The conversation a chat's or a group's key names (`chat:<id>`, `group:<id>`), and its title.
+  func keyConversation(_ key: String) -> String {
+    key.hasPrefix("chat:") ? String(key.dropFirst(5)) : String(key.dropFirst(6))
+  }
+
+  func conversationTitle(_ id: String) -> String {
+    for held in history.conversations { if held.id == id { return held.title ?? "" } }
+    return ""
+  }
+
+  func chosenAgent(_ key: String) -> ApiAgent? {
+    for agent in catalogue.mine { if agent.id == key { return agent } }
+    return none
+  }
+
+  /// A row's menu that goes somewhere (its page, its editor) ends the choice and closes the reveal drawer.
+  func leaveSelecting() {
+    selection.clear()
+    menu.hide()
+  }
+
+  /// The chats that can be pinned together: those of "Chats" (`chat:<id>`), pinned on the account.
+  func chatPlan() -> SelectionPlan {
+    var pinnable: [String] = []
+    for chat in drawerChats() { pinnable.append("chat:\(chat.id)") }
+    var pinned: [String] = []
+    for id in history.collections?.pinned ?? [] { pinned.append("chat:\(id)") }
+    return selectionPlan(selection.chosen, pinnable, pinned)
+  }
+
+  /// What a batch can delete (`sidebarSelectionActions`' targets): the chats and groups, and the person's own gemies except those connected from a
+  /// computer (removed by unlinking the computer). Alia is nobody's to delete.
+  func deletable(_ text: ShellText) -> [SelectionTarget] {
+    var out: [SelectionTarget] = []
+    for group in groupConversations(history.conversations) {
+      out.append(SelectionTarget(key: "group:\(group.id)", label: groupTitle(group, text), kind: "chat"))
+    }
+    for chat in drawerChats() { out.append(SelectionTarget(key: "chat:\(chat.id)", label: chatTitle(chat, text), kind: "chat")) }
+    for agent in catalogue.mine {
+      if agent.external == none { out.append(SelectionTarget(key: agent.id, label: agentName(agent), kind: "gemie")) }
+    }
+    return out
+  }
+
+  /// The menu of the row `key` names, as it is while rows are chosen (without "Select").
+  func rowMenu(_ key: String) -> some View {
+    Group {
+      if key == "alia" {
+        AliaRowMenu(selecting: true, onLeave: { leaveSelecting() })
+      } else if key.hasPrefix("chat:") || key.hasPrefix("group:") {
+        ChatRowMenu(key: key, conversationId: keyConversation(key), title: conversationTitle(keyConversation(key)), selecting: true)
+      } else if let agent = chosenAgent(key) {
+        GemieRowMenu(agent: agent, selecting: true, onLeave: { leaveSelecting() })
+      }
+    }
+  }
+
+  /// One chosen row's own menu, or the batch's for several.
+  func chosenMenu(_ text: ShellText) -> some View {
+    Group {
+      if selection.chosen.count == 1 {
+        rowMenu(selection.chosen[0])
+      } else {
+        DrawerBatchMenu(
+          text: text,
+          gemiePlan: plan(),
+          chatPlan: chatPlan(),
+          targets: selectionTargets(selection.chosen, deletable(text)),
+          chats: chosenChats(),
+          pins: pinnedIds(),
+        )
+      }
+    }
+  }
+
+  /// The bar of the chosen rows (`contextualTopToolbar` of the original's sidebar): cancel, their name or "N selected", and what can be done
+  /// with them.
+  func selectionBar(_ text: ShellText) -> some View {
+    DrawerSelectionBar(
+      title: selectionTitle(chosenLabels(), text.selectedCount),
+      text: text,
+      onCancel: { selection.clear() },
+      menu: { chosenMenu(text) },
+    )
   }
 
   public var body: some View {
@@ -413,19 +503,6 @@ public struct GemiesSidebar: View {
       toolbar: { collapsed in tools(text, collapsed) },
       content: { lists(text) },
       form: form,
-    )
-  }
-
-  /// The bar of the chosen rows (`header` of the original's sidebar): cancel, their name or "N selected", and what can be done with them.
-  func selectionBar(_ text: ShellText) -> some View {
-    DrawerSelectionBar(
-      title: selectionTitle(chosenLabels(), text.selectedCount),
-      text: text,
-      canPin: plan().canPin,
-      pin: plan().pin,
-      count: selection.chosen.count,
-      onCancel: { selection.clear() },
-      onPin: { selection.setPinned(selection.chosen, plan().pin, from: pinnedIds()) },
     )
   }
 
@@ -474,15 +551,7 @@ public struct GemiesSidebar: View {
           activity: "",
           unread: 0,
           avatar: { GemieAuthorMark(agent: none, name: "Alia", size: DRAWER_AVATAR, alia: true) },
-          actions: {
-            DrawerRowActions(
-              text: text,
-              key: "alia",
-              canPin: false,
-              pinned: false,
-              pins: pinnedIds(),
-            )
-          },
+          actions: { AliaRowMenu(selecting: false, onLeave: { menu.hide() }) },
           onToggle: { selection.toggle("alia") },
           onPress: { press("alia", { go(Route.alia) }) },
           onLongPress: { selection.choose("alia") },
@@ -502,13 +571,7 @@ public struct GemiesSidebar: View {
           unread: group.unreadCount ?? 0,
           avatar: { GemieGroupMark(members: groupFaces(group)) },
           actions: {
-            DrawerRowActions(
-              text: text,
-              key: "group:\(group.id)",
-              canPin: false,
-              pinned: false,
-              pins: pinnedIds(),
-            )
+            ChatRowMenu(key: "group:\(group.id)", conversationId: group.id, title: group.title ?? "", selecting: false)
           },
           onToggle: { selection.toggle("group:\(group.id)") },
           onPress: { press("group:\(group.id)", { go(Route.conversation(id: group.id)) }) },
@@ -530,15 +593,7 @@ public struct GemiesSidebar: View {
             activity: "",
             unread: agent.unreadCount ?? 0,
             avatar: { GemieMark(agent: agent, size: DRAWER_AVATAR) },
-            actions: {
-              DrawerRowActions(
-                text: text,
-                key: agent.id,
-                canPin: true,
-                pinned: isPinnedHere(agent.id),
-                pins: pinnedIds(),
-              )
-            },
+            actions: { GemieRowMenu(agent: agent, selecting: false, onLeave: { menu.hide() }) },
             onToggle: { selection.toggle(agent.id) },
             onPress: { press(agent.id, { go(gemieChatRoute(agent.id)) }) },
             onLongPress: { selection.choose(agent.id) },
@@ -565,6 +620,7 @@ public struct GemiesSidebar: View {
             of: "%{count}",
             with: "\(chat.unread)",
           ),
+          actions: { ChatRowMenu(key: "chat:\(chat.id)", conversationId: chat.id, title: chat.title, selecting: false) },
           onPress: { press("chat:\(chat.id)", { go(Route.conversation(id: chat.id)) }) },
           onLongPress: { selection.choose("chat:\(chat.id)") },
         )
@@ -590,8 +646,16 @@ public struct GemiesSidebar: View {
         if gemiesAny() { SidebarSection(title: text.yourGemies, rows: gemieRows(text)) }
         let chats = drawerChats()
         if !chats.isEmpty { SidebarSection(title: text.chats, rows: chatRows(text, chats)) }
-        if (catalogue.state == .loading && catalogue.mine.isEmpty) || history.state == .loading {
+        if (catalogue.mineState == .loading && catalogue.mine.isEmpty) || history.state == .loading {
           SidebarRowsSkeleton(rows: 4)
+        }
+        // A list that could not be read says so, with the retry of both (`loadError`, `retryLists`).
+        if catalogue.mineState == .failed || history.state == .failed {
+          DrawerLoadError(
+            message: String(localized: "sidebar.loadError", locale: prefs.locale),
+            retry: String(localized: "common.tryAgain", locale: prefs.locale),
+            onRetry: { retryLists() },
+          )
         }
         if menu.searching && !menu.query.trimmed().isEmpty && !anyMatch() {
           Text(text.noResults).font(.body2).foregroundStyle(.muted).padding(.all, .lg)
@@ -633,5 +697,21 @@ struct DrawerActions: View {
       DrawerCreateMenu(text: text, onNewChat: onNewChat, onNewGemie: onNewGemie, onNewGroup: onNewGroup, onWeb: onWeb)
       .grow()
     }
+  }
+}
+
+/// The lists' failure (`loadError` of the original's sidebar): what happened, and the retry.
+struct DrawerLoadError: View {
+  let message: String
+  let retry: String
+  let onRetry: () -> Void
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .sm) {
+      Text(message).font(.body2).foregroundStyle(.muted)
+      Button(retry).style(.subtle).tint(.neutral).size(.compact).onPress { onRetry() }
+    }
+    .padding(.horizontal, .xsPlus)
+    .frame(width: .full)
   }
 }

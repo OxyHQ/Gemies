@@ -371,9 +371,21 @@ test("a conversation exports as Markdown with a heading per message and the days
       last: true,
     ),
   ]
-  let text = conversationMarkdown(rows, you: "You", assistant: "Alia")
-  #expect(text == "## You\n\nPlan the launch\n\n## Craft\n\nChecklist first.\n\nThen the dates.\n")
-  #expect(conversationMarkdown([], you: "You", assistant: "Alia") == "\n")
+  let day = Calendar.current.date(year: 2026, month: 3, day: 7, hour: 12)
+  let text = conversationMarkdown(rows, title: "Launch", exportedAt: day, you: "You", assistant: "Alia")
+  #expect(
+    text ==
+      "# Launch\n\n_Exported 2026-03-07_\n\n## You\n\nPlan the launch\n\n## Craft\n\nChecklist first.\n\nThen the dates.\n",
+  )
+  #expect(conversationMarkdown([], title: " ", exportedAt: day, you: "You", assistant: "Alia") == "# Alia\n\n_Exported 2026-03-07_\n")
+}
+
+test("an export's file is named after its title and the day") {
+  let day = Calendar.current.date(year: 2026, month: 11, day: 26, hour: 12)
+  #expect(exportFilename("Plan the Q3 launch!", day) == "plan-the-q3-launch-2026-11-26.md")
+  #expect(exportFilename("  ¿?  ", day) == "conversation-2026-11-26.md")
+  #expect(exportFilename("ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ", day).hasPrefix("ab-ab-"))
+  #expect(!exportFilename("ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ", day).contains("--"))
 }
 
 test("a quote kept as `Name: words` is cut into the name and the words, and one with no name is all words") {

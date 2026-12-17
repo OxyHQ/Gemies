@@ -711,15 +711,19 @@
       "id": "platform.share-link-delivery",
       "item": "Entregar el enlace con la hoja de compartir del sistema (Share / navigator.share), o copiarlo",
       "ref": "packages/app/src/features/chat/runtime/conversation-share.ts#deliverShareLink",
-      "status": "partial",
-      "native": ["packages/sdk/bloom/state/chat-kit/GemieHost.bloom#onShare"],
+      "status": "done",
+      "native": [
+        "packages/sdk/bloom/components/gemie-chat/ConversationMenu.bloom#ConversationMenu",
+        "packages/sdk/bloom/state/chat-kit/GemieHost.bloom#onShare",
+        "packages/native/components/catalog/GemieActions.bloom#shareGemie"
+      ],
       "size": "S",
-      "blocker": "bloom:platform-share-sheet",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 3,
       "wave": 2,
-      "note": "Nativo copia al portapapeles (no hay hoja de compartir en la std); el original abre la hoja y solo copia si no hay."
+      "note": "`share(url:title:text:)` de Bloom (Browser.bloom): navigator.share en la web, ACTION_SEND en Android, y el portapapeles donde no hay hoja (`.copied`, que el aviso dice), como `deliverShareLink`; una app anfitriona del SDK lo entrega con su `onShare` (GemieHost)."
     },
     {
       "id": "platform.realtime-socket",
@@ -1510,7 +1514,7 @@
       "needs": "API de la std para la hoja de compartir (Share en Android/iOS, navigator.share en web) con el resultado compartido/descartado.",
       "origin": "packages/app/src/features/chat/runtime/conversation-share.ts#deliverShareLink",
       "items": ["platform.share-link-delivery"],
-      "existing": ""
+      "existing": "Browser.bloom `share(url:title:text:)` y Documents.bloom `saveFile(data:name:type:)` de la std (en el pin); la app los usa"
     },
     {
       "id": "platform-keyboard-shortcuts",

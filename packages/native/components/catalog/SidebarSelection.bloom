@@ -20,6 +20,14 @@ public final class SidebarSelection {
     }
   }
 
+  /// A batch (deleting or pinning the chosen) is on its way: the bar's actions wait for it.
+  public private(set) var pending: Bool = false
+
+  public func setPending(_ on: Bool) { pending = on }
+
+  /// The rows a batch finished with leave the choice; the ones it could not do stay chosen.
+  public func drop(_ keys: [String]) { chosen = chosen.filter { key in !keys.contains(key) } }
+
   public var selecting: Bool {
     !chosen.isEmpty
   }

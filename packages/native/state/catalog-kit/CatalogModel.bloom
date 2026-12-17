@@ -228,3 +228,23 @@ public func agentsWithPresence(_ mine: [ApiAgent], _ agentId: String, online: Bo
     )
   }
 }
+
+/// What "Share" hands over for a gemie (`agentShareContent` of `share-agent.ts`): its page on the Gemies domain (`/@handle/details`), its name, and
+/// its name with its tagline as the text. A gemie with no handle has no page, so there is nothing to share (none).
+public struct GemieShare: Equatable {
+  public let url: String
+  public let title: String
+  public let text: String
+}
+
+public func gemieShareContent(_ agent: ApiAgent) -> GemieShare? {
+  let handle = (agent.handle ?? "").trimmed()
+  if handle.isEmpty { return none }
+  let title = agentName(agent)
+  let tagline = (agent.tagline ?? "").trimmed()
+  return GemieShare(
+    url: "\(GEMIES_WEB_URL)/@\(handle)/details",
+    title: title,
+    text: tagline.isEmpty ? title : "\(title) — \(tagline)",
+  )
+}

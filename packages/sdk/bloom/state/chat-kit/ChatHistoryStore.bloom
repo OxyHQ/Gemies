@@ -92,6 +92,12 @@ public final class ChatHistoryStore {
     conversations = conversations.filter { held in held.id != id }
   }
 
+  /// A conversation renamed by the person: its row says the new title at once (`renameConversation`'s optimistic merge); the server's
+  /// `conversation` event confirms it.
+  public func retitle(_ id: String, _ title: String) {
+    conversations = conversations.map { held in held.id == id ? held.titled(title) : held }
+  }
+
   /// How the person files their conversations, as the server says it now (a realtime `collections` snapshot): it replaces what was held.
   public func file(_ filed: ApiCollections) { collections = filed }
 
