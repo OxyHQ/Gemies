@@ -774,7 +774,6 @@ struct EditorMemoryRow: View {
             Binding(get: held.content, set: { text in change { d in MemoryDraft(content: text, type: d.type, importance: d.importance, sensitivity: d.sensitivity, validUntil: d.validUntil, followUpAt: d.followUpAt) } }),
             editorText("agents.editor.memory.content", locale),
           )
-          .size(.sm)
           .rows(2)
           .autoResize(8)
           .frame(width: .full)
