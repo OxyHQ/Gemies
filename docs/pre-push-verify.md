@@ -24,10 +24,22 @@ It is a cheaper subset of `bun run check` (what CI runs) on purpose: `check` typ
 every workspace and runs every suite, minutes rather than seconds, and a hook that slow
 gets skipped. Run `bun run check` yourself before a change you want to land first time.
 
-- It fails closed only when a check fails. A missing tool, no base to compare with or an
-  unexpected error lets the push through with a warning.
+- It fails closed only when a check fails, or when the pinned Bun cannot be had (below).
+  Any other missing tool, no base to compare with or an unexpected error lets the push
+  through with a warning.
 - The checks read the working tree, so they speak only for the commit that is checked out.
 - `git push origin HEAD` is understood; deleting a branch and pushing a tag are never checked.
+
+## Which Bun
+
+The one this repository pins in `package.json` (`packageManager`), never the `bun` first on
+PATH: a check under another Bun fails for nothing or tests the wrong thing. The hook asks
+`oxy-pinned-bun` (from the `@oxy.so/doctor` devDependency) for it and puts it first on PATH,
+so every check, and every `bun` a check starts, runs under the pin. That is the `bun` on PATH
+when it already is the pin, else a cached copy in `~/.cache/oxy/bun/`, else one fetched once
+from the npm registry into that cache. Offline with an empty cache, or before `bun install`,
+the push stops with the command that fixes it; it never falls back to another version. CI
+reads the same pin (`bun-version-file: package.json`).
 
 ## Skipping
 

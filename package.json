@@ -19,7 +19,7 @@
   "packageManager": "bun@1.4.5",
   "scripts": {
     "prepare": "node scripts/install-git-hooks.mjs || true",
-    "verify": "bun scripts/pre-push.mjs --all",
+    "verify": "sh .githooks/pre-push --all",
     "dev": "bun run --filter '*' dev",
     "dev:app": "bun run --filter @alia/app dev -- --clear --tunnel",
     "dev:api": "bun run --filter @alia/api dev",
@@ -54,7 +54,7 @@
   "author": "",
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
-    "@oxy.so/doctor": "1.11.1",
+    "@oxy.so/doctor": "1.12.0",
     "typescript": "^5.9.3"
   },
   "dependencies": {
