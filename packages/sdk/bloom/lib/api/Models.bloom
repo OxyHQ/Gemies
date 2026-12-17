@@ -52,6 +52,8 @@ public struct ApiAgent: Codable, Equatable, Identifiable {
   public let external: ApiAgentExternal?
   /// Whom it acts for: `person` is the person's own assistant (Alia: her chat is the person's home), `grants` an ordinary gemie.
   public let reach: String?
+  /// Who may reach it: `public` (anyone) or `private` (its owner alone), as the catalogue lists both.
+  public let access: String?
 
   /// The same gemie with what its thread row says (the last line, when it was written, the replies not read) and its computer, as a
   /// realtime event changes them.
@@ -86,6 +88,7 @@ public struct ApiAgent: Codable, Equatable, Identifiable {
       unreadCount: unread,
       external: computer,
       reach: reach,
+      access: access,
     )
   }
 
@@ -122,6 +125,7 @@ public struct ApiAgent: Codable, Equatable, Identifiable {
       unreadCount: unreadCount,
       external: external,
       reach: reach,
+      access: access,
     )
   }
 }

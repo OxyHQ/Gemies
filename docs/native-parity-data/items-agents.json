@@ -799,14 +799,18 @@
       "id": "agents.detail-computer-button",
       "item": "Botón «Ordenador» en la ficha si el gemie tiene la capacidad computer",
       "ref": "packages/app/src/features/agents/ui/detail/agent-toolbar-actions.tsx#AgentTopToolbarActions",
-      "status": "missing",
-      "blocker": ["bloom:ag-browser-view"],
-      "noSession": false,
+      "status": "done",
+      "blocker": "none",
+      "noSession": true,
       "verified": "code",
       "impact": 1,
+      "native": [
+        "packages/native/components/catalog/CatalogScreens.bloom#AgentDetail",
+        "packages/native/state/computer-kit/ComputerModel.bloom#offersComputer"
+      ],
       "size": "S",
       "wave": 4,
-      "note": "Depende de la pantalla agents/computer; el botón solo aparece si grants incluye computer y el gemie es público o del dueño."
+      "note": "Acción redonda «Ordenador» en la ficha (como Chat y Llamar), solo si grants incluye computer y el gemie es público (access, ahora en ApiAgent) o del dueño; abre /agents/computer/<id>."
     },
     {
       "id": "agents.detail-pin",
@@ -1682,8 +1686,8 @@
       "id": "agents.computer-page",
       "item": "Pantalla «Ordenador del gemie»: estado, aviso de sin permiso, y las tres secciones",
       "ref": "packages/app/src/features/agents/ui/computer/agent-computer.tsx#AgentComputer",
-      "status": "missing",
-      "blocker": ["session"],
+      "status": "partial",
+      "blocker": ["bloom:ag-browser-view", "session"],
       "noSession": false,
       "verified": "code",
       "impact": 2,
@@ -1691,6 +1695,11 @@
         "packages/app/app/(app)/agents/computer/[id].tsx",
         "packages/app/src/features/agents/runtime/use-agent-computer.ts",
         "packages/app/src/features/agents/model/computer.ts"
+      ],
+      "native": [
+        "packages/native/components/computer/AgentComputer.bloom#AgentComputer",
+        "packages/native/app/agents/computer/[id].bloom#AgentComputerScreen",
+        "packages/sdk/bloom/lib/api/Computer.bloom#agentComputer"
       ],
       "size": "L",
       "wave": 3,
@@ -1700,7 +1709,7 @@
         "Sección de actividad",
         "Navegador en vivo"
       ],
-      "note": "Siempre el ordenador de la persona con ese gemie (GET /agents/:id/computer). Se refresca mientras la pantalla está delante y la app activa."
+      "note": "Estado, aviso sin permiso, archivos y actividad portados; se relee cada 5 s (recibos 10 s) solo con la pantalla delante (onScreenFocus/onScreenBlur). Falta la sección del navegador en vivo (agents.computer-browser). Sin probar con cuenta real."
     },
     {
       "id": "agents.computer-browser",
@@ -1725,27 +1734,32 @@
       "id": "agents.computer-files",
       "item": "/workspace del gemie en solo lectura: carpetas, tamaños, subir un nivel y «encender el ordenador»",
       "ref": "packages/app/src/features/agents/ui/computer/workspace-files.tsx#WorkspaceFiles",
-      "status": "missing",
+      "status": "done",
       "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 2,
+      "native": [
+        "packages/native/components/computer/AgentComputer.bloom#WorkspaceFiles",
+        "packages/native/state/computer-kit/ComputerModel.bloom#parentPath"
+      ],
       "size": "M",
       "wave": 3,
-      "note": "Sin ordenador encendido ofrece encenderlo; lista vacía dice «vacío». Nada escribe, borra ni ejecuta."
+      "note": "Sin ordenador encendido ofrece encenderlo; lista vacía dice «vacío». Nada escribe, borra ni ejecuta. Sin probar con cuenta real."
     },
     {
       "id": "agents.computer-activity",
       "item": "Actividad del ordenador: comandos (estado, código de salida) y acciones del navegador (quién, sitio)",
       "ref": "packages/app/src/features/agents/ui/computer/computer-activity.tsx#ComputerActivity",
-      "status": "missing",
+      "status": "done",
       "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 1,
+      "native": ["packages/native/components/computer/AgentComputer.bloom#ComputerActivity"],
       "size": "S",
       "wave": 4,
-      "note": "Recibos del host, solo lectura; nunca muestra la salida ni lo tecleado."
+      "note": "Recibos del host, solo lectura; nunca muestra la salida ni lo tecleado. Sin probar con cuenta real."
     },
     {
       "id": "agents.session-activity",
@@ -1852,7 +1866,7 @@
       "title": "Imagen desde bytes y toque con coordenadas",
       "needs": "Image(data/base64) que se recarga y un modificador que dé la posición del toque dentro de la vista",
       "origin": "packages/app/src/features/agents/ui/computer/browser-live-view.tsx#BrowserLiveView",
-      "items": ["agents.computer-browser", "agents.detail-computer-button"],
+      "items": ["agents.computer-browser", "agents.computer-page", "route:/agents/computer/:id"],
       "existing": ""
     },
     {

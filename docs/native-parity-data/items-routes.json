@@ -170,20 +170,20 @@
       "id": "route:/agents/computer/:id",
       "item": "Ordenador del gemie: navegador en vivo, ficheros, actividad",
       "ref": "packages/app/app/(app)/agents/computer/[id].tsx:13",
-      "status": "missing",
-      "newRoute": "(no existe)",
+      "status": "partial",
+      "newRoute": "/agents/computer/:id",
       "noSession": false,
       "verified": "crawl",
       "impact": 2,
-      "note": "Sin pantalla; necesita WebView y terminal.",
+      "note": "Pantalla nativa (título con el nombre del gemie) con estado, archivos y actividad. Falta el navegador en vivo, que no es un WebView: una captura JPEG que se pulsa en un punto (bloom:ag-browser-view). El original no tiene terminal en esta ruta. Sin probar con cuenta real.",
       "size": "XL",
-      "blocker": "bloom:rt-webview",
+      "blocker": ["bloom:ag-browser-view", "session"],
+      "native": ["packages/native/app/agents/computer/[id].bloom#AgentComputerScreen"],
       "wave": 4,
       "slices": [
         "Actividad del ordenador (lista)",
         "Ficheros del espacio de trabajo",
-        "Navegador en vivo (WebView)",
-        "Terminal"
+        "Navegador en vivo (captura y toques)"
       ]
     },
     {
@@ -659,7 +659,7 @@
       "title": "Nodo WebView",
       "needs": "Un nodo WebView (Compose AndroidView / WKWebView / iframe)",
       "origin": "packages/app/src/features/chat/ui/workspace/agent-terminal.tsx",
-      "items": ["route:/agents/computer/:id"],
+      "items": [],
       "existing": "hueco 14"
     }
   ]

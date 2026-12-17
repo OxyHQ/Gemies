@@ -18,6 +18,7 @@ struct CatalogText {
   let threadClosed: String
   let chatAction: String
   let moreAction: String
+  let computerAction: String
   let sectionChats: String
   let sectionInfo: String
   let sectionActions: String
@@ -94,6 +95,7 @@ func catalogText(_ locale: String) -> CatalogText {
     threadClosed: String(localized: "gemies.detail.threadClosed", locale: locale),
     chatAction: String(localized: "gemies.detail.chat", locale: locale),
     moreAction: String.common(.more),
+    computerAction: String(localized: "agents.computer.open", locale: locale),
     sectionChats: String(localized: "gemies.detail.sectionChats", locale: locale),
     sectionInfo: String(localized: "gemies.detail.sectionInfo", locale: locale),
     sectionActions: String(localized: "gemies.detail.sectionActions", locale: locale),
