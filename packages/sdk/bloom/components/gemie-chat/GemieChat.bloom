@@ -15,6 +15,7 @@
 import Api
 import CallUI
 import ChatKit
+import ComposerSuggestions
 import Conversation
 import GemieCall
 import Voice
@@ -187,7 +188,7 @@ public struct GemieChat: View {
       if let welcomeView = empty, store.state != .ready && spoken.isEmpty {
         welcomeView()
         .bottomToolbar(
-          composer(foot),
+          welcomeComposer(foot),
           { placement: "overlay", scrollEdge: "none", keyboard: "follow", tabs: true },
         )
         .toastHost()
@@ -286,6 +287,21 @@ public struct GemieChat: View {
       )
     }
   }
+
+  /// An empty conversation's composer: the host app's suggestions over it (`GemieHostApp.suggestions`, the React SDK's
+  /// `welcomeSuggestions`), a press putting its words in the composer; with none, the composer alone.
+  func welcomeComposer(_ foot: ChatFootState) -> some View {
+    let offered = GemieHost.shared.host?.suggestions ?? []
+    VStack(alignment: .leading, spacing: .xs) {
+      if !offered.isEmpty {
+        ComposerSuggestions(
+          rows: welcomeSuggestionRows(offered),
+          onPick: { id in if let words = suggestionText(offered, id) { draft = words } },
+        )
+      }
+      composer(foot)
+    }
+  }
 }
 
 /// What the thread draws, read from the store in `GemieChat`'s body.
@@ -305,4 +321,9 @@ struct ChatFootState {
   let notice: String?
   let reply: ChatReply?
   let questions: [ChatQuestion]
+}
+
+/// The rows of the host app's suggestions over an empty conversation's composer: each a whole line.
+func welcomeSuggestionRows(_ suggestions: [GemieSuggestion]) -> [SuggestionRow] {
+  suggestions.map { s in SuggestionRow(id: s.id, before: s.text, match: "", after: "", selected: false) }
 }
