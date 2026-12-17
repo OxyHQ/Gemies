@@ -147,7 +147,9 @@ public final class GemieHost {
   /// the next turn is not refused for them too; when the refusal names a tool (`invalid_host`, `tools.<index or name>…`), that tool is left
   /// out of every later turn and said in `refused`.
   public func refusedRequest(_ conversation: String?, code: String, message: String) {
-    ready[conversation ?? ""] = []
+    // The key apart: Android's Kotlin read `ready[conversation ?? ""] = []` as `conversation ?: ("" to …)` (a Bloom emitter bug).
+    let key = conversation ?? ""
+    ready[key] = []
     if code != "invalid_host" { return }
     guard let named = refusedHostTool(message) else { return }
     let index = Int(named)
