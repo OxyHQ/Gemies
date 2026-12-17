@@ -753,6 +753,52 @@ describe('every stage of the lifecycle is scoped to the owner (#139 ws6)', () =>
     expect(removed.body).toMatchObject({ reactions: [] });
   });
 
+  it('renames with the title alone: the messages stay as stored and the next message keeps the name', async () => {
+    const conversationId = await seed();
+
+    const renamed = await call('patch', '/:id', {
+      user: ALICE,
+      params: { id: conversationId },
+      body: { title: '  Launch plan  ' },
+    });
+
+    expect(renamed.status).toBe(200);
+    expect(renamed.body).toEqual({ id: conversationId, title: 'Launch plan' });
+    const [row] = (await storedConversations()).filter((c) => c.conversationId === conversationId);
+    expect(row?.title).toBe('Launch plan');
+    expect(row?.isManualTitle).toBe(true);
+    expect((await storedMessages(ALICE.id)).map((m) => [m.clientMessageId, m.content])).toEqual([
+      ['msg-1', 'a private answer'],
+    ]);
+    expect(published.some((entry) => entry.type === 'conversation')).toBe(true);
+  });
+
+  it('does not let a second user rename it, and refuses a title that is empty, too long or not alone', async () => {
+    const conversationId = await seed();
+
+    const bob = await call('patch', '/:id', {
+      user: BOB,
+      params: { id: conversationId },
+      body: { title: 'Hijacked' },
+    });
+    expect(bob.status).toBe(404);
+    for (const body of [
+      { title: '   ' },
+      { title: 'x'.repeat(201) },
+      { title: 'ok', messages: [] },
+    ]) {
+      const refused = await call('patch', '/:id', {
+        user: ALICE,
+        params: { id: conversationId },
+        body,
+      });
+      expect(refused.status).toBe(400);
+    }
+    const [row] = (await storedConversations()).filter((c) => c.conversationId === conversationId);
+    expect(row?.title).not.toBe('Hijacked');
+    expect(row?.isManualTitle).toBe(false);
+  });
+
   it('does not let a second user write into it', async () => {
     const conversationId = await seed();
 

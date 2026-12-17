@@ -29,6 +29,7 @@ import {
   findConversation,
   listConversations,
   markConversationRead,
+  renameConversation,
   upsertConversation,
 } from '../db/chat/conversationRepository.js';
 import {
@@ -49,6 +50,7 @@ import { keepAgentOutreach } from '../lib/conversation-saver.js';
 import { toClientMessages } from '../lib/chat/client-message.js';
 import {
   CONVERSATION_SOURCES,
+  CONVERSATION_TITLE_MAX,
   MESSAGE_ROLES,
   MESSAGE_VOTES,
   TOOL_INVOCATION_STATES,
@@ -920,8 +922,52 @@ router.delete('/:id', authenticateToken, async (req: Request, res: Response) => 
  * (WhatsApp's blue ticks, from the reader's side). Sent by a client showing the conversation when
  * something arrived; reading moves nothing in the list. 404 for a conversation that is not theirs.
  */
-// The conversation's own marks: pinned, favourite (`routes/conversation-collections.ts`).
-router.patch('/:id', authenticateToken, patchConversationMarks);
+const renameSchema = z
+  .object({ title: z.string().trim().min(1).max(CONVERSATION_TITLE_MAX) })
+  .strict();
+
+/**
+ * `PATCH /conversations/:id`: a body with `title` renames the conversation, any other is its own marks
+ * (pinned, favourite: `routes/conversation-collections.ts`).
+ *
+ * The rename writes the title and `is_manual_title` and nothing else: the messages are never read or
+ * rewritten (a client that renamed by saving the thread back over `POST /conversations` replaced the
+ * stored messages with what it held). Owner-scoped: another person's conversation is the same 404 as a
+ * missing one. A conversation between gemies is the person's to read only (ADR 0042), so it is refused.
+ * The person's other surfaces hear the new title on the realtime `conversation` event.
+ */
+router.patch('/:id', authenticateToken, async (req: Request, res: Response) => {
+  if (!(req.body && typeof req.body === 'object' && 'title' in req.body)) {
+    return patchConversationMarks(req, res);
+  }
+  try {
+    if (!req.user?.id) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+    const parsed = renameSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res
+        .status(400)
+        .json({ error: `title: 1 to ${CONVERSATION_TITLE_MAX} characters, and nothing else` });
+    }
+    const conversationId = String(req.params.id);
+    if (await isGemieConversation(getDb(), req.user.id, conversationId)) {
+      return res.status(403).json(BETWEEN_GEMIES);
+    }
+    const matched = await renameConversation(
+      getDb(),
+      req.user.id,
+      conversationId,
+      parsed.data.title,
+    );
+    if (matched === 0) return res.status(404).json({ error: 'Conversation not found' });
+    void publishConversation(req.user.id, conversationId);
+    res.json({ id: conversationId, title: parsed.data.title });
+  } catch (error: unknown) {
+    log.chat.error({ err: error }, 'Error renaming conversation');
+    res.status(500).json({ error: 'Failed to rename conversation' });
+  }
+});
 
 router.post('/:id/read', authenticateToken, async (req: Request, res: Response) => {
   try {
