@@ -684,6 +684,14 @@ export async function searchActiveAgents(
  * agents from working together, which is most of what delegation is for; and
  * leaving it looking like the others would hide that the rule is not applied.
  * Closing it properly needs a caller identity a session does not have yet.
+ *
+ * ## A gemie that remembers the person in Nilo is never hired
+ *
+ * A hired gemie's answer goes back into the hiring gemie's turn. A gemie whose memory is the
+ * person's own Nilo memory (`memory_store = 'nilo'`, Alia's) would carry that memory, and the
+ * person's Oxy data it reaches, into another gemie, which may belong to somebody else: never pass
+ * Alia's memory or tools to an agent (AGENTS.md). So it is decided by that attribute, never by an id:
+ * such a gemie is the person's own assistant, reached directly, and no gemie can hire it.
  */
 export async function findHireableAgentByOxyAccountId(
   db: Executor,
@@ -697,6 +705,7 @@ export async function findHireableAgentByOxyAccountId(
         eq(agents.oxyAccountId, oxyAccountId),
         eq(agents.isPublished, true),
         eq(agents.status, 'active'),
+        eq(agents.memoryStore, 'gemie'),
       ),
     )
     .limit(1);

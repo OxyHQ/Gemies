@@ -6,7 +6,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ALIA_GEMIE_CONFIGURATION } from '../../__tests__/support/gemies';
 import { ALIA_GEMIE_ID } from '../../domain/alia-gemie';
 import { ALIA_OXY_ACCOUNT_ID } from '../../__tests__/support/gemies';
-import { findAgentById, listAgentCatalogue } from '../agents/agentRepository';
+import {
+  createAgent,
+  findAgentById,
+  findHireableAgentByOxyAccountId,
+  listAgentCatalogue,
+} from '../agents/agentRepository';
+import { TEST_CHARACTER } from './support/agent-character';
 import { findAutomationDefinitionById } from '../automation/automationDefinitionRepository';
 import {
   isEmailAlertEnabled,
@@ -97,6 +103,28 @@ describe('0135, 0212: Alia is one official, global gemie with her Oxy account', 
       isPublished: true,
       author: ALIA_OXY_ACCOUNT_ID,
     });
+  });
+
+  it('is never hired by another gemie: her Nilo memory never reaches an agent', async () => {
+    // Listed and active with an Oxy account, yet `@alia` names no gemie a session may hire: a gemie
+    // that remembers the person in Nilo (`memory_store = 'nilo'`) answers only the person.
+    expect(await findHireableAgentByOxyAccountId(db, ALIA_OXY_ACCOUNT_ID)).toBeNull();
+
+    // A published gemie with its own memory is hired as before, and the same gemie on Nilo is not.
+    const account = `oxy-${randomUUID()}`;
+    const hired = await createAgent(db, {
+      identity: { source: 'oxy', oxyAccountId: account },
+      ownerOxyAccountId: 'owner-hire',
+      character: TEST_CHARACTER,
+      tagline: 'finds things out',
+      description: 'a published gemie',
+      authorOxyUserId: 'owner-hire',
+      category: 'research',
+      isPublished: true,
+    });
+    expect((await findHireableAgentByOxyAccountId(db, account))?.id).toBe(hired.id);
+    await db.execute(sql`update agents set memory_store = 'nilo' where id = ${hired.id}`);
+    expect(await findHireableAgentByOxyAccountId(db, account)).toBeNull();
   });
 
   it('is seeded only once: replaying the seed changes nothing', async () => {
