@@ -1,0 +1,411 @@
+// A gemie's editor: a conversion of main's `features/agents/ui/edit/` (`agent-editor-loader.tsx`, `agent-editor.tsx`,
+// `agent-profile-fields.tsx`, `agent-editor-load-states.tsx`, `locked-gemie-editor.tsx`) and its autosave
+// (`runtime/use-agent-autosave.ts`, `runtime/use-agent-live-preview.ts`). The editor is a screen (`/@handle/edit`, `/agents/edit/<id>`),
+// as the original is on a phone; the original's right panel beside the chat on a wide screen is the web's desktop pattern, not drawn here.
+//
+// Who the gemie is is BloomUI's `AgentCreator` (the look, the name, the tagline as its label and the description), the handle a row of the
+// creator's own card, and under it the cards of what the gemie has (`EditorSections`). Two stores, one editor: the name, the handle and the
+// colour are the bot ACCOUNT's (the name and the colour through `PATCH /agents/:id`, which writes them where they live; the handle to Oxy),
+// the tagline, the description and the character the row's. Every edit is shown at once wherever the gemie is drawn and written a second
+// after the last one, each half on its own timer, behind one toast that says "Saving…" and then "Saved", or why it was not.
+
+import AgentCreator
+import Api
+import AssistantKit
+import CatalogKit
+import EditorKit
+import GemieMark
+import Navigation
+import OxyCore
+import OxyHost
+import Routes
+import Session
+import Settings
+import Voice
+
+/// The one toast of the editor's autosave: each save replaces it, so it is an indicator and not a log. A failure never carries it (a
+/// success arriving second would paint over it).
+let SAVE_TOAST_ID = "agent-editor-save"
+
+/// A string of the editor's.
+func editorText(_ key: String, _ locale: String) -> String { String(localized: key, locale: locale) }
+
+/// A string of the editor's with its `%{name}`s filled.
+func editorText(_ key: String, _ args: [String: String], _ locale: String) -> String {
+  var text = String(localized: key, locale: locale)
+  for (name, value) in args { text = text.replacingOccurrences(of: "%{\(name)}", with: value) }
+  return text
+}
+
+/// The editor's draft of one gemie, and its autosave (`useAgentDraftAutosave`, `useAgentIdentityAutosave`). Seeded once from the gemie
+/// that was read: nothing re-seeds it while it is edited (the original's write loop came from re-seeding), and an edit is the only thing
+/// that writes. A save scheduled just before the person leaves still happens: the timers are not cancelled with the screen.
+@Observable
+final class GemieEditorSession {
+  /// The gemie as the server last answered it: the cards read their settings from it, and each change of theirs puts the answer here.
+  private(set) var agent: ApiEditedAgent
+  private(set) var identity: IdentityDraft
+  private(set) var draft: AgentDraft
+  /// What Oxy holds: a refused handle is put back to it, and a colour is sent only when it differs.
+  private var savedHandle: String
+  private var savedColor: String
+  /// Each half's pending write: an edit replaces it, so a burst of typing is one request.
+  private var draftWrite: Int = 0
+  private var identityWrite: Int = 0
+
+  init(_ agent: ApiEditedAgent) {
+    self.agent = agent
+    self.identity = identityDraft(agent)
+    self.draft = agentDraft(agent)
+    self.savedHandle = agent.handle ?? ""
+    self.savedColor = agent.color ?? ""
+  }
+
+  /// The gemie as a card's change left it (`PATCH /agents/:id`'s answer).
+  func adopt(_ fresh: ApiEditedAgent) { agent = fresh }
+
+  /// The creator's agent as it is now.
+  var creator: AgentCreatorAgent { creatorAgent(agent.id, identity, draft) }
+
+  /// An edit of the creator: each field goes to the half it belongs to.
+  func edit(_ next: AgentCreatorAgent, _ locale: String) {
+    var account = identity
+    if next.name != identity.name { account.name = next.name }
+    if next.color != identity.color { account.color = next.color }
+    if account != identity { editIdentity(account, locale) }
+    var row = draft
+    if next.label != draft.tagline { row.tagline = next.label }
+    if next.description != draft.description { row.description = next.description }
+    if next.avatar != draft.character { row.character = next.avatar }
+    if row != draft { editDraft(row, locale) }
+  }
+
+  func editHandle(_ text: String, _ locale: String) {
+    var next = identity
+    next.handle = text
+    editIdentity(next, locale)
+  }
+
+  /// The row's edit: the tagline and the look reach every screen at once; the save, a pause later, only confirms them.
+  func editDraft(_ next: AgentDraft, _ locale: String) {
+    let before = draft
+    draft = next
+    if next.tagline != before.tagline || next.character != before.character {
+      CatalogStore.shared.showLook(agent.id, name: none, tagline: next.tagline, character: storedCharacter(next.character), color: none)
+    }
+    draftWrite += 1
+    let mine = draftWrite
+    Task {
+      do { try await sleep(for: .seconds(EDITOR_SAVE_DELAY_SECONDS)) } catch { return }
+      if mine == draftWrite { await saveDraft(next, locale) }
+    }
+  }
+
+  /// The account's edit: the name and the colour reach every screen at once. The handle does not: Oxy is asked about it first.
+  func editIdentity(_ next: IdentityDraft, _ locale: String) {
+    let before = identity
+    identity = next
+    if next.name != before.name || next.color != before.color {
+      CatalogStore.shared.showLook(agent.id, name: next.name, tagline: none, character: none, color: next.color)
+    }
+    identityWrite += 1
+    let mine = identityWrite
+    Task {
+      do { try await sleep(for: .seconds(EDITOR_SAVE_DELAY_SECONDS)) } catch { return }
+      if mine == identityWrite { await saveIdentity(next, locale) }
+    }
+  }
+
+  /// Every screen that shows the gemie reads what the server holds again (`reread`, and `revert` after a failed save).
+  func reread() async {
+    do { CatalogStore.shared.replace(try await Session.shared.api().ownAgent(id: agent.id)) } catch {}
+  }
+
+  /// Writes the row's half, and says so. A failed save is visible, and what was shown ahead of it is put back.
+  func saveDraft(_ next: AgentDraft, _ locale: String) async {
+    toast.loading(editorText("agents.saving", locale), id: SAVE_TOAST_ID)
+    do {
+      agent = try await Session.shared.api().updateAgent(agent.id, draftBody(next))
+      toast.success(editorText("agents.autoSaved", locale), id: SAVE_TOAST_ID)
+    } catch {
+      toast.dismiss(SAVE_TOAST_ID)
+      toast.error(saveFailureText(error.httpBody, fallback: editorText("agents.saveFailed", locale)))
+      await reread()
+    }
+  }
+
+  /// Oxy's answer to the bot account's new handle (`accounts.update`): its status, or 0 when Oxy could not be reached.
+  func renameAccount(_ accountId: String, _ handle: String) async -> Int {
+    let reply = await Session.shared.account.send(
+      .patch,
+      "/accounts/\(percentEncoded(accountId))",
+      json: jsonObject(["username": String.encode(handle)]),
+    )
+    if case let .answered(status, _, _) = reply { return status }
+    return 0
+  }
+
+  /// Writes the account's half: the name and a changed colour through the API, then a changed handle to Oxy, after asking Oxy whether it
+  /// is free (UX only: Oxy's 409 stays the authority, and a question Oxy cannot answer lets the save go ahead).
+  func saveIdentity(_ next: IdentityDraft, _ locale: String) async {
+    toast.loading(editorText("agents.saving", locale), id: SAVE_TOAST_ID)
+    let trimmed = next.handle.trimmed()
+    let newHandle = handleChanged(next.handle, saved: savedHandle)
+    let newColor = colorChanged(next.color, saved: savedColor)
+    if newHandle {
+      var free = true
+      do { free = try await Session.shared.account.auth.usernameAvailable(trimmed) } catch { free = true }
+      if !free {
+        toast.dismiss(SAVE_TOAST_ID)
+        // A rollback, not an edit: it schedules no write of its own.
+        identity.handle = savedHandle
+        toast.error(editorText("agents.handleTaken", locale))
+        await reread()
+        return
+      }
+    }
+    var refused = 0
+    var said: String? = none
+    do {
+      agent = try await Session.shared.api().updateAgent(agent.id, identityBody(next, colorChanged: newColor))
+      // Saved: a handle refused below must not put the colour back.
+      if newColor { savedColor = next.color }
+      if newHandle && hasOxyAccount(agent) {
+        if let account = agent.identity?.oxyAccountId {
+          let status = await renameAccount(account, trimmed)
+          if status < 200 || status > 299 { refused = status == 0 ? -1 : status }
+        }
+      }
+    } catch {
+      refused = error.httpStatus ?? -1
+      said = error.httpBody
+    }
+    if refused == 0 {
+      if newHandle { savedHandle = trimmed }
+      await reread()
+      toast.success(editorText("agents.autoSaved", locale), id: SAVE_TOAST_ID)
+      return
+    }
+    toast.dismiss(SAVE_TOAST_ID)
+    if refused == 409 {
+      identity.handle = savedHandle
+      toast.error(editorText("agents.handleTaken", locale))
+    } else {
+      toast.error(saveFailureText(said, fallback: editorText("agents.saveFailed", locale)))
+    }
+    // The name and the colour were shown ahead of the save: what Oxy holds goes back.
+    if newColor && savedColor != next.color { identity.color = savedColor }
+    await reread()
+  }
+}
+
+/// Where the editor is opened from: a gemie's id, or its handle (`/@handle/edit`).
+public enum EditedGemie {
+  case id(String)
+  case handle(String)
+}
+
+/// Loads the gemie, then hands it to the editor (`AgentEditorLoader` and the handle route's own read): the skeleton while it is on its way,
+/// "not yours, or not there" with the way back for a 404 (no retry changes it), anything else a retry. A gemie the person may not change
+/// but may grant their accounts to (Alia) opens locked; one they may do neither with is "not yours".
+public struct GemieEditorLoader: View {
+  public let gemie: EditedGemie
+  @State private var agent: ApiEditedAgent? = none
+  @State private var failed: Bool = false
+  @State private var notFound: Bool = false
+  @State private var message: String = ""
+  private let prefs = Preferences.shared
+  private let session = Session.shared
+
+  func load() async {
+    failed = false
+    if !session.signedIn {
+      if !session.resolving {
+        notFound = true
+        failed = true
+      }
+      return
+    }
+    do {
+      switch gemie {
+      case let .id(id): agent = try await session.api().editedAgent(id: id)
+      case let .handle(handle): agent = try await session.api().editedAgent(handle: handle.droppingPrefix("@"))
+      }
+    } catch {
+      notFound = error.httpStatus == 404
+      message = saveFailureText(error.httpBody, fallback: editorText("agents.loadFailed", prefs.locale))
+      failed = true
+    }
+  }
+
+  /// The way out of a gemie that cannot be edited: the catalogue.
+  func toList() { replace(Route.agents(id: none)) }
+
+  public var body: some View {
+    let locale = prefs.locale
+    ZStack {
+      if let found = agent {
+        if mayEdit(found) {
+          GemieEditorView(agent: found, onClose: { dismiss() }).id(found.id)
+        } else if mayGrantAccounts(found) {
+          LockedGemieEditor(agent: found, onClose: { dismiss() }).id(found.id)
+        } else {
+          EditorLoadFailed(notFound: true, message: "", onRetry: { Task { await load() } }, onBackToList: { toList() })
+        }
+      } else if failed {
+        EditorLoadFailed(notFound: notFound, message: message, onRetry: { Task { await load() } }, onBackToList: { toList() })
+      } else {
+        EditorLoading()
+      }
+    }
+    .label(editorText("agentCreator.editor", locale))
+    .task(id: "\(session.accountId ?? "")-\(session.resolving)") { await load() }
+  }
+}
+
+/// The editor of one loaded gemie (`AgentEditor` with `AgentProfileFields`): BloomUI's creator over the session's draft, the handle as a row
+/// of its card (proposed at creation, it may carry a suffix nobody chose), and the cards of what the gemie has under it. No voice: gemies
+/// have none. A gemie with no Oxy account has no handle, and of the cards only what needs none.
+struct GemieEditorView: View {
+  let agent: ApiEditedAgent
+  let onClose: () -> Void
+  @State private var session: GemieEditorSession = GemieEditorSession(agent)
+  private let prefs = Preferences.shared
+
+  var body: some View {
+    let locale = prefs.locale
+    let account = hasOxyAccount(agent)
+    AgentCreator(
+      agent: Binding(get: session.creator, set: { next in session.edit(next, locale) }),
+      onClose: onClose,
+      showPreferences: false,
+      rows: {
+        Group {
+          if account {
+          AgentCreatorField(label: editorText("agents.handleLabel", locale)) {
+            TextField(
+              Binding(get: session.identity.handle, set: { text in session.editHandle(text, locale) }),
+              editorText("agents.handlePlaceholder", locale),
+            )
+            .size(.sm)
+            .maxLength(EDITOR_HANDLE_LIMIT)
+            .autocapitalize(.none)
+            .autocorrect(false)
+            .frame(width: .full)
+          }
+          }
+        }
+      },
+      sections: { EditorSections(session: session, name: session.identity.name, hasAccount: account) },
+    )
+  }
+}
+
+/// The editor of a gemie whose identity the person may not change but to which they may grant their connected accounts (Alia, every
+/// person's own assistant: `LockedGemieEditor`). Who she is shows as text, never as fields that would save nothing, and the one card is
+/// which of their accounts she may use. Her name and look are the SDK's until her Oxy account exists.
+struct LockedGemieEditor: View {
+  let agent: ApiEditedAgent
+  let onClose: () -> Void
+  private let prefs = Preferences.shared
+
+  var body: some View {
+    let locale = prefs.locale
+    let isAlia = agent.id == ALIA_GEMIE_ID
+    let name = isAlia ? "Alia" : agent.name ?? agent.handle ?? "Agent"
+    ScrollView {
+      VStack(alignment: .leading, spacing: .lg) {
+        Text(editorText("agents.editor.lockedIdentity", ["name": name], locale)).font(.sm).foreground(.muted)
+        EditorAccountsSection(gemieId: agent.id, name: name)
+      }
+      .padding(.md)
+      .frame(width: .full)
+    }
+    .topToolbar(
+      TopToolbar(name)
+        .subtitle(isAlia ? String(localized: "shell.menu.aliaTagline", locale: locale) : agent.tagline ?? "")
+        .titleVisual {
+          if isAlia {
+            AgentAvatar({ preset: ALIA_PRESET }).label(name).frame(width: LOCKED_AVATAR, height: LOCKED_AVATAR)
+          } else {
+            AgentAvatar(
+              {
+                preset: editorLook(agent.character).preset,
+                shape: editorLook(agent.character).shape,
+                eyes: editorLook(agent.character).eyes,
+                eyewear: editorLook(agent.character).eyewear,
+                accessory: editorLook(agent.character).accessory,
+                eyeSpacing: editorLook(agent.character).eyeSpacing,
+                accountColor: agent.color ?? DEFAULT_AGENT_COLOR,
+              },
+            )
+            .label(name)
+            .frame(width: LOCKED_AVATAR, height: LOCKED_AVATAR)
+          }
+        }
+        .toolbar(
+          Button(Icon(.close)).iconOnly().style(.subtle).tint(.neutral).label(editorText("agents.editor.close", locale)).onPress { onClose() },
+        )
+        .navigationBarBackButtonHidden(),
+    )
+  }
+}
+
+/// The locked editor's portrait.
+let LOCKED_AVATAR = 56.0
+
+/// The gemie could not be loaded (`AgentEditorLoadFailed`): a 404 (or a gemie the person may neither edit nor grant anything) is "not yours,
+/// or not there", whose way out is the list; anything else is transient and gets a retry.
+struct EditorLoadFailed: View {
+  let notFound: Bool
+  let message: String
+  let onRetry: () -> Void
+  let onBackToList: () -> Void
+  private let prefs = Preferences.shared
+
+  var body: some View {
+    let locale = prefs.locale
+    ScrollView {
+      EmptyState(editorText(notFound ? "agents.notFound" : "agents.loadFailed", locale))
+        .icon(notFound ? .robot2 : .alert)
+        .description(notFound ? editorText("agents.notFoundDetail", locale) : message)
+        .action(
+          Button(editorText(notFound ? "agents.backToAgents" : "agents.retry", locale)).onPress { if notFound { onBackToList() } else { onRetry() } },
+        )
+    }
+    .topToolbar(TopToolbar("").titleAppearance(.plain))
+  }
+}
+
+/// The loading shape's sizes (the original's skeleton): the avatar, the colour row, a field's label and control.
+let LOADING_AVATAR = 160.0
+let LOADING_COLORS_WIDTH = 260.0
+let LOADING_LABEL_WIDTH = 80.0
+let LOADING_FIELD_WIDTH = 220.0
+let LOADING_CONTROL_HEIGHT = 32.0
+
+/// Waiting for the gemie (`AgentEditorLoading`): the editor's own shape, the avatar's stage, its colours, then the fields. Never a spinner.
+struct EditorLoading: View {
+  var body: some View {
+    ScrollView {
+      VStack(alignment: .center, spacing: .xl) {
+        Skeleton("circle").frame(width: LOADING_AVATAR, height: LOADING_AVATAR)
+        Skeleton("rect").frame(width: LOADING_COLORS_WIDTH, height: LOADING_CONTROL_HEIGHT).corner(.full)
+        VStack(alignment: .leading, spacing: .md) {
+          for row in [0, 1, 2] {
+            HStack(alignment: .center, spacing: .lg) {
+              Skeleton("text").frame(width: LOADING_LABEL_WIDTH).grow()
+              Skeleton("rect").frame(width: LOADING_FIELD_WIDTH, height: LOADING_CONTROL_HEIGHT).corner(.md)
+            }
+            .id("\(row)")
+          }
+        }
+        .frame(width: .full)
+      }
+      .padding(.md)
+      .frame(width: .full)
+    }
+    .label("Loading")
+    .topToolbar(TopToolbar("").titleAppearance(.plain))
+  }
+}

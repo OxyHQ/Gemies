@@ -1,0 +1,1038 @@
+// What a gemie HAS beyond who it is, as the cards under its editor's details card (`sections/agent-editor-sections.tsx` and each section of
+// main's `features/agents/ui/edit/sections/`): how it works on its own, its action approvals, which of the person's WhatsApp and Telegram
+// accounts it may use, the shared bots it answers in, the connectors it may use, what it hears about, what waits in its inbox and what it
+// remembers about the person. A gemie with no Oxy account (an external agent, ADR 0036) has only what needs none: its approvals and its
+// connectors. Each card is an `AgentCreatorSection` of `AgentCreatorField` rows; each change is one call, and a failed one says so.
+//
+// Not drawn: the original's "Telegram bot" card (`agent-telegram-bot-section.tsx`, ADR 0037), whose bot takes the gemie's avatar as its
+// photo read back from the drawn avatar as a JPEG; Bloom cannot yet render a view to an image.
+
+import AgentCreator
+import Api
+import Assistant
+import AssistantKit
+import Connectors
+import CatalogKit
+import ConnectorsKit
+import EditorKit
+import Navigation
+import Routes
+import Session
+import Settings
+import SettingsDialog
+
+/// The cards, in the original's order.
+struct EditorSections: View {
+  let session: GemieEditorSession
+  let name: String
+  let hasAccount: Bool
+
+  var body: some View {
+    let id = session.agent.id
+    if hasAccount {
+      EditorWorkSection(session: session, name: name)
+      EditorApprovalsSection(agentId: id)
+      EditorAccountsSection(gemieId: id, name: name)
+      EditorChannelBindingsSection(agentId: id).id(id)
+      EditorConnectorsSection(session: session, name: name)
+      EditorHearsSection(agentId: id, name: name)
+      EditorInboxSection(agentId: id, name: name)
+      EditorMemorySection(agentId: id, name: name)
+    } else {
+      EditorApprovalsSection(agentId: id)
+      EditorConnectorsSection(session: session, name: name)
+    }
+  }
+}
+
+let SKELETON_LINE = 160.0
+let SKELETON_SWITCH_WIDTH = 36.0
+let SKELETON_SWITCH_HEIGHT = 20.0
+/// A connected account's logo's side.
+let CONNECTOR_LOGO = 24.0
+
+/// A card's rows while they are read (`SettingsSkeletonRows`): a label's line and, with `control`, a switch's shape.
+struct EditorSkeletonRows: View {
+  let rows: Int
+  var control: Bool = true
+
+  var body: some View {
+    Group {
+      for row in 0..<rows {
+        AgentCreatorField(label: "", divider: row > 0) {
+          HStack(alignment: .center, spacing: .md) {
+            Skeleton("text").frame(width: SKELETON_LINE).grow()
+            if control { Skeleton("rect").frame(width: SKELETON_SWITCH_WIDTH, height: SKELETON_SWITCH_HEIGHT).corner(.full) }
+          }
+          .frame(width: .full)
+        }
+        .id("\(row)")
+      }
+    }
+  }
+}
+
+/// A muted line of a card, a hairline above it unless it is the first (`styles.container`, `styles.mutedText`).
+struct EditorNote: View {
+  let text: String
+  var divider: Bool = true
+
+  var body: some View {
+    Text(text)
+      .font(.sm)
+      .foreground(.muted)
+      .padding(.vertical, .smPlus)
+      .padding(.trailing, .smPlus)
+      .frame(width: .full)
+      .border(divider ? .border : .transparent, .thin, .top)
+  }
+}
+
+/// A card's row of one outline button at its start, a hairline above it (`styles.row`).
+struct EditorButtonRow: View {
+  let label: String
+  var disabled: Bool = false
+  let onPress: () -> Void
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .none) {
+      Button(label).size(.sm).style(.outline).tint(.neutral).disabled(disabled).onPress { onPress() }
+    }
+    .padding(.vertical, .smPlus)
+    .padding(.trailing, .smPlus)
+    .frame(width: .full)
+    .border(.border, .thin, .top)
+  }
+}
+
+/// A select of a card's row (`EditorSelect`): Bloom's small select filling the row's control.
+struct EditorSelect: View {
+  let label: String
+  let value: String
+  let items: [(String, String)]
+  var disabled: Bool = false
+  let onChange: (String) -> Void
+
+  var body: some View {
+    Picker(Binding(get: value, set: { next in onChange(next) })) {
+      for item in items { Option(item.0, item.1) }
+    }
+    .size(.sm)
+    .label(label)
+    .disabled(disabled)
+    .frame(width: .full)
+  }
+}
+
+// MARK: Works on its own
+
+/// Inbox attention, its wake budget, and whose computer it works on (`AgentWorkSection`): each a `PATCH /agents/:id`.
+struct EditorWorkSection: View {
+  let session: GemieEditorSession
+  let name: String
+  @State private var pending: Bool = false
+  private let prefs = Preferences.shared
+
+  func save(_ fields: [String: JSONValue]) {
+    let locale = prefs.locale
+    pending = true
+    Task {
+      do { session.adopt(try await Session.shared.api().updateAgent(session.agent.id, fields)) } catch {
+        toast.error(editorText("settings.saveFailed", locale))
+      }
+      pending = false
+    }
+  }
+
+  var body: some View {
+    let locale = prefs.locale
+    let agent = session.agent
+    let attention = agent.scheduleInterval != none
+    let budget = agent.inboxWakesPerHour ?? DEFAULT_WAKE_BUDGET
+    let source = agent.computerSource ?? "alia"
+    AgentCreatorSection(title: editorText("agents.editor.work.title", locale)) { Group {
+      AgentCreatorField(label: editorText("agents.editor.work.attention", locale), divider: false) {
+        Toggle(
+          Binding(
+            get: attention,
+            set: { on in save(["scheduleInterval": on ? Int.encode(ATTENTION_ON) : JSONValue.null]) },
+          ),
+        )
+        .label(editorText("agents.editor.work.attentionLabel", ["name": name], locale))
+        .disabled(pending)
+      }
+      if attention {
+        AgentCreatorField(label: editorText("agents.editor.work.wakeBudget", locale)) {
+          EditorSelect(
+            label: editorText("agents.editor.work.wakeBudgetLabel", locale),
+            value: "\(budget)",
+            items: wakeBudgetChoices(budget).map { count in
+              ("\(count)", wakesPerHourText(count, locale))
+            },
+            disabled: pending,
+            onChange: { value in save(["inboxWakesPerHour": Int.encode(Int(value) ?? budget)]) },
+          )
+        }
+      }
+      AgentCreatorField(label: editorText("agents.editor.work.computer", locale)) {
+        EditorSelect(
+          label: editorText("agents.editor.work.computerLabel", ["name": name], locale),
+          value: source,
+          items: [
+            ("alia", editorText("agents.editor.work.computerAlia", locale)),
+            ("own", editorText("agents.editor.work.computerOwn", ["name": name], locale)),
+          ],
+          disabled: pending,
+          onChange: { value in save(["computerSource": String.encode(value == "own" ? "own" : "alia")]) },
+        )
+      }
+      EditorNote(text: editorText("agents.editor.work.computerNote", ["name": name], locale))
+    }}
+  }
+}
+
+// MARK: Approvals
+
+/// Whether the gemie's outgoing actions wait for the person (`AgentApprovalSettings`); not drawn when the API does not offer it.
+struct EditorApprovalsSection: View {
+  let agentId: String
+  @State private var enabled: Bool? = none
+  @State private var failed: Bool = false
+  @State private var pending: Bool = false
+  private let prefs = Preferences.shared
+
+  func load() async {
+    do { enabled = try await Session.shared.api().actionApprovals(agentId) } catch { failed = true }
+  }
+
+  func set(_ on: Bool) {
+    let locale = prefs.locale
+    pending = true
+    Task {
+      do { enabled = try await Session.shared.api().setActionApprovals(agentId, enabled: on) } catch {
+        toast.error(editorText("settings.saveFailed", locale))
+      }
+      pending = false
+    }
+  }
+
+  var body: some View {
+    let locale = prefs.locale
+    let label = editorText("agents.editor.approvals.enabled", locale)
+    if !failed {
+      AgentCreatorSection(title: editorText("agents.editor.approvals.title", locale)) { Group {
+        if let on = enabled {
+          AgentCreatorField(label: label, divider: false) {
+            Toggle(Binding(get: on, set: { next in set(next) })).label(label).disabled(pending)
+          }
+          EditorNote(text: editorText("agents.editor.approvals.description", locale))
+        } else {
+          EditorSkeletonRows(rows: 1)
+        }
+      }}
+      .task(id: agentId) { await load() }
+    }
+  }
+}
+
+// MARK: Accounts
+
+/// The person's WhatsApp and Telegram accounts this gemie may use, one switch each (`AgentAccountsSection` over the SDK's
+/// `GemieAccountGrants`): the same grant Settings › Connected accounts writes, seen from the gemie. Connecting one, and choosing who answers
+/// it, are Settings', a tap away.
+struct EditorAccountsSection: View {
+  let gemieId: String
+  let name: String
+  private let store = AccountsStore.shared
+  private let prefs = Preferences.shared
+
+  func setGranted(_ account: ApiConnectedAccount, _ granted: Bool) {
+    let locale = prefs.locale
+    let before = store.answer
+    store.draw(applyAccountGrant(account, gemie: gemieId, granted: granted))
+    store.setGrantPending(true)
+    Task {
+      do { try await Session.shared.api().grantAccount(account._id, gemie: gemieId, granted: granted) } catch {
+        store.restore(before)
+        toast.error(editorText("gemie.accounts.saveFailed", locale))
+      }
+      store.setGrantPending(false)
+      await loadConnectedAccounts()
+    }
+  }
+
+  var body: some View {
+    let locale = prefs.locale
+    // Only an account that has been connected can be used; one waiting for its scan is Settings'.
+    let accounts = store.accounts.filter { account in account.status != "qr-pending" }
+    AgentCreatorSection(title: editorText("gemie.accounts.grants.title", ["name": name], locale)) { Group {
+      if store.answer == none && store.state == .failed {
+        VStack(alignment: .leading, spacing: .sm) {
+          Text(editorText("gemie.accounts.loadFailed", locale)).font(.sm).foreground(.muted)
+          Button(editorText("gemie.accounts.retry", locale))
+            .size(.sm)
+            .style(.outline)
+            .tint(.neutral)
+            .loading(store.fetching)
+            .onPress { Task { await loadConnectedAccounts() } }
+        }
+        .padding(.vertical, .smPlus)
+        .padding(.trailing, .smPlus)
+      } else if store.answer == none {
+        EditorSkeletonRows(rows: 2, control: false)
+      } else {
+        EditorNote(
+          text: accounts.isEmpty ? editorText("gemie.accounts.grants.empty", locale) : editorText(
+            "gemie.accounts.grants.description",
+            ["name": name],
+            locale,
+          ),
+          divider: false,
+        )
+        for account in accounts {
+          let label = accountName(account)
+          EditorGrantRow(
+            label: label,
+            detail: account.answeringGemieId == gemieId ? editorText("gemie.accounts.answersOnItsOwn", locale) : (
+              account.status == "connected" ? none : accountStatusKey(account).map { key in String(localized: key, locale: locale) } ?? account.status
+            ),
+            checked: (account.gemieIds ?? []).contains(gemieId),
+            disabled: store.grantPending,
+            a11y: editorText("gemie.accounts.grantLabel", ["gemie": name, "account": label], locale),
+            onChange: { granted in setGranted(account, granted) },
+          )
+          .id(account._id)
+        }
+        EditorButtonRow(label: editorText("gemie.accounts.grants.manage", locale), onPress: { gemiesSettings.open("accounts") })
+      }
+    }}
+    .task(id: Session.shared.accountId ?? "") { await loadConnectedAccounts() }
+  }
+}
+
+/// One grant of a connected account to the gemie, as a switch (`GrantSwitchRow`): its name, a second line, the switch; a hairline above.
+struct EditorGrantRow: View {
+  let label: String
+  let detail: String?
+  let checked: Bool
+  let disabled: Bool
+  let a11y: String
+  var mark: (() -> View)? = none
+  let onChange: (Bool) -> Void
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .smPlus) {
+      if let leading = mark { leading() }
+      VStack(alignment: .leading, spacing: "2xs") {
+        Text(label).font(.sm).lines(1)
+        if let more = detail { Text(more).font(.sm).foreground(.muted).lines(1) }
+      }
+      .grow()
+      .shrink(.normal)
+      Toggle(Binding(get: checked, set: onChange)).label(a11y).disabled(disabled)
+    }
+    .padding(.vertical, .smPlus)
+    .padding(.trailing, .smPlus)
+    .frame(width: .full)
+    .border(.border, .thin, .top)
+  }
+}
+
+// MARK: Connectors
+
+/// Which of the person's connected accounts (Notion, Linear…) the gemie may use, one switch each (`AgentConnectorsSection`): a gemie is
+/// granted an account, never a connector in general. Connecting more is the store's.
+struct EditorConnectorsSection: View {
+  let session: GemieEditorSession
+  let name: String
+  @State private var pending: Bool = false
+  private let store = ConnectorsStore.shared
+  private let prefs = Preferences.shared
+
+  func toggle(_ connectionId: String, _ on: Bool) {
+    let locale = prefs.locale
+    let next = grantsWith(session.agent.capabilityGrants ?? [], connectionId, on)
+    pending = true
+    Task {
+      do {
+        session.adopt(
+          try await Session.shared.api().updateAgent(
+            session.agent.id,
+            ["capabilityGrants": Array.encode(next) { grant in String.encode(grant) }],
+          ),
+        )
+        // Settings › Connected says which gemies use each account.
+        await loadConnected()
+      } catch {
+        toast.error(editorText("settings.saveFailed", locale))
+      }
+      pending = false
+    }
+  }
+
+  var body: some View {
+    let locale = prefs.locale
+    let grants = session.agent.capabilityGrants ?? []
+    let rows = store.connections.filter { connection in connection.status == "running" }
+    AgentCreatorSection(title: editorText("agents.editor.connectors.title", locale)) { Group {
+      if store.connections.isEmpty && store.connectedState == .loading {
+        EditorSkeletonRows(rows: 2)
+      } else {
+        if rows.isEmpty {
+          EditorNote(text: editorText("agents.editor.connectors.empty", ["name": name], locale), divider: false)
+        } else {
+          for connection in rows {
+            EditorGrantRow(
+              label: (connection.accountLabel ?? "").isEmpty ? connection.displayName : "\(connection.displayName) · \(connection.accountLabel ?? "")",
+              detail: none,
+              checked: grants.contains(connectorGrant(connection.id)),
+              disabled: pending,
+              a11y: editorText(
+                "agents.editor.connectors.grantLabel",
+                ["connector": connection.displayName, "name": name],
+                locale,
+              ),
+              mark: { EditorConnectorLogo(logo: connection.logoUrl, name: connection.displayName) },
+              onChange: { on in toggle(connection.id, on) },
+            )
+            .id(connection.id)
+          }
+        }
+        EditorButtonRow(
+          label: editorText("gemie.connectors.connected.browse", locale),
+          onPress: { push(Route.connectors(mcp_oauth_state: none, mcp_oauth_code: none, mcp_oauth_error: none)) },
+        )
+      }
+    }}
+    .task(id: Session.shared.accountId ?? "") { await loadConnected() }
+  }
+}
+
+/// A connected account's logo (`ConnectorLogo`, 24): from the API's origin, else its initial.
+struct EditorConnectorLogo: View {
+  let logo: String?
+  let name: String
+
+  var body: some View {
+    Avatar(
+      logo.flatMap { path in URL.parse(gemiesAPIBase).flatMap { URL.resolve(path, against: $0) }?.absoluteString } ?? "",
+      { name: name },
+    )
+    .frame(width: CONNECTOR_LOGO, height: CONNECTOR_LOGO)
+    .corner(.sm)
+  }
+}
+
+// MARK: What it hears about
+
+/// What the gemie hears about on its own (`AgentHearsSection`): new emails (the person's, its own mailbox), any other subscription it
+/// holds, and whether it may write to the person when its own mailbox gets something important.
+struct EditorHearsSection: View {
+  let agentId: String
+  let name: String
+  @State private var subscriptions: [ApiAgentSubscription]? = none
+  @State private var failed: Bool = false
+  @State private var busy: Bool = false
+  @State private var alert: ApiEmailAgent? = none
+  private let prefs = Preferences.shared
+
+  func load() async {
+    let api = Session.shared.api()
+    do {
+      subscriptions = try await api.agentSubscriptions(agentId)
+      failed = false
+    } catch { failed = true }
+    do { alert = try await api.emailAlerts().agents?.first(where: { a in a.agentId == agentId }) } catch { alert = none }
+  }
+
+  func toggle(_ account: String, _ on: Bool) {
+    let locale = prefs.locale
+    guard let held = subscriptions else { return }
+    busy = true
+    Task {
+      let api = Session.shared.api()
+      do {
+        if on {
+          try await api.subscribeAgent(agentId, appId: NEW_EMAIL_APP, eventType: NEW_EMAIL_EVENT, account: account)
+        } else {
+          for subscription in newEmailSubscriptions(held, account: account) {
+            try await api.unsubscribeAgent(agentId, subscription: subscription.id)
+          }
+        }
+      } catch {
+        // 409: it already hears about as many things as it may.
+        toast.error(
+          editorText(error.httpStatus == 409 ? "agents.editor.hears.limitReached" : "agents.editor.hears.subscribeFailed", locale),
+        )
+      }
+      await load()
+      busy = false
+    }
+  }
+
+  func remove(_ subscription: ApiAgentSubscription) {
+    let locale = prefs.locale
+    busy = true
+    Task {
+      do { try await Session.shared.api().unsubscribeAgent(agentId, subscription: subscription.id) } catch {
+        toast.error(editorText("agents.editor.hears.unsubscribeFailed", locale))
+      }
+      await load()
+      busy = false
+    }
+  }
+
+  func setAlert(_ on: Bool) {
+    let locale = prefs.locale
+    Task {
+      do { try await Session.shared.api().setEmailAlert(agent: agentId, enabled: on) } catch {
+        toast.error(editorText("settings.saveFailed", locale))
+      }
+      await load()
+    }
+  }
+
+  var body: some View {
+    let locale = prefs.locale
+    AgentCreatorSection(title: editorText("agents.editor.hears.title", locale)) { Group {
+      if let held = subscriptions {
+        for (index, account) in ["owner", "agent"].enumerated() {
+          let key = account == "owner" ? "newEmailOwner" : "newEmailAgent"
+          AgentCreatorField(label: editorText("agents.editor.hears.\(key)", locale), divider: index > 0) {
+            Toggle(Binding(get: hearsNewEmail(held, account: account), set: { on in toggle(account, on) }))
+              .label(editorText("agents.editor.hears.\(key)Label", ["name": name], locale))
+              .disabled(busy)
+          }
+          .id(account)
+        }
+        if let important = alert {
+          AgentCreatorField(label: editorText("agents.editor.hears.important", locale)) {
+            Toggle(Binding(get: important.enabled, set: { on in setAlert(on) }))
+              .label(editorText("agents.editor.hears.importantLabel", ["name": name], locale))
+          }
+        }
+        for subscription in held.filter({ s in !isNewEmail(s) }) {
+          AgentCreatorField(label: subscription.appId) {
+            Button(
+              Icon(.deleteBin),
+              Text(
+                "\(subscription.eventType) · \(editorText(hearsOwner(subscription) ? "agents.editor.hears.sourceOwner" : "agents.editor.hears.sourceAgent", locale))",
+              ),
+            )
+            .size(.sm)
+            .style(.outline)
+            .tint(.danger)
+            .disabled(busy)
+            .label("\(editorText("agents.editor.hears.remove", locale)) \(subscription.appId) \(subscription.eventType)")
+            .onPress { remove(subscription) }
+          }
+          .id(subscription.id)
+        }
+      } else if failed {
+        AgentCreatorField(label: editorText("agents.editor.hears.title", locale), divider: false) {
+          Text(editorText("agents.editor.hears.loadFailed", locale)).font(.sm)
+        }
+      } else {
+        EditorSkeletonRows(rows: 3)
+      }
+    }}
+    .task(id: agentId) { await load() }
+  }
+}
+
+// MARK: Waiting in its inbox
+
+/// What waits for the gemie's next look (`AgentInboxSection`). Read-only; every word of it is someone else's.
+struct EditorInboxSection: View {
+  let agentId: String
+  let name: String
+  @State private var inbox: ApiAgentInbox? = none
+  @State private var failed: Bool = false
+  private let prefs = Preferences.shared
+
+  func load() async {
+    do { inbox = try await Session.shared.api().agentInbox(agentId) } catch { failed = true }
+  }
+
+  /// An instant as the person reads it, date and time.
+  func when(_ iso: String?) -> String {
+    iso.flatMap { text in Date.parse(iso8601: text)?.formatted(date: .abbreviated, time: .shortened, locale: prefs.locale) } ?? ""
+  }
+
+  var body: some View {
+    let locale = prefs.locale
+    AgentCreatorSection(title: editorText("agents.editor.inbox.title", locale)) { Group {
+      if let held = inbox {
+        if let work = held.workStatus {
+          AgentCreatorField(label: editorText("agents.editor.inbox.work", locale), divider: false) {
+            VStack(alignment: .leading, spacing: "2xs") {
+              Text(editorText("agents.editor.inbox.state.\(work.state)", locale)).font(.sm)
+              if let reason = work.reason {
+                Text(inboxReason(reason, when(work.nextWakeAt), locale)).font(.sm)
+              }
+            }
+          }
+        }
+        AgentCreatorField(label: editorText("agents.editor.inbox.looked", locale), divider: false) {
+          Text(
+            held.heartbeat?.lastHeartbeatAt != none ? editorText(
+              "agents.editor.inbox.lastLooked",
+              ["when": when(held.heartbeat?.lastHeartbeatAt)],
+              locale,
+            ) : editorText("agents.editor.inbox.neverLooked", ["name": name], locale),
+          )
+          .font(.sm)
+        }
+        if (held.items ?? []).isEmpty {
+          AgentCreatorField(label: editorText("agents.editor.inbox.waiting", locale)) {
+            Text(editorText("agents.editor.inbox.empty", ["name": name], locale)).font(.sm)
+          }
+        } else {
+          for item in held.items ?? [] {
+            AgentCreatorField(label: item.appId, multiline: true) {
+              Text(inboxLine(item.summary) ?? "\(item.appId) · \(item.eventType)").font(.sm)
+            }
+            .id(item.id)
+          }
+        }
+      } else if failed {
+        AgentCreatorField(label: editorText("agents.editor.inbox.title", locale), divider: false) {
+          Text(editorText("agents.editor.inbox.loadFailed", locale)).font(.sm)
+        }
+      } else {
+        EditorSkeletonRows(rows: 2, control: false)
+      }
+    }}
+    .task(id: agentId) { await load() }
+  }
+}
+
+/// "Up to N wakes per hour", in the plural the person's language takes for N.
+func wakesPerHourText(_ count: Int, _ locale: String) -> String {
+  let form = Locale(identifier: locale).pluralCategory(Double(count)) == "one" ? "one" : "other"
+  return editorText("agents.editor.work.wakesPerHour.\(form)", ["count": "\(count)"], locale)
+}
+
+/// Why the work stopped, in words; a reason the app does not know reads as a failed task (the original's `defaultValue`).
+func inboxReason(_ reason: String, _ when: String, _ locale: String) -> String {
+  let known = ["wake_budget", "needs_session", "insufficient_credits", "work_limit_reached", "temporarily_unavailable", "expired", "execution_failed"]
+  let key = known.contains(reason) ? reason : "execution_failed"
+  return editorText("agents.editor.inbox.reason.\(key)", ["when": when], locale)
+}
+
+// MARK: What it remembers
+
+/// What the gemie remembers about the person (`AgentMemorySection`): its own records, not Alia's memory. Each says where it is from and
+/// how long it holds, and can be corrected or forgotten, one at a time or all at once.
+struct EditorMemorySection: View {
+  let agentId: String
+  let name: String
+  @State private var memories: [ApiAgentMemory]? = none
+  @State private var read: Bool = false
+  private let prefs = Preferences.shared
+
+  func load() async {
+    do { memories = try await Session.shared.api().agentMemories(agentId) } catch { memories = none }
+    read = true
+  }
+
+  func forget(_ memory: ApiAgentMemory?) {
+    let locale = prefs.locale
+    Task {
+      let ok = await confirm(
+        title: memory == none ? editorText("agents.editor.memory.forgetAllTitle", ["name": name], locale) : editorText(
+          "agents.editor.memory.forgetOneTitle",
+          locale,
+        ),
+        message: memory.map { m in "\(m.content)\n\n\(editorText("agents.editor.memory.forgetDescription", ["name": name], locale))" } ??
+          editorText("agents.editor.memory.forgetDescription", ["name": name], locale),
+        confirmLabel: editorText("agents.editor.memory.forget", locale),
+        cancelLabel: String.common(.cancel),
+        destructive: true,
+      )
+      if !ok { return }
+      do {
+        try await Session.shared.api().forgetAgentMemory(agentId, memory: memory?.id)
+        toast.success(editorText("agents.editor.memory.forgotten", locale))
+      } catch {
+        toast.error(editorText("agents.editor.memory.forgetFailed", locale))
+      }
+      await load()
+    }
+  }
+
+  var body: some View {
+    let locale = prefs.locale
+    AgentCreatorSection(title: editorText("agents.editor.memory.title", locale)) { Group {
+      if !read {
+        EditorSkeletonRows(rows: 2, control: false)
+      } else if (memories ?? []).isEmpty {
+        AgentCreatorField(label: editorText("agents.editor.memory.title", locale), divider: false) {
+          Text(editorText("agents.editor.memory.empty", ["name": name], locale)).font(.sm)
+        }
+      } else {
+        for (index, memory) in (memories ?? []).enumerated() {
+          EditorMemoryRow(
+            agentId: agentId,
+            name: name,
+            memory: memory,
+            divider: index > 0,
+            onForget: { forget(memory) },
+            onChanged: { Task { await load() } },
+          )
+          .id(memory.id)
+        }
+        AgentCreatorField(label: editorText("agents.editor.memory.forgetAll", locale)) {
+          Button(Icon(.deleteBin), Text(editorText("agents.editor.memory.forgetAllTitle", ["name": name], locale)))
+            .size(.sm)
+            .style(.outline)
+            .tint(.danger)
+            .onPress { forget(none) }
+        }
+      }
+    }}
+    .task(id: agentId) { await load() }
+  }
+}
+
+/// One memory: read, correct or forget it (`MemoryRow`).
+struct EditorMemoryRow: View {
+  let agentId: String
+  let name: String
+  let memory: ApiAgentMemory
+  let divider: Bool
+  let onForget: () -> Void
+  let onChanged: () -> Void
+  @State private var draft: MemoryDraft? = none
+  @State private var saving: Bool = false
+  private let prefs = Preferences.shared
+
+  func save() {
+    let locale = prefs.locale
+    guard let held = draft else { return }
+    guard let edit = memoryChanges(memory, held) else {
+      toast.error(editorText("agents.editor.memory.badDate", locale))
+      return
+    }
+    saving = true
+    Task {
+      do {
+        try await Session.shared.api().editAgentMemory(agentId, memory: memory.id, edit)
+        draft = none
+        toast.success(editorText("settings.saveSuccess", locale))
+      } catch {
+        toast.error(
+          editorText(error.httpStatus == 404 ? "agents.editor.memory.changedMeanwhile" : "settings.saveFailed", locale),
+        )
+      }
+      saving = false
+      // After a failure too: a 404 means the gemie replaced it, and the list catches up.
+      onChanged()
+    }
+  }
+
+  /// Where it is from, how long it holds and whether it is special, in one line (`MemoryFacts`).
+  func facts(_ locale: String) -> String {
+    let date = { (iso: String) in Date.parse(iso8601: iso)?.formatted(date: .abbreviated, locale: locale) ?? iso.prefix(10) }
+    var parts: [String] = []
+    parts.append(
+      memory.source == "user_stated" ? editorText("agents.editor.memory.stated", locale) : editorText(
+        "agents.editor.memory.inferred",
+        ["name": name, "percent": "\(Int(((memory.confidence ?? 0.0) * 100.0).rounded()))"],
+        locale,
+      ),
+    )
+    parts.append(editorText("agents.editor.memory.importance.\(memory.importance)", locale))
+    if let until = memory.validUntil {
+      let ended = (Date.parse(iso8601: until)?.timeIntervalSince(Date.now) ?? 1.0) <= 0.0
+      parts.append(editorText(ended ? "agents.editor.memory.ended" : "agents.editor.memory.until", ["date": date(until)], locale))
+    } else {
+      parts.append(editorText("agents.editor.memory.noEnd", locale))
+    }
+    if let category = memory.sensitivity {
+      parts.append(
+        editorText(
+          "agents.editor.memory.sensitive",
+          ["category": editorText("agents.editor.memory.categories.\(category)", locale)],
+          locale,
+        ),
+      )
+    }
+    if let follow = memory.followUpAt { parts.append(editorText("agents.editor.memory.followUp", ["date": date(follow)], locale)) }
+    return parts.joined(separator: " · ")
+  }
+
+  func change(_ update: (MemoryDraft) -> MemoryDraft) { if let held = draft { draft = update(held) } }
+
+  var body: some View {
+    let locale = prefs.locale
+    let dirty = draft.map { held in memoryChanges(memory, held).map { edit in !edit.isEmpty } ?? true } ?? false
+    AgentCreatorField(label: editorText("agents.editor.memory.types.\(memory.type)", locale), multiline: true, divider: divider) {
+      VStack(alignment: .leading, spacing: .sm) {
+        if let held = draft {
+          TextEditor(
+            Binding(get: held.content, set: { text in change { d in MemoryDraft(content: text, type: d.type, importance: d.importance, sensitivity: d.sensitivity, validUntil: d.validUntil, followUpAt: d.followUpAt) } }),
+            editorText("agents.editor.memory.content", locale),
+          )
+          .rows(2)
+          .autoResize(8)
+          .frame(width: .full)
+          EditorSelect(
+            label: editorText("agents.editor.memory.type", locale),
+            value: held.type,
+            items: AGENT_MEMORY_TYPES.map { type in (type, editorText("agents.editor.memory.types.\(type)", locale)) },
+            onChange: { type in change { d in MemoryDraft(content: d.content, type: type, importance: d.importance, sensitivity: d.sensitivity, validUntil: d.validUntil, followUpAt: d.followUpAt) } },
+          )
+          EditorSelect(
+            label: editorText("agents.editor.memory.importanceLabel", locale),
+            value: "\(held.importance)",
+            items: [1, 2, 3].map { level in ("\(level)", editorText("agents.editor.memory.importance.\(level)", locale)) },
+            onChange: { level in change { d in MemoryDraft(content: d.content, type: d.type, importance: Int(level) ?? d.importance, sensitivity: d.sensitivity, validUntil: d.validUntil, followUpAt: d.followUpAt) } },
+          )
+          EditorSelect(
+            label: editorText("agents.editor.memory.sensitivityLabel", locale),
+            value: held.sensitivity,
+            items: ([NOT_SENSITIVE] + AGENT_MEMORY_SENSITIVITIES).map { category in
+              (category, editorText("agents.editor.memory.categories.\(category)", locale))
+            },
+            onChange: { category in change { d in MemoryDraft(content: d.content, type: d.type, importance: d.importance, sensitivity: category, validUntil: d.validUntil, followUpAt: d.followUpAt) } },
+          )
+          TextField(
+            Binding(get: held.validUntil, set: { day in change { d in MemoryDraft(content: d.content, type: d.type, importance: d.importance, sensitivity: d.sensitivity, validUntil: day, followUpAt: d.followUpAt) } }),
+            editorText("agents.editor.memory.validUntil", locale),
+          )
+          .size(.sm)
+          .placeholder(editorText("agents.editor.memory.datePlaceholder", locale))
+          .autocapitalize(.none)
+          .autocorrect(false)
+          .frame(width: .full)
+          // Never offered where the server would refuse it.
+          if followUpOffered(memory, held) {
+            TextField(
+              Binding(get: held.followUpAt, set: { day in change { d in MemoryDraft(content: d.content, type: d.type, importance: d.importance, sensitivity: d.sensitivity, validUntil: d.validUntil, followUpAt: day) } }),
+              editorText("agents.editor.memory.followUpOn", locale),
+            )
+            .size(.sm)
+            .placeholder(editorText("agents.editor.memory.datePlaceholder", locale))
+            .autocapitalize(.none)
+            .autocorrect(false)
+            .frame(width: .full)
+          }
+        } else {
+          Text(memory.content).font(.sm)
+          Text(facts(locale)).font(.caption1)
+        }
+        HStack(alignment: .center, spacing: .none) {
+          ButtonGroup {
+            if draft != none {
+              Button(String.common(.save)).size(.sm).disabled(!dirty || saving).onPress { save() }
+              Button(String.common(.cancel)).size(.sm).disabled(saving).onPress { draft = none }
+            } else {
+              Button(editorText("agents.editor.memory.edit", locale)).size(.sm).onPress { draft = memoryDraft(memory) }
+            }
+            Button(Icon(.deleteBin))
+              .iconOnly()
+              .size(.sm)
+              .label("\(editorText("agents.editor.memory.forget", locale)): \(memory.content)")
+              .onPress { onForget() }
+          }
+          .label(memory.content)
+        }
+        .justify(.end)
+        .frame(width: .full)
+      }
+      .frame(width: .full)
+    }
+  }
+}
+
+// MARK: Shared bots
+
+/// The gemies the shared bots may answer with: Alia, and the person's own active ones.
+func sharedDefaultOptions(_ mine: [ApiAgent], _ alia: String) -> [(String, String)] {
+  var options: [(String, String)] = [("alia", alia)]
+  for gemie in mine.filter({ g in g.status == "active" }) {
+    options.append((gemie.id, gemie.name ?? gemie.handle ?? gemie.tagline ?? gemie.id))
+  }
+  return options
+}
+
+/// The places the gemie answers in through the shared Discord, Slack and WhatsApp bots, and the gemie those bots answer with by default
+/// (`AgentChannelBindingsSection`): a one-time code links a place, each place can be removed. Not drawn where the API has no shared bots.
+struct EditorChannelBindingsSection: View {
+  let agentId: String
+  @State private var bindings: [ApiChannelBinding]? = none
+  @State private var unavailable: Bool = false
+  @State private var failed: Bool = false
+  @State private var fetching: Bool = false
+  @State private var defaults: ApiSharedBotDefault? = none
+  @State private var defaultsFailed: Bool = false
+  @State private var savingDefault: Bool = false
+  @State private var code: ApiBindingCode? = none
+  @State private var generating: Bool = false
+  @State private var removing: Bool = false
+  private let catalogue = CatalogStore.shared
+  private let prefs = Preferences.shared
+  private let session = Session.shared
+
+  func loadBindings() async {
+    let had = bindings != none
+    fetching = true
+    do {
+      bindings = try await session.api().channelBindings(agentId)
+      failed = false
+    } catch {
+      if error.httpStatus == 404 { unavailable = true } else { failed = true }
+      if !had { bindings = [] }
+    }
+    fetching = false
+  }
+
+  func loadDefaults() async {
+    do {
+      defaults = try await session.api().sharedBotDefault()
+      defaultsFailed = false
+    } catch { defaultsFailed = true }
+  }
+
+  func saveDefault(_ id: String) {
+    let locale = prefs.locale
+    savingDefault = true
+    Task {
+      do { defaults = try await session.api().setSharedBotDefault(id == "alia" ? none : id) } catch {
+        toast.error(editorText("agents.editor.channelBindings.defaultFailed", locale))
+      }
+      savingDefault = false
+    }
+  }
+
+  func generate() {
+    let locale = prefs.locale
+    generating = true
+    Task {
+      do { code = try await session.api().channelBindingCode(agentId) } catch {
+        toast.error(editorText("agents.editor.channelBindings.actionFailed", locale))
+      }
+      generating = false
+    }
+  }
+
+  func copyCode() {
+    let locale = prefs.locale
+    guard let link = code else { return }
+    if (Date.parse(iso8601: link.expiresAt)?.timeIntervalSince(Date.now) ?? 0.0) <= 0.0 {
+      toast.error(editorText("agents.editor.channelBindings.expired", locale))
+      return
+    }
+    Task {
+      await Pasteboard.general.setString(link.code)
+      toast.success(editorText("agents.editor.channelBindings.copied", locale))
+    }
+  }
+
+  func remove(_ binding: ApiChannelBinding) {
+    let locale = prefs.locale
+    Task {
+      let ok = await confirm(
+        title: editorText("agents.editor.channelBindings.remove", locale),
+        message: editorText("agents.editor.channelBindings.removeHint", locale),
+        confirmLabel: editorText("agents.editor.channelBindings.remove", locale),
+        cancelLabel: String.common(.cancel),
+        destructive: true,
+      )
+      if !ok { return }
+      removing = true
+      do { try await session.api().removeChannelBinding(agentId, binding: binding.id) } catch {
+        toast.error(editorText("agents.editor.channelBindings.actionFailed", locale))
+      }
+      removing = false
+      await loadBindings()
+    }
+  }
+
+  var body: some View {
+    let locale = prefs.locale
+    let ids = defaults?.agentIds ?? []
+    let options = sharedDefaultOptions(catalogue.mine, editorText("agents.editor.channelBindings.aliaDefault", locale))
+    if !unavailable {
+      AgentCreatorSection(title: editorText("agents.editor.channelBindings.title", locale)) { Group {
+        if let held = bindings {
+          AgentCreatorField(label: editorText("agents.editor.channelBindings.default", locale), multiline: true, divider: false) {
+            if defaultsFailed {
+              Button(editorText("agents.editor.channelBindings.loadDefaultFailed", locale))
+                .size(.sm)
+                .style(.outline)
+                .onPress { Task { await loadDefaults() } }
+            } else if defaults == none {
+              Skeleton("text").frame(width: SKELETON_LINE)
+            } else if !ids.isEmpty {
+              EditorSelect(
+                label: editorText("agents.editor.channelBindings.default", locale),
+                value: sharedDefaultChoice(ids),
+                items: options,
+                disabled: savingDefault,
+                onChange: { id in saveDefault(id) },
+              )
+            } else {
+              Text(editorText("agents.editor.channelBindings.linkForDefault", locale)).font(.sm)
+            }
+          }
+          AgentCreatorField(label: editorText("agents.editor.channelBindings.link", locale), multiline: true) {
+            VStack(alignment: .leading, spacing: .sm) {
+              Text(editorText("agents.editor.channelBindings.howTo", locale)).font(.sm)
+              Button(editorText("agents.editor.channelBindings.generate", locale))
+                .size(.sm)
+                .style(.outline)
+                .disabled(generating)
+                .onPress { generate() }
+            }
+          }
+          if let link = code {
+            AgentCreatorField(label: editorText("agents.editor.channelBindings.code", locale), multiline: true) {
+              VStack(alignment: .leading, spacing: .sm) {
+                Text(link.code).selectable()
+                Text(editorText("agents.editor.channelBindings.expires", locale)).font(.sm)
+                Button(editorText("agents.editor.channelBindings.copy", locale)).size(.sm).style(.outline).onPress { copyCode() }
+              }
+            }
+          }
+          for binding in held {
+            AgentCreatorField(
+              label: "\(bindingPlatform(binding.platform)) · \(editorText("agents.editor.channelBindings.\(binding.scope)", locale))",
+              multiline: true,
+            ) {
+              VStack(alignment: .leading, spacing: .sm) {
+                Text(binding.targetId).font(.sm)
+                Button(editorText("agents.editor.channelBindings.remove", locale))
+                  .size(.sm)
+                  .style(.outline)
+                  .disabled(removing)
+                  .onPress { remove(binding) }
+              }
+            }
+            .id(binding.id)
+          }
+          AgentCreatorField(label: editorText("agents.editor.channelBindings.bindings", locale), multiline: true) {
+            VStack(alignment: .leading, spacing: .sm) {
+              if failed || held.isEmpty {
+                Text(editorText(failed ? "agents.editor.channelBindings.loadFailed" : "agents.editor.channelBindings.empty", locale))
+                  .font(.sm)
+              }
+              Button(editorText("agents.editor.channelBindings.refresh", locale))
+                .size(.sm)
+                .style(.outline)
+                .disabled(fetching)
+                .onPress { Task { await loadBindings() } }
+            }
+          }
+        } else {
+          EditorSkeletonRows(rows: 2, control: false)
+        }
+      }}
+      .task(id: agentId) {
+        await loadBindings()
+        await loadDefaults()
+      }
+    }
+  }
+}

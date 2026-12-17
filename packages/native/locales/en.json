@@ -679,7 +679,13 @@
       "tryAgain": "try again in a moment.",
       "unavailable": "Connecting WhatsApp or Telegram is not available right now.",
       "usedBy": "Gemies that can use it",
-      "usedByHint": "They read and send through it when you ask them, or when a task of yours needs it."
+      "usedByHint": "They read and send through it when you ask them, or when a task of yours needs it.",
+      "grants": {
+        "description": "%{name} reads and sends through these when you ask it, or when a task of yours needs it.",
+        "empty": "You have not connected a WhatsApp or Telegram account yet.",
+        "manage": "Connect or manage accounts",
+        "title": "Accounts %{name} can use"
+      }
     }
   },
   "shell": {
@@ -952,5 +958,168 @@
     "orderRefunded": "Not sold in your country: refunded",
     "orderClosed": "Not paid",
     "recentOrders": "Recent credit purchases"
+  },
+  "agents": {
+    "handleLabel": "Username",
+    "handlePlaceholder": "handle",
+    "saving": "Saving...",
+    "autoSaved": "Saved",
+    "saveFailed": "Could not save",
+    "handleTaken": "That handle is taken. Try another.",
+    "notFound": "Gemie not found",
+    "notFoundDetail": "This Gemie could not be found. It may have been deleted, or it belongs to another account.",
+    "loadFailed": "This Gemie could not be loaded",
+    "backToAgents": "Back to Gemies",
+    "retry": "Retry",
+    "editor": {
+      "close": "Close",
+      "lockedIdentity": "%{name} is Oxy’s: who %{name} is cannot be changed here. What you can do is link your own WhatsApp or Telegram, and %{name} answers there for you.",
+      "approvals": {
+        "title": "Approvals",
+        "enabled": "Require approval for outgoing actions",
+        "description": "Review outgoing messages, publications and payments before this gemie sends them."
+      },
+      "work": {
+        "title": "Works on its own",
+        "attention": "Inbox attention",
+        "attentionLabel": "%{name} wakes when new events arrive in its inbox.",
+        "wakeBudget": "Wake budget",
+        "wakeBudgetLabel": "Maximum inbox wakes",
+        "wakesPerHour": {
+          "one": "Up to one wake per hour",
+          "other": "Up to %{count} wakes per hour"
+        },
+        "computer": "Computer",
+        "computerLabel": "Where %{name} works when it uses a computer",
+        "computerAlia": "Alia's computer",
+        "computerOwn": "%{name}'s own computer",
+        "computerNote": "Alia's is the shared workspace of all your Gemies, so what one makes is there for the next. Only you ever see it: anyone else who uses %{name} gets a separate machine of their own."
+      },
+      "connectors": {
+        "title": "Connectors",
+        "empty": "You have not connected anything %{name} could use yet.",
+        "grantLabel": "%{name} may use %{connector}"
+      },
+      "hears": {
+        "title": "What it hears about",
+        "newEmailOwner": "Your email",
+        "newEmailOwnerLabel": "Tell %{name} about new emails in your Inbox",
+        "newEmailAgent": "Its email",
+        "newEmailAgentLabel": "Tell %{name} about new emails in its own mailbox",
+        "important": "Alerts",
+        "importantLabel": "Let %{name} tell me about important emails in its own mailbox, such as a verification or a reply",
+        "sourceOwner": "Your events",
+        "sourceAgent": "Its own mailbox",
+        "remove": "Remove",
+        "loadFailed": "Could not load this. Try again.",
+        "limitReached": "This Gemie already hears about as many things as it can (25). Remove one first.",
+        "subscribeFailed": "Could not change what it hears about. Try again.",
+        "unsubscribeFailed": "Could not remove it. Try again."
+      },
+      "inbox": {
+        "work": "Work",
+        "state": {
+          "paused": "Paused",
+          "working": "Working",
+          "scheduled": "Next step scheduled",
+          "blocked": "Needs attention",
+          "waiting": "Waiting for news"
+        },
+        "reason": {
+          "wake_budget": "Inbox wake limit reached. Next wake at %{when}.",
+          "needs_session": "Open Gemies with your account to resume work.",
+          "insufficient_credits": "There are not enough credits to continue.",
+          "work_limit_reached": "Stopped at the task limit. Review its progress.",
+          "temporarily_unavailable": "A service is unavailable. It will retry later.",
+          "expired": "This follow-up expired.",
+          "execution_failed": "The last task could not finish. Check its activity."
+        },
+        "title": "Waiting in its inbox",
+        "looked": "Last look",
+        "waiting": "Waiting",
+        "empty": "Nothing is waiting for %{name}.",
+        "lastLooked": "Last looked at its inbox: %{when}",
+        "neverLooked": "%{name} hasn't looked at its inbox yet.",
+        "loadFailed": "Could not load this. Try again."
+      },
+      "memory": {
+        "title": "What it remembers",
+        "empty": "%{name} does not remember anything about you.",
+        "edit": "Edit",
+        "content": "What it remembers",
+        "type": "Type",
+        "types": {
+          "short_term": "Short term",
+          "long_term": "Long term",
+          "preference": "Preference",
+          "fact": "Fact",
+          "situation": "What you are doing"
+        },
+        "importanceLabel": "Importance",
+        "importance": {
+          "1": "Minor",
+          "2": "Normal",
+          "3": "Key"
+        },
+        "sensitivityLabel": "Sensitive category",
+        "categories": {
+          "none": "Not sensitive",
+          "health": "Health",
+          "religion": "Religion or beliefs",
+          "politics": "Politics",
+          "sexuality": "Sex life or sexuality",
+          "ethnicity": "Racial or ethnic origin",
+          "trade_union": "Trade union membership",
+          "genetic": "Genetic data",
+          "biometric": "Biometric data",
+          "criminal": "Criminal record"
+        },
+        "stated": "You said this",
+        "inferred": "%{name} inferred this (%{percent}% sure)",
+        "until": "True until %{date}",
+        "ended": "Ended %{date}",
+        "noEnd": "No end date",
+        "sensitive": "Sensitive (%{category}), never used for suggestions",
+        "followUp": "Follow-up on %{date}",
+        "validUntil": "True until",
+        "followUpOn": "Follow up on",
+        "datePlaceholder": "YYYY-MM-DD",
+        "badDate": "Write dates as YYYY-MM-DD.",
+        "forget": "Forget",
+        "forgetAll": "Everything",
+        "forgetAllTitle": "Make %{name} forget everything",
+        "forgetOneTitle": "Forget this",
+        "forgetDescription": "%{name} will not remember it any more. This cannot be undone.",
+        "forgotten": "Forgotten",
+        "forgetFailed": "Could not forget it. Try again.",
+        "changedMeanwhile": "This memory changed while you were editing it. Check the new one."
+      },
+      "channelBindings": {
+        "title": "Shared bots",
+        "default": "Default gemie for my shared bots",
+        "aliaDefault": "Alia (default)",
+        "defaultFailed": "Could not save your default gemie.",
+        "loadDefaultFailed": "Retry loading your default gemie",
+        "linkForDefault": "Link your account to a shared bot to choose a default.",
+        "link": "Link this gemie",
+        "howTo": "Link your Oxy account to the bot first. Use /link in Discord, or send !link followed by the code in a WhatsApp or Slack DM. In Discord, choose Server to answer on mentions across the server. A linked channel answers automatically. Shared chats keep their own memory and use the sender’s credits.",
+        "generate": "Generate link code",
+        "code": "One-time code",
+        "expires": "Expires after 15 minutes.",
+        "expired": "This code has expired. Generate another.",
+        "copy": "Copy code",
+        "copied": "Code copied",
+        "channel": "Channel",
+        "server": "Server",
+        "dm": "Direct messages",
+        "remove": "Remove binding",
+        "removeHint": "This removes the binding and erases memory kept for its shared channels.",
+        "bindings": "Linked places",
+        "empty": "No bindings yet.",
+        "refresh": "Refresh",
+        "loadFailed": "Could not load bindings.",
+        "actionFailed": "Could not update the binding."
+      }
+    }
   }
 }

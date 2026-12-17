@@ -680,7 +680,13 @@
       "tryAgain": "inténtalo de nuevo en un momento.",
       "unavailable": "Ahora mismo no se puede conectar WhatsApp ni Telegram.",
       "usedBy": "Gemies que pueden usarla",
-      "usedByHint": "Leen y envían por ella cuando se lo pides o cuando una tarea tuya lo necesita."
+      "usedByHint": "Leen y envían por ella cuando se lo pides o cuando una tarea tuya lo necesita.",
+      "grants": {
+        "description": "%{name} lee y envía por estas cuentas cuando se lo pides o cuando una tarea tuya lo necesita.",
+        "empty": "Aún no has conectado ninguna cuenta de WhatsApp ni de Telegram.",
+        "manage": "Conectar o gestionar cuentas",
+        "title": "Cuentas que puede usar %{name}"
+      }
     }
   },
   "shell": {
@@ -953,5 +959,206 @@
     "orderRefunded": "No se vende en tu país: reembolsado",
     "orderClosed": "Sin pagar",
     "recentOrders": "Compras de créditos recientes"
+  },
+  "agents": {
+    "handleLabel": "Usuario",
+    "handlePlaceholder": "identificador",
+    "saving": "Guardando...",
+    "autoSaved": "Guardado",
+    "saveFailed": "No se pudo guardar",
+    "handleTaken": "Ese identificador ya está en uso. Prueba con otro.",
+    "notFound": "Gemie no encontrado",
+    "notFoundDetail": "No se pudo encontrar este Gemie. Puede que se haya eliminado o que pertenezca a otra cuenta.",
+    "loadFailed": "No se pudo cargar este Gemie",
+    "backToAgents": "Volver a Gemies",
+    "retry": "Reintentar",
+    "editor": {
+      "close": "Cerrar",
+      "lockedIdentity": "%{name} es de Oxy: aquí no se puede cambiar quién es %{name}. Lo que sí puedes es vincular tu propio WhatsApp o Telegram, y %{name} responderá allí por ti.",
+      "approvals": {
+        "title": "Aprobaciones",
+        "enabled": "Pedir aprobación para acciones externas",
+        "description": "Revisa los mensajes, las publicaciones y los pagos antes de que este gemie los envíe."
+      },
+      "work": {
+        "title": "Trabaja por su cuenta",
+        "attention": "Atención a la bandeja",
+        "attentionLabel": "%{name} se activa cuando llegan eventos a su bandeja.",
+        "wakeBudget": "Límite de activaciones",
+        "wakeBudgetLabel": "Máximo de activaciones de la bandeja",
+        "wakesPerHour": {
+          "one": "Hasta una activación por hora",
+          "other": "Hasta %{count} activaciones por hora"
+        },
+        "computer": "Ordenador",
+        "computerLabel": "Dónde trabaja %{name} cuando usa un ordenador",
+        "computerAlia": "El ordenador de Alia",
+        "computerOwn": "El ordenador propio de %{name}",
+        "computerNote": "El de Alia es el espacio de trabajo compartido de todos tus Gemies, así que lo que crea uno lo tiene el siguiente. Solo lo ves tú: cualquier otra persona que use a %{name} tiene una máquina propia y separada."
+      },
+      "connectors": {
+        "title": "Conectores",
+        "empty": "Todavía no has conectado nada que %{name} pueda usar.",
+        "grantLabel": "%{name} puede usar %{connector}"
+      },
+      "hears": {
+        "title": "De qué se entera",
+        "newEmailOwner": "Tu email",
+        "newEmailOwnerLabel": "Avisar a %{name} de emails nuevos en tu Inbox",
+        "newEmailAgent": "Su email",
+        "newEmailAgentLabel": "Avisar a %{name} de emails nuevos en su propio buzón",
+        "important": "Avisos",
+        "importantLabel": "Que %{name} me avise de emails importantes en su propio buzón, como una verificación o una respuesta",
+        "sourceOwner": "Tus eventos",
+        "sourceAgent": "Su propio buzón",
+        "remove": "Quitar",
+        "loadFailed": "No se pudo cargar. Inténtalo de nuevo.",
+        "limitReached": "Este Gemie ya se entera de todo lo que puede (25). Quita algo primero.",
+        "subscribeFailed": "No se pudo cambiar de qué se entera. Inténtalo de nuevo.",
+        "unsubscribeFailed": "No se pudo quitar. Inténtalo de nuevo."
+      },
+      "inbox": {
+        "work": "Trabajo",
+        "state": {
+          "paused": "En pausa",
+          "working": "Trabajando",
+          "scheduled": "Próximo paso programado",
+          "blocked": "Necesita atención",
+          "waiting": "Esperando novedades"
+        },
+        "reason": {
+          "wake_budget": "Se alcanzó el límite de activaciones. Próxima activación: %{when}.",
+          "needs_session": "Abre Gemies con tu cuenta para continuar.",
+          "insufficient_credits": "No hay suficientes créditos para continuar.",
+          "work_limit_reached": "Ha llegado al límite de la tarea. Revisa sus avances.",
+          "temporarily_unavailable": "Un servicio no está disponible. Se reintentará más tarde.",
+          "expired": "Este seguimiento ha caducado.",
+          "execution_failed": "La última tarea no pudo terminar. Revisa su actividad."
+        },
+        "title": "Esperando en su bandeja",
+        "looked": "Última vez",
+        "waiting": "Esperando",
+        "empty": "No hay nada esperando a %{name}.",
+        "lastLooked": "Última vez que miró su bandeja: %{when}",
+        "neverLooked": "%{name} todavía no ha mirado su bandeja.",
+        "loadFailed": "No se pudo cargar. Inténtalo de nuevo."
+      },
+      "memory": {
+        "title": "Lo que recuerda",
+        "empty": "%{name} no recuerda nada de ti.",
+        "edit": "Editar",
+        "content": "Lo que recuerda",
+        "type": "Tipo",
+        "types": {
+          "short_term": "A corto plazo",
+          "long_term": "A largo plazo",
+          "preference": "Preferencia",
+          "fact": "Dato",
+          "situation": "En qué andas"
+        },
+        "importanceLabel": "Importancia",
+        "importance": {
+          "1": "Menor",
+          "2": "Normal",
+          "3": "Clave"
+        },
+        "sensitivityLabel": "Categoría sensible",
+        "categories": {
+          "none": "No es sensible",
+          "health": "Salud",
+          "religion": "Religión o creencias",
+          "politics": "Política",
+          "sexuality": "Vida u orientación sexual",
+          "ethnicity": "Origen racial o étnico",
+          "trade_union": "Afiliación sindical",
+          "genetic": "Datos genéticos",
+          "biometric": "Datos biométricos",
+          "criminal": "Antecedentes penales"
+        },
+        "stated": "Lo dijiste tú",
+        "inferred": "%{name} lo dedujo (%{percent}% de certeza)",
+        "until": "Vigente hasta el %{date}",
+        "ended": "Terminó el %{date}",
+        "noEnd": "Sin fecha de fin",
+        "sensitive": "Sensible (%{category}), nunca se usa para sugerencias",
+        "followUp": "Seguimiento el %{date}",
+        "validUntil": "Vigente hasta",
+        "followUpOn": "Hacer seguimiento el",
+        "datePlaceholder": "AAAA-MM-DD",
+        "badDate": "Escribe las fechas como AAAA-MM-DD.",
+        "forget": "Olvidar",
+        "forgetAll": "Todo",
+        "forgetAllTitle": "Que %{name} lo olvide todo",
+        "forgetOneTitle": "Olvidar esto",
+        "forgetDescription": "%{name} dejará de recordarlo. No se puede deshacer.",
+        "forgotten": "Olvidado",
+        "forgetFailed": "No se pudo olvidar. Inténtalo de nuevo.",
+        "changedMeanwhile": "Este recuerdo cambió mientras lo editabas. Revisa el nuevo."
+      },
+      "channelBindings": {
+        "title": "Bots compartidos",
+        "default": "Gemie por defecto para mis bots compartidos",
+        "aliaDefault": "Alia (por defecto)",
+        "defaultFailed": "No se pudo guardar tu gemie por defecto.",
+        "loadDefaultFailed": "Volver a cargar tu gemie por defecto",
+        "linkForDefault": "Vincula tu cuenta a un bot compartido para elegir un gemie por defecto.",
+        "link": "Vincular este gemie",
+        "howTo": "Vincula primero tu cuenta de Oxy con el bot. Usa /link en Discord o envía !link seguido del código en un mensaje privado de WhatsApp o Slack. En Discord, elige Servidor para responder a menciones en todo el servidor. Un canal vinculado responde automáticamente. Los chats compartidos guardan su propia memoria y usan los créditos de quien escribe.",
+        "generate": "Generar código",
+        "code": "Código de un solo uso",
+        "expires": "Caduca en 15 minutos.",
+        "expired": "El código ha caducado. Genera otro.",
+        "copy": "Copiar código",
+        "copied": "Código copiado",
+        "channel": "Canal",
+        "server": "Servidor",
+        "dm": "Mensajes privados",
+        "remove": "Quitar vínculo",
+        "removeHint": "Se quita el vínculo y se borra la memoria guardada en sus canales compartidos.",
+        "bindings": "Lugares vinculados",
+        "empty": "Aún no hay vínculos.",
+        "refresh": "Actualizar",
+        "loadFailed": "No se pudieron cargar los vínculos.",
+        "actionFailed": "No se pudo actualizar el vínculo."
+      }
+    }
+  },
+  "agentCreator": {
+    "editor": "Editor del agente",
+    "newBot": "Nuevo bot",
+    "newAgent": "Nuevo agente",
+    "closeEditor": "Cerrar el editor del agente",
+    "avatarHistory": "Historial del avatar",
+    "undoAvatar": "Deshacer",
+    "redoAvatar": "Rehacer",
+    "details": "Aspecto y detalles del agente",
+    "emotion": "Emoción del agente",
+    "shape": "Forma del avatar",
+    "nextShape": "Forma siguiente",
+    "previousShape": "Forma anterior",
+    "color": "Color del avatar",
+    "customColor": "Color propio del avatar",
+    "eyewear": "Gafas",
+    "accessory": "Accesorio",
+    "off": "Sin",
+    "name": "Nombre",
+    "label": "Etiqueta",
+    "description": "Descripción",
+    "nameInput": "Nombre del agente",
+    "labelInput": "Etiqueta del agente",
+    "descriptionInput": "Descripción del agente",
+    "labelPlaceholder": "Gerente, marketing, pintor",
+    "descriptionPlaceholder": "Detalles del agente",
+    "hexColor": "Color hexadecimal",
+    "hue": "Tono",
+    "saturationBrightness": "Saturación y brillo",
+    "avatarColorLabel": "Avatar {name}",
+    "livePreview": "{name}, vista previa del avatar en vivo",
+    "shapeLabel": "Forma {name}"
+  },
+  "selectedAgentPreview": {
+    "choose": "Elige a tus compañeros",
+    "selected": "Agentes elegidos: {names}",
+    "caption": "Elige quién se une a la conversación."
   }
 }

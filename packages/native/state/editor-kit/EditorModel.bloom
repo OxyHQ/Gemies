@@ -1,0 +1,300 @@
+// What a gemie's editor decides without a server (the original's `features/agents/ui/edit/` and `runtime/use-agent-autosave.ts`): the look
+// it edits as BloomUI's `AgentCreator` reads it, the two halves of an edit (the bot ACCOUNT's name, handle and colour; the row's tagline,
+// description and character), the choices of its cards, an inbox item's one line and a memory's correction. Pure: the tests run it.
+
+import AgentCreator
+import Api
+
+/// How long the editor waits after the last edit before it writes (`SAVE_DELAY_MS`).
+public let EDITOR_SAVE_DELAY_SECONDS = 1.0
+
+/// The handle's longest form (the original's `maxLength={32}`).
+public let EDITOR_HANDLE_LIMIT = 32
+
+/// The look a gemie with none of its own is drawn as (`DEFAULT_AGENT_CHARACTER`): never somebody else's.
+public let DEFAULT_EDITOR_LOOK = AgentLook(shape: "rounded_cube", eyes: "oval", eyewear: "none", accessory: "none")
+
+/// The stored character as the editor edits it (`readAgentLook`): its parts, no colour; the default look when it names neither a preset
+/// nor a body.
+public func editorLook(_ character: ApiCharacter?) -> AgentLook {
+  guard let stored = character else { return DEFAULT_EDITOR_LOOK }
+  if stored.preset == none && stored.shape == none { return DEFAULT_EDITOR_LOOK }
+  return AgentLook(
+    preset: stored.preset,
+    shape: stored.shape,
+    eyes: stored.eyes,
+    eyewear: stored.eyewear,
+    accessory: stored.accessory,
+    eyeSpacing: stored.eyeSpacing,
+  )
+}
+
+/// A look as the API stores it (`agents.character`), so every screen that draws the gemie can draw the edit at once.
+public func storedCharacter(_ look: AgentLook) -> ApiCharacter {
+  ApiCharacter(
+    preset: look.preset,
+    shape: look.shape,
+    eyes: look.eyes,
+    eyewear: look.eyewear,
+    accessory: look.accessory,
+    eyeSpacing: look.eyeSpacing,
+  )
+}
+
+/// A look as `PATCH /agents/:id` takes it (`character`, replaced whole): the parts it names.
+public func characterBody(_ look: AgentLook) -> JSONValue {
+  var fields: [String: JSONValue] = [:]
+  if let preset = look.preset { fields["preset"] = String.encode(preset) }
+  if let shape = look.shape { fields["shape"] = String.encode(shape) }
+  if let eyes = look.eyes { fields["eyes"] = String.encode(eyes) }
+  if let eyewear = look.eyewear { fields["eyewear"] = String.encode(eyewear) }
+  if let accessory = look.accessory { fields["accessory"] = String.encode(accessory) }
+  if let spacing = look.eyeSpacing { fields["eyeSpacing"] = Double.encode(spacing) }
+  return jsonObject(fields)
+}
+
+/// Who the gemie is: the fields of its Oxy bot ACCOUNT (`IdentityDraft`), written through the API (the name and the colour) and to Oxy
+/// (the handle); a gemie with no account keeps its name and colour on its row and has no handle.
+public struct IdentityDraft: Equatable {
+  public var name: String
+  public var handle: String
+  /// A colour preset's key or a hex: the account's `User.color`, which paints the character and tints its chat.
+  public var color: String
+}
+
+/// The row's half (`AgentDraft`, the part this editor draws): the tagline, the description and the character, no colour.
+public struct AgentDraft: Equatable {
+  public var tagline: String
+  public var description: String
+  public var character: AgentLook
+}
+
+/// The identity a gemie opens with. Seeded once: nothing re-seeds it while it is edited.
+public func identityDraft(_ agent: ApiEditedAgent) -> IdentityDraft {
+  IdentityDraft(name: agent.name ?? "", handle: agent.handle ?? "", color: agent.color ?? "")
+}
+
+/// The draft a gemie opens with.
+public func agentDraft(_ agent: ApiEditedAgent) -> AgentDraft {
+  AgentDraft(tagline: agent.tagline ?? "", description: agent.description ?? "", character: editorLook(agent.character))
+}
+
+/// The editor's agent (`AgentCreatorAgent`) from the two halves: the name and colour the account's, the rest the row's.
+public func creatorAgent(_ id: String, _ identity: IdentityDraft, _ draft: AgentDraft) -> AgentCreatorAgent {
+  AgentCreatorAgent(
+    id: id,
+    name: identity.name,
+    label: draft.tagline,
+    description: draft.description,
+    avatar: draft.character,
+    color: identity.color,
+  )
+}
+
+/// The row's fields `PATCH /agents/:id` is sent on a pause (`saveDraft`).
+public func draftBody(_ draft: AgentDraft) -> [String: JSONValue] {
+  [
+    "tagline": String.encode(draft.tagline),
+    "description": String.encode(draft.description),
+    "character": characterBody(draft.character),
+  ]
+}
+
+/// The account's fields `PATCH /agents/:id` is sent (`saveIdentity`): the name, and the colour only when it changed (Oxy weighs a colour
+/// against the presets the account may wear when it is set).
+public func identityBody(_ identity: IdentityDraft, colorChanged: Bool) -> [String: JSONValue] {
+  var fields: [String: JSONValue] = ["name": String.encode(identity.name)]
+  if colorChanged { fields["color"] = String.encode(identity.color) }
+  return fields
+}
+
+/// Whether a handle was changed: written, and not the one Oxy holds.
+public func handleChanged(_ typed: String, saved: String) -> Bool {
+  let trimmed = typed.trimmed()
+  return trimmed != saved && trimmed != ""
+}
+
+/// Whether a colour was changed: chosen, and not the one Oxy holds.
+public func colorChanged(_ chosen: String, saved: String) -> Bool { chosen != saved && chosen != "" }
+
+/// What the server's refusal says, else `fallback` (`errorMessage` of `error-utils.ts`).
+public func saveFailureText(_ body: String?, fallback: String) -> String {
+  body.flatMap { text in refusalText(text) } ?? fallback
+}
+
+// MARK: Works on its own
+
+/// The inbox wakes an hour the editor offers, and the one a gemie that names none has.
+public let WAKE_BUDGET_CHOICES: [Int] = [1, 2, 4, 8, 12]
+public let DEFAULT_WAKE_BUDGET = 4
+/// Inbox attention on: every 60 minutes.
+public let ATTENTION_ON = 60
+
+/// The wake budgets to choose from: the gemie's own first when it is not one of the editor's.
+public func wakeBudgetChoices(_ current: Int) -> [Int] {
+  if WAKE_BUDGET_CHOICES.contains(current) { return WAKE_BUDGET_CHOICES }
+  return [current] + WAKE_BUDGET_CHOICES
+}
+
+// MARK: What it hears about
+
+/// The one ready-made subscription: new email in the Inbox.
+public let NEW_EMAIL_APP = "inbox"
+public let NEW_EMAIL_EVENT = "new_email"
+
+/// Whether a subscription hears the owner's events (else the gemie's own mailbox).
+public func hearsOwner(_ subscription: ApiAgentSubscription) -> Bool {
+  subscription.sourceAccountId == subscription.ownerAccountId
+}
+
+public func isNewEmail(_ subscription: ApiAgentSubscription) -> Bool {
+  subscription.appId == NEW_EMAIL_APP && subscription.eventType == NEW_EMAIL_EVENT
+}
+
+/// Whether the gemie hears about new emails of `account` (`owner` or `agent`).
+public func hearsNewEmail(_ subscriptions: [ApiAgentSubscription], account: String) -> Bool {
+  subscriptions.contains(where: { s in isNewEmail(s) && hearsOwner(s) == (account == "owner") })
+}
+
+/// The new-email subscriptions of `account` to remove when it is turned off.
+public func newEmailSubscriptions(_ subscriptions: [ApiAgentSubscription], account: String) -> [ApiAgentSubscription] {
+  subscriptions.filter { s in isNewEmail(s) && hearsOwner(s) == (account == "owner") }
+}
+
+// MARK: Waiting in its inbox
+
+/// The longest line the inbox shows for one item.
+let INBOX_LINE_LIMIT = 120
+
+func clipLine(_ text: String) -> String {
+  let flat = text.replacing(try! Regex("\\s+"), with: " ").trimmed()
+  return flat.count > INBOX_LINE_LIMIT ? "\(flat.prefix(INBOX_LINE_LIMIT - 1))…" : flat
+}
+
+/// One line of plain text for an inbox item (`summarizeInboxItem`): what other people sent, so only string values are read and nothing is
+/// interpreted; the subject and the sender first. None when there is nothing readable: the caller falls back to the event's type.
+public func inboxLine(_ summary: JSONValue?) -> String? {
+  guard let value = summary else { return none }
+  if let text = value.string {
+    let line = clipLine(text)
+    return line.isEmpty ? none : line
+  }
+  guard let fields = value.object else { return none }
+  var known: [String] = []
+  for key in ["subject", "from"] {
+    if let text = fields[key]?.string { if !text.trimmed().isEmpty { known.append(text) } }
+  }
+  if !known.isEmpty { return clipLine(known.joined(separator: " · ")) }
+  for (_, field) in fields {
+    if let text = field.string { if !text.trimmed().isEmpty { return clipLine(text) } }
+  }
+  return none
+}
+
+// MARK: What it remembers
+
+/// The kinds of memory, and the sensitive categories, the editor offers (`AGENT_MEMORY_TYPES`, `AGENT_MEMORY_SENSITIVITIES`).
+public let AGENT_MEMORY_TYPES: [String] = ["short_term", "long_term", "preference", "fact", "situation"]
+public let AGENT_MEMORY_SENSITIVITIES: [String] = [
+  "health", "religion", "politics", "sexuality", "ethnicity", "trade_union", "genetic", "biometric", "criminal",
+]
+/// The sensitivity choice for "not sensitive".
+public let NOT_SENSITIVE = "none"
+
+/// The person's unsaved correction of one memory; the dates as the fields hold them (`YYYY-MM-DD`, or empty for none).
+public struct MemoryDraft: Equatable {
+  public var content: String
+  public var type: String
+  public var importance: Int
+  /// A category, or `NOT_SENSITIVE`.
+  public var sensitivity: String
+  public var validUntil: String
+  public var followUpAt: String
+}
+
+/// A stored instant as the `YYYY-MM-DD` the date fields hold.
+public func dayOf(_ value: String?) -> String { value.map { v in v.prefix(10) } ?? "" }
+
+public func memoryDraft(_ memory: ApiAgentMemory) -> MemoryDraft {
+  MemoryDraft(
+    content: memory.content,
+    type: memory.type,
+    importance: memory.importance,
+    sensitivity: memory.sensitivity ?? NOT_SENSITIVE,
+    validUntil: dayOf(memory.validUntil),
+    followUpAt: dayOf(memory.followUpAt),
+  )
+}
+
+/// A day the person wrote, at `time` UTC (`23:59:59`: true through the whole of its last day; `10:00:00`: followed up mid-morning), or
+/// none when it is not a `YYYY-MM-DD` date.
+public func dayInstant(_ day: String, time: String) -> String? {
+  guard day.wholeMatch(of: try! Regex("\\d{4}-\\d{2}-\\d{2}")) != none else { return none }
+  let instant = "\(day)T\(time).000Z"
+  return Date.parse(iso8601: instant) == none ? none : instant
+}
+
+/// What the draft changes (`changesOf`), or none when a date in it is not one.
+public func memoryChanges(_ memory: ApiAgentMemory, _ draft: MemoryDraft) -> AgentMemoryEdit? {
+  let before = memoryDraft(memory)
+  var edit = AgentMemoryEdit()
+  if draft.content != before.content { edit.content = draft.content }
+  if draft.type != before.type { edit.type = draft.type }
+  if draft.importance != before.importance { edit.importance = draft.importance }
+  if draft.sensitivity != before.sensitivity {
+    if draft.sensitivity == NOT_SENSITIVE { edit.clearSensitivity = true } else { edit.sensitivity = draft.sensitivity }
+  }
+  if draft.validUntil != before.validUntil {
+    if draft.validUntil == "" {
+      edit.clearValidUntil = true
+    } else {
+      guard let instant = dayInstant(draft.validUntil, time: "23:59:59") else { return none }
+      edit.validUntil = instant
+    }
+  }
+  if draft.followUpAt != before.followUpAt {
+    if draft.followUpAt == "" {
+      edit.clearFollowUp = true
+    } else {
+      guard let instant = dayInstant(draft.followUpAt, time: "10:00:00") else { return none }
+      edit.followUpAt = instant
+    }
+  }
+  return edit
+}
+
+/// Whether the follow-up date may be offered: never where the server would refuse it (a sensitive memory, or an inferred one the person
+/// has not rewritten).
+public func followUpOffered(_ memory: ApiAgentMemory, _ draft: MemoryDraft) -> Bool {
+  draft.sensitivity == NOT_SENSITIVE && (memory.source == "user_stated" || draft.content != memory.content)
+}
+
+// MARK: Shared bots
+
+/// A shared bot's platform by its name.
+public func bindingPlatform(_ platform: String) -> String {
+  switch platform {
+  case "discord": return "Discord"
+  case "slack": return "Slack"
+  case "whatsapp": return "WhatsApp"
+  default: return platform
+  }
+}
+
+/// The default the shared bots' select shows: one bot linked shows its gemie (`alia` for none); several, or none, show nothing chosen.
+public func sharedDefaultChoice(_ agentIds: [String?]) -> String {
+  if agentIds.count != 1 { return "" }
+  return agentIds[0] ?? "alia"
+}
+
+// MARK: Connectors
+
+/// The grant that gives a gemie one connected account (`mcp:<id>`).
+public func connectorGrant(_ connectionId: String) -> String { "mcp:\(connectionId)" }
+
+/// The gemie's grants with one connected account's turned on or off.
+public func grantsWith(_ grants: [String], _ connectionId: String, _ on: Bool) -> [String] {
+  let grant = connectorGrant(connectionId)
+  if on { return grants.contains(grant) ? grants : grants + [grant] }
+  return grants.filter { existing in existing != grant }
+}

@@ -8,6 +8,7 @@
 
 import Api
 import ChatKit
+import Voice
 import WelcomeDeck
 import WelcomeSuggestions
 
@@ -20,6 +21,9 @@ public struct AliaChat: View {
   /// The welcome's title: "Alia", as her sheet's toolbar (`AliaSheetTopToolbar`) has it in every Oxy app; none on the Gemies app's home, where the
   /// original's welcome toolbar had none (the greeting is the mark).
   var welcomeTitle: String = "Alia"
+  /// Opens Alia's editor from the conversation's menu (her identity locked, her accounts the person's own: ADR 0035), by her gemie's id; none
+  /// leaves it out (an app that is not Gemies).
+  var onEditAgent: ((String) -> Void)? = none
   private let host = ChatHost.shared
 
   public var body: some View {
@@ -50,6 +54,8 @@ public struct AliaChat: View {
       },
       leading: leading,
       actions: { AliaToolbarActions(recent: recent, talking: talking, words: words, onOpen: open, onNewChat: startNew) },
+      editAgents: [(ALIA_GEMIE_ID, "Alia")],
+      onEditAgent: onEditAgent,
       empty: {
         AliaWelcome(
           draft: $draft,

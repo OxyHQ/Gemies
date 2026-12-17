@@ -99,7 +99,9 @@
       "clearMessage": "Se van todos los mensajes y la conversación se queda. No se puede deshacer.",
       "clearConfirm": "Vaciar",
       "deleteTitle": "¿Eliminar esta conversación?",
-      "deleteMessage": "Se va para siempre. No se puede deshacer."
+      "deleteMessage": "Se va para siempre. No se puede deshacer.",
+      "inThisConversation": "En esta conversación",
+      "editNamed": "Editar a {name}"
     },
     "turnFailed": "Alia no ha podido responder ahora mismo.",
     "turnInterrupted": "Alia se interrumpió antes de terminar.",
