@@ -536,7 +536,7 @@ func callGemie(_ gemie: ApiAgent, conversation: String?) {
   let session = Session.shared
   Task {
     await GemieCalls.shared.place(
-      CallPeer(name: agentName(gemie), agentId: gemie.id),
+      CallPeer(name: agentName(gemie), agentId: gemie.id, agent: gemie),
       conversation: conversation,
       resolve: {
         do {

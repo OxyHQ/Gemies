@@ -434,15 +434,16 @@
         "packages/sdk/src/components/voice/compiled-call-body.web.tsx"
       ],
       "size": "M",
-      "blocker": ["bloom:platform-call-ui", "bloom:platform-call-dock-tabs"],
+      "blocker": ["bloom:platform-call-dock-tabs"],
       "noSession": false,
       "verified": "code",
       "impact": 4,
       "wave": 3,
-      "note": "CallScreen de BloomUI presentado sobre toda la app mientras la llamada está delante (GemieCallPresentation: una hoja a pantalla completa, BottomSheet.sizing(.fullScreen), sin ruta), para Alia y cada gemie: marcando hasta que contesta, reloj mm:ss, reconectando, halo con el nivel de la voz, silenciar, altavoz/auricular donde el dispositivo enruta, colgar y minimizar (también arrastrar abajo o atrás); minimizada sigue y la píldora del CallDock la devuelve o cuelga. Faltan en CallUI el retrato del gemie y su color (solo foto o iniciales), el silenciar desactivado hasta contestar y el control de salida de audio de la web; la píldora no puede ir sobre la barra de pestañas de la app (NavigationStack no tiene accesorio): va sobre el compositor de los chats del SDK.",
+      "note": "CallScreen de BloomUI presentado sobre toda la app mientras la pantalla de la llamada está arriba (CallDock.screenShows(): una hoja a pantalla completa, BottomSheet.sizing(.fullScreen), sin ruta), para Alia y cada gemie: la cara del gemie (GemieMark; la de Alia, su fila o su preset en orquídea) y su color de cuenta sembrando el escenario (callColor, las muestras del creador), marcando hasta que contesta, reloj mm:ss, reconectando, halo con el nivel de la voz, silenciar desactivado hasta que contesta (como el original), altavoz/auricular donde el dispositivo enruta y, donde no, el sonido de la llamada (aparece cuando AudioStream pueda silenciarlo: setOutputMuted, Bloom #2231), colgar y minimizar (también arrastrar abajo o atrás); minimizada sigue y la píldora del CallDock la devuelve o cuelga. Falta la píldora sobre la barra de pestañas de la app (NavigationStack no tiene accesorio): va sobre el compositor de los chats del SDK.",
       "native": [
         "packages/sdk/bloom/components/gemie-call/GemieCallScreen.bloom#GemieCallScreen",
-        "packages/sdk/bloom/components/gemie-call/GemieCallScreen.bloom#GemieCallPresentation"
+        "packages/sdk/bloom/components/gemie-call/GemieCallScreen.bloom#GemieCallPresentation",
+        "packages/sdk/bloom/components/gemie-call/GemieCallScreen.bloom#GemieCallAvatar"
       ]
     },
     {
@@ -1557,14 +1558,6 @@
       "needs": "AudioStream solo dice que el micrófono se fue (`state` a `.stopped` sin que se pidiera) como estado observado de una vista; la llamada (VoiceCall, fuera de las vistas) no se entera y no termina con mic-unavailable. Hace falta un aviso (onState o similar) en su init. Y silenciar la salida (setOutputMuted) para el control de audio de la web.",
       "origin": "packages/sdk/src/lib/voice-audio-engine.ts#AudioContext",
       "items": ["platform.voice-audio-engine"],
-      "existing": ""
-    },
-    {
-      "id": "platform-call-ui",
-      "title": "CallScreen con el retrato de un gemie y controles desactivados",
-      "needs": "CallScreen de CallUI dibuja una foto o iniciales: falta un visual propio (AgentAvatar del gemie) y su color de acento (accentColor del original), controles desactivados (silenciar hasta que contesta: disabledControls) y el control de salida de audio (silenciar la respuesta donde no hay altavoz que elegir).",
-      "origin": "packages/sdk/src/components/voice/GemieCallScreen.tsx#GemieCallScreen",
-      "items": ["platform.voice-call-screen"],
       "existing": ""
     },
     {

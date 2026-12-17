@@ -3,16 +3,19 @@
 // time limit near) and `GemieCallScreen`'s clock, over the call itself (`VoiceCall`) and its audio (`VoiceDevice`, Bloom's
 // `AudioStream`).
 //
-// Every call, Alia's and any gemie's, is one behaviour: BloomUI's `CallScreen` presented over the whole app while `expanded`
-// (`GemieCallPresentation`, a full-screen sheet with no route), and it keeps going while the person does something else: minimised,
+// Every call, Alia's and any gemie's, is one behaviour: BloomUI's `CallScreen` presented over the whole app while its screen is up
+// (`CallDock.screenShows()`, `GemieCallPresentation`: a full-screen sheet with no route), and it keeps going while the person does something else: minimised,
 // the call dock's pill takes it (`CallDock`, `CallDockPill` where the app placed it) and its press brings the screen back. What the
 // call says joins the conversation it lives in (`callThread`), whichever screen shows it.
 //
 // The app configures it once (`configure`): where the API is, the person's token, the language, the gate before a call (sign-in, a
 // plan with `voice-mode`, credits) and what to do when it refuses, and where notices go.
 
+import AgentCreator
+import Api
 import CallUI
 import ChatKit
+import GemieMark
 import Voice
 
 /// Who a call is with, as its screen and the pill draw them.
@@ -22,6 +25,21 @@ public struct CallPeer: Equatable {
   public var avatar: String? = none
   /// The gemie the call talks to; none, Alia.
   public var agentId: String? = none
+  /// Its row, when the app knows it: its face and its account's colour on the call's screen.
+  public var agent: ApiAgent? = none
+}
+
+/// The account colour a call's stage is seeded with when Alia's row is not known: hers (`GemieAvatarIcon`'s orchid).
+public let ALIA_ACCOUNT_COLOR = "orchid"
+
+/// The colour a call's stage takes (`CallScreen`'s `color`, `#rrggbb`): the callee's account colour (Alia's orchid when her row is not
+/// known), as the creator's swatches paint it; none for a colour that is not one of them (the gemie's default gray), which keeps the
+/// app's.
+public func callColor(_ peer: CallPeer?) -> String? {
+  guard let who = peer else { return none }
+  guard let name = who.agent?.color ?? (isGemieCall(who.agentId) ? none : ALIA_ACCOUNT_COLOR) else { return none }
+  for swatch in AGENT_LOOK_SWATCHES { if swatch.id == name { return swatch.hex } }
+  return none
 }
 
 /// What the app gives every call.
@@ -94,8 +112,6 @@ public final class GemieCalls {
   public private(set) var conversationId: String? = none
   /// A call is being placed: the conversation it will live in is being made.
   public private(set) var placing: Bool = false
-  /// Its screen is in front (`GemieCallPresentation`); minimised, the pill holds it.
-  public private(set) var expanded: Bool = false
   /// Seconds since the call was answered.
   public private(set) var seconds: Int = 0
   /// The app configured calls: without it, the voice button says it is not there yet.
@@ -131,17 +147,13 @@ public final class GemieCalls {
   }
 
   /// Brings the call's screen in front (the pill's press, a second press of the same call).
-  public func expand() {
-    if !active { return }
-    expanded = true
-    CallDock.shared.restore()
-  }
+  public func expand() { if active { CallDock.shared.restore() } }
 
   /// Takes the call's screen away with the call going on: the pill holds it.
-  public func minimise() {
-    expanded = false
-    if active { CallDock.shared.minimise() }
-  }
+  public func minimise() { CallDock.shared.minimise() }
+
+  /// The call's sound off or on, where the device's audio can silence it.
+  public func toggleOutputMuted() { call?.toggleOutputMuted() }
 
   /// CallUI's status of the call now.
   public var status: CallStatus {
@@ -181,12 +193,10 @@ public final class GemieCalls {
     onSaved = saved
     CallDock.shared.begin(
       name: who.name,
-      onExpand: { self.expand() },
       onEndCall: { self.hangUp() },
       onMutedChange: { on in self.setMuted(on) },
     )
     updateDock()
-    expanded = true
     var home = conversation
     if home == none { home = await resolve() }
     // Hung up while the conversation was being made.
@@ -282,7 +292,6 @@ public final class GemieCalls {
     clock?.cancel()
     clock = none
     if peer != none { CallDock.shared.end() }
-    expanded = false
     call = none
     peer = none
     conversationId = none

@@ -393,6 +393,8 @@ public final class VoiceCall {
   public private(set) var onSpeaker: Bool = true
   /// Whether the call's audio control switches the loudspeaker (else it silences the answer, `toggleOutputMuted`).
   public private(set) var canRoute: Bool = false
+  /// Whether the device's audio can silence the answer (`toggleOutputMuted`).
+  public private(set) var canMuteOutput: Bool = false
   /// Milliseconds left when the server warned that the call is about to end.
   public private(set) var endingSoonMs: Int? = none
   /// The model serving the call, once the session is ready.
@@ -464,6 +466,7 @@ public final class VoiceCall {
     let made = options.makeAudio(audioHandlers())
     audio = made
     canRoute = made.canRoute
+    canMuteOutput = made.canMuteOutput
     onSpeaker = made.startsOnSpeaker
     let started = await made.start()
     if finished { return }
