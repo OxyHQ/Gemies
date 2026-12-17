@@ -44,42 +44,52 @@ test("the gate: a refused call tells the person and the app why, and opens nothi
   let calls = GemieCalls()
   var told: [VoiceNotice] = []
   var blocked: [VoiceBlockReason] = []
-  var opened = 0
   var host = GemieCallHost()
   host.gate = { VoiceBlockReason.planRequired }
   host.notify = { notice in told.append(notice) }
   host.onBlocked = { reason in blocked.append(reason) }
-  host.openScreen = { opened += 1 }
   calls.configure(host)
   #expect(calls.configured)
   await calls.place(CallPeer(name: "Craft", agentId: "agent-1"), conversation: "conv-1")
   #expect(blocked == [VoiceBlockReason.planRequired])
   #expect(told.count == 1)
   #expect(told[0].kind == VoiceNoticeKind.info)
-  #expect(opened == 0)
+  #expect(!calls.expanded)
   #expect(!calls.active)
   #expect(calls.call == none)
 }
 
-test("no conversation made, no call: a gemie's screen opens while it is made and the call ends") {
+test("no conversation made, no call: the screen shows while it is made, then goes with the dock") {
   let calls = GemieCalls()
-  var opened = 0
   var ended = 0
+  var shownWhileMaking = false
   var host = GemieCallHost()
-  host.openScreen = { opened += 1 }
   host.onCallEnded = { ended += 1 }
   calls.configure(host)
-  await calls.place(CallPeer(name: "Craft", agentId: "agent-1"), conversation: none, resolve: { none })
-  #expect(opened == 1)
+  await calls.place(
+    CallPeer(name: "Alia"),
+    conversation: none,
+    resolve: {
+      shownWhileMaking = calls.expanded && CallDock.shared.active && calls.status == CallStatus.calling
+      return none
+    },
+  )
+  #expect(shownWhileMaking)
+  #expect(!calls.expanded)
   #expect(!calls.active)
+  #expect(!CallDock.shared.active)
   #expect(calls.peer == none)
   // Nothing was dialled: no call ended.
   #expect(ended == 0)
 }
 
-test("Alia's call is drawn in her chat, a gemie's on its screen") {
+test("minimised, the pill holds the call; a call that is over neither expands nor minimises") {
   let calls = GemieCalls()
-  #expect(!calls.onScreen)
-  #expect(calls.inline(in: "conv-1") == none)
+  calls.expand()
+  #expect(!calls.expanded)
+  calls.minimise()
+  #expect(!calls.expanded)
+  #expect(!CallDock.shared.minimised)
+  #expect(calls.open(in: "conv-1") == none)
   #expect(calls.status == CallStatus.ended)
 }

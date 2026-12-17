@@ -3,13 +3,13 @@
 // time limit near) and `GemieCallScreen`'s clock, over the call itself (`VoiceCall`) and its audio (`VoiceDevice`, Bloom's
 // `AudioStream`).
 //
-// A gemie's call is drawn by BloomUI's call (`GemieCallScreen` over `CallScreen`), and keeps going while the person does something
-// else: its screen leaves, the call dock's pill takes it (`CallDock`, `CallDockPill` where the app placed it) and its press brings
-// the screen back (`GemieCallHost.openScreen`). Alia's voice mode is drawn inside her chat (`GemieVoiceBar` in the composer's place,
-// the transcript in the thread), as the original's `VoiceControls` were.
+// Every call, Alia's and any gemie's, is one behaviour: BloomUI's `CallScreen` presented over the whole app while `expanded`
+// (`GemieCallPresentation`, a full-screen sheet with no route), and it keeps going while the person does something else: minimised,
+// the call dock's pill takes it (`CallDock`, `CallDockPill` where the app placed it) and its press brings the screen back. What the
+// call says joins the conversation it lives in (`callThread`), whichever screen shows it.
 //
 // The app configures it once (`configure`): where the API is, the person's token, the language, the gate before a call (sign-in, a
-// plan with `voice-mode`, credits) and what to do when it refuses, where notices go, and how its call screen opens.
+// plan with `voice-mode`, credits) and what to do when it refuses, and where notices go.
 
 import CallUI
 import ChatKit
@@ -43,8 +43,6 @@ public struct GemieCallHost {
   public var notify: (VoiceNotice) -> Void = { _ in }
   /// A call is over, however it ended: refresh the credits…
   public var onCallEnded: () -> Void = {}
-  /// Shows a gemie's call screen (the app's route that draws `GemieCallScreen`).
-  public var openScreen: () -> Void = {}
 
   public init() {}
 }
@@ -69,7 +67,7 @@ public func callStatusOf(_ state: VoiceCallState, answered: Bool) -> CallStatus 
   }
 }
 
-/// What the thread shows while Alia's voice mode is on (the original's `callThread`): the conversation's messages, then the call's,
+/// What a conversation's thread shows while a call is open in it (the original's `callThread`): the conversation's messages, then the call's,
 /// each as the conversation will store it. A call message the conversation already holds (stored, and read again) is shown as stored:
 /// same id either way, so swapping one for the other never adds a message.
 public func callThread(_ conversation: [ChatMessage], _ call: [VoiceMessage]) -> [ChatMessage] {
@@ -96,6 +94,8 @@ public final class GemieCalls {
   public private(set) var conversationId: String? = none
   /// A call is being placed: the conversation it will live in is being made.
   public private(set) var placing: Bool = false
+  /// Its screen is in front (`GemieCallPresentation`); minimised, the pill holds it.
+  public private(set) var expanded: Bool = false
   /// Seconds since the call was answered.
   public private(set) var seconds: Int = 0
   /// The app configured calls: without it, the voice button says it is not there yet.
@@ -124,17 +124,23 @@ public final class GemieCalls {
     host.locale()
   }
 
-  /// Whether the call is a gemie's (its screen and the pill draw it); Alia's is drawn in her chat.
-  public var onScreen: Bool {
-    guard let who = peer else { return false }
-    return isGemieCall(who.agentId)
+  /// The call open in `conversation`, whose words its thread shows.
+  public func open(in conversation: String?) -> VoiceCall? {
+    guard let open = call, let here = conversation, here == conversationId else { return none }
+    return open
   }
 
-  /// Alia's call open in `conversation`, which her chat draws in place of its composer.
-  public func inline(in conversation: String?) -> VoiceCall? {
-    guard let open = call, let who = peer, !isGemieCall(who.agentId) else { return none }
-    guard let here = conversation, here == conversationId else { return none }
-    return open
+  /// Brings the call's screen in front (the pill's press, a second press of the same call).
+  public func expand() {
+    if !active { return }
+    expanded = true
+    CallDock.shared.restore()
+  }
+
+  /// Takes the call's screen away with the call going on: the pill holds it.
+  public func minimise() {
+    expanded = false
+    if active { CallDock.shared.minimise() }
   }
 
   /// CallUI's status of the call now.
@@ -151,7 +157,7 @@ public final class GemieCalls {
 
   /// Places a call with `who`, after the gate, in `conversation` or, when none is open, the one `resolve` makes (none: the call does
   /// not open). `onSaved` hears the conversation whenever the call stored messages in it, and once it is over. A call already open
-  /// takes the press back to its screen when it is the same gemie's.
+  /// takes the press back to its screen when it is with the same gemie.
   public func place(
     _ who: CallPeer,
     conversation: String?,
@@ -159,7 +165,7 @@ public final class GemieCalls {
     onSaved saved: (String) -> Void = { _ in },
   ) async {
     if active {
-      if let open = peer, open.agentId == who.agentId, isGemieCall(who.agentId) { host.openScreen() }
+      if let open = peer, canonicalGemieId(open.agentId) == canonicalGemieId(who.agentId) { expand() }
       return
     }
     if let reason = host.gate() {
@@ -173,16 +179,14 @@ public final class GemieCalls {
     answeredAt = none
     warned = false
     onSaved = saved
-    if isGemieCall(who.agentId) {
-      CallDock.shared.begin(
-        name: who.name,
-        onExpand: { self.host.openScreen() },
-        onEndCall: { self.hangUp() },
-        onMutedChange: { on in self.setMuted(on) },
-      )
-      updateDock()
-      host.openScreen()
-    }
+    CallDock.shared.begin(
+      name: who.name,
+      onExpand: { self.expand() },
+      onEndCall: { self.hangUp() },
+      onMutedChange: { on in self.setMuted(on) },
+    )
+    updateDock()
+    expanded = true
     var home = conversation
     if home == none { home = await resolve() }
     // Hung up while the conversation was being made.
@@ -263,7 +267,7 @@ public final class GemieCalls {
   }
 
   func updateDock() {
-    if !onScreen { return }
+    if peer == none { return }
     CallDock.shared.update(
       status: status,
       duration: voiceCallDuration(seconds),
@@ -277,7 +281,8 @@ public final class GemieCalls {
     let hadCall = call != none
     clock?.cancel()
     clock = none
-    if onScreen { CallDock.shared.end() }
+    if peer != none { CallDock.shared.end() }
+    expanded = false
     call = none
     peer = none
     conversationId = none

@@ -40,7 +40,8 @@ struct RootLayout: View {
       ZStack {
         // The sidebar in the form each width needs: docked from 768 (folding to its rail), the reveal drawer's below it. The room around it is the shell's.
         AiChatShell(
-          AppStack(),
+          // A call's screen over the app while it is in front, the call going on under the pill once it is minimised (the SDK's).
+          GemieCallPresentation(content: AppStack()),
           {
             sidebar: GemiesSidebar(form: .docked),
             mobileSidebar: GemiesSidebar(form: .drawer),
@@ -207,7 +208,7 @@ func gemiesChatAccount() -> ChatAccount {
 
 /// How the SDK's voice calls (`GemieCalls`) reach the person in Gemies (the original's `useAppVoiceOptions`): the session's token, the
 /// app's language, the gate (an account, a plan with `voice-mode`, credits) and where it sends the person when it refuses (Oxy's sign-in,
-/// the plans), the toast for its notices, the credits read again once a call used them, and the call's screen (`/call`).
+/// the plans), the toast for its notices, and the credits read again once a call used them.
 @MainActor
 func gemiesCallHost() -> GemieCallHost {
   let session = Session.shared
@@ -244,7 +245,6 @@ func gemiesCallHost() -> GemieCallHost {
     }
   }
   host.onCallEnded = { Task { await loadAccount() } }
-  host.openScreen = { push(Route.call) }
   return host
 }
 

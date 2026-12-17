@@ -1511,15 +1511,16 @@ es una coincidencia de dónde está el árbol de trabajo; en CI o en una copia f
   `VoiceCall`, PCM16 24 kHz en los dos sentidos, sin convertir nada. El protocolo, la máquina de estados y la puerta ya estaban en
   el SDK; `VoiceCall` dice ahora cada estado (`onState`) a quien la sigue fuera de una vista.
 - **La llamada** es una para toda la app: `GemieCalls` (`packages/sdk/bloom/components/gemie-call`, `import GemieCall`), el
-  `useVoiceLauncher` y el `VoiceSession` del original: puerta (sesión, `voice-mode`, créditos), la conversación donde vive
-  (la del hilo del gemie por `openThread`; para Alia una nueva si no hay), los avisos al toast, el reloj y el `CallDock` de
-  BloomUI. La app la configura en la raíz (`gemiesCallHost`) y termina la llamada al cambiar de cuenta.
-- **La de un gemie** se dibuja con `CallScreen` de BloomUI (#2155) en la ruta `/call` (`GemieCallScreen`); al salir sigue y
-  `CallDockPill` la devuelve. Bloom solo la coloca en `BottomBar(…).accessory`, y Gemies usa la barra de `NavigationStack(tabs:)`,
-  que no tiene accesorio: la píldora va sobre el compositor de los chats del SDK (hueco `platform-call-dock-tabs`).
-- **La de Alia** es su modo de voz en el chat, como en el original: `GemieVoiceBar` (estado sobre `CallControlsRow` de BloomUI)
-  ocupa el sitio del compositor, la transcripción entra en el hilo (`callThread`) y la copia guardada la sustituye; otra
-  pantalla delante la termina (`.onScreenBlur`).
+  `useVoiceLauncher` y el `VoiceSession` del original: puerta (sesión, `voice-mode`, créditos; `VoiceGate.bloom`), la
+  conversación donde vive (la del hilo del gemie por `openThread`; para Alia una nueva si no hay), los avisos al toast, el reloj
+  y el `CallDock` de BloomUI. La app la configura en la raíz (`gemiesCallHost`) y termina la llamada al cambiar de cuenta. El
+  `VoiceLauncher` por pantalla que se había portado antes se borró: la llamada es una.
+- **Una sola conducta para Alia y cada gemie** (decisión del dueño): `CallScreen` de BloomUI (#2155) presentado sobre toda la app
+  mientras la llamada está delante (`GemieCallPresentation`: `.sheet` con `BottomSheet(…).sizing(.fullScreen)`, sin ruta), y al
+  minimizarla (su control, arrastrar abajo, atrás) sigue y `CallDockPill` la devuelve o cuelga. Lo que dice entra en el hilo de su
+  conversación (`callThread`) y la copia guardada lo sustituye. No hay barra de voz en el compositor de Alia.
+- **La píldora**: Bloom solo la coloca en `BottomBar(…).accessory`, y Gemies usa la barra de `NavigationStack(tabs:)`, que no tiene
+  accesorio: va sobre el compositor de los chats del SDK (hueco `platform-call-dock-tabs`).
 - **Sin probar**: ninguna llamada real. Hace falta una sesión con un plan con `voice-mode` y un micrófono (el Pixel o el Chrome
   de la web); comprobado solo `bloom check`, `bloom test` y el Kotlin de Android contra los pins. iOS en pausa (`AudioStream`
   responde `.unavailable`).

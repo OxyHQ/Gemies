@@ -755,7 +755,7 @@
       ],
       "size": "L",
       "wave": 3,
-      "note": "Llamar en la ficha y el teléfono de la barra del chat abren la llamada del gemie (callGemie → GemieCalls.place, la conversación de su hilo por openThread) en /call. Sin probar con sesión."
+      "note": "Llamar en la ficha y el teléfono de la barra del chat abren la llamada del gemie (callGemie → GemieCalls.place, la conversación de su hilo por openThread), su pantalla presentada sobre la app. Sin probar con sesión."
     },
     {
       "id": "agents.detail-share",

@@ -304,7 +304,7 @@
         "Pantalla de llamada con CallScreen de BloomUI (platform.voice-call-screen)",
         "Puerta del lanzador: plan, créditos, sesión (platform.voice-launcher-gate)"
       ],
-      "note": "Cableada de punta a punta en el SDK (GemieCalls: puerta, conversación, VoiceCall sobre el AudioStream de Bloom, avisos, reloj) y en la app (/call, la ficha y la barra del gemie, el botón de voz de Alia), web y Android; iOS en pausa (AudioStream responde unavailable). Sin probar con una sesión y un micrófono reales: ni en el Pixel ni en la web (falta iniciar sesión con una cuenta con voice-mode). El original no usa LiveKit: es un WebSocket propio con audio PCM16."
+      "note": "Cableada de punta a punta en el SDK (GemieCalls: puerta, conversación, VoiceCall sobre el AudioStream de Bloom, avisos, reloj, el CallScreen de BloomUI presentado sobre la app y la píldora del CallDock) y en la app (la ficha y la barra del gemie, el botón de voz de Alia), web y Android; iOS en pausa (AudioStream responde unavailable). Una sola conducta para Alia y cada gemie (decisión del dueño, 2026-12-17): pantalla de llamada, y al minimizarla la llamada sigue bajo la píldora. Sin probar con una sesión y un micrófono reales: ni en el Pixel ni en la web (falta iniciar sesión con una cuenta con voice-mode). El original no usa LiveKit: es un WebSocket propio con audio PCM16."
     },
     {
       "id": "platform.voice-button",
@@ -322,7 +322,7 @@
       "verified": "code",
       "impact": 4,
       "wave": 3,
-      "note": "El altavoz del compositor de Alia abre su modo de voz en el chat (GemieCalls.place, la conversación se crea si no hay); el teléfono de la barra de un gemie y el Llamar de su ficha abren su llamada (callGemie: la conversación de su hilo, openThread si la pantalla no tiene). Pasan por la puerta (sesión, voice-mode, créditos) y su aviso. Sin probar con sesión."
+      "note": "El altavoz del compositor de Alia y el teléfono de la barra de un gemie o el Llamar de su ficha abren la misma llamada (GemieCalls.place; para Alia la conversación se crea si no hay, para un gemie la de su hilo por openThread) con su pantalla delante. Pasan por la puerta (sesión, voice-mode, créditos) y su aviso; pulsar de nuevo con la llamada abierta la trae delante. Sin probar con sesión."
     },
     {
       "id": "platform.voice-socket",
@@ -419,7 +419,7 @@
       "verified": "code",
       "impact": 3,
       "wave": 3,
-      "note": "Avisos al terminar (fallo como error, llamada movida, límite, créditos, actualización; colgar sin aviso) y el aviso del minuto final una vez, al toast de la app; la transcripción de Alia en su hilo, un mensaje por messageId, y la copia guardada en su lugar tras messages.saved (se relee la conversación). Sin probar con sesión."
+      "note": "Avisos al terminar (fallo como error, llamada movida, límite, créditos, actualización; colgar sin aviso) y el aviso del minuto final una vez, al toast de la app; lo que dice la llamada entra en el hilo de su conversación, un mensaje por messageId, y la copia guardada lo sustituye tras messages.saved (se relee la conversación). Sin probar con sesión."
     },
     {
       "id": "platform.voice-call-screen",
@@ -439,25 +439,24 @@
       "verified": "code",
       "impact": 4,
       "wave": 3,
-      "note": "CallScreen de BloomUI en la ruta /call: marcando hasta que contesta, reloj mm:ss, reconectando, halo con el nivel de la voz, silenciar, altavoz/auricular donde el dispositivo enruta, colgar y minimizar; al salir (minimizar o atrás) la llamada sigue y la píldora del CallDock la devuelve. Faltan en CallUI el retrato del gemie y su color (solo foto o iniciales), el silenciar desactivado hasta contestar y el control de salida de audio de la web; la píldora no puede ir sobre la barra de pestañas de la app (NavigationStack no tiene accesorio): va sobre el compositor de los chats del SDK.",
+      "note": "CallScreen de BloomUI presentado sobre toda la app mientras la llamada está delante (GemieCallPresentation: una hoja a pantalla completa, BottomSheet.sizing(.fullScreen), sin ruta), para Alia y cada gemie: marcando hasta que contesta, reloj mm:ss, reconectando, halo con el nivel de la voz, silenciar, altavoz/auricular donde el dispositivo enruta, colgar y minimizar (también arrastrar abajo o atrás); minimizada sigue y la píldora del CallDock la devuelve o cuelga. Faltan en CallUI el retrato del gemie y su color (solo foto o iniciales), el silenciar desactivado hasta contestar y el control de salida de audio de la web; la píldora no puede ir sobre la barra de pestañas de la app (NavigationStack no tiene accesorio): va sobre el compositor de los chats del SDK.",
       "native": [
         "packages/sdk/bloom/components/gemie-call/GemieCallScreen.bloom#GemieCallScreen",
-        "packages/native/app/call.bloom#CallScreen"
+        "packages/sdk/bloom/components/gemie-call/GemieCallScreen.bloom#GemieCallPresentation"
       ]
     },
     {
       "id": "platform.voice-call-controls",
       "item": "Barra de voz que sustituye al compositor: estado, micrófono y colgar",
       "ref": "packages/sdk/src/components/voice/VoiceControls.tsx#VoiceControls",
-      "status": "done",
+      "status": "na",
       "size": "S",
       "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 3,
       "wave": 3,
-      "note": "GemieVoiceBar sustituye al compositor de Alia mientras dura su llamada: la línea de estado (voiceStatusText) sobre el micrófono y colgar (CallControlsRow de BloomUI), Loading mientras conecta. Termina si otra pantalla pasa delante. Sin probar con sesión.",
-      "native": ["packages/sdk/bloom/components/gemie-call/GemieVoiceBar.bloom#GemieVoiceBar"]
+      "note": "Por decisión del dueño (2026-12-17) no hay barra de voz en el compositor: la llamada de Alia es la misma que la de un gemie (la pantalla de CallUI y, minimizada, su píldora)."
     },
     {
       "id": "platform.voice-launcher-gate",
@@ -475,7 +474,7 @@
       "verified": "code",
       "impact": 3,
       "wave": 3,
-      "note": "La app configura GemieCalls (gemiesCallHost): sesión, voice-mode de GET /billing/entitlements, créditos; el bloqueo avisa y lleva a iniciar sesión o a /subscribe. Una llamada a la vez (la misma del gemie vuelve a su pantalla), termina al cambiar de cuenta, la de Alia al dejar su pantalla; la de un gemie sigue al salir de la suya (la píldora del CallDock, como en Bloom), y los créditos se releen al terminar. El tono de llamada es platform.voice-ringback."
+      "note": "La app configura GemieCalls (gemiesCallHost): sesión, voice-mode de GET /billing/entitlements, créditos; el bloqueo avisa y lleva a iniciar sesión o a /subscribe. Una llamada a la vez (pulsar la del mismo gemie la trae delante), termina al cambiar de cuenta, y al salir de su pantalla sigue bajo la píldora, la de Alia y la de cada gemie (decisión del dueño); los créditos se releen al terminar. El tono de llamada es platform.voice-ringback."
     },
     {
       "id": "platform.voice-ringback",

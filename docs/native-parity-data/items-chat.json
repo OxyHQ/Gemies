@@ -2240,7 +2240,7 @@
       "verified": "code",
       "impact": 3,
       "wave": 3,
-      "note": "El altavoz del compositor de Alia abre su modo de voz en el chat (la barra de voz en lugar del compositor, la transcripción en el hilo), tras la puerta. En un anfitrión que no configura GemieCalls (la hoja de Alia en otra app) sigue diciendo «aún no está disponible». Sin probar con sesión."
+      "note": "El altavoz del compositor de Alia abre su llamada (la pantalla de CallUI delante, lo que dice en su hilo), tras la puerta. En un anfitrión que no configura GemieCalls (la hoja de Alia en otra app) sigue diciendo «aún no está disponible». Sin probar con sesión."
     },
     {
       "id": "chat.toolbar-call-button",

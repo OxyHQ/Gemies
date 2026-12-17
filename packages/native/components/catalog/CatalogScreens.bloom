@@ -529,7 +529,7 @@ public struct AgentDetailScreen: View {
   }
 }
 
-/// A gemie's call (the SDK's `GemieCalls`, its screen the app's `/call`): in the conversation its thread has open, or the one its
+/// A gemie's call (the SDK's `GemieCalls`, its screen presented over the app): in the conversation its thread has open, or the one its
 /// address opens when the screen holds none. What the call stores reaches its thread, which is read again.
 @MainActor
 func callGemie(_ gemie: ApiAgent, conversation: String?) {

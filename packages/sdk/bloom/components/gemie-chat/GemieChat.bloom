@@ -86,8 +86,8 @@ public struct GemieChat: View {
 
   func send() { sendWords(draft) }
 
-  /// Alia's voice mode (the composer's voice button): her call in this conversation, made first when none is open; its transcript joins
-  /// the thread and the stored copy replaces it once saved.
+  /// Alia's voice mode (the composer's voice button): the app's one call (`GemieCalls`), with her, in this conversation, made first when
+  /// none is open; what it says joins the thread and the stored copy replaces it once saved.
   func startVoice() {
     Task {
       await calls.place(
@@ -121,9 +121,8 @@ public struct GemieChat: View {
   public var body: some View {
     let text = chatText(host.locale)
     let leadName = members.isEmpty ? (lead.flatMap { g in agentName(g) } ?? "") : ""
-    // Alia's call in this conversation: its bar takes the composer's place, its words join the thread.
-    let voice = agent == none && members.isEmpty ? calls.inline(in: store.conversationId) : none
-    let spoken = voice?.messages ?? []
+    // The call open in this conversation, whoever it is with: its words join the thread.
+    let spoken = calls.open(in: store.conversationId)?.messages ?? []
     // What the thread and the composer draw is read here, in the body, so a change of the store or of the screen's state draws
     // them again (a view function is drawn from what it is given).
     let thread = ChatThreadState(
@@ -148,22 +147,10 @@ public struct GemieChat: View {
       questions: pendingQuestions(store.messages, streaming: store.busy),
     )
     // A turn sent makes the thread ready at once (`begin`): until then an empty conversation is its welcome.
-    if let welcomeView = empty, store.state != .ready && spoken.isEmpty, let call = voice {
-      welcomeView()
-      .bottomToolbar(
-        GemieVoiceBar(call: call),
-        { placement: "overlay", scrollEdge: "none", keyboard: "follow", tabs: true },
-      )
-    } else if let welcomeView = empty, store.state != .ready && spoken.isEmpty {
+    if let welcomeView = empty, store.state != .ready && spoken.isEmpty {
       welcomeView()
       .bottomToolbar(
         composer(foot),
-        { placement: "overlay", scrollEdge: "none", keyboard: "follow", tabs: true },
-      )
-    } else if let call = voice {
-      content(text, thread)
-      .bottomToolbar(
-        GemieVoiceBar(call: call),
         { placement: "overlay", scrollEdge: "none", keyboard: "follow", tabs: true },
       )
     } else {
@@ -227,7 +214,7 @@ public struct GemieChat: View {
   /// The composer.
   func composer(_ foot: ChatFootState) -> some View {
     VStack(alignment: .center, spacing: .xs) {
-      // A gemie's call the person left with it going on: its pill over the composer brings it back (BloomUI's call dock).
+      // The call the person left with it going on: its pill over the composer brings it back or hangs up (BloomUI's call dock).
       if CallDock.shared.shows() {
         CallDockPill(statusLabels: callStatusLabels(host.locale), labels: callControlLabels(host.locale))
       }
