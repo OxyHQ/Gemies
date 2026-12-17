@@ -494,7 +494,7 @@ public struct ChatThread: View {
   /// The screen's own actions at the end of the toolbar, before the conversation's menu (Alia's recent conversations and her new one).
   var actions: (() -> View)? = none
   /// The gemies taking part (ids and names), each opening its editor from the conversation's menu; none leaves that out.
-  var editAgents: [(String, String)] = []
+  var editAgents: [(String, String, ApiAgent?)] = []
   var onEditAgent: ((String) -> Void)? = none
   /// The bubbles chosen (their row ids): with any, the thread is choosing.
   @State private var chosen: [String] = []
@@ -844,7 +844,7 @@ struct ChatToolbarButtons: View {
   let choosing: Bool
   let copyLabel: String
   let onCopy: () -> Void
-  var editAgents: [(String, String)] = []
+  var editAgents: [(String, String, ApiAgent?)] = []
   var onEditAgent: ((String) -> Void)? = none
   private let prefs = ChatHost.shared
 

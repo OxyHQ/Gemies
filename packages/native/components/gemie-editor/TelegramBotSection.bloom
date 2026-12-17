@@ -1,0 +1,507 @@
+// The gemie's own Telegram bot (ADR 0037), a card of its editor apart from the person's connected accounts (those are the person's; this is
+// the gemie's): a conversion of main's `sections/agent-telegram-bot-section.tsx` and `runtime/use-gemie-telegram-bot.ts`. The owner pastes a
+// @BotFather token; the bot shows the gemie's name, description and picture and follows them by itself (the server draws the picture, from
+// the look and the colour), and people talk to the gemie there, alone or in groups.
+
+import AgentCreator
+import Api
+import EditorKit
+import GemieMark
+import Session
+import Settings
+
+let BOTFATHER_URL = "https://t.me/BotFather"
+/// The logo beside the intro, and on the bot's portrait.
+let TELEGRAM_LOGO_LARGE = 40.0
+let TELEGRAM_LOGO_SMALL = 20.0
+/// The bot's portrait, and a step's number.
+let TELEGRAM_BOT_AVATAR = 48.0
+let TELEGRAM_STEP = 24.0
+/// The shortest token the API takes.
+let TELEGRAM_TOKEN_MIN = 10
+
+/// The bot's delivery at a glance: `ok`, `failing`, `missing`, or `unknown` when Telegram could not be asked.
+func telegramBotState(_ bot: ApiTelegramBot) -> String { bot.live?.webhook ?? "unknown" }
+
+/// Whether the group-privacy notice is said: the bot answers when mentioned, but Telegram's privacy mode hides the other messages from it.
+func privacyNoticeShown(_ bot: ApiTelegramBot) -> Bool {
+  guard let live = bot.live else { return false }
+  return bot.groupReplies == "mentions" && !live.canReadAllGroupMessages
+}
+
+/// The card: the bot the gemie has, or how to give it one.
+struct EditorTelegramBotSection: View {
+  let session: GemieEditorSession
+  let name: String
+  @State private var answer: ApiTelegramBotAnswer? = none
+  @State private var failed: Bool = false
+  private let prefs = Preferences.shared
+
+  func load() async {
+    do {
+      answer = try await Session.shared.api().telegramBot(session.agent.id)
+      failed = false
+    } catch { failed = true }
+  }
+
+  /// The bot as a change of it left it (none: removed).
+  func adopt(_ bot: ApiTelegramBot?) { answer = ApiTelegramBotAnswer(bot: bot, available: answer?.available ?? true) }
+
+  var body: some View {
+    let locale = prefs.locale
+    let held = answer.flatMap { a in a.available ? a.bot : none }
+    AgentCreatorSection(title: editorText("agents.editor.telegramBot.title", locale)) {
+      Group {
+        if let bot = held {
+          ConnectedTelegramBot(
+            gemieId: session.agent.id,
+            name: name,
+            bot: bot,
+            look: storedCharacter(session.draft.character),
+            color: session.identity.color,
+            onChange: { next in adopt(next) },
+          )
+        } else {
+          TelegramIntro(name: name)
+          if failed {
+            EditorNote(text: editorText("agents.editor.telegramBot.loadFailed", locale))
+          } else if let read = answer {
+            if read.available {
+              ConnectTelegramBot(gemieId: session.agent.id, name: name, onConnected: { bot in adopt(bot) })
+            } else {
+              EditorNote(text: editorText("agents.editor.telegramBot.unavailable", locale))
+            }
+          } else {
+            EditorSkeletonRows(rows: 2, control: false)
+          }
+        }
+      }
+    }
+    .task(id: session.agent.id) { await load() }
+  }
+}
+
+/// One row of the card, with the hairline above it that every row but the first has (`Row`).
+struct TelegramRow: View {
+  var first: Bool = false
+  let content: () -> View
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .md) { content() }
+      .padding(.vertical, .md)
+      .padding(.trailing, .md)
+      .frame(width: .full)
+      .border(first ? .transparent : .border, .thin, .top)
+  }
+}
+
+/// A setting as the settings rows draw one (`SettingRow`): its name and what it means at the start, its control at the end, and under them
+/// when the card is too narrow for both.
+struct TelegramSettingRow: View {
+  let title: String
+  var hint: String? = none
+  let control: () -> View
+
+  var body: some View {
+    TelegramRow {
+      HStack(alignment: .center, spacing: .lg) {
+        VStack(alignment: .leading, spacing: "2xs") {
+          Text(title).font(.body)
+          if let more = hint { Text(more).font(.sm).foreground(.muted) }
+        }
+        .grow()
+        .shrink(.normal)
+        control()
+      }
+      .wrap()
+      .frame(width: .full)
+    }
+  }
+}
+
+/// Telegram's logo, in its own blue (Bloom's brand mark, `.telegram.brand`).
+struct TelegramLogo: View {
+  let side: Double
+
+  var body: some View {
+    Icon(.telegram.brand).frame(width: side, height: side)
+  }
+}
+
+/// What the bot is, beside the logo, before there is one (`Intro`).
+struct TelegramIntro: View {
+  let name: String
+  private let prefs = Preferences.shared
+
+  var body: some View {
+    let locale = prefs.locale
+    TelegramRow(first: true) {
+      HStack(alignment: .top, spacing: .md) {
+        TelegramLogo(side: TELEGRAM_LOGO_LARGE)
+        VStack(alignment: .leading, spacing: "2xs") {
+          Text(editorText("agents.editor.telegramBot.intro", ["name": name], locale)).font(.body).weight(.semibold)
+          Text(editorText("agents.editor.telegramBot.description", ["name": name], locale)).font(.sm).foreground(.muted)
+        }
+        .grow()
+        .shrink(.normal)
+      }
+    }
+  }
+}
+
+/// One numbered step of making a bot (`Step`).
+struct TelegramStep: View {
+  let n: Int
+  let content: () -> View
+
+  var body: some View {
+    HStack(alignment: .top, spacing: .md) {
+      ZStack { Text("\(n)").font(.caption1).weight(.semibold) }
+        .frame(width: TELEGRAM_STEP, height: TELEGRAM_STEP)
+        .background(.popover)
+        .corner(.full)
+      VStack(alignment: .leading, spacing: .sm) { content() }.grow().shrink(.normal)
+    }
+  }
+}
+
+/// Pasting a @BotFather token: the gemie gets its own bot (`ConnectBot`).
+struct ConnectTelegramBot: View {
+  let gemieId: String
+  let name: String
+  let onConnected: (ApiTelegramBot) -> Void
+  @State private var token: String = ""
+  @State private var ownerPays: Bool = true
+  @State private var connecting: Bool = false
+  @Environment(\.openURL) private var openURL
+  private let prefs = Preferences.shared
+
+  func submit() {
+    let locale = prefs.locale
+    connecting = true
+    Task {
+      do {
+        let bot = try await Session.shared.api().connectTelegramBot(gemieId, token: token.trimmed(), ownerPaysAgentTurns: ownerPays)
+        token = ""
+        onConnected(bot)
+        toast.success(editorText("agents.editor.telegramBot.connected", ["name": name], locale))
+      } catch {
+        let reason = saveFailureText(error.httpBody, fallback: editorText("agents.editor.telegramBot.tryAgain", locale))
+        toast.error(editorText("agents.editor.telegramBot.connectFailed", ["reason": reason], locale))
+      }
+      connecting = false
+    }
+  }
+
+  var body: some View {
+    let locale = prefs.locale
+    Group {
+      TelegramRow {
+        TelegramStep(n: 1) {
+          Text(editorText("agents.editor.telegramBot.step1", locale)).font(.sm)
+          HStack(alignment: .center, spacing: .none) {
+            Button(Text(editorText("agents.editor.telegramBot.openBotFather", locale)), Icon(.externalLink))
+              .size(.sm)
+              .style(.outline)
+              .tint(.neutral)
+              .onPress { if let url = URL(string: BOTFATHER_URL) { openURL(url) } }
+          }
+        }
+        TelegramStep(n: 2) { Text(editorText("agents.editor.telegramBot.step2", locale)).font(.sm) }
+        TelegramStep(n: 3) { Text(editorText("agents.editor.telegramBot.step3", ["name": name], locale)).font(.sm) }
+      }
+      AgentCreatorField(label: editorText("agents.editor.telegramBot.token", locale)) {
+        SecureField($token, editorText("agents.editor.telegramBot.tokenInput", locale))
+          .revealable()
+          .size(.sm)
+          .placeholder(editorText("agents.editor.telegramBot.tokenPlaceholder", locale))
+          .autocapitalize(.none)
+          .autocorrect(false)
+          .frame(width: .full)
+      }
+      TelegramSettingRow(
+        title: editorText("agents.editor.telegramBot.paysTitle", locale),
+        hint: editorText("agents.editor.telegramBot.paysHint", ["name": name], locale),
+      ) {
+        Toggle($ownerPays).label(editorText("agents.editor.telegramBot.pays", ["name": name], locale))
+      }
+      TelegramRow {
+        Button(editorText("agents.editor.telegramBot.connect", locale))
+          .loading(connecting)
+          .disabled(connecting || token.trimmed().count < TELEGRAM_TOKEN_MIN)
+          .frame(width: .full)
+          .onPress { submit() }
+      }
+    }
+  }
+}
+
+/// The bot as Telegram shows it: the gemie's picture with Telegram's logo, its @username, how many messages it answered and whether it is
+/// live (`BotCard`); anything but a live bot says why under it.
+struct TelegramBotCard: View {
+  let bot: ApiTelegramBot
+  let name: String
+  let username: String?
+  let look: ApiCharacter
+  let color: String
+  private let prefs = Preferences.shared
+
+  var body: some View {
+    let locale = prefs.locale
+    let state = telegramBotState(bot)
+    let face = editorLook(look)
+    TelegramRow(first: true) {
+      HStack(alignment: .center, spacing: .md) {
+        ZStack {
+          AgentAvatar(
+            {
+              preset: face.preset,
+              shape: face.shape,
+              eyes: face.eyes,
+              eyewear: face.eyewear,
+              accessory: face.accessory,
+              eyeSpacing: face.eyeSpacing,
+              accountColor: color.isEmpty ? DEFAULT_AGENT_COLOR : color,
+            },
+          )
+          .label(name)
+          .frame(width: TELEGRAM_BOT_AVATAR, height: TELEGRAM_BOT_AVATAR)
+          TelegramLogo(side: TELEGRAM_LOGO_SMALL).background(.surface).corner(.full)
+        }
+        .alignment(.bottomTrailing)
+        VStack(alignment: .leading, spacing: "2xs") {
+          Text(username.map { u in "@\(u)" } ?? bot.name).font(.body).weight(.semibold).lines(1)
+          Text(pluralText("agents.editor.telegramBot.answered", bot.totalMessages, ["name": name], locale)).font(.sm).foreground(.muted).lines(1)
+        }
+        .grow()
+        .shrink(.normal)
+        Badge(editorText("agents.editor.telegramBot.status.\(state)", locale))
+          .style(.subtle)
+          .tint(state == "ok" ? .success : (state == "failing" ? .danger : (state == "missing" ? .warning : .neutral)))
+      }
+      if state != "ok" {
+        Admonition(Text([editorText("agents.editor.telegramBot.state.\(state)", locale), bot.live?.webhookError ?? ""].filter { l in !l.isEmpty }.joined(separator: "\n")))
+          .style(state == "failing" ? .error : .info)
+          .size(.sm)
+      }
+    }
+  }
+}
+
+/// The bot the gemie has: how Telegram sees it, its settings, linking the person's own Telegram, and removing it (`ConnectedBot`).
+struct ConnectedTelegramBot: View {
+  let gemieId: String
+  let name: String
+  let bot: ApiTelegramBot
+  let look: ApiCharacter
+  let color: String
+  let onChange: (ApiTelegramBot?) -> Void
+  @State private var saving: Bool = false
+  @State private var retrying: Bool = false
+  @State private var linking: Bool = false
+  @State private var unlinking: Bool = false
+  @State private var removing: Bool = false
+  @Environment(\.openURL) private var openURL
+  private let prefs = Preferences.shared
+
+  func failure(_ error: Error, _ key: String) -> String {
+    let locale = prefs.locale
+    let reason = saveFailureText(error.httpBody, fallback: editorText("agents.editor.telegramBot.tryAgain", locale))
+    return editorText(key, ["reason": reason], locale)
+  }
+
+  func save(_ change: TelegramBotPatch) {
+    saving = true
+    retrying = change.retryProfileSync
+    Task {
+      do { onChange(try await Session.shared.api().updateTelegramBot(gemieId, change)) } catch {
+        toast.error(failure(error, "agents.editor.telegramBot.saveFailed"))
+      }
+      saving = false
+      retrying = false
+    }
+  }
+
+  func link() {
+    let locale = prefs.locale
+    linking = true
+    Task {
+      do {
+        let made = try await Session.shared.api().linkTelegramBot(gemieId)
+        if let url = URL(string: made.url) { openURL(url) }
+        toast.success(editorText("agents.editor.telegramBot.linkOpened", ["name": name], locale))
+      } catch {
+        toast.error(failure(error, "agents.editor.telegramBot.linkFailed"))
+      }
+      linking = false
+    }
+  }
+
+  func unlink() {
+    let locale = prefs.locale
+    unlinking = true
+    Task {
+      do {
+        onChange(try await Session.shared.api().unlinkTelegramBot(gemieId))
+        toast.success(editorText("agents.editor.telegramBot.unlinked", ["name": name], locale))
+      } catch {
+        toast.error(failure(error, "agents.editor.telegramBot.linkFailed"))
+      }
+      unlinking = false
+    }
+  }
+
+  func remove(_ username: String?) {
+    let locale = prefs.locale
+    Task {
+      let ok = await confirm(
+        title: editorText("agents.editor.telegramBot.removeTitle", locale),
+        message: editorText("agents.editor.telegramBot.removeDescription", ["name": name, "username": username ?? ""], locale),
+        confirmLabel: editorText("agents.editor.telegramBot.remove", locale),
+        cancelLabel: editorText("agents.editor.telegramBot.cancel", locale),
+        destructive: true,
+      )
+      if !ok { return }
+      removing = true
+      do {
+        try await Session.shared.api().removeTelegramBot(gemieId)
+        onChange(none)
+        toast.success(editorText("agents.editor.telegramBot.removed", locale))
+      } catch {
+        toast.error(editorText("agents.editor.telegramBot.removeFailed", locale))
+      }
+      removing = false
+    }
+  }
+
+  func open(_ address: String) { if let url = URL(string: address) { openURL(url) } }
+
+  var body: some View {
+    let locale = prefs.locale
+    let username = bot.live?.username ?? bot.username
+    let linkedHint = "\(bot.linkedAs.map { who in "\(editorText("agents.editor.telegramBot.linkedAs", ["who": who], locale)) " } ?? "")\(editorText("agents.editor.telegramBot.personHintLinked", ["name": name], locale))"
+    Group {
+      TelegramBotCard(bot: bot, name: name, username: username, look: look, color: color)
+      // The bot follows the gemie by itself; only a failure is said, with the one manual control.
+      if let error = bot.profileSyncError {
+        TelegramRow {
+          Admonition(Text("\(editorText("agents.editor.telegramBot.syncFailed", ["name": name], locale))\n\(error)")).style(.error).size(.sm)
+          HStack(alignment: .center, spacing: .none) {
+            Button(Icon(.refresh), Text(editorText("agents.editor.telegramBot.retrySync", locale)))
+              .size(.sm)
+              .style(.outline)
+              .tint(.neutral)
+              .loading(retrying)
+              .disabled(saving)
+              .onPress {
+                var change = TelegramBotPatch()
+                change.retryProfileSync = true
+                save(change)
+              }
+          }
+        }
+      }
+      if let handle = username {
+        TelegramRow {
+          HStack(alignment: .center, spacing: .sm) {
+            Button(Icon(.externalLink), Text(editorText("agents.editor.telegramBot.open", locale)))
+              .size(.sm)
+              .style(.outline)
+              .tint(.neutral)
+              .onPress { open("https://t.me/\(handle)") }
+            Button(Icon(.group), Text(editorText("agents.editor.telegramBot.addToGroup", locale)))
+              .size(.sm)
+              .style(.outline)
+              .tint(.neutral)
+              .onPress { open("https://t.me/\(handle)?startgroup=gemie") }
+          }
+          .wrap()
+        }
+      }
+      AgentCreatorField(label: editorText("agents.editor.telegramBot.groups", locale)) {
+        EditorSelect(
+          label: editorText("agents.editor.telegramBot.groupsLabel", ["name": name], locale),
+          value: bot.groupReplies,
+          items: [
+            ("mentions", editorText("agents.editor.telegramBot.groupReplies.mentions", locale)),
+            ("never", editorText("agents.editor.telegramBot.groupReplies.never", locale)),
+          ],
+          disabled: saving,
+          onChange: { value in
+            var change = TelegramBotPatch()
+            change.groupReplies = value
+            save(change)
+          },
+        )
+      }
+      if privacyNoticeShown(bot) {
+        VStack(alignment: .leading, spacing: .none) {
+          Admonition(Text(editorText("agents.editor.telegramBot.privacy", ["username": username ?? ""], locale))).style(.info).size(.sm)
+        }
+        .padding(.trailing, .md)
+        .padding(.bottom, .md)
+      }
+      if bot.callerPays {
+        TelegramSettingRow(
+          title: editorText("agents.editor.telegramBot.personTitle", locale),
+          hint: bot.personLinked ? linkedHint : editorText("agents.editor.telegramBot.personHint", ["name": name], locale),
+        ) {
+          if bot.personLinked {
+            // Linked: who it is, and the way out or to another account; never the call to link.
+            HStack(alignment: .center, spacing: .sm) {
+              Button(Icon(.externalLink), Text(editorText("agents.editor.telegramBot.relinkMine", locale)))
+                .size(.sm)
+                .style(.outline)
+                .tint(.neutral)
+                .loading(linking)
+                .disabled(linking || unlinking)
+                .onPress { link() }
+              Button(editorText("agents.editor.telegramBot.unlinkMine", locale))
+                .size(.sm)
+                .style(.outline)
+                .tint(.neutral)
+                .loading(unlinking)
+                .disabled(unlinking || linking)
+                .onPress { unlink() }
+            }
+            .wrap()
+          } else {
+            Button(Icon(.externalLink), Text(editorText("agents.editor.telegramBot.linkMine", locale)))
+              .size(.sm)
+              .loading(linking)
+              .disabled(linking)
+              .onPress { link() }
+          }
+        }
+        TelegramSettingRow(
+          title: editorText("agents.editor.telegramBot.paysTitle", locale),
+          hint: editorText("agents.editor.telegramBot.paysHint", ["name": name], locale),
+        ) {
+          Toggle(
+            Binding(
+              get: bot.ownerPaysAgentTurns,
+              set: { on in
+                var change = TelegramBotPatch()
+                change.ownerPaysAgentTurns = on
+                save(change)
+              },
+            ),
+          )
+          .label(editorText("agents.editor.telegramBot.pays", ["name": name], locale))
+          .disabled(saving)
+        }
+      }
+      TelegramSettingRow(
+        title: editorText("agents.editor.telegramBot.removeRow", locale),
+        hint: editorText("agents.editor.telegramBot.removeHint", ["name": name], locale),
+      ) {
+        Button(editorText("agents.editor.telegramBot.remove", locale))
+          .size(.sm)
+          .style(.outline)
+          .tint(.danger)
+          .disabled(removing)
+          .onPress { remove(username) }
+      }
+    }
+  }
+}

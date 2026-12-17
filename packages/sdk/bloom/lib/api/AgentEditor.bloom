@@ -296,3 +296,107 @@ extension AuthedAPI {
     _ = try await remove("agents/\(percentEncoded(id))/channel-bindings/\(percentEncoded(binding))")
   }
 }
+
+/// How Telegram sees a gemie's bot now (`live`), or none when it could not be asked: its username and name, whether it reads every group
+/// message (false while its privacy mode is on), and whether its messages reach Gemies (`ok`, `failing` or `missing`).
+public struct ApiTelegramBotLive: Codable, Equatable {
+  public let username: String?
+  public let name: String
+  public let canJoinGroups: Bool?
+  public let canReadAllGroupMessages: Bool
+  public let webhook: String
+  public let webhookError: String?
+  public let pendingUpdates: Int?
+}
+
+/// A gemie's own Telegram bot (ADR 0037, `GET /agents/:id/telegram-bot`).
+public struct ApiTelegramBot: Codable, Equatable {
+  public let botId: String
+  public let username: String?
+  public let name: String
+  /// `active`, `inactive` or `error`.
+  public let status: String
+  /// In a group: `mentions` (only when mentioned or replied to) or `never`.
+  public let groupReplies: String
+  public let ownerPaysAgentTurns: Bool
+  /// Whether the caller connected it, and so alone decides who pays and links their own Telegram.
+  public let callerPays: Bool
+  public let personLinked: Bool
+  /// Who is linked, as their Telegram shows them; none when nobody.
+  public let linkedAs: String?
+  public let totalMessages: Int
+  public let lastMessageAt: String?
+  /// Why the bot does not show the gemie's latest name, description or picture yet; none when it does.
+  public let profileSyncError: String?
+  public let live: ApiTelegramBotLive?
+}
+
+/// The gemie's bot, or none, and whether this deployment can run one at all.
+public struct ApiTelegramBotAnswer: Codable, Equatable {
+  public let bot: ApiTelegramBot?
+  public let available: Bool
+}
+
+struct ApiTelegramBotEnvelope: Codable, Equatable {
+  let bot: ApiTelegramBot
+}
+
+/// A one-time link that, opened in Telegram, tells the bot which Telegram account is the caller's.
+public struct ApiTelegramBotLink: Codable, Equatable {
+  public let url: String
+  public let expiresAt: String?
+}
+
+/// A change of a gemie's bot (`PATCH /agents/:id/telegram-bot`): only the fields named are sent.
+public struct TelegramBotPatch: Equatable {
+  public var groupReplies: String? = none
+  public var ownerPaysAgentTurns: Bool? = none
+  /// Try again to give the bot its gemie's profile, after a failure.
+  public var retryProfileSync: Bool = false
+
+  public init() {}
+}
+
+extension AuthedAPI {
+  /// The gemie's own Telegram bot (`GET /agents/:id/telegram-bot`).
+  public func telegramBot(_ id: String) async throws -> ApiTelegramBotAnswer {
+    try await decode("agents/\(percentEncoded(id))/telegram-bot", [:], ApiTelegramBotAnswer.self)
+  }
+
+  /// Connects a @BotFather token as the gemie's bot, or replaces the one it had (`PUT /agents/:id/telegram-bot`); a 409 is a bot another
+  /// gemie has.
+  public func connectTelegramBot(_ id: String, token: String, ownerPaysAgentTurns: Bool) async throws -> ApiTelegramBot {
+    guard let body = try await put(
+      "agents/\(percentEncoded(id))/telegram-bot",
+      jsonObject(["token": String.encode(token), "ownerPaysAgentTurns": Bool.encode(ownerPaysAgentTurns)]),
+    ) else { throw ApiError.noSession }
+    return try JSON.decode(ApiTelegramBotEnvelope.self, from: JSON.stringify(body)).bot
+  }
+
+  /// Changes the bot's settings, or retries its profile (`PATCH /agents/:id/telegram-bot`).
+  public func updateTelegramBot(_ id: String, _ change: TelegramBotPatch) async throws -> ApiTelegramBot {
+    var fields: [String: JSONValue] = [:]
+    if let groups = change.groupReplies { fields["groupReplies"] = String.encode(groups) }
+    if let pays = change.ownerPaysAgentTurns { fields["ownerPaysAgentTurns"] = Bool.encode(pays) }
+    if change.retryProfileSync { fields["retryProfileSync"] = Bool.encode(true) }
+    guard let body = try await patch("agents/\(percentEncoded(id))/telegram-bot", jsonObject(fields)) else { throw ApiError.noSession }
+    return try JSON.decode(ApiTelegramBotEnvelope.self, from: JSON.stringify(body)).bot
+  }
+
+  /// Removes the bot (`DELETE /agents/:id/telegram-bot`): the gemie stops answering there; the bot stays the person's in @BotFather.
+  public func removeTelegramBot(_ id: String) async throws {
+    _ = try await remove("agents/\(percentEncoded(id))/telegram-bot")
+  }
+
+  /// A link that tells the bot which Telegram is the caller's (`POST /agents/:id/telegram-bot/link`).
+  public func linkTelegramBot(_ id: String) async throws -> ApiTelegramBotLink {
+    guard let body = try await write("agents/\(percentEncoded(id))/telegram-bot/link", jsonObject([:])) else { throw ApiError.noSession }
+    return try JSON.decode(ApiTelegramBotLink.self, from: JSON.stringify(body))
+  }
+
+  /// Forgets the caller's Telegram (`DELETE /agents/:id/telegram-bot/link`); the answer is the bot as it now is.
+  public func unlinkTelegramBot(_ id: String) async throws -> ApiTelegramBot {
+    guard let body = try await remove("agents/\(percentEncoded(id))/telegram-bot/link") else { throw ApiError.noSession }
+    return try JSON.decode(ApiTelegramBotEnvelope.self, from: JSON.stringify(body)).bot
+  }
+}

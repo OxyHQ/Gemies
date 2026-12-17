@@ -1119,6 +1119,72 @@
         "refresh": "Actualizar",
         "loadFailed": "No se pudieron cargar los vínculos.",
         "actionFailed": "No se pudo actualizar el vínculo."
+      },
+      "telegramBot": {
+        "title": "Bot de Telegram",
+        "intro": "Dale a %{name} su propio bot",
+        "description": "La gente habla con %{name} allí, en privado o en grupos. Sus chats aparecen en las conversaciones de %{name}.",
+        "step1": "En Telegram, abre @BotFather y envía /newbot.",
+        "openBotFather": "Abrir @BotFather",
+        "step2": "Copia el token que te da y pégalo abajo.",
+        "step3": "Conéctalo. El bot toma el nombre, la descripción y la imagen de %{name}, y sigue cada cambio por sí solo.",
+        "token": "Token",
+        "tokenInput": "Token del bot de @BotFather",
+        "tokenPlaceholder": "123456789:AA…",
+        "personTitle": "Tu Telegram",
+        "personHint": "Vincula tu propio Telegram para que %{name} te reconozca en tu chat privado con el bot: allí usa tus apps, cuentas, memoria y tareas, igual que aquí.",
+        "personHintLinked": "%{name} te reconoce en tu chat privado con el bot: allí usa tus apps, cuentas, memoria y tareas, igual que aquí. Cualquier otra persona, y cualquier grupo, solo tiene a %{name}.",
+        "linkMine": "Vincular mi Telegram",
+        "unlinkMine": "Desvincular",
+        "linkedAs": "Vinculado como %{who}.",
+        "relinkMine": "Vincular otra cuenta",
+        "linkOpened": "Telegram abierto: pulsa Iniciar en el chat con el bot para terminar.",
+        "unlinked": "%{name} ya no reconoce tu Telegram.",
+        "linkFailed": "No se pudo: %{reason}",
+        "paysTitle": "Usar mis créditos",
+        "paysHint": "Cuando a %{name} se le acaben, tus créditos pagan sus respuestas.",
+        "pays": "Pagar sus respuestas con mis créditos cuando %{name} no tenga",
+        "connect": "Conectar el bot",
+        "connected": "%{name} ya responde en Telegram.",
+        "connectFailed": "No se ha podido conectar el bot: %{reason}",
+        "tryAgain": "inténtalo de nuevo en un momento.",
+        "status": {
+          "ok": "Conectado",
+          "failing": "Error",
+          "missing": "Reconectando",
+          "unknown": "Desconocido"
+        },
+        "state": {
+          "failing": "Telegram no puede entregar sus mensajes ahora. Sigue reintentando.",
+          "missing": "Volviendo a configurar la entrega con Telegram.",
+          "unknown": "Telegram no ha respondido ahora, así que no se sabe su estado."
+        },
+        "answered": {
+          "one": "%{count} mensaje respondido",
+          "other": "%{count} mensajes respondidos"
+        },
+        "open": "Abrir en Telegram",
+        "addToGroup": "Añadir a un grupo",
+        "groups": "En grupos",
+        "groupsLabel": "Cuándo responde %{name} en grupos",
+        "groupReplies": {
+          "mentions": "Solo cuando le mencionan o le responden",
+          "never": "Nunca"
+        },
+        "privacy": "En grupos solo ve las respuestas a sus mensajes y comandos como /ask@%{username}. Para que responda también cuando alguien escribe @%{username}, hazlo administrador del grupo o desactiva su privacidad en @BotFather (/setprivacy).",
+        "saveFailed": "No se ha podido guardar: %{reason}",
+        "removeRow": "Quitar el bot",
+        "removeHint": "%{name} deja de responder en Telegram.",
+        "remove": "Quitar",
+        "removeTitle": "Quitar el bot de Telegram",
+        "removeDescription": "%{name} deja de responder en @%{username}. El bot sigue siendo tuyo en @BotFather.",
+        "removed": "Bot de Telegram quitado",
+        "removeFailed": "No se ha podido quitar. Inténtalo de nuevo.",
+        "cancel": "Cancelar",
+        "loadFailed": "No se ha podido cargar. Inténtalo de nuevo.",
+        "unavailable": "Ahora mismo no se puede conectar un bot de Telegram.",
+        "syncFailed": "Telegram aún no muestra el último nombre, descripción o imagen de %{name}. Lo sigue intentando solo.",
+        "retrySync": "Reintentar ahora"
       }
     }
   },

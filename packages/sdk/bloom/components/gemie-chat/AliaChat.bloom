@@ -54,7 +54,7 @@ public struct AliaChat: View {
       },
       leading: leading,
       actions: { AliaToolbarActions(recent: recent, talking: talking, words: words, onOpen: open, onNewChat: startNew) },
-      editAgents: [(ALIA_GEMIE_ID, "Alia")],
+      editAgents: [(ALIA_GEMIE_ID, "Alia", none)],
       onEditAgent: onEditAgent,
       empty: {
         AliaWelcome(
