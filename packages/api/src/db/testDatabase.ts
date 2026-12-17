@@ -1,5 +1,5 @@
 /**
- * A throwaway, fully-migrated Postgres database per suite run.
+ * A throwaway, fully-migrated Postgres database per suite run, and a copy of it for each test file.
  *
  * `@oxy.so/db/testing` owns the create/drop mechanics, including the generated
  * name (`oxydb_test_<16 hex>`) and the pattern `dropTestDatabase` refuses to
@@ -26,8 +26,10 @@
  */
 
 import { spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import { createTestDatabase, dropTestDatabase } from '@oxy.so/db/testing';
+import postgres from 'postgres';
 
 const PACKAGE_ROOT = join(__dirname, '..', '..');
 const MIGRATE_SCRIPT = join(PACKAGE_ROOT, 'src', 'db', 'migrate.ts');
@@ -103,4 +105,54 @@ export async function setUpTestDatabase(): Promise<TestDatabaseHandle> {
     databaseName: databaseNameOf(databaseUrl),
     drop: () => dropTestDatabase(databaseUrl),
   };
+}
+
+/**
+ * The migrated database becomes a template: nothing may connect to it again, because Postgres
+ * copies a database only while no session is open on it. A test that reached it by mistake would
+ * otherwise turn every later copy into "source database is being accessed by other users".
+ */
+export async function sealAsTemplate(handle: TestDatabaseHandle): Promise<void> {
+  await onMaintenance(handle.databaseUrl, (sql) =>
+    sql.unsafe(`alter database "${handle.databaseName}" with allow_connections false`),
+  );
+}
+
+/**
+ * A database of one test file's own, copied from the migrated template.
+ *
+ * Every `*.pgdb.test.ts` gets one (`src/__tests__/setup-pg-database.ts`), because files run in
+ * parallel and much of what they write is global to a database: a country's switch in
+ * `call_countries`, a price in `call_rates`, a sweep over every stale hold. On one shared database
+ * a file that turned the US off failed another, running at the same moment, that needed it on.
+ * A copy is a fraction of a second; migrating again would be seconds per file.
+ *
+ * The name follows `createTestDatabase`'s pattern (`oxydb_test_<16 hex>`), so `dropTestDatabase`
+ * and its guard drop it like any other throwaway database.
+ */
+export async function cloneTestDatabase(templateUrl: string): Promise<TestDatabaseHandle> {
+  const template = databaseNameOf(templateUrl);
+  const name = `oxydb_test_${randomBytes(8).toString('hex')}`;
+  await onMaintenance(templateUrl, (sql) =>
+    sql.unsafe(`create database "${name}" template "${template}"`),
+  );
+  const url = new URL(templateUrl);
+  url.pathname = `/${name}`;
+  const databaseUrl = url.toString();
+  return { databaseUrl, databaseName: name, drop: () => dropTestDatabase(databaseUrl) };
+}
+
+/** `CREATE`/`ALTER DATABASE` run from the server's `postgres` maintenance database. */
+async function onMaintenance(
+  databaseUrl: string,
+  statement: (sql: postgres.Sql) => Promise<unknown>,
+): Promise<void> {
+  const url = new URL(databaseUrl);
+  url.pathname = '/postgres';
+  const sql = postgres(url.toString(), { max: 1, onnotice: () => {} });
+  try {
+    await statement(sql);
+  } finally {
+    await sql.end({ timeout: 5 });
+  }
 }
