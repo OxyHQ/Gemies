@@ -56,7 +56,7 @@
       "noSession": true,
       "verified": "crawl",
       "impact": 4,
-      "note": "Beta lo dibuja con el compositor. Perfil de persona (features/profile) no existe en el nativo.",
+      "note": "Beta lo dibuja con el compositor. Perfil de persona (features/profile) no existe en el nativo. Sin @ (/pepe) es 404, como responde gemies.ai: el comodín de una sola parte del original solo existía en el cliente.",
       "size": "M",
       "blocker": "session",
       "native": ["packages/native/app/@[handle]/index.bloom#GemieByHandle("],

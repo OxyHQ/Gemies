@@ -62,6 +62,10 @@
   "config": {
     "gemiesApi": { "debug": "http://localhost:4150", "release": "https://api.gemies.ai" },
     "oxyApi": "https://api.oxy.so",
+    // Web Push (Bloom's `Notifications` on the web): the server's VAPID PUBLIC key, as `GET /notifications/vapid-public-key` answers
+    // it, the one the API signs its pushes with. Never the private key: that lives only in the API's environment. With it the web
+    // build writes Bloom's service worker (`sw.js`), which replaces the Expo app's and opens a tapped push at its `data.path`.
+    "vapidPublicKey": "BIDM-amgzL4vQcBAu8SP3r12g0F2biL89wEo_zK-sLHoe-t3aYcs2APsJbwH42LuSXyl5S-TtwzVf04FfQrrxdI",
   },
   // The web app at the edge (Bloom ADR 0013): the Worker `bloom build web` writes. The legal pages live on oxy.so, as the Expo web
   // app's Worker sent them (`LEGAL` of main's packages/app/worker/index.js): 301, a trailing slash the same address. The site's

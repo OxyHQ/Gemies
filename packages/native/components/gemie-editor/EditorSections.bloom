@@ -400,7 +400,7 @@ struct EditorConnectorsSection: View {
         }
         EditorButtonRow(
           label: editorText("gemie.connectors.connected.browse", locale),
-          onPress: { push(Route.connectors(mcp_oauth_state: none, mcp_oauth_code: none, mcp_oauth_error: none)) },
+          onPress: { push(Route.connectors) },
         )
       }
     }}

@@ -28,8 +28,11 @@ test("a path of this app keeps its query and fragment") {
   #expect(!isAppPath("settings/accounts"))
 }
 
-test("Android's FCM token is registered as android; a web token waits for one that carries the browser's subscription") {
-  #expect(pushPlatform(PushService.fcm) == "android")
-  #expect(pushPlatform(PushService.apns) == "ios")
-  #expect(pushPlatform(PushService.webpush) == none)
+test("a registration is told apart by its account and where its pushes go: a browser's by its whole subscription") {
+  let fcm = pushTokenKey(PushAddress.fcm(token: "t1"), account: "a1")
+  #expect(fcm == "a1 fcm t1")
+  #expect(pushTokenKey(PushAddress.fcm(token: "t1"), account: "a2") != fcm)
+  let browser = WebPushSubscription(endpoint: "https://push.example/1", p256dh: "k1", auth: "s1")
+  let rotated = WebPushSubscription(endpoint: "https://push.example/1", p256dh: "k2", auth: "s1")
+  #expect(pushTokenKey(PushAddress.webPush(browser), account: "a1") != pushTokenKey(PushAddress.webPush(rotated), account: "a1"))
 }

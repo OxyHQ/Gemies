@@ -185,9 +185,7 @@ public struct BillingCountryChoice: View {
   public var body: some View {
     let locale = prefs.locale
     let label = String(localized: "creditPacks.country", locale: locale)
-    // The setter's value typed as optional: Bloom's checker reads a `Picker`'s choice over `String?` as `String`, while the Kotlin it
-    // writes hands the setter a `String?`.
-    Picker(Binding(get: selected, set: { (code: String?) in if let chosen = code { onSelect(chosen) } })) {
+    Picker(Binding(get: selected, set: { code in onSelect(code) })) {
       for choice in countryChoices(locale) { Option(choice.0, choice.1) }
     }
     .placeholder(label)

@@ -148,8 +148,6 @@ public struct WritingStylePage: View {
   func editDialog(_ locale: String) -> some View {
     Dialog(
       VStack(alignment: .leading, spacing: .lg) {
-        // The dialog's description (the original's `description`): Compose's dialog has no `.message` yet, so it is the body's first line.
-        Text(styleText("editDescription", locale)).foregroundStyle(.muted)
         SettingsSection(styleText("signOff", locale)) {
           TextField($signOff, styleText("signOff", locale))
           .placeholder(styleText("signOffPlaceholder", locale))
@@ -172,6 +170,7 @@ public struct WritingStylePage: View {
       },
     )
     .title(styleText("editTitle", locale))
+    .message(styleText("editDescription", locale))
     .buttons(
       [
         { label: String.common(.cancel), color: "cancel" },

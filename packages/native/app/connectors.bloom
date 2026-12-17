@@ -1,19 +1,10 @@
 import Connectors
 import ConnectorsKit
-import Routes
 
-/// The connectors store (`/connectors`, the menu's Connectors). A provider's sign-in comes back here with what it brought in the address's query,
-/// under the names the API writes (`/connectors?mcp_oauth_state=…&mcp_oauth_code=…` or `?mcp_oauth_error=…` on the web,
-/// `gemies://connectors?…` in the app): the store finishes it once and the address is the store's alone again (the original's `replaceState`).
+/// The connectors store (`/connectors`, the menu's Connectors). A provider's sign-in never comes back here as a page: Bloom's
+/// `Browser.openAuthSession` hands its return to the button that asked (`signInAtProvider`).
 struct ConnectorsScreen: View {
-  let mcp_oauth_state: String?
-  let mcp_oauth_code: String?
-  let mcp_oauth_error: String?
-
   var body: some View {
-    ConnectorsCatalogue(
-      signInReturn: connectorSignInReturn(state: mcp_oauth_state, code: mcp_oauth_code, error: mcp_oauth_error),
-      onSignInRead: { replace(Route.connectors(mcp_oauth_state: none, mcp_oauth_code: none, mcp_oauth_error: none)) },
-    )
+    ConnectorsCatalogue()
   }
 }

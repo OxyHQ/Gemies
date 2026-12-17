@@ -80,13 +80,6 @@ test("why a sign-in did not connect") {
   #expect(signInErrorKind("invalid") == "failedGeneric")
 }
 
-test("a sign-in that came back is finished once") {
-  let store = ConnectorsStore()
-  #expect(store.takeSignIn("s1"))
-  #expect(!store.takeSignIn("s1"))
-  #expect(store.takeSignIn("s2"))
-}
-
 test("decodes where to sign in, the account connected at once, and the account a sign-in connected") {
   let started = try JSON.decode(ApiConnectorStart.self, from: "{\"authorizationUrl\":\"https://provider.example/authorize?state=x\"}")
   #expect(started.authorizationUrl == "https://provider.example/authorize?state=x")

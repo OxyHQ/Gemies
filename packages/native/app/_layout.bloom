@@ -106,6 +106,8 @@ struct RootLayout: View {
       await registerDevicePush(account: account)
       await Task.cancellation
     }
+    // The number on the app's icon: the unread notifications the inbox's tab counts (`shouldSetBadge` of the original), 0 signed out.
+    .task(id: "\(ActivityStore.shared.unread)") { await Notifications.setBadge(ActivityStore.shared.unread) }
     // The person's chats, for the drawer's history: read when the account changes, when the drawer opens and when a reply
     // starts or ends (a new chat joins the list, an answered one moves up).
     .task(
