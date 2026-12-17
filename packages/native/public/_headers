@@ -1,8 +1,0 @@
-# Cloudflare's asset server reads this file (Workers static assets, `_headers`) and serves no copy of it. The Bloom Worker
-# passes a file of the build through as the asset server answers it, so these headers reach the reader.
-#
-# The SDK's voice worklets (`@gemies/sdk`, VOICE_WORKLETS_URL): every app that embeds the SDK loads them from gemies.ai with
-# `audioWorklet.addModule`, which needs CORS; each name is the hash of its bytes, never reused, so a year and `immutable`.
-/sdk/voice-worklets/*
-  Access-Control-Allow-Origin: *
-  Cache-Control: public, max-age=31536000, immutable

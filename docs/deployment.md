@@ -412,14 +412,15 @@ El Worker es el de Bloom (ADR 0013 de Bloom), escrito por `bloom build web`; nad
 - **Los worklets de voz** (`VOICE_WORKLETS_URL` de `@gemies/sdk`, que otras apps cargan desde `gemies.ai`):
   `deploy/web/build.sh` los copia de su única fuente, `packages/sdk/worklets/voice-processors.js`, a
   `sdk/voice-worklets/<VOICE_WORKLETS_REVISION>.js` de la build (falla si el hash no coincide); no hay copia
-  en la app. `public/_headers` les da CORS abierto y un año `immutable`; lo lee el servidor de assets de
-  Cloudflare y el Worker de Bloom pasa la respuesta tal cual. Hoy hay una sola revisión; al cambiar los worklets
+  en la app. `web.headers` de `bloom.json` les da CORS abierto y un año `immutable` (el Worker de Bloom las añade
+  a cada archivo de la build en esa ruta, con 2xx o 304). Hoy hay una sola revisión; al cambiar los worklets
   hay que seguir sirviendo la que nombran los SDK anteriores (`deploy/web/site.test.mjs`).
 - **Legales**: `web.redirects` de `bloom.json`, 301 de `/terms` y `/privacy` (con o sin barra) a oxy.so.
 - **404 reales**: los da el Worker con las rutas de `packages/native/app` (`noindex`); `noindex, nofollow` en
-  todo `beta.`.
-- **`www.gemies.ai`**: el Worker de Bloom no sabe redirigir un host, así que `www` sigue siendo un dominio de
-  `gemies-app` (su Worker responde 301 al apex con ruta y query) y no está en la configuración de producción.
+  todo `beta.`. Un archivo que la build no tiene (`/icon-9.png`) pedido por una imagen, un script o un fetch es un
+  404 de texto sin caché; una navegación a él, la página 404 de la app. `/pepe` sin `@` es 404: solo existe `/@:handle`.
+- **`www.gemies.ai`**: `web.hostRedirects` de `bloom.json`, 301 al apex con ruta y query (308 si no es GET/HEAD),
+  como el Worker de Expo. Es un dominio más del Worker de producción (`wrangler.production.toml`).
 
 Pruebas: `deploy/web/site.test.mjs` (`node --test`, tras `deploy/web/build.sh`) corre el Worker construido con
 la build como assets; `deploy/web/verify.sh <host>` comprueba un despliegue con curl (`ORIGIN=http://127.0.0.1:<port>`
@@ -435,12 +436,10 @@ Lo que falta para no perder nada al pasar (sin hacer):
   `/agents`, `X-Robots-Tag: noindex, nofollow` en las páginas privadas y 404 a una dirección de un segmento sin
   `@`. La vía de Bloom es un origen de documentos en la API (`routes/webDocuments.ts`, como Allo y Mention), que
   necesita el visto bueno antes de añadirse.
-- **Un archivo que no existe** (`/icon-9.png`) es `200` con la app: Bloom aún no da 404 a una dirección con extensión.
-  `/pepe` sin `@` ya es 404, como en gemies.ai: la app solo tiene la ruta `/@:handle`.
 
 El paso a producción (sin hacer; lo autoriza el coordinador): fusionar `bloom` en `main` y poner
-`vars.BLOOM_WEB_DEPLOY` a `true`. El primer `deploy-web.yml` toma el dominio `gemies.ai` de `gemies-app`.
-Marcha atrás: volver a desplegar `gemies-app` desde el último commit Expo de `main`.
+`vars.BLOOM_WEB_DEPLOY` a `true`. El primer `deploy-web.yml` toma los dominios `gemies.ai` y `www.gemies.ai` de
+`gemies-app`. Marcha atrás: volver a desplegar `gemies-app` desde el último commit Expo de `main`.
 
 The Oxy packages stay current through `oxy-autobump.yml` (daily, one
 `autobump/oxy-packages` PR that auto-merges when CI is green) and
@@ -457,7 +456,7 @@ posterior al despliegue y las rutas `/bloom-character/` del Worker de `alia.onl`
 
 Los worklets de voz que cargan las apps que incrustan `@gemies/sdk` (`VOICE_WORKLETS_URL`,
 `/sdk/voice-worklets/`, CORS abierto) los copia a la web Bloom `deploy/web/build.sh` desde `packages/sdk`, con
-`public/_headers` ([La web Bloom en gemies.ai](#la-web-bloom-en-gemiesai)).
+`web.headers` de `bloom.json` ([La web Bloom en gemies.ai](#la-web-bloom-en-gemiesai)).
 
 El bucket `alia-avatar-runtime` de R2 no se borra desde aquí: ya no está enlazado al Worker, pero
 conserva las releases publicadas. Un binario nativo antiguo, compilado con un Bloom anterior a

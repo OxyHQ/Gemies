@@ -8,8 +8,8 @@ name: Deploy Web (Bloom)
 # PREPARED, NOT ACTIVE. GitHub starts a `workflow_run` workflow only from the file on the DEFAULT branch, and a
 # manual run is held to `main` below, so on `bloom` this file never runs. Once `bloom` is merged into `main`, the
 # repository variable `vars.BLOOM_WEB_DEPLOY` is the switch: nothing releases until it is `true`. Setting it is the
-# cutover (docs/deployment.md, "La web Bloom en gemies.ai"): this Worker takes the custom domain `gemies.ai` from
-# `gemies-app`, the Expo web app's Worker, which keeps `www.gemies.ai` and its 301 to the apex.
+# cutover (docs/deployment.md, "La web Bloom en gemies.ai"): this Worker takes the custom domains `gemies.ai` and
+# `www.gemies.ai` (its 301 to the apex, `web.hostRedirects`) from `gemies-app`, the Expo web app's Worker.
 #
 # Same gate as the API's other releases: after `Deploy to AWS` released the same commit (a web app that calls a route
 # the API does not serve yet fails for everybody who opens it), so CI green on main is still the first gate; `scope`
