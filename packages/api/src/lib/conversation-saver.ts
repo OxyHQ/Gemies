@@ -19,6 +19,7 @@ import {
   existingClientMessageIds,
   deleteMessageRows,
   findLastMessage,
+  rowsReplaced,
   insertMessages,
   listMessages,
   updateMessageToolInvocations,
@@ -264,7 +265,7 @@ async function storeConversation(params: SaveConversationParams): Promise<Conver
   }
   await writeMetadata();
 
-  return storeClientTurn(userId, conversationId, clientHistory, turnTail, params.cut ?? []);
+  return storeClientTurn(userId, conversationId, clientHistory, turnTail, params.cut);
 }
 
 /**
@@ -288,14 +289,18 @@ async function storeClientTurn(
   conversationId: string,
   clientHistory: readonly InputMessage[],
   turnTail: readonly InputMessage[],
-  cut: readonly string[],
+  cut: readonly string[] | undefined,
 ): Promise<ConversationChange> {
   for (let attempt = 1; ; attempt++) {
     try {
       return await getDb().transaction(async (tx) => {
         await lockMessageThread(tx, userId, conversationId);
-        const removed = await deleteMessageRows(tx, userId, conversationId, cut);
-        const stored = await listMessages(tx, userId, conversationId);
+        let stored = await listMessages(tx, userId, conversationId);
+        // A turn that names no cut may still be an older client asking an answer again (SDK ≤ 10.20,
+        // older native builds): only that unambiguous shape is read as a cut (`inferredRegenerate`).
+        const replaced = cut ?? inferredRegenerate(stored, clientHistory);
+        const removed = await deleteMessageRows(tx, userId, conversationId, replaced);
+        if (removed > 0) stored = await listMessages(tx, userId, conversationId);
         const held = new Map(stored.map((row) => [row.clientMessageId ?? row.id, row]));
         let updated = false;
         const added: InputMessage[] = [];
@@ -304,7 +309,13 @@ async function storeClientTurn(
           ...row,
           clientMessageId: row.clientMessageId ?? row.id,
         }));
-        const named = withStoredIds(known, [...clientHistory, ...turnTail]);
+        // Only the history before the turn's own question is matched to stored messages: the question
+        // and the reply are new, whatever an earlier message of the thread said ("yes" twice is two).
+        const earlier = clientHistory.slice(0, -1);
+        const named = [
+          ...withStoredIds(known, earlier),
+          ...withStoredIds([], [...clientHistory.slice(-1), ...turnTail]),
+        ];
         for (const [index, message] of named.entries()) {
           const id = message.id as string;
           const row = held.get(id);
@@ -312,7 +323,7 @@ async function storeClientTurn(
             // A message the client named is its own to add; one it sent without an id and that is no
             // stored one is only the turn's own question (an older client's copy of the thread is
             // not evidence of a message). A history that repeats a message stores it once.
-            const own = message.minted !== true || index >= clientHistory.length - 1;
+            const own = message.minted !== true || index >= earlier.length;
             if (own && !added.some((kept) => kept.id === id)) added.push(message);
             continue;
           }
@@ -344,6 +355,40 @@ async function storeClientTurn(
       if (attempt >= MAX_APPEND_ATTEMPTS || !isAppendConflict(err)) throw err;
     }
   }
+}
+
+/**
+ * An older client's regenerate, read as the cut it means: the client's history is the stored thread up
+ * to a position (each message the stored one there, by id when both have one, else by role and
+ * words), and its question repeats the person's stored message at that position under another id.
+ * Then the rows from that position on are replaced, an agent's own message it does not hold kept.
+ *
+ * Only this shape: an edit (other words at that position) cannot be told from a device that missed
+ * the person's last turn sending its next message, which a cut would delete, so an older client's
+ * edit is appended instead (nothing lost). A history of one message is never a cut: that is what the
+ * Bloom app sent with every turn (2026-12), and what an edit of a thread's first question looks like.
+ */
+export function inferredRegenerate(
+  stored: readonly MessageRow[],
+  client: readonly InputMessage[],
+): string[] {
+  const asked = client.at(-1);
+  const at = client.length - 1;
+  if (asked?.role !== 'user' || at < 1 || stored.length <= at) return [];
+  for (let index = 0; index < at; index++) {
+    const row = stored[index] as MessageRow;
+    const mine = client[index] as InputMessage;
+    const same =
+      mine.id !== undefined && row.clientMessageId !== null
+        ? mine.id === row.clientMessageId
+        : sameMessage(row, mine);
+    if (!same) return [];
+  }
+  const replaced = stored[at] as MessageRow;
+  if (replaced.role !== 'user' || !sameMessage(replaced, asked)) return [];
+  if (asked.id !== undefined && asked.id === replaced.clientMessageId) return [];
+  const held = new Set(client.flatMap((message) => (message.id === undefined ? [] : [message.id])));
+  return rowsReplaced(stored.slice(at), held);
 }
 
 /**

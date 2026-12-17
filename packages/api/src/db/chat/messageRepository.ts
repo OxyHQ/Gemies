@@ -46,6 +46,7 @@ import { conversations, messages } from '../schema/chat';
 import {
   AGENT_OUTREACH_MESSAGE_ID_PREFIX,
   GROUP_REPLY_MESSAGE_ID_PREFIX,
+  isAgentWrittenMessageId,
 } from '../../domain/conversation.js';
 
 /** A stored message, as this repository reads it. */
@@ -869,12 +870,17 @@ export async function insertMessages(db: Executor, rows: readonly NewMessage[]):
  * without one first, then by time), as the thread stands now. Read when the turn is accepted, so
  * what is stored while it runs (an agent's outreach, a room's reply) is not among them. Empty when
  * the message is not in the thread or is not the person's: an answer is never where a cut starts.
+ *
+ * A message an agent wrote on its own (outreach, a room member's reply) that the editing client
+ * does not hold (`clientIds`) is not its to replace: it stays, as the old rewrite kept it
+ * (`keepAgentOutreach`).
  */
 export async function messagesFrom(
   db: Executor,
   oxyUserId: string,
   conversationId: string,
   messageId: string,
+  clientIds: ReadonlySet<string> = new Set(),
 ): Promise<string[]> {
   const rows = await db
     .select({ id: messages.id, clientMessageId: messages.clientMessageId, role: messages.role })
@@ -884,7 +890,21 @@ export async function messagesFrom(
   // A client knows a message by its own id, or by the row's when it never had one (`toClientMessages`).
   const start = rows.findIndex((row) => (row.clientMessageId ?? row.id) === messageId);
   if (start < 0 || rows[start]?.role !== 'user') return [];
-  return rows.slice(start).map((row) => row.id);
+  return rowsReplaced(rows.slice(start), clientIds);
+}
+
+/** The rows of a cut but an agent's own message the editing client does not hold. */
+export function rowsReplaced(
+  rows: readonly { id: string; clientMessageId: string | null }[],
+  clientIds: ReadonlySet<string>,
+): string[] {
+  return rows
+    .filter(
+      (row) =>
+        !isAgentWrittenMessageId(row.clientMessageId) ||
+        clientIds.has(row.clientMessageId as string),
+    )
+    .map((row) => row.id);
 }
 
 /**

@@ -86,8 +86,13 @@ question and asking for an answer again send `truncateFrom: "<id of the person's
 rows from that message on are read when the turn is accepted (what is stored while it runs is not
 among them) and removed in the transaction that stores the turn; the person's other surfaces read
 the thread again. An id that names an answer, or no message of the thread, cuts nothing; a
-malformed one is a `400 invalid_request`. A turn that is stopped or fails stores nothing, so the SDK
-sends the same cut with the thread's next turn until one is stored.
+malformed one is a `400 invalid_request`. An agent's own message (outreach, a room member's reply)
+that the editing client's history does not hold is not cut. A turn that is stopped or fails stores
+nothing, so the SDK sends the same cut with the thread's next turn until one is stored. For clients
+that predate `truncateFrom` (SDK ≤ 10.20) only a regenerate is read as a cut: the history is the
+stored thread up to a position and the question repeats the stored question there under a new id.
+Their edits are appended as a new turn, because an edit cannot be told apart from a device that
+missed the last turn sending its next message.
 
 `personalization: false` turns personalization off for the turn: no memory profile, no recall,
 no learned rules, no memory tools (nor for an agent it consults, nor for any member of a group

@@ -352,7 +352,16 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
         return;
       }
       if (req.user?.id && !req.serviceApp && typeof req.body.conversationId === 'string') {
-        cut = await messagesFrom(getDb(), req.user.id, req.body.conversationId, from);
+        // The ids the client's history holds: an agent's own message it never saw is not its to replace.
+        const held = new Set<string>(
+          (Array.isArray(req.body.messages) ? req.body.messages : []).flatMap(
+            (message: unknown) => {
+              const id = (message as { id?: unknown } | null)?.id;
+              return typeof id === 'string' ? [id] : [];
+            },
+          ),
+        );
+        cut = await messagesFrom(getDb(), req.user.id, req.body.conversationId, from, held);
       }
     }
 

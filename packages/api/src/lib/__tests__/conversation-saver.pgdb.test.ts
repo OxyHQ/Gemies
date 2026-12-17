@@ -333,6 +333,130 @@ describe('saveConversation (append-only)', () => {
     expect(published.at(-1)).toEqual({ reload: true });
   });
 
+  it('an edit leaves an agent’s own message the editing client never saw', async () => {
+    await saveConversation({
+      agentId: ALIA_GEMIE_ID,
+      userId: USER,
+      conversationId: CONV,
+      messages: [{ role: 'user', content: 'U1', id: 'u-1' }],
+      assistantResponse: 'A1',
+      assistantMessageId: 'a-1',
+    });
+    await db.execute(sql`
+      insert into ${messages} (id, conversation_id, oxy_user_id, client_message_id, role, content, seq)
+      values ('outreach-row', ${CONV}, ${USER}, 'agent-push-1', 'assistant', '"Reminder"'::jsonb, 2)
+    `);
+    // The client held u-1 and a-1 only: the agent's reminder is not its to replace.
+    const cut = await messagesFrom(db, USER, CONV, 'u-1', new Set(['u-1', 'a-1']));
+    expect(cut).toHaveLength(2);
+    // A client that held it replaces it with the rest.
+    expect(
+      await messagesFrom(db, USER, CONV, 'u-1', new Set(['u-1', 'a-1', 'agent-push-1'])),
+    ).toHaveLength(3);
+    await saveConversation({
+      agentId: ALIA_GEMIE_ID,
+      userId: USER,
+      conversationId: CONV,
+      cut,
+      messages: [{ role: 'user', content: 'U1, reworded', id: 'u-2' }],
+      assistantResponse: 'A2',
+      assistantMessageId: 'a-2',
+    });
+    expect((await stored()).map((row) => row.clientMessageId)).toEqual([
+      'agent-push-1',
+      'u-2',
+      'a-2',
+    ]);
+  });
+
+  it('stores a new question that repeats an earlier one, and its reply, from a client that names no message', async () => {
+    await saveConversation({
+      agentId: ALIA_GEMIE_ID,
+      userId: USER,
+      conversationId: CONV,
+      messages: [{ role: 'user', content: 'yes' }],
+      assistantResponse: 'Done.',
+    });
+    await saveConversation({
+      agentId: ALIA_GEMIE_ID,
+      userId: USER,
+      conversationId: CONV,
+      messages: [
+        { role: 'user', content: 'yes' },
+        { role: 'assistant', content: 'Done.' },
+        { role: 'user', content: 'yes' },
+      ],
+      assistantResponse: 'Done.',
+    });
+    expect((await stored()).map((row) => [row.seq, row.content])).toEqual([
+      [0, 'yes'],
+      [1, 'Done.'],
+      [2, 'yes'],
+      [3, 'Done.'],
+    ]);
+  });
+
+  it('reads an older client’s regenerate as its cut, and appends its edit without removing anything', async () => {
+    const turn = async (
+      history: { role: string; content: string; id: string }[],
+      reply: string,
+      id: string,
+    ) =>
+      saveConversation({
+        agentId: ALIA_GEMIE_ID,
+        userId: USER,
+        conversationId: CONV,
+        messages: history,
+        assistantResponse: reply,
+        assistantMessageId: id,
+      });
+    await turn([{ role: 'user', content: 'U1', id: 'u-1' }], 'A1', 'a-1');
+    await turn(
+      [
+        { role: 'user', content: 'U1', id: 'u-1' },
+        { role: 'assistant', content: 'A1', id: 'a-1' },
+        { role: 'user', content: 'U2', id: 'u-2' },
+      ],
+      'A2',
+      'a-2',
+    );
+    // SDK ≤ 10.20 asking A2 again: the history up to U2, then U2's words under a new id, no truncateFrom.
+    await turn(
+      [
+        { role: 'user', content: 'U1', id: 'u-1' },
+        { role: 'assistant', content: 'A1', id: 'a-1' },
+        { role: 'user', content: 'U2', id: 'u-3' },
+      ],
+      'A2, again',
+      'a-3',
+    );
+    expect((await stored()).map((row) => row.clientMessageId)).toEqual([
+      'u-1',
+      'a-1',
+      'u-3',
+      'a-3',
+    ]);
+
+    // Its edit (other words at that position) is a new turn after the thread: nothing goes.
+    await turn(
+      [
+        { role: 'user', content: 'U1', id: 'u-1' },
+        { role: 'assistant', content: 'A1', id: 'a-1' },
+        { role: 'user', content: 'U2, reworded', id: 'u-4' },
+      ],
+      'A4',
+      'a-4',
+    );
+    expect((await stored()).map((row) => row.clientMessageId)).toEqual([
+      'u-1',
+      'a-1',
+      'u-3',
+      'a-3',
+      'u-4',
+      'a-4',
+    ]);
+  });
+
   it('an edit of a legacy thread without seq cuts by its order', async () => {
     await db.execute(sql`
       insert into ${messages} (id, conversation_id, oxy_user_id, role, content, seq, created_at)

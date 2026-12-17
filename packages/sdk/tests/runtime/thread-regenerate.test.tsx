@@ -59,6 +59,7 @@ vi.mock('../../src/runtime/use-conversation-stream', () => ({
     suggestedNewConversation: null,
     dismissSuggestedNewConversation: vi.fn(),
     turnOptionsOf: (id: string) => chat.turnOptions[id],
+    retryFailedTurn: vi.fn(async () => chat.outcome),
   }),
 }));
 
@@ -540,6 +541,29 @@ describe('a cut the server has not made yet', () => {
 
     await act(async () => {
       await api.sendMessage('and then');
+    });
+    expect(
+      (chat.appendedOptions.at(-1) as { truncateFrom?: string } | undefined)?.truncateFrom,
+    ).toBeUndefined();
+  });
+
+  it('is made by a retry of the turn that carried it, and not owed after', async () => {
+    chat.messages = [
+      { id: 'u1', role: 'user', content: 'the question' },
+      { id: 'a1', role: 'assistant', content: 'the answer' },
+    ];
+    await mount();
+
+    chat.outcome = 'errored';
+    await act(async () => {
+      await api.regenerateMessage('a1');
+    });
+    chat.outcome = 'sent';
+    await act(async () => {
+      await api.retryFailedTurn();
+    });
+    await act(async () => {
+      await api.sendMessage('next');
     });
     expect(
       (chat.appendedOptions.at(-1) as { truncateFrom?: string } | undefined)?.truncateFrom,

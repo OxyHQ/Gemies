@@ -577,6 +577,8 @@ export function useConversationThread({
     if (isLoading) return false;
     host.onTurnStart?.();
     const outcome = await retry();
+    // The retry carries the turn's own options, an edit's cut included: stored, nothing is owed.
+    if (outcome === 'sent') pendingCut.current = null;
     return outcome !== 'failed';
   }, [isLoading, retry, host]);
 
