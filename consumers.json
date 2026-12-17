@@ -24,6 +24,13 @@
       "app": "packages/accounts/bloom",
       "pin": "packages/accounts/bloom/pins/Gemies.pin",
       "platforms": ["web"]
+    },
+    {
+      "repo": "Homiio",
+      "line": "bloom",
+      "app": "packages/native",
+      "pin": "packages/native/pins/Gemies.pin",
+      "platforms": ["web", "android"]
     }
   ]
 }
