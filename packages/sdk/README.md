@@ -317,6 +317,7 @@ GemieHost.shared.configure(GemieHostApp(
   onTurnStart: { turn in … },                    // every turn of every chat: turn.conversationId, turn.gemie, turn.turnId
   onTurnEnd: { turn in if turn.acted { AskAlia.shared.dismiss() } },   // only where a tool changed the page
   onFeatureLocked: { feature in openUpsell() }, onShare: { link in share(link.url) },
+  suggestions: [GemieSuggestion(id: "unread", text: "What emails need my attention?")],   // optional
 ))
 GemieToolRenderers.shared.register("homiio:searchListings") { result in ListingCards(result.output) }
 ```
@@ -328,7 +329,8 @@ counts them. A request the server refuses (a 400) drops the outcomes it carried,
 a tool the app did not declare is `rejected` without asking it, and a declaration the server would refuse is left out and said in
 `GemieHost.shared.refused`. A renderer draws a catalogue tool's result (`oxy_homiio__searchListings` is `homiio:searchListings`)
 in the turn in place of its step; it receives `GemieToolResult` (`app`, `tool`, `toolCallId`, `input`, `output`). What the screen
-shows is the turn's client context (`AskAliaHost.context`). The shared-conversation link is `gemiesSharedConversationUrl(token)`.
+shows is the turn's client context (`AskAliaHost.context`). `suggestions` (the React SDK's `welcomeSuggestions`) are the lines an
+empty conversation offers over its composer, in the app's own words; a press puts one in the composer. None (the default) draws nothing. The shared-conversation link is `gemiesSharedConversationUrl(token)`.
 
 `access` is the account's calls to the Gemies API (`TurnAccess`, `clientAPI` over the account's `HTTPClient`). The sheet holds
 Alia's current conversation in the SDK's one conversation view, the one the Gemies app draws: `AliaChat` over `GemieChat`

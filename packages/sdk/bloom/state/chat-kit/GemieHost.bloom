@@ -61,6 +61,25 @@ public struct GemieHostApp {
   public var onFeatureLocked: (String) -> Void = { _ in }
   /// The person shared a conversation: the app hands the link on (its share sheet); none copies it, as the menu does by itself.
   public var onShare: ((GemieConversationShare) -> Void)? = none
+  /// What an empty conversation offers over its composer (the React SDK's `welcomeSuggestions`: "the lines offered over the composer on
+  /// an empty chat"), in the app's words, already translated; a press puts its text in the composer. None draws nothing.
+  public var suggestions: [GemieSuggestion] = []
+}
+
+/// A line an empty conversation offers over its composer (`GemieSuggestion`): its id and the words a press puts in the composer.
+public struct GemieSuggestion: Equatable {
+  public let id: String
+  public let text: String
+
+  public init(id: String, text: String) {
+    self.id = id
+    self.text = text
+  }
+}
+
+/// The text of the host's suggestion `id`, none for an id it does not hold.
+public func suggestionText(_ suggestions: [GemieSuggestion], _ id: String) -> String? {
+  suggestions.first(where: { s in s.id == id })?.text
 }
 
 /// The app's host: its tools, its turn hooks and the outcomes of the actions it performed, held until a request of their conversation carries

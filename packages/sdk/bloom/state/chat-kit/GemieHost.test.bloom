@@ -283,3 +283,11 @@ test("a tool whose schema the server's converter would refuse is left out with t
   #expect(host.tools.map { tool in tool.name } == ["fine"])
   #expect(host.refused.count == 1)
 }
+
+test("a host offers no suggestions until it names some, and a press finds its words by id") {
+  #expect(GemieHostApp(app: "inbox").suggestions.isEmpty)
+  var host = GemieHostApp(app: "inbox")
+  host.suggestions = [GemieSuggestion(id: "unread", text: "What emails need my attention?")]
+  #expect(suggestionText(host.suggestions, "unread") == "What emails need my attention?")
+  #expect(suggestionText(host.suggestions, "other") == none)
+}
