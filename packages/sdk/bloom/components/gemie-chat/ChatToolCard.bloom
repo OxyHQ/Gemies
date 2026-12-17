@@ -6,6 +6,7 @@
 //  - weather: a `Card` with the condition on an `IconCircle`, the place, the temperature and the condition, the °C / °F `Segmented`
 //    (the reader's view, never stored), then the forecast as compact `ListItem`s.
 //  - scheduled task: a `Card` with its objective, its trigger in words and Scheduled or Paused.
+//  - a host app's catalogue tool (`oxy_<app>__<tool>`): the app's own drawing (`GemieToolRenderers`), given what the call was given and returned.
 
 import ChartCards
 import ChatKit
@@ -71,6 +72,9 @@ public struct ChatToolCard: View {
         )
       }
       .frame(width: .full)
+    } else if let result = gemieToolResult(tool) {
+      // The host app's own drawing of its catalogue tool (`GemieToolRenderers`), by `<app>:<tool>`.
+      if let draw = GemieToolRenderers.shared.renderer("\(result.app):\(result.tool)") { draw(result) }
     }
   }
 }

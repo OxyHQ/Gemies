@@ -11,6 +11,12 @@
 // The sheet holds Alia's conversation screen (`AliaChat`, `ChatStore.alia`), the Gemies app's first tab itself: her welcome deck
 // while the conversation is empty, her thread once it has one. Alia's words are what the stream carried, a turn that does not
 // end is a typed failure with a retry, and the composer is the Gemies app's (attachments, dictation, the power selector).
+//
+// The same sheet opens on any other gemie the app offers, by its id (`ask(gemie:prompt:)`, `useAskGemie().ask(key, turn)` of the React
+// SDK, whose keys only name ids): "Ask Sindi" in Homiio is the sheet on Sindi's conversation (`AskGemieChat`), the one `GemieChat` of every
+// conversation with her name, her portrait and her thread. Each gemie keeps its own conversation in the sheet while the app runs, as Alia
+// keeps hers; asking with no gemie is Alia again. What the app does for every turn (its tools, its drawings of its tools' results, its upsell,
+// its share) is ChatKit's `GemieHost` and `GemieToolRenderers`, configured once beside this.
 
 import Api
 import ChatKit
@@ -103,6 +109,12 @@ public final class AskAlia {
   public func setDraft(_ text: String) { draft = text }
   /// Alia's sheet is up: the app's one `AskAliaSheet`, mounted at its root, presents while this holds.
   public var presented: Bool = false
+  /// The gemie the sheet is open on, by id: none for Alia.
+  public private(set) var gemie: String? = none
+  /// Each other gemie's conversation in the sheet, by its id (made when it is first asked).
+  var gemieThreads: [String: ChatStore] = [:]
+  /// The gemies the sheet was opened on, as the API reads them (their names and portraits), by id.
+  public private(set) var gemies: [String: ApiAgent] = [:]
 
   public init(account: String = AccountScope.shared.key) {
     self.account = account
@@ -115,6 +127,35 @@ public final class AskAlia {
 
   var host: AskAliaHost? {
     AskAlia.configured
+  }
+
+  /// The conversation the sheet holds with the gemie `id`, this account's; a new one the first time.
+  public func thread(of id: String) -> ChatStore {
+    if let held = gemieThreads[id] { return held }
+    let made = ChatStore(account: account)
+    gemieThreads[id] = made
+    return made
+  }
+
+  /// The sheet's name: Alia, or the gemie it is open on once its name was read.
+  public var title: String {
+    guard let id = gemie else { return "Alia" }
+    return gemies[id].map { found in agentName(found) } ?? ""
+  }
+
+  /// The conversation the sheet is open on: the gemie's (`gemie`), else Alia's.
+  public var current: ChatStore {
+    if let id = gemie { return thread(of: id) }
+    return store
+  }
+
+  /// The gemie `id` as the API reads it (its name and portrait): the app's own when it knows it (`ChatAccount.gemie`), else the catalogue's
+  /// (a public gemie). Read once; none when it cannot be read (the sheet draws the conversation without a name).
+  public func loadGemie(_ id: String) async -> ApiAgent? {
+    if let known = gemies[id] { return known }
+    let found: ApiAgent? = ChatHost.shared.gemie(id) ?? (try? await ChatHost.shared.publicAPI().agent(id: id))
+    if let agent = found { gemies[id] = agent }
+    return found
   }
 
   /// How the app's Alia reaches the person; the launchers do nothing until it is set. The conversation reaches the person
@@ -139,51 +180,66 @@ public final class AskAlia {
     host?.locale() ?? "en"
   }
 
-  /// `useAskGemie().ask(undefined, turn)`: presents Alia's sheet, with `prompt` already sent when there is one. Signed out,
-  /// the app's sign-in instead.
-  public func ask(prompt: String? = none) { if open(prompt: prompt) { presented = true } }
+  /// `useAskGemie().ask(key, turn)`: presents the sheet on the gemie `gemie` (none: Alia), with `prompt` already sent when there is one.
+  /// Signed out, the app's sign-in instead.
+  public func ask(gemie id: String? = none, prompt: String? = none) { if open(gemie: id, prompt: prompt) { presented = true } }
 
-  /// `useAskGemie().openDraft(text)`: presents the sheet with `text` in the composer, for the person to finish.
-  public func openDraft(_ text: String) { if open(draft: text) { presented = true } }
+  /// `useAskGemie().openDraft(text)`: presents the sheet on the gemie `gemie` (none: Alia) with `text` in the composer, for the person to
+  /// finish.
+  public func openDraft(_ text: String, gemie id: String? = none) { if open(gemie: id, draft: text) { presented = true } }
 
   /// Closes the sheet (a drag, the backdrop, its close). The reply goes on in the server and is stored there.
   public func dismiss() { presented = false }
 
-  /// Opens the sheet on Alia's current conversation: the one already open, else her latest (`loadAliaConversation`).
+  /// Opens Alia's sheet on Alia's current conversation: the one already open, else her latest (`loadAliaConversation`). Another gemie's is
+  /// the one the sheet already holds.
   public func loadCurrent() async {
+    if gemie != none { return }
     if store.conversationId == none && store.messages.isEmpty { await loadAliaConversation() }
   }
 
-  /// Opens Alia for the person: true when the sheet may open, with `prompt` already sent when there is one and `draft`
-  /// put in the composer when there is one. Signed out, it opens the app's sign-in and says false.
-  public func open(prompt: String? = none, draft text: String? = none) -> Bool {
+  /// Opens the sheet for the person on the gemie `gemie` (none: Alia): true when it may open, with `prompt` already sent when there is one
+  /// and `draft` put in the composer when there is one. Signed out, it opens the app's sign-in and says false. Moving to another gemie
+  /// leaves the previous one's draft behind.
+  public func open(gemie id: String? = none, prompt: String? = none, draft text: String? = none) -> Bool {
     guard let host = self.host else { return false }
     if !host.signedIn() {
       host.signIn()
       return false
+    }
+    if id != gemie {
+      gemie = id
+      draft = ""
+      if let other = id { let _ = thread(of: other) }
     }
     if let words = text { draft = words }
     if let turn = prompt { send(turn) }
     return true
   }
 
-  /// Sends `words` as the person's turn (a launcher's prompt; the composer's pictures stay where they are); a gate that refused
-  /// before anything was spent gives them back to the composer.
+  /// Sends `words` as the person's turn to the gemie the sheet is on (a launcher's prompt; the composer's pictures stay where they are); a
+  /// gate that refused before anything was spent gives them back to the composer.
   public func send(_ words: String) {
     let text = words.trimmed()
-    if text.isEmpty || store.busy { return }
-    store
+    let chat = current
+    let agent = gemie
+    if text.isEmpty || chat.busy { return }
+    chat
     .setRunning(
       Task.run {
         _ in
-        if let back = await startTurn(store, text, agent: none, draft: false) { draft = back }
+        if let back = await startTurn(chat, text, agent: agent, draft: false) { draft = back }
       },
     )
   }
 
-  /// A new conversation: the next turn starts one.
+  /// A new conversation with the gemie the sheet is on: the next turn starts one.
   public func startNew() {
-    AliaChats.shared.startNew()
+    if let id = gemie {
+      gemieThreads[id] = ChatStore(account: account)
+    } else {
+      AliaChats.shared.startNew()
+    }
     draft = ""
   }
 

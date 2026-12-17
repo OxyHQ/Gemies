@@ -21,6 +21,7 @@ public struct AskAliaSheet: View {
     BottomSheet(Deferred { AskAliaScreen() })
     .sizing(.fill)
     .detached(viewport.regular)
-    .label("Alia")
+    .label(AskAlia.shared.title)
   }
 }
+

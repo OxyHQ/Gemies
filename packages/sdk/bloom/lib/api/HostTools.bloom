@@ -1,0 +1,192 @@
+// Host tools: what an app that embeds a gemie does on its own screen (docs/agent-embedding.md §2; the React SDK's `runtime/host-tools.ts`), and
+// which app draws a catalogue tool's result (§3, `lib/catalogue-tool.ts`). Pure: the wire's shapes and rules. ChatKit's `GemieHost` holds the
+// app's tools by them, and the tests read them.
+//
+// A turn declares the app's tools in its `host` member. The model sees each as `host_<app>__<name>`; when it calls one, the server records the
+// call and sends `alia.host_action` to this client, the only one that declared it. The app performs it and says what came of it
+// (`applied | inline | rejected | stale | failed`, a line for the model): the NEXT request carries that outcome, or, for a tool that
+// `awaitsResult`, the turn's `host-results` route answers it at once. A host tool moves the app's own screen; it is never authority over data.
+
+/// What came of an action, in the app's word for it.
+public enum GemieHostOutcomeKind: String {
+  /// Done: the screen now shows it.
+  case applied
+  /// Answered in the conversation instead of on the screen.
+  case inline
+  /// Outside the tool's contract: nothing changed.
+  case rejected
+  /// The person changed the screen themselves during the turn, and their change wins: nothing changed.
+  case stale
+  /// The app could not do it: nothing changed.
+  case failed
+}
+
+/// What came of an action: the outcome, a line for the model (at most `HOST_DETAIL_MAX` characters; longer is cut) and, for a tool that awaits
+/// its result, what it read (any JSON value, at most `HOST_RESULT_MAX` characters as JSON).
+public struct GemieHostOutcome: Equatable {
+  public let outcome: GemieHostOutcomeKind
+  public var detail: String = ""
+  public var result: JSONValue? = none
+}
+
+/// One call the model made to an app's tool (`alia.host_action`): its id, the app and tool it names, and its input. A tool that awaits its
+/// result names the turn that waits for it.
+public struct GemieHostAction: Equatable {
+  public let toolCallId: String
+  public let app: String
+  public let name: String
+  public let input: JSONValue
+  public var awaitsResult: Bool = false
+  public var turnId: String? = none
+}
+
+/// The longest `detail` the API keeps.
+public let HOST_DETAIL_MAX = 500
+/// The longest awaited `result` the API takes, as JSON.
+public let HOST_RESULT_MAX = 100000
+/// The most tools one request declares.
+public let HOST_TOOLS_MAX = 16
+/// The most outcomes one request carries.
+public let HOST_OUTCOMES_MAX = 32
+
+/// An app's slug, here and on the server (`ORIGIN_APP_PATTERN`): what labels the conversations it starts.
+let HOST_APP_SLUG = "^[a-z][a-z0-9-]{0,31}$"
+/// A host tool's name.
+let HOST_TOOL_NAME = "^[a-z][a-z0-9_]{0,47}$"
+/// A catalogue tool's canonical name: `oxy_<app>__<tool>` for the person's account, `self_<app>__<tool>` for the gemie's own.
+let CATALOGUE_TOOL = "^(?:oxy|self)_([a-z][a-z0-9-]{0,63})__([A-Za-z0-9_-]+)$"
+
+/// Whether `app` is a slug the server takes.
+public func hostAppValid(_ app: String) -> Bool { app.wholeMatch(of: try! Regex(HOST_APP_SLUG)) != none }
+
+/// Why a tool's declaration would be refused (`invalid_host`, which refuses the whole turn), or none when it is valid: its name, its
+/// description (1 to 1024 characters) and its schema (an object root).
+public func hostToolProblem(name: String, description: String, inputSchema: JSONValue) -> String? {
+  if name.wholeMatch(of: try! Regex(HOST_TOOL_NAME)) == none {
+    return "The tool name \"\(name)\" is not ^[a-z][a-z0-9_]{0,47}$."
+  }
+  let said = description.trimmed()
+  if said.isEmpty || said.count > 1024 { return "The tool \"\(name)\" needs a description of 1 to 1024 characters." }
+  if inputSchema["type"]?.string != "object" { return "The tool \"\(name)\"'s inputSchema needs an object root." }
+  return none
+}
+
+/// A tool as a request declares it.
+public func hostToolJSON(name: String, description: String, inputSchema: JSONValue, awaitsResult: Bool) -> JSONValue {
+  var fields: [String: JSONValue] = [
+    "name": String.encode(name),
+    "description": String.encode(description),
+    "inputSchema": inputSchema,
+  ]
+  // Only when declared: an API before awaited host tools refuses the unknown field.
+  if awaitsResult { fields["awaitsResult"] = Bool.encode(true) }
+  return jsonObject(fields)
+}
+
+/// An outcome as a request (or an awaited answer) carries it: an unknown outcome is `failed`, the detail cut to `HOST_DETAIL_MAX` and left out
+/// when empty.
+public func hostOutcomeJSON(_ toolCallId: String, _ outcome: GemieHostOutcome) -> JSONValue {
+  var fields: [String: JSONValue] = [
+    "toolCallId": String.encode(toolCallId),
+    "outcome": String.encode(outcome.outcome.rawValue),
+  ]
+  let detail = outcome.detail.count > HOST_DETAIL_MAX ? outcome.detail.prefix(HOST_DETAIL_MAX) : outcome.detail
+  if !detail.isEmpty { fields["detail"] = String.encode(detail) }
+  return jsonObject(fields)
+}
+
+/// The JSON of a list of values.
+func jsonList(_ items: [JSONValue]) -> JSONValue {
+  var parts: [String] = []
+  for item in items { parts.append(JSON.stringify(item)) }
+  return JSON.parse("[\(parts.joined(separator: ","))]")
+}
+
+/// The request's `host` member: the app, its tools (an empty list when it has none) and the outcomes of the actions it performed since its last
+/// request, the oldest `HOST_OUTCOMES_MAX` of them (the rest wait for the next one).
+public func hostRequestJSON(app: String, tools: [JSONValue], outcomes: [JSONValue]) -> JSONValue {
+  var fields: [String: JSONValue] = [
+    "app": String.encode(app),
+    "version": Int.encode(1),
+    "tools": jsonList(tools),
+  ]
+  if !outcomes.isEmpty {
+    fields["outcomes"] = jsonList(outcomes.count > HOST_OUTCOMES_MAX ? Array(outcomes.prefix(HOST_OUTCOMES_MAX)) : outcomes)
+  }
+  return jsonObject(fields)
+}
+
+/// Why an awaited result cannot be sent (the server would refuse it and the model would wait until the action went stale), or none: an image
+/// (`type: "image"`) must be exactly `{type, mediaType, data, text?}` with a JPEG, PNG or WebP's base64, and the whole result at most
+/// `HOST_RESULT_MAX` characters as JSON.
+public func hostResultProblem(_ result: JSONValue) -> String? {
+  if let image = result.object, image["type"]?.string == "image" {
+    for key in image.keys {
+      if key != "type" && key != "mediaType" && key != "data" && key != "text" { return "An image result has no \"\(key)\"." }
+    }
+    let media = image["mediaType"]?.string ?? ""
+    if media != "image/jpeg" && media != "image/png" && media != "image/webp" {
+      return "An image result's mediaType is one of image/jpeg, image/png, image/webp."
+    }
+    let data = image["data"]?.string ?? ""
+    if data.isEmpty || data.hasPrefix("data:") { return "An image result's data is standard base64 with no data: prefix." }
+    if let text = image["text"] {
+      if text.string == none || (text.string ?? "").count > 4000 {
+        return "An image result's text is a string of at most 4000 characters."
+      }
+    }
+  }
+  if JSON.stringify(result).count > HOST_RESULT_MAX { return "The result was too large to send." }
+  return none
+}
+
+/// An awaited action's answer (`POST /v1/chat/turns/:turnId/host-results`): its outcome with its result, or `failed` with the reason when the
+/// result cannot be sent.
+public func hostAnswerJSON(_ toolCallId: String, _ outcome: GemieHostOutcome) -> JSONValue {
+  guard let result = outcome.result else { return hostOutcomeJSON(toolCallId, outcome) }
+  if let problem = hostResultProblem(result) {
+    return hostOutcomeJSON(toolCallId, GemieHostOutcome(outcome: .failed, detail: problem))
+  }
+  var fields = hostOutcomeJSON(toolCallId, outcome).object ?? [:]
+  fields["result"] = result
+  return jsonObject(fields)
+}
+
+/// The action an `alia.host_action` frame asks for, or none when it is malformed (no version 1, no ids, an input that is not an object, an
+/// `awaitsResult` without its turn).
+public func readHostAction(_ body: JSONValue) -> GemieHostAction? {
+  if body["eventVersion"]?.int != 1 { return none }
+  guard let toolCallId = body["toolCallId"]?.string, let app = body["app"]?.string, let name = body["name"]?.string else { return none }
+  if toolCallId.isEmpty || app.isEmpty || name.isEmpty { return none }
+  var input = jsonObject([:])
+  if let given = body["input"] {
+    if given.object == none { return none }
+    input = given
+  }
+  if let awaits = body["awaitsResult"] {
+    guard awaits.bool == true, let turn = body["turnId"]?.string, !turn.isEmpty else { return none }
+    return GemieHostAction(toolCallId: toolCallId, app: app, name: name, input: input, awaitsResult: true, turnId: turn)
+  }
+  return GemieHostAction(toolCallId: toolCallId, app: app, name: name, input: input)
+}
+
+/// The app and tool of a catalogue tool's canonical name (`oxy_homiio__searchListings` is `homiio`, `searchListings`), or none for any other
+/// name. Nothing else names a renderer: never the model's text.
+public func parseCatalogueTool(_ toolName: String) -> (String, String)? {
+  guard let found = toolName.wholeMatch(of: try! Regex(CATALOGUE_TOOL)) else { return none }
+  guard let app = found.groups[0], let tool = found.groups[1] else { return none }
+  return (app, tool)
+}
+
+/// The renderer key of a tool name (`homiio:searchListings`), or none when it is not a catalogue tool.
+public func toolRendererKey(_ toolName: String) -> String? {
+  guard let parsed = parseCatalogueTool(toolName) else { return none }
+  return "\(parsed.0):\(parsed.1)"
+}
+
+extension AuthedAPI {
+  /// Answers an awaited action within its turn (`POST /v1/chat/turns/:turnId/host-results`), as the account and app that started the turn.
+  public func answerHostAction(_ turnId: String, _ answer: JSONValue) async throws {
+    let _ = try await write("v1/chat/turns/\(percentEncoded(turnId))/host-results", answer)
+  }
+}

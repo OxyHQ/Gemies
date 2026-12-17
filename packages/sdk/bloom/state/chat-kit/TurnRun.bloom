@@ -47,6 +47,8 @@ public func settleFailure(_ store: ChatStore, _ info: FailureInfo) -> String? {
     store.stopped(messageId: store.replyId)
     return none
   }
+  // A gemie's feature gate: the host app's upsell (`onFeatureLocked`), with the words back in the composer.
+  if failureKind(info) == .locked && !info.feature.isEmpty { GemieHost.shared.featureLocked(info.feature) }
   if failureKind(info) == .locked && !store.failedPartialOrStreaming { return store.rollback() }
   store.failTurn(info, partialMessageId: store.replyId)
   return none
@@ -62,12 +64,29 @@ public func startFailure(_ error: Error) -> FailureInfo {
 
 /// Runs the turn `store` holds (its last words, turn id and reply id) to the gemie `agent` (none: Alia) at the power `model`
 /// (none: the API's default), with the host app's `clientContext`. Returns the words a gate refused, for the composer.
+///
+/// In an app that is a host (`GemieHost`), the turn declares its tools with the outcomes of its earlier actions in this conversation, performs
+/// each call the model makes to them once, and tells the app when it starts and when it stops, whatever stopped it.
 public func runStoreTurn(
   _ store: ChatStore,
   agent: String?,
   model: String?,
   access: TurnAccess,
   clientContext: String? = none,
+) async -> String? {
+  GemieHost.shared.turnStarted()
+  let back = await runHostedTurn(store, agent: agent, model: model, access: access, clientContext: clientContext)
+  GemieHost.shared.turnEnded()
+  return back
+}
+
+/// The turn itself (`runStoreTurn`).
+func runHostedTurn(
+  _ store: ChatStore,
+  agent: String?,
+  model: String?,
+  access: TurnAccess,
+  clientContext: String?,
 ) async -> String? {
   if store.conversationId == none {
     do {
@@ -83,6 +102,9 @@ public func runStoreTurn(
       if store.conversationId == open { store.adoptHistory(conversationHistory(read)) }
     } catch { return settleFailure(store, startFailure(error)) }
   }
+  // The host app's outcomes this request carries: delivered once the server took it.
+  let conversation = store.conversationId
+  let outcomes = GemieHost.shared.outcomes(conversation)
   let request = TurnRequest(
     conversationId: store.conversationId,
     agentId: agent,
@@ -97,6 +119,7 @@ public func runStoreTurn(
     clientContext: clientContext,
     history: store.turnHistory,
     truncateFrom: store.cutFrom,
+    host: GemieHost.shared.request(outcomes),
   )
   var refreshed = false
   while true {
@@ -119,7 +142,19 @@ public func runStoreTurn(
           followAgentRun(store, ChatAgentRun(turnId: run, agentId: runAgent.isEmpty ? (agent ?? "") : runAgent), access: access)
         },
         onContext: { body in ContextUsageStore.shared.note(body) },
+        // A call to the host app's tools: performed by the app, its outcome sent with the next request (or at once, when the model waits).
+        onHostAction: { action in
+          Task {
+            let _ = await GemieHost.shared
+              .take(
+                action,
+                conversation: conversation,
+                answer: { body in try await access.api.answerHostAction(action.turnId ?? request.turnId, body) },
+              )
+          }
+        },
       )
+      GemieHost.shared.delivered(conversation, outcomes.count)
       store
       .finish(
         messageId: store.replyId,
@@ -135,6 +170,8 @@ public func runStoreTurn(
         refreshed = true
         if await access.refresh() { continue }
       }
+      // The server took the request and the turn failed on its stream: the outcomes it carried were delivered.
+      if failed.status == 200 { GemieHost.shared.delivered(conversation, outcomes.count) }
       return settleFailure(store, failed.info)
     } catch { return settleFailure(store, FailureInfo(code: "network")) }
   }

@@ -1,4 +1,6 @@
+import Api
 import AskAlia
+import ChatKit
 
 /// The languages the SDK's catalogs carry for the launcher (`alia.launcher.*` in `locales/<lang>.json`): the ones Mention ships.
 let LAUNCHER_LANGUAGES = ["es", "ca", "ar", "bn", "de", "fr", "hi", "id", "it", "ja", "pt", "ru", "tr", "zh"]
@@ -37,4 +39,45 @@ test("every language the app ships has the launcher's words in its catalog, not 
 test("a regional language reads its language's words") {
   #expect(askAliaWords("ca-ES").ask == askAliaWords("ca").ask)
   #expect(askAliaWords("pt-BR").ask == askAliaWords("pt").ask)
+}
+
+/// What the sheet does, step by step, as asking and opening drive it: each observation a line.
+@MainActor
+func askGemieSteps() -> [String] {
+  var signedIn = false
+  var signIns = 0
+  AskAlia.shared
+  .configure(
+    AskAliaHost(
+      signedIn: { signedIn },
+      account: { "a1" },
+      signIn: { signIns += 1 },
+      access: { TurnAccess(api: clientAPI({ gemiesClient(GEMIES_API_URL) }), authorization: { none }, refresh: { false }) },
+      locale: { "en" },
+      context: { "Homiio, on Explore" },
+    ),
+  )
+  let ask = AskAlia(account: "ask-gemie-test")
+  var steps: [String] = []
+  steps.append("signed out opens: \(ask.open(gemie: "sindi")), sign-ins \(signIns), on \(ask.gemie ?? "Alia")")
+  signedIn = true
+  steps.append("Alia opens: \(ask.open(draft: "For Alia")), titled \(ask.title)")
+  steps.append("Sindi opens: \(ask.open(gemie: "sindi", draft: "Flats in Barcelona")), on \(ask.gemie ?? "Alia"), draft \(ask.draft)")
+  steps.append("Sindi's thread is the account's: \(ask.thread(of: "sindi").account)")
+  steps.append("Sindi again: \(ask.open(gemie: "sindi")), draft \(ask.draft)")
+  steps.append("Alia again: \(ask.open()), on \(ask.gemie ?? "Alia"), draft [\(ask.draft)]")
+  return steps
+}
+
+test("the sheet opens on the gemie it is asked, each with its own draft, and on Alia when asked with none; signed out, the sign-in") {
+  #expect(
+    await askGemieSteps() == [
+      "signed out opens: false, sign-ins 1, on Alia",
+      "Alia opens: true, titled Alia",
+      "Sindi opens: true, on sindi, draft Flats in Barcelona",
+      "Sindi's thread is the account's: ask-gemie-test",
+      "Sindi again: true, draft Flats in Barcelona",
+      "Alia again: true, on Alia, draft []",
+    ],
+  )
 }

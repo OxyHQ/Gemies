@@ -1,13 +1,18 @@
-// Alia's conversation screen as her sheet holds it (`AskAliaSheet`, the launcher's `AskAliaButton`), in a file of its own so both load it
-// lazily (`import lazy`): the chat and its composer stay out of a page's first load and come once the page is idle or the sheet opens.
+// The conversation screen the sheet holds (`AskAliaSheet`, the launcher's `AskAliaButton`), in a file of its own so both load it lazily
+// (`import lazy`): the chat and its composer stay out of a page's first load and come once the page is idle or the sheet opens. Alia's
+// screen while the sheet is on her, else the gemie's it was opened on (`AskAlia.shared.ask(gemie:)`).
 
 import ChatKit
 import GemieChat
 
-/// What the sheet holds: Alia's conversation screen, with the composer's draft a launcher fills.
+/// What the sheet holds: the conversation screen of the gemie it is open on, with the composer's draft a launcher fills.
 struct AskAliaScreen: View {
   var body: some View {
-    AliaChat(draft: Binding(get: AskAlia.shared.draft, set: { text in AskAlia.shared.setDraft(text) }))
-    .task(id: AskAlia.shared.account) { await AskAlia.shared.loadCurrent() }
+    if let gemie = AskAlia.shared.gemie {
+      AskGemieChat(agent: gemie, draft: Binding(get: AskAlia.shared.draft, set: { text in AskAlia.shared.setDraft(text) }))
+    } else {
+      AliaChat(draft: Binding(get: AskAlia.shared.draft, set: { text in AskAlia.shared.setDraft(text) }))
+      .task(id: AskAlia.shared.account) { await AskAlia.shared.loadCurrent() }
+    }
   }
 }

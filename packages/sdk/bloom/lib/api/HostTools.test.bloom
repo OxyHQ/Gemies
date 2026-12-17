@@ -1,0 +1,127 @@
+import Api
+
+func schema(_ text: String) -> JSONValue { try! JSON.parse(text) }
+
+test("a host tool the server would refuse says why, and a valid one says nothing") {
+  let object = schema("{\"type\":\"object\",\"properties\":{}}")
+  #expect(hostToolProblem(name: "apply_search", description: "Apply a search.", inputSchema: object) == none)
+  #expect(hostToolProblem(name: "Apply", description: "Apply a search.", inputSchema: object) != none)
+  #expect(hostToolProblem(name: "apply-search", description: "Apply a search.", inputSchema: object) != none)
+  #expect(hostToolProblem(name: "apply_search", description: "  ", inputSchema: object) != none)
+  #expect(hostToolProblem(name: "apply_search", description: "Apply.", inputSchema: schema("{\"type\":\"string\"}")) != none)
+  #expect(hostAppValid("homiio"))
+  #expect(!hostAppValid("Homiio"))
+  #expect(!hostAppValid(""))
+}
+
+test("a request declares the app's tools, awaitsResult only when a tool awaits, and outcomes only when there are some") {
+  let object = schema("{\"type\":\"object\"}")
+  let host = hostRequestJSON(
+    app: "homiio",
+    tools: [
+      hostToolJSON(name: "apply_search", description: "Apply.", inputSchema: object, awaitsResult: false),
+      hostToolJSON(name: "read_tab", description: "Read.", inputSchema: object, awaitsResult: true),
+    ],
+    outcomes: [],
+  )
+  #expect(host["app"]?.string == "homiio")
+  #expect(host["version"]?.int == 1)
+  #expect(host["tools"]?.array?.count == 2)
+  #expect(host["tools"]?[0]?["awaitsResult"] == none)
+  #expect(host["tools"]?[1]?["awaitsResult"]?.bool == true)
+  #expect(host["tools"]?[0]?["inputSchema"]?["type"]?.string == "object")
+  #expect(host["outcomes"] == none)
+  var many: [JSONValue] = []
+  for index in 0..<40 { many.append(hostOutcomeJSON("call_\(index)", GemieHostOutcome(outcome: .applied))) }
+  let full = hostRequestJSON(app: "homiio", tools: [], outcomes: many)
+  #expect(full["tools"]?.array?.count == 0)
+  #expect(full["outcomes"]?.array?.count == HOST_OUTCOMES_MAX)
+  #expect(full["outcomes"]?[0]?["toolCallId"]?.string == "call_0")
+}
+
+test("an outcome carries its word, and its detail cut to 500 characters, left out when empty") {
+  let plain = hostOutcomeJSON("call_1", GemieHostOutcome(outcome: .stale))
+  #expect(plain["toolCallId"]?.string == "call_1")
+  #expect(plain["outcome"]?.string == "stale")
+  #expect(plain["detail"] == none)
+  var long = ""
+  for _ in 0..<60 { long += "0123456789" }
+  let cut = hostOutcomeJSON("call_2", GemieHostOutcome(outcome: .applied, detail: long))
+  #expect(cut["detail"]?.string?.count == HOST_DETAIL_MAX)
+}
+
+test("an awaited answer carries its result, and one that cannot be sent is failed with the reason") {
+  let read = hostAnswerJSON("call_1", GemieHostOutcome(outcome: .applied, result: schema("{\"title\":\"A tab\"}")))
+  #expect(read["outcome"]?.string == "applied")
+  #expect(read["result"]?["title"]?.string == "A tab")
+  let image = hostAnswerJSON(
+    "call_2",
+    GemieHostOutcome(outcome: .applied, result: schema("{\"type\":\"image\",\"mediaType\":\"image/gif\",\"data\":\"AAAA\"}")),
+  )
+  #expect(image["outcome"]?.string == "failed")
+  #expect(image["result"] == none)
+  #expect(image["detail"]?.string != none)
+  var big = ""
+  for _ in 0..<(HOST_RESULT_MAX / 10 + 1) { big += "0123456789" }
+  let large = hostAnswerJSON("call_3", GemieHostOutcome(outcome: .applied, result: String.encode(big)))
+  #expect(large["outcome"]?.string == "failed")
+  #expect(large["detail"]?.string == "The result was too large to send.")
+}
+
+test("a host action frame is read only when whole") {
+  let action = readHostAction(
+    schema("{\"eventVersion\":1,\"toolCallId\":\"call_1\",\"app\":\"homiio\",\"name\":\"apply_search\",\"input\":{\"city\":\"Barcelona\"}}"),
+  )
+  #expect(action?.toolCallId == "call_1")
+  #expect(action?.app == "homiio")
+  #expect(action?.name == "apply_search")
+  #expect(action?.input["city"]?.string == "Barcelona")
+  #expect(action?.awaitsResult == false)
+  let awaited = readHostAction(
+    schema("{\"eventVersion\":1,\"toolCallId\":\"call_2\",\"app\":\"astro\",\"name\":\"read_tab\",\"awaitsResult\":true,\"turnId\":\"t1\"}"),
+  )
+  #expect(awaited?.awaitsResult == true)
+  #expect(awaited?.turnId == "t1")
+  #expect(awaited?.input["anything"] == none)
+  #expect(readHostAction(schema("{\"eventVersion\":2,\"toolCallId\":\"c\",\"app\":\"a\",\"name\":\"n\"}")) == none)
+  #expect(readHostAction(schema("{\"eventVersion\":1,\"toolCallId\":\"c\",\"app\":\"a\",\"name\":\"n\",\"input\":[1]}")) == none)
+  #expect(readHostAction(schema("{\"eventVersion\":1,\"toolCallId\":\"c\",\"app\":\"a\",\"name\":\"n\",\"awaitsResult\":true}")) == none)
+  #expect(readHostAction(schema("{\"eventVersion\":1,\"app\":\"a\",\"name\":\"n\"}")) == none)
+}
+
+test("a renderer is named by the catalogue tool's canonical name, never by any other") {
+  #expect(toolRendererKey("oxy_homiio__searchListings") == "homiio:searchListings")
+  #expect(toolRendererKey("self_homiio__getListing") == "homiio:getListing")
+  #expect(toolRendererKey("host_homiio__apply_search") == none)
+  #expect(toolRendererKey("searchListings") == none)
+  #expect(toolRendererKey("oxy_Homiio__searchListings") == none)
+}
+
+test("a turn of a host app carries its host member, and a stream hands each host action on once") {
+  let body = turnBody(
+    TurnRequest(
+      conversationId: "c1",
+      agentId: "sindi",
+      messageId: "m1",
+      text: "Flats in Barcelona",
+      turnId: "t1",
+      model: none,
+      host: hostRequestJSON(app: "homiio", tools: [], outcomes: []),
+    ),
+  )
+  #expect(body["host"]?["app"]?.string == "homiio")
+  let none_ = turnBody(TurnRequest(conversationId: none, agentId: none, messageId: "m2", text: "x", turnId: "t2", model: none))
+  #expect(none_["host"] == none)
+  var seen: [String] = []
+  let sink = StreamSink(onText: { _ in }, onActivity: { _, _ in })
+  sink.onHostAction = { action in seen.append(action.toolCallId) }
+  let frame = "id: 1\nevent: alia.host_action\ndata: {\"eventVersion\":1,\"toolCallId\":\"call_1\",\"app\":\"homiio\",\"name\":\"navigate\",\"input\":{}}\n\n"
+  let _ = sink.push(frame)
+  // The same frame again (a replay that overlaps): applied once.
+  let _ = sink.push(frame)
+  #expect(seen == ["call_1"])
+}
+
+test("a shared conversation's link is its one public page") {
+  #expect(gemiesSharedConversationUrl("abc") == "https://gemies.ai/shared/abc")
+}
