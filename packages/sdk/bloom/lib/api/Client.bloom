@@ -340,6 +340,40 @@ public struct AuthedAPI {
     return body["creditsAwarded"]?.int ?? 0
   }
 
+  /// A new folder or project on the person's account (`POST /conversations/collections { kind, name, description?, icon, color }`): how the
+  /// account files its chats now.
+  public func createCollection(kind: String, name: String, description: String?, icon: String, color: String) async throws -> ApiCollections {
+    var fields: [String: JSONValue] = [
+      "kind": String.encode(kind),
+      "name": String.encode(name),
+      "icon": String.encode(icon),
+      "color": String.encode(color),
+    ]
+    if kind == "project" { fields["description"] = description.map { text in String.encode(text) } ?? JSONValue.null }
+    guard let body = try await write("conversations/collections", jsonObject(fields)) else { throw ApiError.noSession }
+    return try JSON.decode(ApiCollections.self, from: JSON.stringify(body))
+  }
+
+  /// Changes a folder or a project (`PATCH /conversations/collections/:id`): its name, description, colour, or whether it is open.
+  public func updateCollection(_ id: String, _ fields: [String: JSONValue]) async throws -> ApiCollections {
+    guard let body = try await patch("conversations/collections/\(id)", jsonObject(fields)) else { throw ApiError.noSession }
+    return try JSON.decode(ApiCollections.self, from: JSON.stringify(body))
+  }
+
+  /// Deletes a folder or a project (`DELETE /conversations/collections/:id`): its chats are kept and go back to the list.
+  public func deleteCollection(_ id: String) async throws -> ApiCollections {
+    guard let body = try await remove("conversations/collections/\(id)") else { throw ApiError.noSession }
+    return try JSON.decode(ApiCollections.self, from: JSON.stringify(body))
+  }
+
+  /// Files a chat in a folder or a project (`PUT …/collections/:id/conversations/:cid`), or takes it out (`DELETE`).
+  public func setCollectionMember(_ id: String, _ conversationId: String, _ member: Bool) async throws -> ApiCollections {
+    let path = "conversations/collections/\(id)/conversations/\(conversationId)"
+    let answer = member ? try await put(path, none) : try await remove(path)
+    guard let body = answer else { throw ApiError.noSession }
+    return try JSON.decode(ApiCollections.self, from: JSON.stringify(body))
+  }
+
   /// Deletes one of the person's own gemies (`DELETE /agents/:id`), with its memory and its inbox.
   public func deleteAgent(_ id: String) async throws {
     let _ = try await remove("agents/\(id)")

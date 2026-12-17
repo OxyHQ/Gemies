@@ -122,7 +122,7 @@ struct AliaRowMenu: View {
   }
 }
 
-/// A chat's menu (`ConversationMenu`): rename it, pin it, make it a favourite, delete it. `key` is its row's (`chat:<id>`, or `group:<id>` for a
+/// A chat's menu (`ConversationMenu`): rename it, pin it, make it a favourite, move it to a project or a folder, delete it. `key` is its row's (`chat:<id>`, or `group:<id>` for a
 /// group, which is a conversation too).
 struct ChatRowMenu: View {
   let key: String
@@ -140,8 +140,13 @@ struct ChatRowMenu: View {
     let favorite = (history.collections?.favorites ?? []).contains(conversationId)
     let fallback = shellText(locale).newConversation
     let name = title.trimmed().isEmpty ? fallback : title
+    let collections = history.collections?.collections ?? []
+    let projects = collections.filter { c in c.kind == "project" }
+    let folders = collections.filter { c in c.kind == "folder" }
+    let project = filedIn(conversationId, history.collections, kind: "project")
+    let folder = filedIn(conversationId, history.collections, kind: "folder")
     Menu(DrawerMore(label: String(localized: "sidebar.chatOptions", args: ["title": name], locale: locale))) {
-      for item in chatMenuKeys(projects: false, folders: false, selecting: selecting) {
+      for item in chatMenuKeys(projects: !projects.isEmpty, folders: !folders.isEmpty, selecting: selecting) {
         if item == "-" {
           Divider()
         } else if item == "select" {
@@ -158,6 +163,23 @@ struct ChatRowMenu: View {
         } else if item == "favorite" {
           Item(String(localized: favorite ? "sidebar.removeFavorite" : "sidebar.addFavorite", locale: locale))
           .onPress { setChatFavorite(conversationId, !favorite, locale: locale) }
+        } else if item == "project" {
+          // A chat is filed in one place at most: moving it into a project takes it out of its folder (`fileChat`).
+          Submenu(String(localized: "sidebar.moveToProject", locale: locale)) {
+            Section {
+              Item(String(localized: "sidebar.noProject", locale: locale)).tag("")
+              for choice in projects { Item(choice.name).tag(choice.id).id(choice.id) }
+            }
+            .selection(Binding(get: project, set: { value in fileChat(conversationId, into: value.isEmpty ? none : value, locale: locale) }))
+          }
+        } else if item == "folder" {
+          Submenu(String(localized: "sidebar.moveToFolder", locale: locale)) {
+            Section {
+              Item(String(localized: "sidebar.noFolder", locale: locale)).tag("")
+              for choice in folders { Item(choice.name).tag(choice.id).id(choice.id) }
+            }
+            .selection(Binding(get: folder, set: { value in fileChat(conversationId, into: value.isEmpty ? none : value, locale: locale) }))
+          }
         } else if item == "delete" {
           Item(String(localized: "sidebar.deleteChat", locale: locale))
           .destructive()
@@ -168,7 +190,7 @@ struct ChatRowMenu: View {
         }
       }
     }
-    .id("chat-\(conversationId)-\(pinned)-\(favorite)-\(selecting)")
+    .id("chat-\(conversationId)-\(pinned)-\(favorite)-\(selecting)-\(project)-\(folder)-\(collections.count)")
   }
 }
 

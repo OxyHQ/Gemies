@@ -1,5 +1,6 @@
+// bloom:colour-data a project's and a folder's colour are the hex the account stores (`collections.ts`), never painted here
 // The drawer's dialogs, which the app root draws once: renaming a chat (`RenameConversationDialog` of `sidebar-menus.tsx`: which chat, the title
-// it had and the one typed; the drawer's chat menu and a conversation's own menu open it) and the invitation (`InviteDialog`).
+// it had and the one typed; the drawer's chat menu and a conversation's own menu open it), the invitation (`InviteDialog`), and a project's and a folder's dialogs.
 
 /// Whether `draft` can be saved as the new title of a chat called `original`: something typed, and not the title it already has.
 public func renameSavable(_ draft: String, _ original: String) -> Bool {
@@ -48,4 +49,79 @@ public final class InviteState {
   public func show() { open = true }
 
   public func close() { open = false }
+}
+
+/// A colour a project can carry (`PROJECT_COLORS` of `project-edit-dialog.tsx`): the hex the account stores and its name's key.
+public struct ProjectColor: Equatable {
+  public let value: String
+  public let labelKey: String
+}
+
+public let PROJECT_COLORS: [ProjectColor] = [
+  ProjectColor(value: "#3b82f6", labelKey: "sidebar.colors.blue"),
+  ProjectColor(value: "#8b5cf6", labelKey: "sidebar.colors.purple"),
+  ProjectColor(value: "#ec4899", labelKey: "sidebar.colors.rose"),
+  ProjectColor(value: "#f59e0b", labelKey: "sidebar.colors.yellow"),
+  ProjectColor(value: "#10b981", labelKey: "sidebar.colors.lime"),
+  ProjectColor(value: "#06b6d4", labelKey: "sidebar.colors.cyan"),
+]
+
+/// The glyphs and colours a new folder or project is given at random (`FOLDER_ICONS`, `PROJECT_ICONS`, `COLORS` of `collections.ts`).
+public let FOLDER_ICONS = ["Folder", "FolderOpen", "FolderClosed", "Archive", "Inbox", "BookMarked"]
+public let PROJECT_ICONS = ["FolderOpen", "Briefcase", "Folder", "Package", "Rocket", "Target", "Lightbulb", "Star", "Heart", "Zap"]
+public let COLLECTION_COLORS = ["#3b82f6", "#8b5cf6", "#ec4899", "#f59e0b", "#10b981", "#06b6d4", "#f97316", "#ef4444"]
+
+public func pickOne(_ list: [String]) -> String { list[Int.random(in: 0, to: list.count)] }
+
+/// A project's dialog (`ProjectEditDialog`): a new project (none edited) or one being edited, its name, description and colour.
+@Observable
+public final class ProjectDialogState {
+  public static let shared = ProjectDialogState()
+
+  public private(set) var open: Bool = false
+  /// The project being edited; none for a new one.
+  public private(set) var editing: String? = none
+  public var name: String = ""
+  public var description: String = ""
+  public var color: String = "#3b82f6"
+
+  public init() {}
+
+  public func show(id: String?, name: String, description: String, color: String?) {
+    editing = id
+    self.name = name
+    self.description = description
+    self.color = color ?? PROJECT_COLORS[0].value
+    open = true
+  }
+
+  public func close() { open = false }
+}
+
+/// A folder's name (`FolderNameDialog`): a new folder (none renamed) or one being renamed.
+@Observable
+public final class FolderDialogState {
+  public static let shared = FolderDialogState()
+
+  public private(set) var open: Bool = false
+  public private(set) var editing: String? = none
+  public private(set) var original: String = ""
+  public var name: String = ""
+
+  public init() {}
+
+  public func show(id: String?, name: String) {
+    editing = id
+    original = name
+    self.name = name
+    open = true
+  }
+
+  public func close() { open = false }
+
+  /// Something typed, and for a rename not the name it has (`unchanged`).
+  public var savable: Bool {
+    let typed = name.trimmed()
+    return !typed.isEmpty && (editing == none || typed != original.trimmed())
+  }
 }
