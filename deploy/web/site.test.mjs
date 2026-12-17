@@ -58,7 +58,8 @@ const ASSETS = {
 };
 
 const DOCUMENT_TYPE = 'application/vnd.bloom.document+json; charset=utf-8';
-const PAGE_CACHE = 'public, max-age=0, s-maxage=60, stale-while-revalidate=300, stale-if-error=86400';
+const PAGE_CACHE =
+  'public, max-age=0, s-maxage=60, stale-while-revalidate=300, stale-if-error=86400';
 const page = (title) => ({
   document: 'page',
   lang: 'en',
@@ -93,9 +94,14 @@ globalThis.fetch = async (input, init) => {
   const found = Object.hasOwn(ORIGIN_PAGES, url.pathname) ? ORIGIN_PAGES[url.pathname] : null;
   const doc = found ?? NOT_FOUND;
   const headers = { 'content-type': DOCUMENT_TYPE, vary: 'X-Bloom-Document' };
-  if (doc === APP) Object.assign(headers, { 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow' });
+  if (doc === APP)
+    Object.assign(headers, { 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow' });
   else if (found) headers['cache-control'] = PAGE_CACHE;
-  else Object.assign(headers, { 'cache-control': 'public, max-age=0, s-maxage=60', 'x-robots-tag': 'noindex' });
+  else
+    Object.assign(headers, {
+      'cache-control': 'public, max-age=0, s-maxage=60',
+      'x-robots-tag': 'noindex',
+    });
   return new Response(JSON.stringify(doc), { status: found ? 200 : 404, headers });
 };
 
