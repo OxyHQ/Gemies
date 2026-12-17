@@ -108,9 +108,15 @@ tools), so a follow-up is its next message from the chat, a new chain.
   chain starts, while the person's bearer is present (as a room member's, ADR 0025 §7); every exit
   revokes them. The person pays for every turn, as for every room turn.
 - **Alia's memory.** When Alia is either side, her turns hold her reading tools only — never her
-  memory (Nilo), never anything that sends, writes or acts — and her Oxy apps at `read_only`. Her
-  memory never reaches another gemie (ADR 0034). This is stricter than `askAlia`, which let her read
-  her memory to answer a member.
+  memory (Nilo), never anything that sends, writes or acts. Her memory never reaches another gemie
+  (ADR 0034). This is stricter than `askAlia`, which let her read her memory to answer a member.
+  *Revised 2026-12-17:* those turns read nothing of the person either: not her Oxy apps, which she
+  reaches on the person's own lane, wider than what Oxy lets the other gemie (perhaps somebody else's)
+  read for them; only the public world (web, date, weather, quotes) is left (`aliaReadingTools`,
+  `besideAnotherGemie`). And a gemie that remembers the person in Nilo (`memory_store = 'nilo'`) never
+  writes again in a chain it started: its continuation runs unattended over its whole chat with the
+  person, and an answer could ask for any of it, so it tells the person what the other gemie said
+  and writes again only when they ask (`continueChain`).
 
 ### 4. One implementation with rooms and spaces
 
@@ -180,7 +186,9 @@ call into a `sendMessage` call whose card opens it.
 - `lib/tools/__tests__/send-message.test.ts`, `lib/__tests__/capability-grants.test.ts`,
   `app-confined-agents.test.ts`, `alia-gemie-guarantees.test.ts`: reach, grants, the space cut, the
   recipient's gates, no `sendMessage` in a nested turn, a channel or a local one.
-- `lib/tools/__tests__/agent-turn-alia-and-space.test.ts`: Alia's turns hold no memory tool.
+- `lib/tools/__tests__/agent-turn-alia-and-space.test.ts`: Alia's turns hold no memory tool, and
+  beside another gemie no Oxy app and no `sendMessage`; `engine.test.ts`: a Nilo gemie never writes
+  again in its chain.
 - `lib/tools/__tests__/talk-to-my-external-agent.test.ts`: on Telegram, a gemie knows it can talk
   to the person's connected agent, finds "Claude" by name though the directory has no Claude, and
   writes to it; `lib/__tests__/channel-turn-parity.test.ts`: the gemie's Telegram bot gets

@@ -87,13 +87,20 @@ export function continueInstructions(input: {
   peer: AgentInfo;
   /** Whether it may write to the peer again ({@link mayWriteAgain}). */
   mayWrite: boolean;
+  /**
+   * It never writes again on its own, whatever the bounds: a gemie that remembers the person in Nilo
+   * (`lib/chat/gemies/engine.ts`, `continueChain`).
+   */
+  onlyThePerson?: true;
   /** Whether the peer answered; `false` when its turn failed or was refused. */
   answered: boolean;
 }): string {
   const peer = nameOf(input.peer);
-  const next = input.mayWrite
-    ? `If you still need something from ${peer}, write to it again with sendMessage and say nothing to the person yet. When you have what you need, tell the person what you found: your reply here is what they read, in their chat with you.`
-    : `Your conversation with ${peer} has reached its limit for now. Tell the person what you have: your reply here is what they read, in their chat with you.`;
+  const next = input.onlyThePerson
+    ? `Tell the person what ${peer} said: your reply here is what they read, in their chat with you. You do not write to ${peer} again on your own; if it asked for something of the person's, ask them, and write again only when they ask you to.`
+    : input.mayWrite
+      ? `If you still need something from ${peer}, write to it again with sendMessage and say nothing to the person yet. When you have what you need, tell the person what you found: your reply here is what they read, in their chat with you.`
+      : `Your conversation with ${peer} has reached its limit for now. Tell the person what you have: your reply here is what they read, in their chat with you.`;
   return `While working for the person in their chat with you, you wrote to ${peer}, another gemie that works for them. ${
     input.answered ? `${peer} has answered.` : `${peer} could not answer.`
   }

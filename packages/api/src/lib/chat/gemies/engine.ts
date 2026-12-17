@@ -329,6 +329,11 @@ function exchangeOf(
  * The gemie that wrote reads the answer and continues, in its chat with the person: it may write
  * again (once, to the same gemie, while the chain has room) and what it says there is its reply to
  * the person, stored as its own and streamed into that chat.
+ *
+ * A gemie that remembers the person in Nilo (`memory_store = 'nilo'`, Alia) never writes again here.
+ * This turn runs with nobody watching and reads her whole chat with the person, and what the other
+ * gemie answered could ask for any of it; her memory and what she knows of the person never pass to
+ * another agent (AGENTS.md). She tells the person what it said, and writes again when they ask her to.
  */
 async function continueChain(
   data: GemieStepData,
@@ -377,7 +382,8 @@ async function continueChain(
   const agent = await room.loadAgent(initiator.info.id);
   if (agent === null) return endChain(data, deps, 'error');
 
-  const mayWrite = mayWriteAgain(data, bounds);
+  const onlyThePerson = agent.memoryStore === 'nilo';
+  const mayWrite = !onlyThePerson && mayWriteAgain(data, bounds);
   let written = false;
   const gemieChain: GemieChainMessaging | undefined = mayWrite
     ? {
@@ -418,6 +424,7 @@ async function continueChain(
         self: initiator.info,
         peer: recipient.info,
         mayWrite,
+        ...(onlyThePerson ? { onlyThePerson } : {}),
         answered: answer,
       }),
       observations: [] as AgentTurnMessage[],

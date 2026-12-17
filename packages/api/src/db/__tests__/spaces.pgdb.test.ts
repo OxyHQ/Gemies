@@ -1,6 +1,6 @@
 import { uuidv7 } from '@oxy.so/db';
-import { ROOM_GEMIE_ID } from '../../domain/alia-gemie';
-import { eq } from 'drizzle-orm';
+import { ALIA_GEMIE_ID, ROOM_GEMIE_ID } from '../../domain/alia-gemie';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MAX_SPACE_MEMBERS } from '../../domain/spaces';
 import { createAgent, findAgentById } from '../agents/agentRepository';
@@ -212,6 +212,32 @@ describe('membership', () => {
       },
     );
     expect((await findAgentById(db, agent))?.spaceId).toBe(space.id);
+  });
+
+  it('never takes a gemie that remembers the person in Nilo: Alia is in no space', async () => {
+    // Whoever may act as her account (her organization's admins) would otherwise put every person's
+    // Alia in their space: its brief, notes and members would follow her row into everyone's chat.
+    const owner = person();
+    const space = await createSpace(db, { oxyUserId: owner, name: 'Mine', instructions: '' });
+    expect(
+      await setAgentSpace(db, { oxyUserId: owner, agentId: ALIA_GEMIE_ID, spaceId: space.id }),
+    ).toEqual({ ok: false, reason: 'agent_not_found' });
+    expect((await findAgentById(db, ALIA_GEMIE_ID))?.spaceId).toBeNull();
+
+    // Decided by the attribute, not her id: the same gemie is placed on its own memory, not on Nilo.
+    const agent = await agentOf(owner);
+    await db.execute(sql`update agents set memory_store = 'nilo' where id = ${agent}`);
+    expect(
+      await setAgentSpace(db, { oxyUserId: owner, agentId: agent, spaceId: space.id }),
+    ).toEqual({ ok: false, reason: 'agent_not_found' });
+    expect(await roomMembers(owner, space.conversationId)).toEqual([]);
+    // One placed before the rule is still taken out.
+    await db.execute(sql`update agents set space_id = ${space.id} where id = ${agent}`);
+    expect(await place(owner, agent, null)).toBeNull();
+    expect((await findAgentById(db, agent))?.spaceId).toBeNull();
+
+    await db.execute(sql`update agents set memory_store = 'gemie' where id = ${agent}`);
+    expect((await place(owner, agent, space.id))?.memberAgentIds).toEqual([agent]);
   });
 
   it('names an agent’s peers: the others in its space, and none outside one', async () => {

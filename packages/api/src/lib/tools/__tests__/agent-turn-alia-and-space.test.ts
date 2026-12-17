@@ -3,11 +3,14 @@
  *
  *  - an agent that is in a space is told about it in its system prompt, here and not only in a chat with
  *    the person, because this is the prompt of every group-room turn and every turn between gemies;
- *  - Alia can be written to by another gemie (her gemie, `reach = 'person'`), and then she only READS:
- *    her tool set is cut to read-only tools, without her memory, and her Oxy apps are held to
- *    `read_only`, so a message is never a way to borrow the powers she holds and the writing gemie
- *    may not (sending messages, writing memory, connectors that act), nor to read her memory;
- *  - the gemie that wrote first, continuing its chain, gets its `sendMessage` from the assembler.
+ *  - Alia (her gemie, `reach = 'person'`) only READS in a turn here: her tool set is cut to read-only
+ *    tools, without her memory, and her Oxy apps are held to `read_only`, so an unattended turn is
+ *    never a way to borrow the powers she holds (sending messages, writing memory, connectors that act);
+ *  - beside another gemie (written to by one, or reading its answer) she reads NOTHING of the person:
+ *    no memory and no Oxy apps, only the public world, so nothing of the person reaches that gemie
+ *    through her;
+ *  - the gemie that wrote first, continuing its chain, gets its `sendMessage` from the assembler;
+ *    Alia never holds one here.
  */
 import { tool, type ToolSet } from 'ai';
 import { z } from 'zod';
@@ -195,7 +198,9 @@ describe('aliaReadingTools', () => {
     ]);
   });
   it('keeps what only reads, and the person’s Oxy apps (held to read_only elsewhere), never her memory', () => {
-    expect(Object.keys(aliaReadingTools(ALL_TOOLS as never)).sort()).toEqual([
+    expect(
+      Object.keys(aliaReadingTools(ALL_TOOLS as never, { besideAnotherGemie: false })).sort(),
+    ).toEqual([
       'getCurrentDate',
       'getWeather',
       'loadTools',
@@ -205,24 +210,35 @@ describe('aliaReadingTools', () => {
     ]);
   });
 
+  it('beside another gemie keeps only the public world: no Oxy app, no memory of the person', () => {
+    expect(
+      Object.keys(aliaReadingTools(ALL_TOOLS as never, { besideAnotherGemie: true })).sort(),
+    ).toEqual(['getCurrentDate', 'getWeather', 'webScraper', 'webSearch']);
+  });
+
   it('drops every tool that sends, writes, acts or runs code', () => {
-    const kept = Object.keys(aliaReadingTools(ALL_TOOLS as never));
-    for (const name of [
-      'sendTelegramMessage',
-      'sendAccountMessage',
-      'memory',
-      'createAutomation',
-      'mcp_row_a__act',
-      'integration_row_a__act',
-      'delegate',
-      'run_computer_command',
-    ]) {
-      expect(kept).not.toContain(name);
+    for (const besideAnotherGemie of [false, true]) {
+      const kept = Object.keys(
+        aliaReadingTools({ ...ALL_TOOLS, sendMessage: {} } as never, { besideAnotherGemie }),
+      );
+      for (const name of [
+        'sendMessage',
+        'sendTelegramMessage',
+        'sendAccountMessage',
+        'memory',
+        'createAutomation',
+        'mcp_row_a__act',
+        'integration_row_a__act',
+        'delegate',
+        'run_computer_command',
+      ]) {
+        expect(kept).not.toContain(name);
+      }
     }
   });
 });
 
-describe('a turn of Alia, written to by another gemie', () => {
+describe('a turn of Alia', () => {
   it('runs her read-only: Oxy apps at read_only, connectors that act not even fetched', async () => {
     const result = await runAgentTurn({
       agent: aliaGemie(),
@@ -253,7 +269,7 @@ describe('a turn of Alia, written to by another gemie', () => {
     expect(H.pipeline).toMatchObject({ nested: true, personalization: false });
   });
 
-  it('gives her the caller’s protocol and no agent identity, and only the read-only tools', async () => {
+  it('written to by another gemie, reads nothing of the person: no Oxy app is even fetched', async () => {
     await runAgentTurn({
       agent: aliaGemie(),
       task: 'q',
@@ -264,9 +280,13 @@ describe('a turn of Alia, written to by another gemie', () => {
 
     expect(H.streamed?.system).toContain('A GEMIE WROTE TO YOU');
     expect(H.streamed?.system).not.toContain('REMIT');
-    expect(Object.keys(H.streamed?.tools ?? {})).not.toContain('oxy_nilo_memories__recallMemories');
-    expect(Object.keys(H.streamed?.tools ?? {})).not.toContain('sendTelegramMessage');
-    expect(Object.keys(H.streamed?.tools ?? {})).toContain('oxy_inbox__searchEmails');
+    expect(H.pipeline).toMatchObject({ nested: true, instancedSources: [] });
+    expect(Object.keys(H.streamed?.tools ?? {}).sort()).toEqual([
+      'getCurrentDate',
+      'getWeather',
+      'webScraper',
+      'webSearch',
+    ]);
   });
 });
 
@@ -428,7 +448,24 @@ describe('room protocol in the actual agent turn', () => {
 });
 
 describe('the gemie that wrote first, continuing its chain', () => {
-  it('asks the assembler for its bound sendMessage, and Alia keeps it among her reading tools', async () => {
+  it('asks the assembler for its bound sendMessage', async () => {
+    const deliver = vi.fn();
+    H.tools = { ...ALL_TOOLS, sendMessage: {} };
+    await runAgentTurn({
+      agent: member(null),
+      task: 'q',
+      person,
+      payerOxyUserId: 'person-1',
+      gemieChain: { peerId: 'peer-1', deliver },
+      room: { instructions: 'THE ANSWER CAME', observations: [] },
+    });
+
+    expect(H.pipeline).toMatchObject({ nested: true, gemieChain: { peerId: 'peer-1', deliver } });
+    expect(H.pipeline).not.toHaveProperty('instancedSources');
+    expect(Object.keys(H.streamed?.tools ?? {})).toContain('sendMessage');
+  });
+
+  it('is never Alia writing on: handed a chain anyway, she gets no sendMessage and no Oxy app', async () => {
     const deliver = vi.fn();
     H.tools = { ...ALL_TOOLS, sendMessage: {} };
     await runAgentTurn({
@@ -437,14 +474,13 @@ describe('the gemie that wrote first, continuing its chain', () => {
       person,
       payerOxyUserId: 'person-1',
       gemieChain: { peerId: 'peer-1', deliver },
+      room: { instructions: 'THE ANSWER CAME', observations: [] },
     });
 
-    expect(H.pipeline).toMatchObject({
-      nested: true,
-      gemieChain: { peerId: 'peer-1', deliver },
-      instancedSources: ['oxy_service', 'agent'],
-    });
-    expect(Object.keys(H.streamed?.tools ?? {})).toContain('sendMessage');
+    expect(H.pipeline).toMatchObject({ instancedSources: [] });
+    const tools = Object.keys(H.streamed?.tools ?? {});
+    expect(tools).not.toContain('sendMessage');
+    expect(tools).not.toContain('oxy_inbox__searchEmails');
   });
 
   it('is not asked for a chain on a turn that continues none', async () => {
