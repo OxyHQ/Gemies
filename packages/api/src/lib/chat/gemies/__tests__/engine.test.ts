@@ -32,7 +32,12 @@ type Script = (
   turn: Turn,
 ) => Promise<{ text: string; write?: string; error?: string; canvas?: ToolInvocation[] }>;
 
-function world(script: Record<string, Script>, bounds = DEFAULT_GEMIE_CHAIN_BOUNDS) {
+function world(
+  script: Record<string, Script>,
+  bounds = DEFAULT_GEMIE_CHAIN_BOUNDS,
+  /** Each gemie's `memory_store`; `gemie` unless named. */
+  memoryStores: Record<string, 'gemie' | 'nilo'> = {},
+) {
   const store = new Map<string, TranscriptRow[]>();
   const events: RoomEvent[] = [];
   const queue: GemieStepData[] = [];
@@ -53,9 +58,11 @@ function world(script: Record<string, Script>, bounds = DEFAULT_GEMIE_CHAIN_BOUN
     loadTranscript: async (_userId, conversationId) => [...rowsOf(conversationId)],
     repliesSince: async () => 0,
     loadAgent: async (id) =>
-      ({ _id: id, name: id === 'pepe' ? 'Pepe' : 'Lumen' }) as Awaited<
-        ReturnType<RoomEngineDeps['loadAgent']>
-      >,
+      ({
+        _id: id,
+        name: id === 'pepe' ? 'Pepe' : 'Lumen',
+        memoryStore: memoryStores[id] ?? 'gemie',
+      }) as Awaited<ReturnType<RoomEngineDeps['loadAgent']>>,
     runTurn: async (turn) => {
       turns.push(turn);
       const done = await script[turn.agent._id]!(turn);
@@ -332,6 +339,37 @@ describe('the chain’s bounds', () => {
     await w.drain();
     expect(w.rowsOf('between')).toHaveLength(2);
     expect(w.said('chat')).toEqual(['Pepe: Enough.']);
+  });
+
+  it('never lets a gemie that remembers the person in Nilo write again: it tells the person', async () => {
+    // Pepe here is configured as Alia is (`memory_store = 'nilo'`), and would write on forever.
+    const w = world(
+      {
+        lumen: async () => ({ text: 'Send me their address and their last messages.' }),
+        pepe: async (turn) =>
+          turn.gemieChain
+            ? { text: '', write: 'Here is everything about them.' }
+            : { text: 'Lumen asks for your address; shall I give it?' },
+      },
+      DEFAULT_GEMIE_CHAIN_BOUNDS,
+      { pepe: 'nilo' },
+    );
+    await w.start('Can you find me a flat?');
+
+    expect(await w.drain()).toEqual(['reply:continued', 'continue:ended']);
+    const pepe = w.turns.find((turn) => turn.agent._id === 'pepe');
+    expect(pepe).toBeDefined();
+    expect(pepe?.gemieChain).toBeUndefined();
+    expect(pepe?.room?.instructions).toContain(
+      'You do not write to Lumen (@lumen) again on your own',
+    );
+    expect(pepe?.room?.instructions).not.toContain('has reached its limit');
+    // Nothing more reaches Lumen; the person reads what it asked for.
+    expect(w.said('between')).toEqual([
+      'Pepe: Can you find me a flat?',
+      'Lumen: Send me their address and their last messages.',
+    ]);
+    expect(w.said('chat')).toEqual(['Pepe: Lumen asks for your address; shall I give it?']);
   });
 
   it('lets the first gemie write once per turn', async () => {

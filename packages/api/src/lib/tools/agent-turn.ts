@@ -41,7 +41,6 @@ import { agentRemitPrompt } from '../agent/archetype-prompts.js';
 import { agentSpacePrompt } from '../agent/space-prompt.js';
 import { buildIdentityGuard } from '../identity-guard.js';
 import { isAliaMemoryTool } from './oxy-tool-names.js';
-import { SEND_MESSAGE_TOOL } from './send-message.js';
 import { resolveFallbackModel, resolveStoredModel, getAIModel } from '../chat-core.js';
 import { CREDITS_FALLBACK_LIMITS, reserveFallbackCredits } from '../credits-fallback.js';
 import { evolveAgentSoul } from '../agent/soul.js';
@@ -63,35 +62,44 @@ const AGENT_MAX_OUTPUT_TOKENS = 4096;
 const CHANNEL_TURN_TIMEOUT_MS = 3 * 60_000;
 
 /**
- * What the person's own assistant (`reach = 'person'`, Alia) can use in a turn here, where another
- * gemie wrote to her or she is following up on what one answered: READING tools only. She holds
- * powers a gemie may not (sending messages, writing memory, connectors that act), and a message must
- * not be a way to borrow them, so everything that changes something is left out: the built-ins below
- * only read, and the person's Oxy apps are held to `read_only` autonomy, which Oxy enforces when a
- * tool runs. `loadTools` is the budget's way of loading those apps' tools and is kept with them.
+ * What the person's own assistant (`reach = 'person'`, Alia) can use in a turn here with nobody
+ * watching: READING tools only. She holds powers a gemie may not (sending messages, writing memory,
+ * connectors that act), and an unattended turn must not be a way to borrow them, so everything that
+ * changes something is left out: the built-ins below only read, and the person's Oxy apps are held to
+ * `read_only` autonomy, which Oxy enforces when a tool runs. `loadTools` is the budget's way of
+ * loading those apps' tools and is kept with them.
  *
- * Her memory of the person (Nilo) is left out too: it never reaches another gemie (ADR 0034), and in
- * a conversation with one, whatever she reads she could repeat to it.
+ * Her memory of the person (Nilo) is left out always: it never reaches another gemie (ADR 0034).
  */
 const ALIA_READING_BUILTIN_TOOLS = new Set([
-  // Writing on in a chain she started, to the one gemie she talks to (`gemieChain`).
-  SEND_MESSAGE_TOOL,
   'getCurrentDate',
   'getWeather',
   'getMarketQuote',
   'getFairCoin',
   'webSearch',
   'webScraper',
-  'loadTools',
 ]);
 
-/** Alia's tools in a turn here, from the full set. Pure. */
-export function aliaReadingTools(tools: ToolSet): ToolSet {
+/**
+ * Alia's tools in a turn here, from the full set. Pure.
+ *
+ * `besideAnotherGemie`: a turn whose words another gemie reads (a conversation between gemies,
+ * ADR 0042, or a room). There she reads NOTHING of the person: not their Nilo memory and not their Oxy
+ * apps either, which she reaches on the person's own lane (`reach = 'person'`), wider than what Oxy
+ * lets the other gemie read for them. Whatever she reads she could repeat to it, and it may be
+ * somebody else's gemie: her memory and her tools never pass to another agent (AGENTS.md). What is
+ * left is the public world (the web, the date, the weather, quotes).
+ */
+export function aliaReadingTools(
+  tools: ToolSet,
+  options: { besideAnotherGemie: boolean },
+): ToolSet {
   return Object.fromEntries(
     Object.entries(tools).filter(
       ([name]) =>
         ALIA_READING_BUILTIN_TOOLS.has(name) ||
-        (name.startsWith('oxy_') && !isAliaMemoryTool(name)),
+        (!options.besideAnotherGemie &&
+          (name === 'loadTools' || (name.startsWith('oxy_') && !isAliaMemoryTool(name)))),
     ),
   );
 }
@@ -179,7 +187,8 @@ function failed(error: string, failure?: AgentTurnResult['failure']): AgentTurnR
 export async function runAgentTurn(input: {
   /**
    * The gemie whose turn it is. The person's own assistant (`reach = 'person'`, Alia)
-   * works read-only in a conversation with another gemie ({@link aliaReadingTools}).
+   * works read-only here, and beside another gemie reads nothing of the person
+   * ({@link aliaReadingTools}).
    */
   agent: HydratedAgent;
   task: string;
@@ -227,6 +236,8 @@ export async function runAgentTurn(input: {
   const start = Date.now();
   const personAssistant = agent.reach === 'person';
   const readOnlyAssistant = personAssistant && !channel;
+  /** Alia in a turn another gemie reads: nothing of the person ({@link aliaReadingTools}). */
+  const besideAnotherGemie = readOnlyAssistant && input.room !== undefined;
   input.signal?.throwIfAborted();
 
   const { checkpoint, toolExecution } = input;
@@ -336,17 +347,17 @@ export async function runAgentTurn(input: {
         agent,
         ...(input.gemieChain ? { gemieChain: input.gemieChain } : {}),
         // The person's assistant only reads here (see ALIA_READING_BUILTIN_TOOLS); connectors that
-        // act are not even fetched.
+        // act are not even fetched, and beside another gemie neither are the person's Oxy apps.
         ...(readOnlyAssistant
           ? {
               oxyAutonomy: 'read_only' as const,
-              instancedSources: input.gemieChain
-                ? (['oxy_service', 'agent'] as const)
-                : (['oxy_service'] as const),
+              instancedSources: besideAnotherGemie ? ([] as const) : (['oxy_service'] as const),
             }
           : {}),
       });
-  const agentTools = readOnlyAssistant ? aliaReadingTools(allTools) : allTools;
+  const agentTools = readOnlyAssistant
+    ? aliaReadingTools(allTools, { besideAnotherGemie })
+    : allTools;
 
   let systemPrompt: string;
   if (channel) {

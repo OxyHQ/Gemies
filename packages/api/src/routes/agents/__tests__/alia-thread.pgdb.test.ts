@@ -315,6 +315,26 @@ describe('a turn in her thread is a turn of Alia', () => {
   });
 });
 
+describe('Alia is never a member of a group', () => {
+  it('refuses her among a group’s members, where the others would read her turns', async () => {
+    // A group's members read each other: she stays outside it, as she stays outside spaces.
+    const ana = person();
+    const persona = await seedPersona();
+    const refused = await call(ana, 'POST', '/conversations/new', {
+      agentIds: [persona, ALIA_GEMIE_ID],
+    });
+    expect(refused.status).toBe(404);
+    expect(refused.body).toEqual({ error: 'Agent not found' });
+
+    // The same persona with another one makes a group: the refusal is hers.
+    const group = await call(ana, 'POST', '/conversations/new', {
+      agentIds: [persona, await seedPersona()],
+    });
+    expect(group.status).toBe(200);
+    expect(group.body.memberAgentIds).toHaveLength(2);
+  });
+});
+
 /** An ordinary, public persona: a `session` gemie, whose thread is every conversation of the pair. */
 async function seedPersona(): Promise<string> {
   const agent = await createAgent(db, {

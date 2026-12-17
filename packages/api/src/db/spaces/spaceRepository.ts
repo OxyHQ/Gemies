@@ -202,6 +202,12 @@ export type SetAgentSpaceResult =
  * The target space row is locked `FOR UPDATE` while its size is checked, so two requests cannot both
  * take its last seat. The agent must already be this person's: the route checks standing over it
  * (`loadAgentForActor`); this checks it is the owner's row.
+ *
+ * A gemie that remembers the person in Nilo (`memory_store = 'nilo'`, Alia) is in no space: it is
+ * every person's own assistant, one row for all of them, and a space would follow that row into every
+ * person's chat with it (another person's brief, notes and members). Whoever may act as its account
+ * (the owning organization's admins) gets the not-found any other refusal gets; taking it out
+ * (`spaceId: null`) still works.
  */
 export async function setAgentSpace(
   db: Executor,
@@ -209,11 +215,13 @@ export async function setAgentSpace(
 ): Promise<SetAgentSpaceResult> {
   return db.transaction(async (tx) => {
     const [agent] = await tx
-      .select({ id: agents.id, spaceId: agents.spaceId })
+      .select({ id: agents.id, spaceId: agents.spaceId, memoryStore: agents.memoryStore })
       .from(agents)
       .where(eq(agents.id, input.agentId))
       .limit(1);
-    if (!agent) return { ok: false, reason: 'agent_not_found' } as const;
+    if (!agent || (input.spaceId !== null && agent.memoryStore === 'nilo')) {
+      return { ok: false, reason: 'agent_not_found' } as const;
+    }
 
     let target: SpaceRecord | null = null;
     if (input.spaceId !== null) {
