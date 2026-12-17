@@ -12,6 +12,13 @@
       "platforms": ["web", "android"]
     },
     {
+      "repo": "Inbox",
+      "line": "bloom",
+      "app": "packages/frontend",
+      "pin": "packages/frontend/pins/Gemies.pin",
+      "platforms": ["web", "android"]
+    },
+    {
       "repo": "oxy",
       "line": "main",
       "app": "packages/accounts/bloom",
