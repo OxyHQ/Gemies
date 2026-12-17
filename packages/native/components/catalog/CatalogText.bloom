@@ -35,7 +35,6 @@ struct CatalogText {
   let unpinShort: String
   let retry: String
   let callLabel: String
-  let callTitle: String
   let makeDefault: String
   let isDefault: String
   let signInToChat: String
@@ -112,7 +111,6 @@ func catalogText(_ locale: String) -> CatalogText {
     unpinShort: String(localized: "gemies.detail.unpin", locale: locale),
     retry: String.common(.retry),
     callLabel: String(localized: "gemies.call.start", locale: locale),
-    callTitle: String(localized: "gemies.call.unavailableTitle", locale: locale),
     makeDefault: String(localized: "gemies.detail.makeDefault", locale: locale),
     isDefault: String(localized: "gemies.detail.isDefault", locale: locale),
     signInToChat: String(localized: "gemies.detail.signInToChat", locale: locale),

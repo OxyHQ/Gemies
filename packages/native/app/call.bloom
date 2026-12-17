@@ -1,0 +1,7 @@
+import GemieCall
+
+/// A gemie's call (`/call`): the SDK's call screen over the call the person is on (`GemieCalls`). Its minimise and the system's back
+/// leave it with the call going on; the pill above the bottom toolbar brings it back.
+struct CallScreen: View {
+  var body: some View { GemieCallScreen(onClose: { dismiss() }) }
+}

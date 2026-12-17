@@ -466,8 +466,7 @@
       "noReviews": "No reviews yet"
     },
     "call": {
-      "start": "Call",
-      "unavailableTitle": "Calls with a gemie are not available in this app yet."
+      "start": "Call"
     },
     "notFound": {
       "title": "This gemie is not here",

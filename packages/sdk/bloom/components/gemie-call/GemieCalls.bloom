@@ -1,0 +1,290 @@
+// The voice call the person is on, one for the whole app (ADR 0017 §4: one call per person): a port of the original's
+// `useVoiceLauncher` (the gate, the conversation a call lives in, the end), `VoiceSession` (what the person is told when it ends, the
+// time limit near) and `GemieCallScreen`'s clock, over the call itself (`VoiceCall`) and its audio (`VoiceDevice`, Bloom's
+// `AudioStream`).
+//
+// A gemie's call is drawn by BloomUI's call (`GemieCallScreen` over `CallScreen`), and keeps going while the person does something
+// else: its screen leaves, the call dock's pill takes it (`CallDock`, `CallDockPill` where the app placed it) and its press brings
+// the screen back (`GemieCallHost.openScreen`). Alia's voice mode is drawn inside her chat (`GemieVoiceBar` in the composer's place,
+// the transcript in the thread), as the original's `VoiceControls` were.
+//
+// The app configures it once (`configure`): where the API is, the person's token, the language, the gate before a call (sign-in, a
+// plan with `voice-mode`, credits) and what to do when it refuses, where notices go, and how its call screen opens.
+
+import CallUI
+import ChatKit
+import Voice
+
+/// Who a call is with, as its screen and the pill draw them.
+public struct CallPeer: Equatable {
+  public let name: String
+  /// The avatar's address, none for the name's initials.
+  public var avatar: String? = none
+  /// The gemie the call talks to; none, Alia.
+  public var agentId: String? = none
+}
+
+/// What the app gives every call.
+public struct GemieCallHost {
+  /// The Gemies API the account talks to.
+  public var apiUrl: () -> String = { "" }
+  /// The bearer a request carries now (`Bearer …` or the bare token), none with no session.
+  public var authorization: () async -> String? = { none }
+  /// The language the call is spoken and transcribed in (BCP-47, `speechLocale`), and the app's, for the notices.
+  public var speechLocale: () -> String = { "en-US" }
+  public var locale: () -> String = { "en" }
+  /// Which of the product's two voices answers.
+  public var voice: () -> ProductVoice = { ProductVoice.female }
+  /// Why a call may not open now (no account, no plan with voice, no credits: `voiceGate`), or none.
+  public var gate: () -> VoiceBlockReason? = { none }
+  /// The call was not opened for a reason: sign the person in, open the plans…
+  public var onBlocked: (VoiceBlockReason) -> Void = { _ in }
+  /// Where a call's notices go (the toast).
+  public var notify: (VoiceNotice) -> Void = { _ in }
+  /// A call is over, however it ended: refresh the credits…
+  public var onCallEnded: () -> Void = {}
+  /// Shows a gemie's call screen (the app's route that draws `GemieCallScreen`).
+  public var openScreen: () -> Void = {}
+
+  public init() {}
+}
+
+/// The token a call authenticates with, from a request's bearer.
+public func bearerToken(_ authorization: String?) -> String? {
+  guard let bearer = authorization else { return none }
+  let token = bearer.hasPrefix("Bearer ") ? String(bearer.dropFirst(7)) : bearer
+  return token.isEmpty ? none : token
+}
+
+/// CallUI's status of a call (`GemieCallScreen`'s): calling until the gemie answered, then active, reconnecting while the audio is
+/// down, ended once it is over.
+public func callStatusOf(_ state: VoiceCallState, answered: Bool) -> CallStatus {
+  switch state {
+  case .reconnecting:
+    return .reconnecting
+  case .ended, .failed:
+    return .ended
+  default:
+    return answered ? .active : .calling
+  }
+}
+
+/// What the thread shows while Alia's voice mode is on (the original's `callThread`): the conversation's messages, then the call's,
+/// each as the conversation will store it. A call message the conversation already holds (stored, and read again) is shown as stored:
+/// same id either way, so swapping one for the other never adds a message.
+public func callThread(_ conversation: [ChatMessage], _ call: [VoiceMessage]) -> [ChatMessage] {
+  var thread = conversation
+  for spoken in call {
+    if !conversation.contains(where: { message in message.id == spoken.id }) {
+      thread.append(ChatMessage(id: spoken.id, role: spoken.role.rawValue, text: spoken.content))
+    }
+  }
+  return thread
+}
+
+@Observable
+public final class GemieCalls {
+  public static let shared = GemieCalls()
+
+  /// The call, once its conversation is known.
+  public private(set) var call: VoiceCall? = none
+  /// Its audio.
+  public private(set) var device: VoiceDevice = VoiceDevice()
+  /// Who it is with.
+  public private(set) var peer: CallPeer? = none
+  /// The conversation it lives in.
+  public private(set) var conversationId: String? = none
+  /// A call is being placed: the conversation it will live in is being made.
+  public private(set) var placing: Bool = false
+  /// Seconds since the call was answered.
+  public private(set) var seconds: Int = 0
+  /// The app configured calls: without it, the voice button says it is not there yet.
+  public private(set) var configured: Bool = false
+
+  var host: GemieCallHost = GemieCallHost()
+  var onSaved: (String) -> Void = { _ in }
+  var clock: Task<Unit>? = none
+  var answeredAt: Double? = none
+  var warned = false
+
+  public init() {}
+
+  public func configure(_ given: GemieCallHost) {
+    host = given
+    configured = true
+  }
+
+  /// A call is open or being placed.
+  public var active: Bool {
+    call != none || placing
+  }
+
+  /// The language of the notices.
+  public var locale: String {
+    host.locale()
+  }
+
+  /// Whether the call is a gemie's (its screen and the pill draw it); Alia's is drawn in her chat.
+  public var onScreen: Bool {
+    guard let who = peer else { return false }
+    return isGemieCall(who.agentId)
+  }
+
+  /// Alia's call open in `conversation`, which her chat draws in place of its composer.
+  public func inline(in conversation: String?) -> VoiceCall? {
+    guard let open = call, let who = peer, !isGemieCall(who.agentId) else { return none }
+    guard let here = conversation, here == conversationId else { return none }
+    return open
+  }
+
+  /// CallUI's status of the call now.
+  public var status: CallStatus {
+    guard let open = call else { return placing ? .calling : .ended }
+    return callStatusOf(open.state, answered: open.isAnswered)
+  }
+
+  /// The time-limit warning, while the server has sent it.
+  public var notice: String? {
+    guard let open = call, open.endingSoonMs != none else { return none }
+    return voiceEndingSoonText(host.locale())
+  }
+
+  /// Places a call with `who`, after the gate, in `conversation` or, when none is open, the one `resolve` makes (none: the call does
+  /// not open). `onSaved` hears the conversation whenever the call stored messages in it, and once it is over. A call already open
+  /// takes the press back to its screen when it is the same gemie's.
+  public func place(
+    _ who: CallPeer,
+    conversation: String?,
+    resolve: () async -> String? = { none },
+    onSaved saved: (String) -> Void = { _ in },
+  ) async {
+    if active {
+      if let open = peer, open.agentId == who.agentId, isGemieCall(who.agentId) { host.openScreen() }
+      return
+    }
+    if let reason = host.gate() {
+      host.notify(voiceBlockedNotice(reason, host.locale()))
+      host.onBlocked(reason)
+      return
+    }
+    peer = who
+    placing = true
+    seconds = 0
+    answeredAt = none
+    warned = false
+    onSaved = saved
+    if isGemieCall(who.agentId) {
+      CallDock.shared.begin(
+        name: who.name,
+        onExpand: { self.host.openScreen() },
+        onEndCall: { self.hangUp() },
+        onMutedChange: { on in self.setMuted(on) },
+      )
+      updateDock()
+      host.openScreen()
+    }
+    var home = conversation
+    if home == none { home = await resolve() }
+    // Hung up while the conversation was being made.
+    if !placing { return }
+    guard let id = home else {
+      finish()
+      return
+    }
+    conversationId = id
+    var options = VoiceCallOptions(
+      apiUrl: host.apiUrl(),
+      getToken: { bearerToken(await self.host.authorization()) },
+      conversationId: id,
+      voice: host.voice(),
+      locale: host.speechLocale(),
+      makeAudio: { handlers in self.device.audio(handlers) },
+    )
+    options.agentId = isGemieCall(who.agentId) ? who.agentId : none
+    options.onState = { state in self.changed(state) }
+    options.onAnswered = { self.answered() }
+    options.onMessagesSaved = { stored, _ in self.onSaved(stored) }
+    device = VoiceDevice()
+    let made = VoiceCall(options)
+    call = made
+    placing = false
+    await made.start()
+  }
+
+  /// Hangs up, or stops placing the call.
+  public func hangUp() {
+    if let open = call {
+      open.hangUp()
+    } else if placing {
+      finish()
+    }
+  }
+
+  /// The microphone muted or not, the pill's and the screen's.
+  public func setMuted(_ on: Bool) {
+    call?.setMuted(on)
+    updateDock()
+  }
+
+  /// The loudspeaker or the earpiece, where the device routes.
+  public func setSpeaker(_ on: Bool) { call?.setSpeaker(on) }
+
+  func answered() {
+    if answeredAt != none { return }
+    let start = Date().millisecondsSince1970
+    answeredAt = start
+    clock?.cancel()
+    // The call's clock: the screen's timer and the pill's, which runs while the screen is away.
+    clock = Task.run { signal in
+      while true {
+        try await sleep(for: .milliseconds(1000), cancellation: signal)
+        self.tick(start)
+      }
+    }
+  }
+
+  func tick(_ start: Double) {
+    seconds = Int((Date().millisecondsSince1970 - start) / 1000.0)
+    // The time limit near: said once, and shown on the call (`VoiceSession`).
+    if !warned, let open = call, let warning = voiceEndingSoonNotice(open.endingSoonMs, host.locale()) {
+      warned = true
+      host.notify(warning)
+    }
+    updateDock()
+  }
+
+  func changed(_ state: VoiceCallState) {
+    if state.isOver {
+      if let told = voiceEndNotice(state, host.locale()) { host.notify(told) }
+      finish()
+      return
+    }
+    updateDock()
+  }
+
+  func updateDock() {
+    if !onScreen { return }
+    CallDock.shared.update(
+      status: status,
+      duration: voiceCallDuration(seconds),
+      statusText: notice ?? (status == .calling ? voiceCallWords(host.locale()).calling : ""),
+      muted: call?.isMuted ?? false,
+    )
+  }
+
+  func finish() {
+    let ended = conversationId
+    let hadCall = call != none
+    clock?.cancel()
+    clock = none
+    if onScreen { CallDock.shared.end() }
+    call = none
+    peer = none
+    conversationId = none
+    placing = false
+    answeredAt = none
+    if let stored = ended { onSaved(stored) }
+    onSaved = { _ in }
+    if hadCall { host.onCallEnded() }
+  }
+}

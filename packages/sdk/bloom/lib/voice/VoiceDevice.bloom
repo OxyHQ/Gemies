@@ -1,0 +1,84 @@
+// The device's audio for a call on Bloom's `AudioStream` (ADR 0017 of Bloom, one audio session): what the original's
+// `voice-audio-engine.ts` (web: getUserMedia, two AudioWorklets) and `voice-audio-engine.native.ts` (react-native-audio-api) did, now
+// the standard library's. The stream captures the microphone through the platform's voice path (echo cancellation, noise suppression,
+// gain) and plays the answer from its jitter buffer, PCM16 LE 24 kHz mono both ways: the format the socket carries, so nothing is
+// converted here.
+//
+// `VoiceCall` sees it through its seam (`VoiceAudio`); the call screen reads the stream's levels and route from here.
+
+/// How `AudioStream.start` ended, as the call reads it: one to one.
+public func voiceAudioStartOf(_ start: AudioStreamStart) -> VoiceAudioStart {
+  switch start {
+  case .started:
+    return .started
+  case .denied:
+    return .denied
+  case .blocked:
+    return .blocked
+  case .unavailable:
+    return .unavailable
+  }
+}
+
+/// The halo's level of a call: the voice heard now, the answer's while it speaks and the person's while they do (the original's
+/// `useAudioLevels`, which followed the playback while the agent spoke and the microphone otherwise).
+public func voiceHaloLevel(input: Double, output: Double, speaking: Bool) -> Double {
+  let level = speaking ? output : input
+  return min(1.0, max(0.0, level))
+}
+
+/// One call's audio: the `AudioStream` it runs on, made when the call starts (`audio`, its `makeAudio`).
+@Observable
+public final class VoiceDevice {
+  /// The call's stream; none until the call makes it.
+  public private(set) var stream: AudioStream? = none
+
+  public init() {}
+
+  /// The call's audio on a new stream, with the call's handlers (`VoiceCallOptions.makeAudio`).
+  public func audio(_ handlers: VoiceAudioHandlers) -> VoiceAudio {
+    let made = AudioStream(
+      sampleRate: VOICE_SAMPLE_RATE,
+      onFrame: { frame in handlers.onFrame(frame) },
+      onPlaybackStarted: { item in handlers.onPlaybackStarted(item) },
+      onPlaybackIdle: { handlers.onPlaybackIdle() },
+    )
+    stream = made
+    var audio = VoiceAudio(
+      start: { voiceAudioStartOf(await made.start()) },
+      play: { pcm, item in made.play(pcm, item: item) },
+      interrupt: {
+        guard let heard = await made.interrupt() else { return none }
+        return VoiceHeard(itemId: heard.item, playedMs: heard.playedMs)
+      },
+      stop: { made.stop() },
+    )
+    audio.setInputMuted = { muted in made.setInputMuted(muted) }
+    // The stream routes where the device can (Android); on the web the browser chooses and `setRoute` changes nothing.
+    audio.canRoute = true
+    audio.startsOnSpeaker = made.route == .speaker
+    audio.setSpeaker = { on in made.setRoute(on ? .speaker : .earpiece) }
+    return audio
+  }
+
+  /// What the microphone hears now, 0 to 1.
+  public var inputLevel: Double {
+    stream?.inputLevel ?? 0.0
+  }
+
+  /// What the speaker plays now, 0 to 1.
+  public var outputLevel: Double {
+    stream?.outputLevel ?? 0.0
+  }
+
+  /// Whether the person can choose the loudspeaker or the earpiece: the device says where the sound comes out (Android). The web's
+  /// browser chooses, and says nothing.
+  public var canRoute: Bool {
+    stream?.activeRoute != none
+  }
+
+  /// The sound comes out of the loudspeaker now.
+  public var onSpeaker: Bool {
+    stream?.activeRoute == .speaker
+  }
+}

@@ -8,11 +8,13 @@ import ActivityKit
 import Api
 import AppRealtime
 import Billing
+import BillingKit
 import Catalog
 import CatalogKit
 import ChatKit
 import DevicePush
 import Drawer
+import GemieCall
 import GemieChat
 import LocalModelsKit
 import Navigation
@@ -24,6 +26,7 @@ import SettingsDialog
 import SettingsPages
 import Shell
 import ShellKit
+import Voice
 
 struct RootLayout: View {
   private let prefs = Preferences.shared
@@ -65,6 +68,7 @@ struct RootLayout: View {
     // reach the person through it first.
     .task {
       ChatHost.shared.configure(gemiesChatAccount())
+      GemieCalls.shared.configure(gemiesCallHost())
       await Session.shared.start()
     }
     // The person's own gemies, for the drawer, from the first screen (not only once the middle tab has opened).
@@ -130,6 +134,8 @@ struct RootLayout: View {
     // The previous account's in-memory state ends when the account changes (never on a first sign-in).
     .onChange(of: Session.shared.accountId) {
       before, now in
+      // A call is one account's: it ends when the account changes or signs out (`useVoiceLauncher`).
+      GemieCalls.shared.hangUp()
       if accountChangeResets(before, now) { resetAccountSession() }
     }
     // The account's own colour is the one every Oxy app wears, until the person picks another: it is applied when the
@@ -197,6 +203,49 @@ func gemiesChatAccount() -> ChatAccount {
     setPower: { level in prefs.setPower(level) },
     gemie: { id in knownGemie(id) },
   )
+}
+
+/// How the SDK's voice calls (`GemieCalls`) reach the person in Gemies (the original's `useAppVoiceOptions`): the session's token, the
+/// app's language, the gate (an account, a plan with `voice-mode`, credits) and where it sends the person when it refuses (Oxy's sign-in,
+/// the plans), the toast for its notices, the credits read again once a call used them, and the call's screen (`/call`).
+@MainActor
+func gemiesCallHost() -> GemieCallHost {
+  let session = Session.shared
+  let prefs = Preferences.shared
+  var host = GemieCallHost()
+  host.apiUrl = { gemiesAPIBase }
+  host.authorization = { await session.authorization() }
+  host.locale = { prefs.locale }
+  host.speechLocale = { speechLocale(prefs.locale, device: Locale.current.identifier) }
+  host.gate = {
+    voiceGate(
+      signedIn: session.signedIn,
+      voiceMode: BillingStore.shared.entitled("voice-mode"),
+      credits: BillingStore.shared.credits?.credits,
+    )
+  }
+  host.onBlocked = {
+    reason in
+    if reason == .signIn {
+      session.signIn()
+    } else if reason == .planRequired {
+      push(Route.subscribe)
+    }
+  }
+  host.notify = {
+    notice in
+    switch notice.kind {
+    case .error:
+      toast.error(notice.text)
+    case .warning:
+      toast.warning(notice.text)
+    case .info:
+      toast.info(notice.text)
+    }
+  }
+  host.onCallEnded = { Task { await loadAccount() } }
+  host.openScreen = { push(Route.call) }
+  return host
 }
 
 /// A gemie among those the catalogue holds (the person's own first).

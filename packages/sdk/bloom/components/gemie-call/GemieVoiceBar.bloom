@@ -1,0 +1,37 @@
+// Alia's voice mode in her chat: the bar that takes the composer's place while her call is open, a port of the original's
+// `VoiceControls` (the status line over the microphone and the end; a spinner while it connects). The controls are BloomUI's call
+// controls (`CallControlsRow`), the same Buttons as a gemie's call screen. The call is the screen's: another screen in front ends it.
+
+import CallUI
+import Voice
+
+public struct GemieVoiceBar: View {
+  let call: VoiceCall
+  private let calls = GemieCalls.shared
+
+  public var body: some View {
+    let locale = calls.locale
+    let status = voiceStatusText(call.state, muted: call.isMuted, notice: calls.notice, locale: locale)
+    let room = call.roomState
+    VStack(alignment: .center, spacing: .md) {
+      if !status.isEmpty {
+        Text(status).font(.headline).foreground(.foreground).liveRegion(.polite).testID("voice-bar-status")
+      }
+      if room == VoiceRoomState.connected {
+        CallControlsRow(
+          muted: call.isMuted,
+          onMutedChange: { on in calls.setMuted(on) },
+          onEndCall: { calls.hangUp() },
+          labels: callControlLabels(locale),
+        )
+      } else if room == VoiceRoomState.connecting || room == VoiceRoomState.reconnecting {
+        Loading().label(status)
+      }
+    }
+    .frame(width: .full)
+    .padding(.vertical, .md)
+    .testID("voice-bar")
+    // Her voice mode is the screen's: it ends when another screen is in front (`useVoiceLauncher`'s `isFocused`).
+    .onScreenBlur { if calls.call === call { calls.hangUp() } }
+  }
+}

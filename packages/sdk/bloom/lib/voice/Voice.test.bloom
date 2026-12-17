@@ -339,6 +339,8 @@ final class Rig {
   var assertion: String? = none
   var saved: [String] = []
   var answered = 0
+  /// Each state the call told `onState`, by kind.
+  var states: [String] = []
   var call: VoiceCall? = none
 
   init(agentId: String? = "agent-1", callId: String? = none) {
@@ -362,6 +364,7 @@ final class Rig {
     )
     options.clock = time.clock()
     options.onAnswered = { self.answered += 1 }
+    options.onState = { state in self.states.append(state.kind) }
     options.onMessagesSaved = {
       conversationId, ids in
       self.saved.append("\(conversationId):\(ids.joined(separator: ","))")
@@ -1173,4 +1176,36 @@ test("the audio control: the loudspeaker where the device routes, and nothing wh
   #expect(fixed.it.onSpeaker)
   #expect(!fixed.it.outputMuted)
   #expect(fixed.audio.speakerCalls.isEmpty)
+}
+
+test("onState hears each state once, as it changes, the last one the end") {
+  let rig = Rig()
+  await rig.live()
+  rig.socket.receive("{\"type\":\"user.speech_started\",\"itemId\":\"u1\",\"seq\":3}")
+  rig.socket.receive("{\"type\":\"user.speech_stopped\",\"itemId\":\"u1\",\"seq\":4}")
+  rig.it.hangUp()
+  rig.it.hangUp()
+  #expect(rig.states == ["connecting", "listening", "user-speaking", "thinking", "ended"])
+}
+
+test("the device's audio: AudioStream's start as the call reads it, and the halo's level") {
+  #expect(voiceAudioStartOf(AudioStreamStart.started) == VoiceAudioStart.started)
+  #expect(voiceAudioStartOf(AudioStreamStart.denied) == VoiceAudioStart.denied)
+  #expect(voiceAudioStartOf(AudioStreamStart.blocked) == VoiceAudioStart.blocked)
+  #expect(voiceAudioStartOf(AudioStreamStart.unavailable) == VoiceAudioStart.unavailable)
+  #expect(voiceAudioFailure(voiceAudioStartOf(AudioStreamStart.blocked)) == VoiceErrorCode.micBlocked)
+  #expect(voiceHaloLevel(input: 0.3, output: 0.8, speaking: true) == 0.8)
+  #expect(voiceHaloLevel(input: 0.3, output: 0.8, speaking: false) == 0.3)
+  #expect(voiceHaloLevel(input: 1.4, output: 0.0, speaking: false) == 1.0)
+  let device = VoiceDevice()
+  #expect(device.outputLevel == 0.0)
+  #expect(!device.canRoute)
+}
+
+test("the call's language: the app's, as a regional tag when the device speaks it") {
+  #expect(speechLocale("es", device: "es_MX") == "es-MX")
+  #expect(speechLocale("es", device: "en-US") == "es")
+  #expect(speechLocale("pt-BR", device: "pt_PT") == "pt-BR")
+  #expect(speechLocale("en", device: "en") == "en")
+  #expect(speechLocale("", device: "fr-FR") == "en-US")
 }

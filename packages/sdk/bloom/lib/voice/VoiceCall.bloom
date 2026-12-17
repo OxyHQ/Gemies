@@ -15,7 +15,7 @@
 //
 // Its three edges are seams, so the state machine is the same in a test and on a device: the socket (`VoiceTransport`, Bloom's
 // `WebSocket` by default), the device's audio (`VoiceAudio`, made by `makeAudio` with the call's handlers: Bloom's `AudioStream`
-// fits it in a few lines) and time (`VoiceClock`).
+// fits it in a few lines: `VoiceDevice`) and time (`VoiceClock`).
 
 /// Every way a call can fail that a person is told about, as a stable code: Gemies' (`VoiceServerErrorCode`) and the device's.
 public enum VoiceErrorCode: String, Equatable {
@@ -229,23 +229,8 @@ public struct VoiceAudioHandlers {
 /// The device's audio for one call: one engine captures the microphone and plays the answer, because echo cancellation only
 /// cancels what the SAME audio stack plays.
 ///
-/// Bloom's `AudioStream` is this seam: it takes and gives PCM16 LE bytes, as the socket does. A `.stopped` the call did not ask for
-/// is the microphone lost (`onError(.micUnavailable)`); `.interrupted` (a phone call) is no failure, the stream resumes by itself.
-///
-///     makeAudio: { handlers in
-///       let stream = AudioStream(
-///         onFrame: { bytes in handlers.onFrame(bytes) },
-///         onPlaybackStarted: { item in handlers.onPlaybackStarted(item) },
-///         onPlaybackIdle: { handlers.onPlaybackIdle() })
-///       return VoiceAudio(
-///         start: { voiceAudioStart(await stream.start()) },          // .started/.denied/.blocked/.unavailable, one to one
-///         play: { bytes, item in stream.play(bytes, item: item) },
-///         interrupt: { await stream.interrupt().map { at in VoiceHeard(itemId: at.item, playedMs: at.playedMs) } },
-///         stop: { stream.stop() },
-///         setInputMuted: { muted in stream.setInputMuted(muted) },
-///         canRoute: true,
-///         setSpeaker: { on in stream.setRoute(on ? .speaker : .earpiece) })
-///     }
+/// Bloom's `AudioStream` is this seam (`VoiceDevice.audio`): it takes and gives PCM16 LE bytes, as the socket does, and `.interrupted`
+/// (a phone call) is no failure, the stream resumes by itself.
 public struct VoiceAudio {
   /// Asks for the microphone and starts capturing and the player.
   public let start: () async -> VoiceAudioStart
@@ -367,6 +352,8 @@ public struct VoiceCallOptions {
   public var onAnswered: () -> Void = {}
   /// Gemies stored messages of the call in the conversation.
   public var onMessagesSaved: (String, [String]) -> Void = { _, _ in }
+  /// The call's state changed (`state`): what a screen away from the call follows (the call dock, the notices at its end).
+  public var onState: (VoiceCallState) -> Void = { _ in }
   public var tokenRefreshMs: Int = VOICE_TOKEN_REFRESH_MS
   public var resumeRetryMs: Int = VOICE_RESUME_RETRY_MS
 }
@@ -939,6 +926,8 @@ public final class VoiceCall {
 
   func setState(_ next: VoiceCallState) {
     if finished && !next.isOver { return }
+    if state == next { return }
     state = next
+    options.onState(next)
   }
 }

@@ -175,3 +175,14 @@ public func voiceCallDuration(_ seconds: Int) -> String {
   let ss = rest < 10 ? "0\(rest)" : "\(rest)"
   return "\(mm):\(ss)"
 }
+
+/// The language a call is spoken and transcribed in (the original app's `speechLocale`): the app's, not the device's, as a full
+/// regional tag (`es-MX`, not `es`) because it says the most. A bare language borrows the region of the device's locale when that is
+/// the same language, else it stays as it is.
+public func speechLocale(_ app: String, device: String) -> String {
+  let tag = app.isEmpty ? "en-US" : app.replacingOccurrences(of: "_", with: "-")
+  if tag.contains("-") { return tag }
+  let regional = device.replacingOccurrences(of: "_", with: "-")
+  if regional.hasPrefix(tag + "-") { return regional }
+  return tag
+}
