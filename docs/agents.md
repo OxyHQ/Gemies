@@ -346,8 +346,9 @@ holds at most six, and the caller needs standing over each agent (`loadAgentForA
   the permission, no `agent` grant needed), and the tools that find, create, manage or hire agents
   outside the space are not built for it (`ToolPipeline`, `messagingSelection`). Alia, outside every
   space (`setAgentSpace` refuses a gemie whose `memory_store` is `nilo`, as a group refuses her), writes
-  to any gemie the person can open; when a member writes to her she answers read-only and reads
-  nothing of the person (no tool that sends, writes or acts, never her memory, no Oxy app).
+  to any gemie the person can open; when a member writes to her she answers read-only (no tool
+  that sends, writes or acts, never her memory), with the person's Oxy apps only when that member is
+  the person's own (ADR 0042 §3).
 
 ## Teams
 

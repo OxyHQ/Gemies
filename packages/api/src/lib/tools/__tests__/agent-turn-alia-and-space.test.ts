@@ -199,7 +199,7 @@ describe('aliaReadingTools', () => {
   });
   it('keeps what only reads, and the person’s Oxy apps (held to read_only elsewhere), never her memory', () => {
     expect(
-      Object.keys(aliaReadingTools(ALL_TOOLS as never, { besideAnotherGemie: false })).sort(),
+      Object.keys(aliaReadingTools(ALL_TOOLS as never, { besideSomeoneElsesGemie: false })).sort(),
     ).toEqual([
       'getCurrentDate',
       'getWeather',
@@ -212,17 +212,14 @@ describe('aliaReadingTools', () => {
 
   it('beside another gemie keeps only the public world: no Oxy app, no memory of the person', () => {
     expect(
-      Object.keys(aliaReadingTools(ALL_TOOLS as never, { besideAnotherGemie: true })).sort(),
+      Object.keys(aliaReadingTools(ALL_TOOLS as never, { besideSomeoneElsesGemie: true })).sort(),
     ).toEqual(['getCurrentDate', 'getWeather', 'webScraper', 'webSearch']);
   });
 
   it('drops every tool that sends, writes, acts or runs code', () => {
-    for (const besideAnotherGemie of [false, true]) {
-      const kept = Object.keys(
-        aliaReadingTools({ ...ALL_TOOLS, sendMessage: {} } as never, { besideAnotherGemie }),
-      );
+    for (const besideSomeoneElsesGemie of [false, true]) {
+      const kept = Object.keys(aliaReadingTools(ALL_TOOLS as never, { besideSomeoneElsesGemie }));
       for (const name of [
-        'sendMessage',
         'sendTelegramMessage',
         'sendAccountMessage',
         'memory',
@@ -481,6 +478,31 @@ describe('the gemie that wrote first, continuing its chain', () => {
     const tools = Object.keys(H.streamed?.tools ?? {});
     expect(tools).not.toContain('sendMessage');
     expect(tools).not.toContain('oxy_inbox__searchEmails');
+  });
+
+  it('beside the person’s own gemie she keeps their apps and writes on in her chain', async () => {
+    const deliver = vi.fn();
+    H.tools = { ...ALL_TOOLS, sendMessage: {} };
+    await runAgentTurn({
+      agent: aliaGemie(),
+      task: 'q',
+      person,
+      payerOxyUserId: 'person-1',
+      gemieChain: { peerId: 'peer-1', deliver },
+      room: { instructions: 'THE ANSWER CAME', observations: [], peerOwnedByPerson: true },
+    });
+
+    expect(H.pipeline).toMatchObject({
+      oxyAutonomy: 'read_only',
+      instancedSources: ['oxy_service', 'agent'],
+      gemieChain: { peerId: 'peer-1', deliver },
+    });
+    const tools = Object.keys(H.streamed?.tools ?? {});
+    expect(tools).toContain('sendMessage');
+    expect(tools).toContain('oxy_inbox__searchEmails');
+    // Never her memory, and nothing that acts, even beside the person's own.
+    expect(tools).not.toContain('oxy_nilo_memories__recallMemories');
+    expect(tools).not.toContain('sendTelegramMessage');
   });
 
   it('is not asked for a chain on a turn that continues none', async () => {

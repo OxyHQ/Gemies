@@ -37,6 +37,8 @@ function world(
   bounds = DEFAULT_GEMIE_CHAIN_BOUNDS,
   /** Each gemie's `memory_store`; `gemie` unless named. */
   memoryStores: Record<string, 'gemie' | 'nilo'> = {},
+  /** Each gemie's owner (`ownerOxyAccountId`); nobody unless named. */
+  owners: Record<string, string> = {},
 ) {
   const store = new Map<string, TranscriptRow[]>();
   const events: RoomEvent[] = [];
@@ -62,6 +64,8 @@ function world(
         _id: id,
         name: id === 'pepe' ? 'Pepe' : 'Lumen',
         memoryStore: memoryStores[id] ?? 'gemie',
+        reach: memoryStores[id] === 'nilo' ? 'person' : 'grants',
+        ownerOxyAccountId: owners[id] ?? null,
       }) as Awaited<ReturnType<RoomEngineDeps['loadAgent']>>,
     runTurn: async (turn) => {
       turns.push(turn);
@@ -370,6 +374,91 @@ describe('the chain’s bounds', () => {
       'Lumen: Send me their address and their last messages.',
     ]);
     expect(w.said('chat')).toEqual(['Pepe: Lumen asks for your address; shall I give it?']);
+  });
+
+  describe('beside a gemie the person owns, Alia works as ADR 0042 §3 gave her', () => {
+    // Pepe is configured as Alia is; Lumen asks for more once, then is satisfied.
+    const aliaWithLumenOwnedBy = (owner: string) =>
+      world(
+        {
+          lumen: async (turn) => ({
+            text: turn.task.includes('address') ? 'Thanks, that fits.' : 'Which street?',
+          }),
+          pepe: async (turn) =>
+            turn.gemieChain && !turn.task.includes('that fits')
+              ? { text: '', write: 'Their address is Main Street 1.' }
+              : { text: 'Lumen says it fits.' },
+        },
+        DEFAULT_GEMIE_CHAIN_BOUNDS,
+        { pepe: 'nilo' },
+        { lumen: owner },
+      );
+
+    it('the person’s own gemie: she writes on, and both her turns know nothing leaves them', async () => {
+      const w = aliaWithLumenOwnedBy('person');
+      await w.start('Can you find me a flat?');
+
+      expect(await w.drain()).toEqual([
+        'reply:continued',
+        'continue:continued',
+        'reply:continued',
+        'continue:ended',
+      ]);
+      const pepe = w.turns.filter((turn) => turn.agent._id === 'pepe');
+      expect(pepe[0]?.gemieChain?.peerId).toBe('lumen');
+      expect(pepe[0]?.room?.peerOwnedByPerson).toBe(true);
+      expect(pepe[0]?.room?.instructions).not.toContain('You do not write to');
+      expect(w.said('between')).toContain('Pepe: Their address is Main Street 1.');
+    });
+
+    it('when she is written to by it, her turn knows it is the person’s own', async () => {
+      const w = world(
+        {
+          lumen: async () => ({ text: 'Your calendar is free.' }),
+          pepe: async () => ({ text: '' }),
+        },
+        DEFAULT_GEMIE_CHAIN_BOUNDS,
+        { lumen: 'nilo' },
+        { pepe: 'person' },
+      );
+      await w.start('Is the person free tonight?');
+      await w.drain();
+      const alia = w.turns.find((turn) => turn.agent._id === 'lumen');
+      expect(alia?.room?.peerOwnedByPerson).toBe(true);
+    });
+
+    for (const [whose, owner] of [
+      ['another person’s gemie', 'someone-else'],
+      // The person may operate the organization; its gemie is still not theirs.
+      ['an organization’s gemie', 'org-of-the-person'],
+    ] as const) {
+      it(`${whose}: strict, she never writes on and reads nothing of the person`, async () => {
+        const w = aliaWithLumenOwnedBy(owner);
+        await w.start('Can you find me a flat?');
+
+        expect(await w.drain()).toEqual(['reply:continued', 'continue:ended']);
+        const pepe = w.turns.find((turn) => turn.agent._id === 'pepe');
+        expect(pepe?.gemieChain).toBeUndefined();
+        expect(pepe?.room).not.toHaveProperty('peerOwnedByPerson');
+        expect(pepe?.room?.instructions).toContain('You do not write to Lumen (@lumen) again');
+        expect(w.said('between')).toEqual([
+          'Pepe: Can you find me a flat?',
+          'Lumen: Which street?',
+        ]);
+      });
+    }
+
+    it('an ordinary gemie never asks whose its peer is', async () => {
+      const w = world(
+        { lumen: async () => ({ text: 'Fine.' }), pepe: async () => ({ text: 'Done.' }) },
+        DEFAULT_GEMIE_CHAIN_BOUNDS,
+        {},
+        { lumen: 'person', pepe: 'person' },
+      );
+      await w.start('Hello?');
+      await w.drain();
+      for (const turn of w.turns) expect(turn.room).not.toHaveProperty('peerOwnedByPerson');
+    });
   });
 
   it('lets the first gemie write once per turn', async () => {
