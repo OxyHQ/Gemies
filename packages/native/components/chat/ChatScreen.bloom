@@ -38,7 +38,7 @@ public struct ChatScreen: View {
       conversationTitle = (conversation.title ?? "").trimmed()
       exchange = conversation.kind == "gemies"
       members = membersOf(conversation.memberAgentIds ?? [])
-      store.load(chatMessages(conversation))
+      store.open(conversation)
     } catch { store.show(.failed) }
   }
 

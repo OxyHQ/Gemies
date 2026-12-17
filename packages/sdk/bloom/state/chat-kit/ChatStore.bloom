@@ -82,6 +82,13 @@ public final class ChatStore {
   public private(set) var lastReply: ChatReply? = none
   /// The `data:` URLs of the pictures the last turn carried, kept for a retry.
   public private(set) var lastImages: [String] = []
+  /// The open conversation as the server holds it (`TurnHistory`): every message in the shape a turn sends it back, the thread's own turns added as they
+  /// happen. A turn carries what comes before its question (`turnHistory`); the server writes a history that differs over the stored one, so it is
+  /// never a part of the conversation.
+  public private(set) var history: [JSONValue] = []
+  /// Whether `history` is the server's: read with the conversation (`open`), or the conversation is new. A turn in a conversation whose history was not
+  /// read reads it first (`runStoreTurn`), so a thread loaded some other way never sends less than the conversation holds.
+  public private(set) var historyRead: Bool = true
 
   /// The turn's task (sending it, reading its stream): cancelling it closes the connection. Held here so Stop reaches it from any screen.
   public private(set) var running: Task<Unit>? = none
@@ -107,12 +114,38 @@ public final class ChatStore {
     partialId != none
   }
 
-  public func setConversation(_ id: String?) {
+  /// `fresh`: a conversation just made, which holds nothing yet.
+  public func setConversation(_ id: String?, fresh: Bool = false) {
     if let left = conversationId, left != id { ChatActivity.of(account).set(left, false) }
-    // Another conversation: the run was the previous one's (`setAgentRun(null)` of the original's reset).
-    if conversationId != id { endAgentRun() }
+    // Another conversation: the run was the previous one's (`setAgentRun(null)` of the original's reset), and its history is unknown until read.
+    if conversationId != id {
+      endAgentRun()
+      history = []
+      historyRead = id == none || fresh
+    }
     conversationId = id
     announce()
+  }
+
+  /// A conversation read from the API, made the open one: its messages as the thread draws them, and as the server holds them.
+  public func open(_ conversation: ApiConversation) {
+    setConversation(conversation.id)
+    load(chatMessages(conversation))
+    adoptHistory(conversationHistory(conversation))
+  }
+
+  /// The conversation's history as the server holds it (read before a turn whose thread was loaded without it). A question on its way that the server
+  /// does not hold yet stays at its end.
+  public func adoptHistory(_ read: [JSONValue]) {
+    var next = read
+    if let asked = lastWire, busy, !historyHolds(read, lastMessageId) { next.append(asked) }
+    history = next
+    historyRead = true
+  }
+
+  /// What the turn on its way carries ahead of its question.
+  public var turnHistory: [JSONValue] {
+    historyBefore(history, lastMessageId)
   }
 
   /// A new thread, empty: the conversation starts with the first turn sent in it.
@@ -203,6 +236,8 @@ public final class ChatStore {
       if messages[i].role == "user" {
         let prompt = messages[i]
         messages = Array(messages.prefix(i))
+        // The turn that asks again carries the conversation up to before the question: the server writes it over the stored one, the old answer gone.
+        if historyHolds(history, prompt.id) { history = historyBefore(history, prompt.id) } else { historyRead = false }
         return prompt
       }
       i -= 1
@@ -242,7 +277,11 @@ public final class ChatStore {
     turn == .sending || turn == .streaming
   }
 
-  /// The person's words join the thread at once and the reply is awaited.
+  /// The last question as the server will hold it (its content as the turn sends it).
+  var lastWire: JSONValue? = none
+
+  /// The person's words join the thread at once and the reply is awaited. `content` is the message as the turn sends it; none: its words and pictures
+  /// (`questionContent`).
   public func begin(
     text: String,
     messageId: String,
@@ -250,6 +289,7 @@ public final class ChatStore {
     reply: ChatReply? = none,
     images: [String] = [],
     pictures: [String] = [],
+    content: JSONValue? = none,
   ) {
     var quote: String? = none
     if let target = reply { quote = "\(target.author): \(target.text)" }
@@ -267,6 +307,9 @@ public final class ChatStore {
       ]
     lastReply = reply
     lastImages = images
+    let asked = historyMessage(id: messageId, role: "user", content: content ?? questionContent(text, images: images))
+    lastWire = asked
+    history = history + [asked]
     state = .ready
     lastText = text
     lastMessageId = messageId
@@ -278,7 +321,10 @@ public final class ChatStore {
   /// Sends the turn again (after a failure): the thread is cut back to the person's words, so the reply that had arrived goes and the new one lands in
   /// its place (`retryFailedTurn`). `turnId` is the new attempt's: the API keeps a receipt of the one that failed and would answer it again.
   public func resume(turnId next: String? = none) {
-    if let kept = partialId { messages = messages.filter { message in message.id != kept } }
+    if let kept = partialId {
+      messages = messages.filter { message in message.id != kept }
+      history = historyWithout(history, kept)
+    }
     partialId = none
     if let id = next {
       turnId = id
@@ -299,6 +345,7 @@ public final class ChatStore {
   public func rollback() -> String {
     let words = lastText
     messages = messages.filter { message in message.id != lastMessageId }
+    history = historyWithout(history, lastMessageId)
     pending = ""
     working = false
     thinking = false
@@ -350,23 +397,32 @@ public final class ChatStore {
     pending = text
   }
 
-  /// The turn was stopped: the words that had arrived are the person's to keep.
+  /// The turn was stopped: the words that had arrived are the person's to keep, under `messageId` (the turn's `replyId`, the id the server stores
+  /// the reply under).
   public func stopped(messageId: String) {
     if pending.trimmed().isEmpty {
       dismiss()
     } else {
-      finish(messageId: messageId, text: appWords(pending), tools: liveTools)
+      finish(messageId: messageId, text: appWords(pending), tools: liveTools, stored: storedReply(pending))
     }
   }
 
   /// The reply ended: it is a message of the thread.
+  ///
+  /// `stored` is the reply as the server holds it (`storedReply` of the words the stream carried) and `calls` its tool calls: what the next turn sends
+  /// back for it. None: the reply is the thread's alone (a call's line), not the conversation's.
   public func finish(
     messageId: String,
     text: String,
     author: String? = none,
     media: [ChatMedia] = [],
     tools: [ChatTool] = [],
+    stored: String? = none,
+    calls: [ApiToolInvocation] = [],
   ) {
+    if let words = stored {
+      history = history + [historyMessage(id: messageId, role: "assistant", content: String.encode(words), calls: calls)]
+    }
     messages = messages +
       [
         ChatMessage(
@@ -394,6 +450,7 @@ public final class ChatStore {
     if !kept.trimmed().isEmpty && !partialMessageId.isEmpty {
       messages = messages +
         [ChatMessage(id: partialMessageId, role: "assistant", text: appWords(kept), tools: liveTools)]
+      history = history + [historyMessage(id: partialMessageId, role: "assistant", content: String.encode(storedReply(kept)))]
       partialId = partialMessageId
     }
     pending = ""
@@ -445,14 +502,20 @@ public final class ChatStore {
     lastMessageId = ""
     lastReply = none
     lastImages = []
+    lastWire = none
+    history = []
+    historyRead = true
     votes = [:]
   }
 
   public func show(_ next: ChatState) { state = next }
 
-  /// A conversation read from the API.
+  /// The thread's messages (none: a conversation emptied, or a new one). Messages alone are not the conversation as the server holds it: a thread loaded
+  /// with some reads the history before its next turn (`open` reads both).
   public func load(_ loaded: [ChatMessage]) {
     messages = loaded
+    history = []
+    historyRead = loaded.isEmpty
     state = loaded.count == 0 ? .empty : .ready
   }
 }

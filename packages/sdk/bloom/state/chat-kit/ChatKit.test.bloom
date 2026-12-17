@@ -1145,3 +1145,72 @@ test("the cards of a reply still arriving go with it when it is stopped, and lea
   store.begin(text: "Again", messageId: "u2", turnId: "t2")
   #expect(store.liveTools.isEmpty)
 }
+
+test("an opened conversation's history is every message the server holds, as it was read, files and tool calls included") {
+  let text = "{\"id\":\"c1\",\"title\":\"T\",\"messages\":[{\"id\":\"u1\",\"role\":\"user\",\"content\":[{\"type\":\"file\",\"name\":\"a.pdf\"}]},{\"id\":\"a1\",\"role\":\"assistant\",\"content\":\"Read it\",\"toolInvocations\":[{\"toolCallId\":\"k1\",\"toolName\":\"webSearch\",\"state\":\"result\",\"args\":{\"q\":\"x\"},\"result\":{\"n\":1}}]},{\"id\":\"s1\",\"role\":\"system\",\"content\":\"x\"}]}"
+  let conversation = try JSON.decode(ApiConversation.self, from: text)
+  let store = ChatStore()
+  store.open(conversation)
+  #expect(store.conversationId == "c1")
+  // The thread draws one message (a file alone is not drawn); the history keeps both, and nothing but the person's and the gemie's.
+  #expect(store.history.count == 2)
+  #expect(store.historyRead)
+  #expect(store.history[0]["content"]?[0]?["type"]?.string == "file")
+  #expect(store.history[1]["toolInvocations"]?[0]?["toolName"]?.string == "webSearch")
+  #expect(store.history[1]["toolInvocations"]?[0]?["args"]?["q"]?.string == "x")
+}
+
+test("a turn carries the conversation before its question, and its own question and reply join the history once it ends") {
+  let text = "{\"id\":\"c1\",\"title\":\"T\",\"messages\":[{\"id\":\"u1\",\"role\":\"user\",\"content\":\"Q1\"},{\"id\":\"a1\",\"role\":\"assistant\",\"content\":\"A1\"}]}"
+  let store = ChatStore()
+  store.open(try JSON.decode(ApiConversation.self, from: text))
+  store.begin(text: "Q2", messageId: "u2", turnId: "t2")
+  #expect(store.turnHistory.count == 2)
+  #expect(historyId(store.turnHistory[1]) == "a1")
+  store.finish(messageId: store.replyId, text: "A2", stored: storedReply("A2 [TITLE]Two[/TITLE] "))
+  #expect(store.history.count == 4)
+  #expect(store.history[2]["content"]?.string == "Q2")
+  #expect(store.history[3]["content"]?.string == "A2")
+  store.begin(text: "Q3", messageId: "u3", turnId: "t3")
+  #expect(store.turnHistory.count == 4)
+}
+
+test("a thread loaded without its history reads it before a turn; a new or emptied one holds none") {
+  let store = ChatStore()
+  #expect(store.historyRead)
+  store.setConversation("c1")
+  store.load([ChatMessage(id: "u1", role: "user", text: "Hi")])
+  #expect(store.historyRead == false)
+  store.load([])
+  #expect(store.historyRead)
+  store.setConversation("c2", fresh: true)
+  #expect(store.historyRead)
+  store.setConversation("c3")
+  #expect(store.historyRead == false)
+  // Read while a question is on its way: the question stays at the end, after what the server holds.
+  store.begin(text: "Q", messageId: "u9", turnId: "t9")
+  store.adoptHistory([historyMessage(id: "u1", role: "user", content: String.encode("Hi"))])
+  #expect(store.history.count == 2)
+  #expect(store.turnHistory.count == 1)
+  #expect(historyId(store.history[1]) == "u9")
+}
+
+test("a gate's refusal, a retry and asking again keep the history the thread's: no question or answer is left that the thread dropped") {
+  let store = ChatStore()
+  store.setConversation("c1", fresh: true)
+  store.begin(text: "Q1", messageId: "u1", turnId: "t1")
+  let _ = store.rollback()
+  #expect(store.history.isEmpty)
+  store.begin(text: "Q1", messageId: "u1", turnId: "t1")
+  store.stream("Part")
+  store.failTurn(FailureInfo(code: "turn_interrupted"), partialMessageId: store.replyId)
+  #expect(store.history.count == 2)
+  store.resume(turnId: "t2")
+  #expect(store.history.count == 1)
+  store.finish(messageId: store.replyId, text: "A1", stored: "A1")
+  let reply = store.messages[1].id
+  #expect(historyId(store.history[1]) == reply)
+  let prompt = store.cutBackToPrompt(of: reply)
+  #expect(prompt?.id == "u1")
+  #expect(store.history.isEmpty)
+}

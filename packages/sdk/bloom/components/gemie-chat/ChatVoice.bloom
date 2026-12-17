@@ -23,7 +23,7 @@ func rereadConversation(_ store: ChatStore, _ id: String) async {
   if store.conversationId != id || store.busy { return }
   do {
     let conversation = try await ChatHost.shared.api().conversation(id)
-    if store.conversationId == id && !store.busy { store.load(chatMessages(conversation)) }
+    if store.conversationId == id && !store.busy { store.open(conversation) }
   } catch {
 
     // The call's own copy stays in the thread until the next read.
