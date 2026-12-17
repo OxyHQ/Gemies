@@ -2,11 +2,15 @@
 // (its status: calling until the gemie answers, the clock once it did, reconnecting while the audio is down; its controls: the
 // microphone, the loudspeaker where the device routes, the end; minimise), for Alia and every gemie alike.
 //
-// `GemieCallPresentation` presents it over the whole app while the call's screen is in front (`GemieCalls.expanded`): a full-screen
-// sheet, no route. Minimised (its control, a drag down, the system's back) the call keeps going and the call dock's pill brings it
+// `GemieCallPresentation` presents it over the whole app while the call's screen is up (`CallDock.screenShows()`): a full-screen
+// sheet, no route. The callee's own face (a gemie's `GemieMark`, Alia's likeness) and colour seed the stage; mute waits for the
+// answer, as the original's did, and the call's sound can be muted where the device's audio can (its control where the loudspeaker
+// cannot be chosen, the original's `output`). Minimised (its control, a drag down, the system's back) the call keeps going and the call dock's pill brings it
 // back; once the call is over it goes by itself.
 
+import Api
 import CallUI
+import GemieMark
 import Voice
 
 /// `content` (the app) with the call's screen presented over it while it is in front.
@@ -19,7 +23,7 @@ public struct GemieCallPresentation: View {
   public var body: some View {
     content
     .sheet(
-      calls.expanded,
+      CallDock.shared.screenShows(),
       {
         BottomSheet(GemieCallScreen())
         .sizing(.fullScreen)
@@ -40,9 +44,14 @@ public struct GemieCallScreen: View {
     let call = calls.call
     let device = calls.device
     let speaking = call?.state == VoiceCallState.speaking
+    let answered = call?.isAnswered ?? false
+    // The call's sound control where the loudspeaker cannot be chosen (the web), as the original's `output` was.
+    let soundControl = !device.canRoute && (call?.canMuteOutput ?? false)
     CallScreen(
       name: calls.peer?.name ?? "",
       avatar: calls.peer?.avatar,
+      avatarView: GemieCallAvatar(peer: calls.peer),
+      color: callColor(calls.peer),
       status: calls.status,
       duration: voiceCallDuration(calls.seconds),
       statusText: calls.notice ?? "",
@@ -51,7 +60,11 @@ public struct GemieCallScreen: View {
       onMutedChange: { on in calls.setMuted(on) },
       speaker: device.onSpeaker,
       onSpeakerChange: device.canRoute ? { on in calls.setSpeaker(on) } : none,
+      outputMuted: call?.outputMuted ?? false,
+      onOutputMutedChange: soundControl ? { _ in calls.toggleOutputMuted() } : none,
       onEndCall: { calls.hangUp() },
+      muteDisabled: !answered,
+      outputMuteDisabled: !answered,
       onMinimise: { calls.minimise() },
       statusLabels: callStatusLabels(calls.locale),
       labels: callControlLabels(calls.locale),
@@ -82,4 +95,20 @@ public func callControlLabels(_ locale: String) -> CallControlLabels {
   labels.minimise = words.minimize
   labels.returnToCall = words.restore
   return labels
+}
+
+/// The callee as the app draws them everywhere else: a gemie's face in its account's colour, Alia's likeness (her row's, or her preset in
+/// her orchid when it is not known), else the name's initials.
+struct GemieCallAvatar: View {
+  let peer: CallPeer?
+
+  var body: some View {
+    if let agent = peer?.agent {
+      GemieMark(agent: agent, size: CALL_AVATAR)
+    } else if let who = peer, !isGemieCall(who.agentId) {
+      AgentAvatar({ preset: ALIA_PRESET, accountColor: ALIA_ACCOUNT_COLOR }).label(who.name).frame(width: CALL_AVATAR, height: CALL_AVATAR)
+    } else {
+      Avatar(peer?.avatar ?? "", { name: peer?.name ?? "" }).frame(width: CALL_AVATAR, height: CALL_AVATAR).corner(.full)
+    }
+  }
 }

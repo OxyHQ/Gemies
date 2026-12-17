@@ -1519,6 +1519,10 @@ es una coincidencia de dónde está el árbol de trabajo; en CI o en una copia f
   mientras la llamada está delante (`GemieCallPresentation`: `.sheet` con `BottomSheet(…).sizing(.fullScreen)`, sin ruta), y al
   minimizarla (su control, arrastrar abajo, atrás) sigue y `CallDockPill` la devuelve o cuelga. Lo que dice entra en el hilo de su
   conversación (`callThread`) y la copia guardada lo sustituye. No hay barra de voz en el compositor de Alia.
+- **La cara y el color** (Bloom #2219): `CallScreen` recibe la cara del que llama (`GemieMark`; la de Alia, su fila o su preset en
+  orquídea) y su color de cuenta (`callColor`, las muestras del creador), silenciar espera a que conteste y el sonido de la llamada
+  tiene su control donde no se elige altavoz; aparece cuando `AudioStream` pueda silenciarlo (`setOutputMuted`, Bloom #2231). La
+  hoja sigue a `CallDock.screenShows()`, sin estado propio.
 - **La píldora**: Bloom solo la coloca en `BottomBar(…).accessory`, y Gemies usa la barra de `NavigationStack(tabs:)`, que no tiene
   accesorio: va sobre el compositor de los chats del SDK (hueco `platform-call-dock-tabs`).
 - **Sin probar**: ninguna llamada real. Hace falta una sesión con un plan con `voice-mode` y un micrófono (el Pixel o el Chrome

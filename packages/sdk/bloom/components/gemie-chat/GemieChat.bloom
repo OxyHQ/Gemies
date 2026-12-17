@@ -92,7 +92,7 @@ public struct GemieChat: View {
   func startVoice() {
     Task {
       await calls.place(
-        CallPeer(name: "Alia"),
+        CallPeer(name: "Alia", agent: host.gemie(ALIA_GEMIE_ID)),
         conversation: store.conversationId,
         resolve: { await openConversation(store) },
         onSaved: { id in Task { await rereadConversation(store, id) } },
