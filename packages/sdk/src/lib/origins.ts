@@ -14,7 +14,7 @@ export const GEMIES_API_URL = process.env.EXPO_PUBLIC_GEMIES_API_URL ?? 'https:/
 
 /**
  * The Gemies web app, which serves the files the SDK shares with every host: the voice call's
- * worklets (`/sdk/voice-worklets/`), with CORS open (`packages/native/public/_headers`).
+ * worklets (`/sdk/voice-worklets/`, copied by `deploy/web/build.sh`), with CORS open (`packages/native/public/_headers`).
  */
 export const GEMIES_WEB_ORIGIN = 'https://gemies.ai';
 

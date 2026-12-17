@@ -24,4 +24,17 @@ if grep -a -q -E 'react-dom|react-native|react/jsx|jsx-runtime|jsxDEV|__REACT_' 
   echo "build.sh: the bundle names React" >&2
   exit 1
 fi
+# The SDK's voice worklets (`/sdk/voice-worklets/<revision>.js`, which every site that embeds @gemies/sdk loads from gemies.ai):
+# copied from their one source, packages/sdk/worklets/voice-processors.js, under the revision the SDK names
+# (VOICE_WORKLETS_REVISION, its content hash). public/_headers gives them open CORS and a year's cache. Only today's revision
+# exists; a change to the worklets must keep serving the revision older SDKs name (main's Expo app served this one alone).
+worklets="$root/packages/sdk/worklets/voice-processors.js"
+revision="$(sed -n "s/.*VOICE_WORKLETS_REVISION = '\([0-9a-f]\{16\}\)'.*/\1/p" "$root/packages/sdk/src/lib/voice-worklets.ts")"
+actual="$(sha256sum "$worklets" | cut -c1-16)"
+[ -n "$revision" ] && [ "$revision" = "$actual" ] || {
+  echo "build.sh: the SDK names voice worklets revision '$revision' but worklets/voice-processors.js hashes to $actual" >&2
+  exit 1
+}
+mkdir -p "$dist/sdk/voice-worklets"
+cp "$worklets" "$dist/sdk/voice-worklets/$revision.js"
 echo "build.sh: $(find "$dist" -type f | wc -l | tr -d ' ') files, $(du -sh "$dist" | cut -f1), in $dist"

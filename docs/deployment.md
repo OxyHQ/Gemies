@@ -406,13 +406,15 @@ El Worker es el de Bloom (ADR 0013 de Bloom), escrito por `bloom build web`; nad
 
 - **Archivos del sitio**: `packages/native/public/`, que la build copia tal cual: `robots.txt`, `sitemap.xml`,
   `llms.txt`, el `manifest.json` antiguo con sus iconos (`icon-192.png`, `icon-512.png` y las maskable; la
-  página enlaza el `manifest.webmanifest` que escribe Bloom), y `sdk/voice-worklets/<16 hex>.js`. `og-image.jpg`,
+  página enlaza el `manifest.webmanifest` que escribe Bloom). `og-image.jpg`,
   `apple-touch-icon.png` y `favicon.ico` los escribe la build desde `bloom.json` (`socialImage`, `icon`). Los
   vídeos de `welcome/` no se portan: la app Bloom no los usa.
 - **Los worklets de voz** (`VOICE_WORKLETS_URL` de `@gemies/sdk`, que otras apps cargan desde `gemies.ai`):
-  `public/_headers` les da CORS abierto y un año `immutable`; lo lee el servidor de assets de Cloudflare y el
-  Worker de Bloom pasa la respuesta tal cual. Al cambiar `worklets/voice-processors.js` se añade el archivo con
-  su hash nuevo y nunca se borra uno (`deploy/web/site.test.mjs` lo comprueba).
+  `deploy/web/build.sh` los copia de su única fuente, `packages/sdk/worklets/voice-processors.js`, a
+  `sdk/voice-worklets/<VOICE_WORKLETS_REVISION>.js` de la build (falla si el hash no coincide); no hay copia
+  en la app. `public/_headers` les da CORS abierto y un año `immutable`; lo lee el servidor de assets de
+  Cloudflare y el Worker de Bloom pasa la respuesta tal cual. Hoy hay una sola revisión; al cambiar los worklets
+  hay que seguir sirviendo la que nombran los SDK anteriores (`deploy/web/site.test.mjs`).
 - **Legales**: `web.redirects` de `bloom.json`, 301 de `/terms` y `/privacy` (con o sin barra) a oxy.so.
 - **404 reales**: los da el Worker con las rutas de `packages/native/app` (`noindex`); `noindex, nofollow` en
   todo `beta.`.
@@ -454,7 +456,7 @@ directorio `public/bloom-character/`, la publicación de releases inmutables a R
 posterior al despliegue y las rutas `/bloom-character/` del Worker de `alia.onl`.
 
 Los worklets de voz que cargan las apps que incrustan `@gemies/sdk` (`VOICE_WORKLETS_URL`,
-`/sdk/voice-worklets/`, CORS abierto) los sirve la web Bloom desde `packages/native/public/` con
+`/sdk/voice-worklets/`, CORS abierto) los copia a la web Bloom `deploy/web/build.sh` desde `packages/sdk`, con
 `public/_headers` ([La web Bloom en gemies.ai](#la-web-bloom-en-gemiesai)).
 
 El bucket `alia-avatar-runtime` de R2 no se borra desde aquí: ya no está enlazado al Worker, pero

@@ -10,8 +10,8 @@ import { GEMIES_WEB_ORIGIN } from './origins';
  * (`@gemies/sdk/csp`), with CORS open for the cross-origin `addModule`.
  *
  * The name is the file's content hash, so an SDK embedded in another app (on its own release
- * cycle) always loads the bytes it was written against: `packages/native/public/sdk/voice-worklets/`
- * keeps every revision ever published, and a test fails if this revision is not the hash of the
+ * cycle) always loads the bytes it was written against: the web build (`deploy/web/build.sh`) copies
+ * this file there under this revision, and a test fails if this revision is not the hash of the
  * file or is not served.
  */
 export const VOICE_WORKLETS_REVISION = '543d4a8e42937e99';

@@ -49,10 +49,8 @@ jobs:
         run: |
           set -euo pipefail
           # The native app is `.bloom` only: a package.json, a TS/JS source or a lockfile there
-          # means a JS dependency has crept back in. public/sdk/ is not the app: it holds the SDK's voice worklets, which
-          # gemies.ai serves as they are to every site that embeds the SDK (content-addressed, never removed; main's
-          # packages/app/public/sdk the same), and the app never loads them.
-          bad="$(find packages/native -type f \( -name package.json -o -name '*.ts' -o -name '*.tsx' -o -name '*.js' -o -name '*.mjs' -o -name '*.cjs' -o -name bun.lock \) -not -path '*/node_modules/*' -not -path '*/.bloom/*' -not -path 'packages/native/public/sdk/*' || true)"
+          # means a JS dependency has crept back in.
+          bad="$(find packages/native -type f \( -name package.json -o -name '*.ts' -o -name '*.tsx' -o -name '*.js' -o -name '*.mjs' -o -name '*.cjs' -o -name bun.lock \) -not -path '*/node_modules/*' -not -path '*/.bloom/*' || true)"
           if [ -n "$bad" ]; then echo "::error::JavaScript in packages/native:"; echo "$bad"; exit 1; fi
       - name: The gate passes and fails what it should (synthetic archives)
         run: scripts/test-check-apk-purity.sh

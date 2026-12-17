@@ -77,9 +77,9 @@ describe('voice worklets', () => {
   it("are named by their content's hash", () => {
     const bytes = readFileSync(join(PACKAGE, 'worklets', 'voice-processors.js'));
     const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 16);
-    // Changed `worklets/voice-processors.js`? Set VOICE_WORKLETS_REVISION to this hash and copy the
-    // file to `packages/native/public/sdk/voice-worklets/<hash>.js` so the web app serves the new
-    // revision (never remove an old one; `deploy/web/site.test.mjs` holds both).
+    // Changed `worklets/voice-processors.js`? Set VOICE_WORKLETS_REVISION to this hash: the web build
+    // (`deploy/web/build.sh`) serves the file under it, and must keep serving the revision older SDKs
+    // name (`deploy/web/site.test.mjs`).
     expect(VOICE_WORKLETS_REVISION).toBe(hash);
   });
 });
