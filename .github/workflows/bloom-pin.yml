@@ -1,12 +1,15 @@
 name: Bloom pin
 
-# Moves the Bloom app's pin (`packages/native/bloom.pin` on the `bloom` line) to Bloom's `main` through ONE pull request,
+# Moves the Bloom app's pin (`packages/native/pins/Bloom.pin` on the `bloom` line) to Bloom's `main` through ONE pull request,
 # `bloom-pin/bloom` (OxyHQ/oxy bloom-pin.yml; oxy docs/engineering/build-and-deploy.md#the-bloom-pin). The beta
 # (deploy-web-beta.yml), the Android Kotlin check and the pre-push check build against the pin, never Bloom's moving `main`.
 # The app's Android Kotlin check runs on this pull request against the new Bloom, a migration the new Bloom needs is pushed
 # to its branch, and beta.gemies.ai changes only when it merges. `bloom` has no merge queue, so oxy's workflow waits for every
 # check on the head and merges that commit only when all passed, and only when no Bloom changelog fragment since the pin says
 # it changes what apps already see; otherwise it waits for a person and names each change and its opt-in.
+#
+# The `oxy` job moves the app's oxy pin (`packages/native/pins/oxy.pin`) to oxy's `main` the same way, through ONE pull
+# request, `pin-oxy/bloom` (OxyHQ/oxy dep-pin.yml; oxy docs/engineering/build-and-deploy.md#the-sdk-pins).
 #
 # It lives on `main` because GitHub starts `schedule` and `workflow_run` workflows only from the default branch.
 #
@@ -36,7 +39,7 @@ jobs:
       statuses: read
     uses: OxyHQ/oxy/.github/workflows/bloom-pin.yml@main
     with:
-      pin-file: packages/native/bloom.pin
+      pin-file: packages/native/pins/Bloom.pin
       base: bloom
       # A pull request opened with GITHUB_TOKEN starts no workflow: the Android Kotlin check is dispatched on its branch, and
       # after the merge the beta's deploy on `bloom`.
@@ -44,3 +47,20 @@ jobs:
       after-merge: deploy-web-beta.yml
     # No App credentials, as oxy-autobump.yml: this repository holds none, and deployWorkflow.test.ts allows a workflow only the
     # secrets it names (the job token here).
+
+  # oxy's OxyCore and OxyServices, at oxy's `main`.
+  oxy:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.event == 'push'
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+      checks: read
+      statuses: read
+    uses: OxyHQ/oxy/.github/workflows/dep-pin.yml@main
+    with:
+      repo: oxy
+      pin-file: packages/native/pins/oxy.pin
+      base: bloom
+      ci-workflows: android-kotlin-bloom.yml
+      after-merge: deploy-web-beta.yml
