@@ -8,6 +8,12 @@ func fixtureAgent(_ id: String, _ name: String, _ category: String, _ created: S
   do { return try JSON.decode(ApiAgent.self, from: text) } catch { fatal("fixture") }
 }
 
+/// Alia as the catalogue lists her since her Oxy account (`@alia`): the person's own assistant by her `reach`.
+func fixtureAliaAgent() -> ApiAgent {
+  let text = "{\"id\":\"01a1cf00\",\"name\":\"Alia\",\"handle\":\"alia\",\"reach\":\"person\",\"createdAt\":\"2026-11-12T00:00:00.000Z\"}"
+  do { return try JSON.decode(ApiAgent.self, from: text) } catch { fatal("fixture") }
+}
+
 let fixtureAgents: [ApiAgent] = [
   fixtureAgent("b", "Beta", "Research", "2026-12-02T00:00:00.000Z"),
   fixtureAgent("a", "Alfa", "Developer", "2026-12-01T00:00:00.000Z"),
@@ -93,16 +99,19 @@ test("a conversation emptied or deleted from a gemie's page is counted, so the c
   #expect(store.threadEpoch == 2)
 }
 
-test("a handle names its gemie, with or without the @ and in any case, and Alia answers to alia") {
+test("a handle names its gemie, with or without the @ and in any case; the person's own assistant is her home") {
   #expect(agentIdForHandle("@BBot", fixtureAgents) == "b")
   #expect(agentIdForHandle("abot", fixtureAgents) == "a")
-  #expect(agentIdForHandle("@alia", fixtureAgents) == "alia")
   #expect(agentIdForHandle("@nobody", fixtureAgents) == none)
+  // `@alia` is nobody until the lists hold her row: the app knows no handle of its own.
+  #expect(agentIdForHandle("@alia", fixtureAgents) == none)
+  #expect(agentIdForHandle("@Alia", fixtureAgents + [fixtureAliaAgent()]) == "alia")
 }
 
-test("a gemie's handle comes from its id, Alia's is alia, and one with no handle has none") {
+test("a gemie's handle comes from its id, the person's own assistant's from her row, and one with no handle has none") {
   #expect(handleForAgentId("b", fixtureAgents) == "bbot")
-  #expect(handleForAgentId("alia", fixtureAgents) == "alia")
+  #expect(handleForAgentId("alia", fixtureAgents + [fixtureAliaAgent()]) == "alia")
+  #expect(handleForAgentId("alia", fixtureAgents) == none)
   #expect(handleForAgentId("zzz", fixtureAgents) == none)
 }
 

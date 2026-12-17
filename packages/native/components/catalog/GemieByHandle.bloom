@@ -1,5 +1,6 @@
 // A gemie's screen reached by its handle (`/@handle`, `/@handle/details`): the lists are read first if the link is a cold start, so the screen shows the
-// skeleton while they are, and says "not here" only when no gemie has the handle. `alia` is Alia: her chat is her home, her page the official one.
+// skeleton while they are, and says "not here" only when no gemie has the handle. The person's own assistant (`reach` `person`, Alia at
+// `@alia`) is `"alia"`: her chat is her home, her page the official one.
 
 import Alia
 import Api
