@@ -1,0 +1,118 @@
+// This device's runtime as Settings → Local models and the realtime relay read it (`useLocalRuntimeStore` and the probe's query of the
+// original): what the person chose (consent, endpoint, label), the runtime's id their other devices know it by, kept where the original
+// keeps them (`LOCAL_RUNTIME_STORAGE_KEY`), and what the last probe of the local server found. The probe is one for the app: the page
+// and the relay read the same answer, never two requests racing.
+
+import Api
+
+@Observable
+public final class LocalRuntimeStore {
+  /// The app's one store, read from where the original keeps it.
+  public static let shared = LocalRuntimeStore(
+    saved: RawLocalStorage.string(LOCAL_RUNTIME_STORAGE_KEY),
+  )
+
+  public private(set) var consent: LocalRuntimeConsent = .unasked
+  /// Whether the invite has been put in front of this person: asking is not an answer (`markInviteSeen`).
+  public private(set) var inviteSeen: Bool = false
+  /// The local server's address. It never leaves this device.
+  public private(set) var endpoint: String = DEFAULT_LOCAL_ENDPOINT
+  /// Minted once and kept: a selected model survives a reconnection, and the person's other devices address this one by it.
+  public private(set) var runtimeId: String = ""
+  /// What the person named this device; empty for the platform's own name (`localRuntimeLabel`).
+  public private(set) var label: String = ""
+  /// The last model list a probe found, kept between launches.
+  public private(set) var models: [String] = []
+
+  /// What the probe of `endpoint` found: its models, `none` before it answered.
+  public private(set) var probed: [String]? = none
+  /// Why the last probe failed, `none` when it did not.
+  public private(set) var failure: LocalRuntimeFailure? = none
+  /// A probe is on its way.
+  public private(set) var probing: Bool = false
+
+  /// Told when what this device offers changes (its models or its label), while the relay offers it.
+  @ObservationIgnored public var offerChanged: (() -> Void)? = none
+
+  /// The store over the original's stored text (`none`: never written).
+  public init(saved: String?) {
+    let settings = readLocalRuntime(saved, fresh: newUUID())
+    consent = settings.consent
+    inviteSeen = settings.inviteSeen
+    endpoint = settings.endpoint
+    runtimeId = settings.runtimeId
+    label = settings.label
+    models = settings.models
+    // A store never written keeps its runtime's id from now on.
+    if saved == none { persist() }
+  }
+
+  /// The models offered: what the probe found, nothing before it answered.
+  public var offered: [String] {
+    probed ?? []
+  }
+
+  /// Reachable and offering at least one model.
+  public var ready: Bool {
+    consent == .granted && !offered.isEmpty
+  }
+
+  public func setConsent(_ next: LocalRuntimeConsent) {
+    consent = next
+    persist()
+  }
+
+  public func markInviteSeen() {
+    inviteSeen = true
+    persist()
+  }
+
+  /// A new address is a new probe: what the last one found was another server's.
+  public func setEndpoint(_ next: String) {
+    if next == endpoint { return }
+    endpoint = next
+    probed = none
+    failure = none
+    persist()
+  }
+
+  public func setLabel(_ next: String) {
+    if next == label { return }
+    label = next
+    persist()
+    offerChanged?.()
+  }
+
+  /// A probe of `at` is on its way.
+  public func startProbe(_ at: String) { if at == endpoint { probing = true } }
+
+  /// What the probe of `at` found; dropped when the address changed since it left.
+  public func finishProbe(
+    _ at: String,
+    models found: [String]?,
+    failure why: LocalRuntimeFailure?,
+  ) {
+    if at != endpoint { return }
+    probing = false
+    failure = why
+    if let list = found {
+      let changed = probed != list
+      probed = list
+      models = list
+      persist()
+      if changed { offerChanged?.() }
+    }
+  }
+
+  private func persist() {
+    let settings = LocalRuntimeSettings(
+      consent: consent,
+      inviteSeen: inviteSeen,
+      endpoint: endpoint,
+      runtimeId: runtimeId,
+      label: label,
+      models: models,
+    )
+    RawLocalStorage.set(writeLocalRuntime(settings), for: LOCAL_RUNTIME_STORAGE_KEY)
+  }
+}

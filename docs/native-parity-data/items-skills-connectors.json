@@ -759,10 +759,10 @@
       "id": "local.settings",
       "item": "Ajustes › Modelos locales: activar, dirección del servidor, nombre del dispositivo, probar y lista de modelos",
       "ref": "packages/app/src/features/settings/ui/local-models-section.tsx#LocalModelsSection",
-      "status": "stub",
-      "blocker": ["native:LocalModels"],
+      "status": "partial",
+      "blocker": ["bloom:settings-user-agent", "bloom:local-invite-toast"],
       "noSession": false,
-      "verified": "web",
+      "verified": "code",
       "impact": 1,
       "covers": [
         "packages/app/src/features/settings/ui/local-models-surface.tsx",
@@ -771,17 +771,17 @@
         "packages/app/src/features/settings/ui/local-models-fallback.ts",
         "packages/app/src/features/settings/ui/LocalModelsSettings.bloom"
       ],
-      "native": ["packages/native/components/account/SettingsScreens.bloom#SettingsLaterPage"],
+      "native": ["packages/native/components/local-models/LocalModelsPage.bloom#LocalModelsPage"],
       "size": "M",
       "wave": 4,
-      "note": "/settings/local-models cae al aviso genérico. El original distingue inalcanzable, rechazado (CORS), HTTP y vacío, y avisa de Safari."
+      "note": "Activar, dirección, nombre, probar y lista, como LocalModelsSection. Faltan el aviso de Safari y el nombre del navegador (settings-user-agent), y la invitación del chat (use-local-models-invite: un toast con dos respuestas que no caduca, hueco local-invite-toast)."
     },
     {
       "id": "local.serving",
       "item": "Servir turnos desde un modelo local de este dispositivo por la conexión en tiempo real, y anunciar sus modelos a los demás",
       "ref": "packages/app/src/features/local-models/runtime/use-local-runtime.ts#useLocalRuntimeProbe",
-      "status": "missing",
-      "blocker": ["native:LocalModels"],
+      "status": "partial",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 1,
@@ -798,7 +798,12 @@
         "Cliente de tiempo real y anuncio de modelos al conectar",
         "Atender una petición del servidor con fetch a localhost"
       ],
-      "note": "En Android http://localhost necesita permitir tráfico en claro (manifiesto). Bloom ya tiene WebSocket; falta el cliente de tiempo real de la app."
+      "note": "Sobre la conexión de la cuenta (GemiesRealtime, sin segundo socket): user-runtime:request servida con streamBytes, head, chunk como adjunto binario de Socket.IO, end o error; abort y la desconexión paran la ejecución; el catálogo se anuncia al conectar y al cambiar y se retira con el consentimiento; sondeo cada minuto (cada cinco tras fallar). Probado con un servidor simulado en LocalModelsKit.test.bloom, no contra la API ni un Ollama reales. Falta la lista de runtimes de la cuenta (GET /local-runtimes y el evento runtimes) que lee el selector de potencia del compositor para elegir un modelo de otro dispositivo (chat.power-selector).",
+      "native": [
+        "packages/native/state/local-models-kit/LocalRuntimeRelay.bloom#LocalRuntimeRelay",
+        "packages/native/state/local-models-kit/LocalRuntimeProbe.bloom#followLocalProbe",
+        "packages/native/lib/app-realtime/AppRealtime.bloom#followLocalRuntime"
+      ]
     },
     {
       "id": "channel-auth.landing",
@@ -815,6 +820,14 @@
     }
   ],
   "gaps": [
+    {
+      "id": "local-invite-toast",
+      "title": "Toast con dos respuestas que espera",
+      "needs": "Un toast con una segunda acción (cancel: y onCancel:) y sin caducidad (que espere la respuesta): la invitación del chat pregunta una vez «Buscarlos» o «Ahora no», y cerrar el toast no responde. El toast de Bloom tiene una sola acción y duración en ms.",
+      "origin": "packages/app/src/features/settings/ui/local-models-section.tsx#LocalModelsSection",
+      "items": ["local.settings"],
+      "existing": ""
+    },
     {
       "id": "sc-cover-canvas",
       "title": "Portada generativa de la skill",

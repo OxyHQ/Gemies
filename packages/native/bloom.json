@@ -50,6 +50,9 @@
       { "provider": "so.oxy.accounts.dev.devicesession" },
     ],
     "platforms": { "android": 26, "ios": 17, "web": true },
+    // Settings → Local models: the person's own model server on this device (Ollama's `http://localhost:11434/v1` by default), the
+    // only hosts the app talks plain `http://` to; every other request stays `https`.
+    "cleartextHosts": ["localhost", "127.0.0.1"],
   },
   // The build's configuration (Bloom ADR 0012): `BuildConfig.gemiesApi` is where the Gemies API is. A debug build (`bloom dev`,
   // `bloom run`) talks to the API on this machine (`bun run dev:api`, port 4150; a phone reaches it with `adb reverse tcp:4150 tcp:4150`),

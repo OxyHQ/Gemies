@@ -1456,7 +1456,7 @@
       "id": "settings.local-models",
       "item": "Modelos locales (/settings/local-models): ofrecer los modelos de tu máquina a Gemies",
       "ref": "packages/app/src/features/settings/ui/local-models-section.tsx#LocalModelsSection",
-      "status": "stub",
+      "status": "partial",
       "covers": [
         "packages/app/src/features/settings/ui/LocalModelsSettings.bloom",
         "packages/app/src/features/settings/ui/LocalModelsSettings.d.bloom.ts",
@@ -1466,11 +1466,11 @@
         "packages/app/src/features/settings/ui/local-models-fallback.ts",
         "packages/app/app/(app)/settings/local-models.tsx"
       ],
-      "native": ["packages/native/components/account/SettingsScreens.bloom#SettingsLaterPage"],
+      "native": ["packages/native/components/local-models/LocalModelsPage.bloom#LocalModelsPage"],
       "size": "L",
-      "blocker": "bloom:settings-websocket",
+      "blocker": ["bloom:settings-user-agent"],
       "noSession": false,
-      "verified": "preview",
+      "verified": "code",
       "impact": 1,
       "wave": 4,
       "slices": [
@@ -1479,33 +1479,35 @@
         "Avisos: rechazo de origen (CORS), no alcanzable y Safari",
         "Relé por WebSocket hacia el servidor de Gemies"
       ],
-      "note": "Sigue en el aviso «aún no»: la página sola sería un interruptor que no hace nada. El relé (local.serving) necesita adjuntos binarios en Socket.IO de Bloom, lectura HTTP por trozos hacia localhost y la sonda no-cors (hueco settings-websocket), y en Android http en claro hacia la máquina (settings-http-local)."
+      "note": "Página portada sección por sección: interruptor de consentimiento, dirección y nombre, «Probar conexión» con el número de modelos, los fallos (nada contesta, rechaza esta página con el comando OLLAMA_ORIGINS, estado HTTP, sin modelos) y la lista con «Gratis». Falta el aviso de Safari y el nombre del navegador en la etiqueta por defecto (Bloom no lee el user agent). Sin probar contra un Ollama real ni con sesión (bloom check y bloom test, no en dispositivo)."
     },
     {
       "id": "settings.local-models-consent-endpoint",
       "item": "Interruptor de consentimiento, dirección del servidor y nombre del dispositivo",
       "ref": "packages/app/src/features/settings/ui/local-models-section.tsx#endpointLabel",
-      "status": "missing",
+      "status": "done",
       "size": "M",
-      "blocker": "bloom:settings-http-local",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 1,
       "wave": 4,
-      "note": "Un interruptor sin relé no haría nada (doc del hito 6)."
+      "note": "Interruptor (consent granted/declined), dirección (vacía = la de Ollama) y nombre del dispositivo, guardados en la clave del original (alia-local-runtime, versión 2, con la migración de v1). Android habla http solo con localhost y 127.0.0.1 (cleartextHosts).",
+      "native": ["packages/native/components/local-models/LocalModelsPage.bloom#LocalModelsPage"]
     },
     {
       "id": "settings.local-models-list-status",
       "item": "Lista de modelos locales y estado, con avisos de rechazo y de Safari",
       "ref": "packages/app/src/features/settings/ui/local-models-section.tsx#notices",
-      "status": "missing",
+      "status": "partial",
       "size": "M",
-      "blocker": "bloom:settings-websocket",
+      "blocker": ["bloom:settings-user-agent"],
       "noSession": false,
       "verified": "code",
       "impact": 1,
       "wave": 4,
-      "note": "Solo tiene sentido en web/escritorio (el navegador llama a localhost)."
+      "note": "Estado conectado/no conectado, fallo clasificado con HTTPClient.reachable (no-cors en la web) y la lista de modelos. Falta el aviso de Safari: Bloom no dice qué navegador es.",
+      "native": ["packages/native/components/local-models/LocalModelsPage.bloom#LocalModelsPage"]
     },
     {
       "id": "settings.activity-feed",
@@ -1819,28 +1821,20 @@
   ],
   "gaps": [
     {
+      "id": "settings-user-agent",
+      "title": "Qué navegador y qué sistema",
+      "needs": "Leer el navegador y el sistema de la página (el user agent): el original nombra el dispositivo «Chrome on macOS» en el selector de los otros dispositivos y avisa en Safari, que no deja a una página https llegar a localhost. Bloom no lo expone; la web dice «This browser» y no avisa.",
+      "origin": "packages/app/src/features/local-models/runtime/use-local-runtime.ts#defaultLabel",
+      "items": ["settings.local-models", "settings.local-models-list-status", "local.settings"],
+      "existing": ""
+    },
+    {
       "id": "settings-window-width",
       "title": "Leer el ancho de la ventana",
       "needs": "Un modificador o entorno de Bloom con el ancho/clase de tamaño de la ventana (breakpoints) para elegir rejilla de dos columnas o el carril lateral de Ajustes.",
       "origin": "packages/app/src/features/settings/ui/settings-dialog.tsx#SettingsModal",
       "items": ["settings.modal-presentation", "settings.subscribe-wide-grid"],
       "existing": ""
-    },
-    {
-      "id": "settings-websocket",
-      "title": "Socket.IO (WebSocket de la std ya existe)",
-      "needs": "La std ya tiene Socket.IO (SocketIOClient) y la app la conexión de la cuenta (GemiesRealtime, cuyo socket es público y emite). Falta para el relé de modelos locales: adjuntos binarios de Socket.IO (el relé manda la respuesta del servidor local como user-runtime:chunk con un Uint8Array, y SocketIO.bloom dice «No binary attachments»), una lectura HTTP por trozos de bytes hacia localhost para reenviarlos, y la sonda no-cors que distingue «no hay nada» de «rechaza este origen».",
-      "origin": "packages/app/src/features/realtime/runtime/use-app-realtime.ts#useAppRealtime",
-      "items": ["settings.local-models", "settings.local-models-list-status"],
-      "existing": "hueco 16 (cerrado en la std, Socket.IO incluido)"
-    },
-    {
-      "id": "settings-http-local",
-      "title": "HTTP en claro hacia el servidor local",
-      "needs": "El manifiesto admite http:// de un servidor en la misma máquina/red (cleartext por dominio) para llamar a Ollama/LM Studio.",
-      "origin": "packages/app/src/features/settings/ui/local-models-section.tsx#LocalModelsSection",
-      "items": ["settings.local-models-consent-endpoint"],
-      "existing": "hueco 40"
     },
     {
       "id": "settings-web-service-worker",

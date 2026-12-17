@@ -1,0 +1,209 @@
+// The inference runtime running on THIS device, if the person has one: the original's `features/local-models/runtime/`
+// (`local-runtime-store.ts`, `local-runtime-migration.ts`, `use-local-runtime.ts`), its pure part. Ollama, LM Studio, llama.cpp's
+// server, vLLM: anything answering the OpenAI shape at an address only this device can reach. Gemies' server still runs the whole turn
+// (prompt, tools, memory, persistence); this device only carries the bytes, because `localhost` is not a place a server in another
+// datacentre can dial (the API's `lib/inference/user-runtime-bridge.ts`).
+//
+// The endpoint is never sent to the API: a server that accepted a URL and fetched it would be a server-side request forgery with a
+// settings screen in front of it. What travels is the runtime's id, its label and its models (`subscribe-user-runtime`), then bytes.
+
+/// Ollama's own OpenAI-compatible surface, the common case.
+public let DEFAULT_LOCAL_ENDPOINT = "http://localhost:11434/v1"
+
+/// Where the original's store keeps itself (zustand's `persist`, `alia-local-runtime`, version 2): the same key and shape, so the web
+/// app on the same origin reads what the person already chose, and keeps the runtime's id their other devices know it by.
+public let LOCAL_RUNTIME_STORAGE_KEY = "alia-local-runtime"
+public let LOCAL_RUNTIME_STORAGE_VERSION = 2
+
+/// How often the model list is read again, so an `ollama pull` shows up on its own (`PROBE_INTERVAL_MS`).
+public let LOCAL_PROBE_INTERVAL = 60.0
+
+/// How often to read it again after the probe found nothing (`PROBE_BACKOFF_MS`): a person with no local server is not told about a
+/// refused connection every minute.
+public let LOCAL_PROBE_BACKOFF = 300.0
+
+/// Whether the person has been asked, and what they said. "Not yet asked" and "asked and said no" are not the same: the first may
+/// still be offered, the second never again. Nothing touches the local server until it is `granted`.
+public enum LocalRuntimeConsent: String {
+  case unasked
+  case granted
+  case declined
+}
+
+/// The store's fields as the original persists them (`partialize`-less zustand: every field), and v1's `enabled`.
+public struct SavedLocalRuntimeState: Codable, Equatable {
+  /// v1's automatic-probing flag, replaced by `consent` (`migrateLocalRuntimeState`).
+  public var enabled: Bool? = none
+  public var consent: String? = none
+  public var inviteSeen: Bool? = none
+  public var endpoint: String? = none
+  public var runtimeId: String? = none
+  public var label: String? = none
+  public var models: [String]? = none
+}
+
+/// zustand's envelope: the state and the version it was written at.
+public struct SavedLocalRuntime: Codable, Equatable {
+  public var state: SavedLocalRuntimeState? = none
+  public var version: Int? = none
+}
+
+/// v1's automatic-probing flag as v2's explicit consent (`migrateLocalRuntimeState`). `enabled: false` could only be written after the
+/// person turned discovery off, so asking again would erase an opt-out; `true` was the automatic default and an absent value carries
+/// no decision, so both still need the question.
+public func migrateLocalRuntimeState(_ saved: SavedLocalRuntimeState) -> SavedLocalRuntimeState {
+  var out = saved
+  out.consent = saved.enabled ==
+    false ? LocalRuntimeConsent.declined.rawValue : LocalRuntimeConsent.unasked.rawValue
+  out.enabled = none
+  return out
+}
+
+/// What this device holds of its runtime, with the defaults of a store never written.
+public struct LocalRuntimeSettings: Equatable {
+  public var consent: LocalRuntimeConsent = .unasked
+  public var inviteSeen: Bool = false
+  public var endpoint: String = DEFAULT_LOCAL_ENDPOINT
+  public var runtimeId: String
+  public var label: String = ""
+  public var models: [String] = []
+}
+
+/// The stored text read as the store's state: the original's envelope, migrated when it was written at an older version, over the
+/// defaults (`runtimeId` minted once, `fresh`, when none was kept). Unreadable text is a store never written.
+public func readLocalRuntime(_ text: String?, fresh: String) -> LocalRuntimeSettings {
+  var settings = LocalRuntimeSettings(runtimeId: fresh)
+  guard let raw = text else { return settings }
+  guard let saved = try? JSON.decode(SavedLocalRuntime.self, from: raw) else { return settings }
+  guard let stored = saved.state else { return settings }
+  let state = saved.version == LOCAL_RUNTIME_STORAGE_VERSION ? stored : migrateLocalRuntimeState(
+    stored,
+  )
+  if let consent = state.consent.flatMap({ value in LocalRuntimeConsent(rawValue: value) }) {
+    settings.consent = consent
+  }
+  if let seen = state.inviteSeen { settings.inviteSeen = seen }
+  if let endpoint = state.endpoint { settings.endpoint = endpoint }
+  if let id = state.runtimeId, !id.isEmpty { settings.runtimeId = id }
+  if let label = state.label { settings.label = label }
+  if let models = state.models { settings.models = models }
+  return settings
+}
+
+/// The store's state as the original writes it.
+public func writeLocalRuntime(_ settings: LocalRuntimeSettings) -> String {
+  let state = SavedLocalRuntimeState(
+    consent: settings.consent.rawValue,
+    inviteSeen: settings.inviteSeen,
+    endpoint: settings.endpoint,
+    runtimeId: settings.runtimeId,
+    label: settings.label,
+    models: settings.models,
+  )
+  return JSON.encode(
+    SavedLocalRuntime.self,
+    SavedLocalRuntime(state: state, version: LOCAL_RUNTIME_STORAGE_VERSION),
+  )
+}
+
+/// The endpoint as typed in Settings: trimmed, and the default when left empty.
+public func committedEndpoint(_ typed: String) -> String {
+  let value = typed.trimmed()
+  return value.isEmpty ? DEFAULT_LOCAL_ENDPOINT : value
+}
+
+/// The endpoint without the slashes it ends with.
+public func endpointBase(_ endpoint: String) -> String {
+  var out = endpoint
+  while out.hasSuffix("/") { out = String(out.dropLast(1)) }
+  return out
+}
+
+/// Where the model list is read: `<endpoint>/models`.
+public func localModelsURL(_ endpoint: String) -> String { "\(endpointBase(endpoint))/models" }
+
+/// Where the server's request goes on the local server, relative to the endpoint: its path without the `/v1` the endpoint already
+/// carries (`/v1/chat/completions` is `<endpoint>/chat/completions`), `chat/completions` when it names none.
+public func localRuntimePath(_ path: String?) -> String {
+  guard let asked = path else { return "chat/completions" }
+  var rest = asked.hasPrefix("/v1") ? String(asked.dropFirst(3)) : asked
+  while rest.hasPrefix("/") { rest = String(rest.dropFirst(1)) }
+  return rest
+}
+
+/// The models a local server lists (`GET /models`, OpenAI's `{ data: [{ id }] }`): each id that is a non-empty string, sorted.
+public func localModelIds(_ body: JSONValue) -> [String] {
+  var out: [String] = []
+  for entry in body["data"]?.array ?? [] {
+    if let id = entry["id"]?.string, !id.isEmpty { out.append(id) }
+  }
+  return out.sorted()
+}
+
+/// Why a probe failed, in terms a person can act on. A connection that never opened and a server that refused this page fail alike
+/// in a browser (`Failed to fetch`); `HTTPClient.reachable` tells them apart. Telling someone to allow an origin when nothing is
+/// running is wrong advice.
+public enum LocalRuntimeFailure: Equatable {
+  /// Nothing answered at the endpoint.
+  case unreachable
+  /// A server is running there and refused this page (CORS).
+  case refused
+  /// The server answered this status.
+  case http(Int)
+  /// The server answered but has no models.
+  case empty
+  /// Anything else, with its own message rather than forced into one of the above.
+  case other(String)
+}
+
+/// A request the server sends this device to serve (`user-runtime:request`): the run it belongs to and the provider request, built by
+/// the server and handed on unread.
+public struct LocalRuntimeRequest: Equatable {
+  public let runId: String
+  public let path: String?
+  public let method: String
+  public let body: String?
+}
+
+/// `user-runtime:request`'s payload, `none` without a run id.
+public func readLocalRuntimeRequest(_ data: JSONValue) -> LocalRuntimeRequest? {
+  guard let runId = data["runId"]?.string else { return none }
+  return LocalRuntimeRequest(
+    runId: runId,
+    path: data["path"]?.string,
+    method: data["method"]?.string ?? "POST",
+    body: data["body"]?.string,
+  )
+}
+
+/// The verb of a request the server sends, as `HTTPClient` names it (`POST` for anything it does not).
+public func localRuntimeMethod(_ method: String) -> HTTPMethod {
+  switch method.uppercased() {
+  case "GET":
+    .get
+  case "PUT":
+    .put
+  case "PATCH":
+    .patch
+  case "DELETE":
+    .delete
+  default:
+    .post
+  }
+}
+
+/// This device's offer (`subscribe-user-runtime`): its id, its label and its models; never the endpoint.
+public func localRuntimeOffer(id: String, label: String, models: [String]) -> JSONValue {
+  jsonObject(
+    [
+      "id": String.encode(id),
+      "label": String.encode(label),
+      "models": JSONValue.encode(models.map { model in String.encode(model) }),
+    ],
+  )
+}
+
+/// What this device calls itself in another device's picker: the label the person gave it, else the platform's own.
+public func localRuntimeLabel(_ stored: String) -> String {
+  stored.isEmpty ? defaultLocalRuntimeLabel() : stored
+}

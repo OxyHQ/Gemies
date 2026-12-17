@@ -15,8 +15,12 @@
 //
 // - `gemies` and `presence` also keep Settings → Connect external Gemie's links and computers, when it holds them.
 //
-// Left out, because the native app has no list for them yet: a gemie's Telegram bot's read (`gemies`), the local runtimes (`runtimes`, and this device offering its own models), the spaces (`reset`) and the import of what
-// a device filed before folders were the account's.
+// - this device's own models (Settings → Local models), offered on the same connection while the person said yes
+//   (`followLocalRuntime`, the original's `useLocalRuntime`).
+//
+// Left out, because the native app has no list for them yet: a gemie's Telegram bot's read (`gemies`), the account's local runtimes
+// (`runtimes`, which the composer's model picker reads), the spaces (`reset`) and the import of what a device filed before folders
+// were the account's.
 
 import Activity
 import ActivityKit
@@ -30,6 +34,7 @@ import ChatKit
 import Connectors
 import ConnectorsKit
 import Drawer
+import LocalModelsKit
 import Realtime
 import Session
 
@@ -63,6 +68,20 @@ public func followAppRealtime(account: String) -> () -> Void {
   ]
   stops.append(realtime.hold(account: account, token: { await session.authorization() }))
   return { for stop in stops.reversed() { stop() } }
+}
+
+/// Offers this device's models on `account`'s realtime connection, holding it, until the call it returns (the root's task while that
+/// account is signed in and the person said yes): the server's requests served from the local server, the catalogue announced.
+@MainActor
+public func followLocalRuntime(account: String) -> () -> Void {
+  let session = Session.shared
+  let realtime = session.realtime
+  let release = realtime.hold(account: account, token: { await session.authorization() })
+  let stop = LocalRuntimeRelay(realtime, store: LocalRuntimeStore.shared).start()
+  return {
+    stop()
+    release()
+  }
 }
 
 /// A gemie's thread moved: its sidebar row shows the newest line and what is unread (`patchAgentRow`).

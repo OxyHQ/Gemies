@@ -356,6 +356,30 @@
     },
     "account": {
       "manage": "Gestionar"
+    },
+    "localModels": {
+      "description": "Ejecuta un modelo en este dispositivo y úsalo desde Gemies. Todo lo demás funciona igual — herramientas, memoria, y tus chats se siguen guardando.",
+      "enable": "Ofrecer los modelos de este dispositivo",
+      "enableHint": "Mientras tengas Gemies abierta aquí, tus otros dispositivos también pueden usarlos.",
+      "endpoint": "Endpoint",
+      "endpointHint": "Cualquier servidor local que hable la API de chat estándar — Ollama, LM Studio y vLLM la hablan.",
+      "deviceName": "Nombre del dispositivo",
+      "deviceNameHint": "Cómo aparece esta máquina en el selector de modelos del móvil.",
+      "test": "Probar conexión",
+      "testing": "Comprobando…",
+      "connected": "%{count} modelo(s) disponibles",
+      "notConnected": "Sin conexión",
+      "modelsTitle": "Modelos en este dispositivo",
+      "free": "Gratis",
+      "freeNote": "Los modelos locales no gastan créditos. La investigación profunda y el modo agente no están disponibles con ellos — esos corren en los modelos de Gemies.",
+      "unreachable": "No contesta nada en %{endpoint}.",
+      "unreachableHint": "Arranca tu servidor de modelos, o revisa la dirección y el puerto.",
+      "refused": "%{endpoint} está arrancado, pero ha rechazado esta página.",
+      "refusedHint": "Permite este origen y reinícialo:",
+      "httpError": "El servidor ha contestado %{status}.",
+      "empty": "El servidor responde pero no tiene modelos instalados.",
+      "command": "OLLAMA_ORIGINS=%{origin} ollama serve",
+      "safariHint": "Safari bloquea el acceso a localhost desde una página web. Usa Chrome o Firefox en esta máquina."
     }
   },
   "common": {

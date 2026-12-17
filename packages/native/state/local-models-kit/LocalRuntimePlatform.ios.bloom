@@ -1,0 +1,11 @@
+// What this device calls itself in another device's picker before the person names it, on iOS (`defaultLabel`'s
+// `This ${Platform.OS} device`). `LocalRuntimePlatform.bloom` is Android's and `LocalRuntimePlatform.web.bloom` the web's.
+
+/// The platform's own name for this device's runtime.
+func defaultLocalRuntimeLabel() -> String { "This ios device" }
+
+/// Whether this is Safari, the one desktop browser that refuses a localhost request from an https page: never off the web.
+public func localRuntimeInSafari() -> Bool { false }
+
+/// The page's origin, which a local server has to be told to accept (`OLLAMA_ORIGINS`): none off the web.
+public func localRuntimeOrigin() -> String? { none }
