@@ -7,8 +7,8 @@
  *
  * - `/`, `/agents`, `/skills`, `/subscribe`: the public pages.
  * - `/@<handle>`, `/@<handle>/details`, `/agents/<id>`: a gemie's pages, when its public card shows it
- *   to anybody (`agentCardAccess`, the rule of `GET /agents/:id`); `/@alia` is Alia, as the app
- *   addresses her.
+ *   to anybody (`agentCardAccess`, the rule of `GET /agents/:id`), by its Oxy handle (`@alia` is
+ *   Alia's own account, migration 0212).
  * - `/skills/<id or name>`: a public skill (`resolveVisibleSkill` with no caller).
  * - `/shared/<token>`: a live share (`lookUpShare`, the read of `GET /v1/shared/:token`), `noindex`.
  * - The signed-in screens (`/c/<id>`, `/settings…`, `/connectors`, `/notifications`, `/gemies`,
@@ -29,7 +29,6 @@ import {
 } from '../db/agents/agentRepository.js';
 import { listSkillCatalogue } from '../db/agents/skillRepository.js';
 import { getDb } from '../db/index.js';
-import { ALIA_GEMIE_ID } from '../domain/alia-gemie.js';
 import { agentCardAccess } from '../lib/agent-card-access.js';
 import { attachAgentIdentities, oxyAccountOfHandle } from '../lib/agent-identity.js';
 import { oxy } from '../lib/oxy.js';
@@ -58,14 +57,6 @@ const MISSING_CACHE = 'public, max-age=0, s-maxage=60';
 /** Entries a catalogue's page links (its first page, as the app opens it). */
 const CATALOGUE_PAGE = 50;
 
-/**
- * The handle the app gives Alia (`agentIdForHandle` in the Bloom app's `DefaultGemie.bloom`): her
- * gemie has no Oxy account yet (`ALIA_PENDING_OXY_ACCOUNT_ID`), so Oxy knows no handle of hers and
- * `/@alia` is the app's address for her row. This names an address, not how she behaves.
- */
-const ALIA_ADDRESS = 'alia';
-const ALIA_NAME = 'Alia';
-
 const HANDLE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 const SKILL = /^[A-Za-z0-9_-]{1,128}$/;
@@ -91,14 +82,10 @@ export interface WebDocumentReads {
   share(token: string): Promise<'live' | 'missing' | { retryAfterSeconds: number }>;
 }
 
-/**
- * A gemie as anybody sees it, or null when its card is hidden from a reader with no session.
- * `address` is the handle and name the app gives a gemie Oxy has no account for (Alia's).
- */
+/** A gemie as anybody sees it, or null when its card is hidden from a reader with no session. */
 async function publicGemie(
   found: AgentRecord | null,
   image: string | null,
-  address?: { handle: string; name: string },
 ): Promise<PublicGemiePage | null> {
   if (found === null) return null;
   const { verdict } = await agentCardAccess(
@@ -109,10 +96,10 @@ async function publicGemie(
   if (verdict === 'unavailable') throw new Error('Oxy could not say where a gemie opens');
   if (verdict === 'hidden') return null;
   const [hydrated] = await attachAgentIdentities([found]);
-  const handle = hydrated.handle ?? address?.handle ?? null;
+  const handle = hydrated.handle ?? null;
   return {
     id: found.id,
-    name: hydrated.name ?? address?.name ?? handle ?? 'Gemie',
+    name: hydrated.name ?? handle ?? 'Gemie',
     handle,
     tagline: found.tagline,
     description: found.description,
@@ -122,12 +109,6 @@ async function publicGemie(
 
 const defaultReads: WebDocumentReads = {
   async gemieByHandle(handle) {
-    if (handle.toLowerCase() === ALIA_ADDRESS) {
-      return publicGemie(await findAgentById(getDb(), ALIA_GEMIE_ID), null, {
-        handle: ALIA_ADDRESS,
-        name: ALIA_NAME,
-      });
-    }
     // Throws when Oxy fails: a page is never a 404 because Oxy did not answer.
     const account = await oxyAccountOfHandle(handle);
     if (account === null) return null;
