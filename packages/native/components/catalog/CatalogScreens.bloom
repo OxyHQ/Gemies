@@ -12,6 +12,7 @@ import Api
 import CatalogKit
 import ChatKit
 import ChatRows
+import GemieCall
 import GemieChat
 import GemieMark
 import GemieSidebar
@@ -218,7 +219,7 @@ struct GemieThreadChat: View {
       // A gemie's chat has its call in the toolbar (the SDK's `GemieVoiceButton`); the conversation's own actions (share, Markdown, clear, delete) are
       // in the "…" of the gemie's page, as in ChatGPT's dot.
       callLabel: text.callLabel,
-      onCall: { Task { await alert(title: text.callTitle) } },
+      onCall: { callGemie(gemie, conversation: chat.conversationId) },
       leading: leading,
       // The gemie's editor from the conversation's menu (`useOpenAgentEditor`).
       editAgents: [(gemie.id, agentName(gemie))],
@@ -471,7 +472,7 @@ public struct AgentDetailScreen: View {
           threads: threads,
           reviews: reviews,
           onChat: { onChat?.(gemie.id) },
-          onCall: { Task { await alert(title: text.callTitle) } },
+          onCall: { callGemie(gemie, conversation: none) },
           onPin: { togglePin() },
           onMakeDefault: { makeDefault(gemie.id) },
           onSignIn: { session.signIn() },
@@ -525,6 +526,26 @@ public struct AgentDetailScreen: View {
       await loadThread()
       await loadThreads()
     }
+  }
+}
+
+/// A gemie's call (the SDK's `GemieCalls`, its screen presented over the app): in the conversation its thread has open, or the one its
+/// address opens when the screen holds none. What the call stores reaches its thread, which is read again.
+@MainActor
+func callGemie(_ gemie: ApiAgent, conversation: String?) {
+  let session = Session.shared
+  Task {
+    await GemieCalls.shared.place(
+      CallPeer(name: agentName(gemie), agentId: gemie.id),
+      conversation: conversation,
+      resolve: {
+        do {
+          let address = ThreadAddress(handle: gemie.handle, gemieId: gemie.id)
+          return try await session.api().openThread(address).conversationId
+        } catch { return none }
+      },
+      onSaved: { _ in CatalogStore.shared.touchThread() },
+    )
   }
 }
 

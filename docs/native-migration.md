@@ -911,7 +911,7 @@ Chat normal (Alia) tras enviar (`21-wait-3` contra `oracle/v75-sent1.png`):
 ### El chat de un gemie y su página (petición del dueño)
 
 - Lo que tenía Codex (`conversation-screen.tsx`, `GemieChatTopToolbar.tsx`): en un gemie directo el botón de LLAMADA (`GemieVoiceButton`, `RiPhoneLine`) iba junto al «⋯» de la conversación; el título abría el perfil (`openAgent`), sin menú anclado. Aquí, por decisión del dueño, el teléfono sustituye al «⋯» y las acciones de la conversación pasan al «⋯» de la página del gemie. En grupo y en Alia no hay teléfono (en RN `isGemieCall` es falso sin gemie directo y Alia lleva la voz en el composer).
-- El teléfono (`ChatToolbarButtons`, `onCall`): abre un aviso honesto, «Las llamadas con un gemie aún no están disponibles en esta app» (`gemies.call.unavailableTitle`). `GemieCallBody` existe en el SDK pero la llamada necesita audio en tiempo real, que Bloom aún no ofrece.
+- El teléfono (`ChatToolbarButtons`, `onCall`): abre la llamada del gemie (`callGemie`, ver «2026-12-17: la llamada de voz»). Hasta entonces abría el aviso «Las llamadas con un gemie aún no están disponibles en esta app».
 - La página (`AgentDetailScreen`): ✕ en lugar de la flecha, retrato grande (88 dp, 184 px visibles: ChatGPT 185 px) con el lápiz de editar (solo en los gemies propios; abre `gemies.ai/agents/edit/<id>` porque no hay editor nativo), nombre grande en negrita, manejador, resumen, chips, y debajo los hilos del gemie (`GET /agents/:id/threads`: título, estado «Open/Closed» y edad, y una pieza redondeada de 52 dp a la derecha, con separadores) como las tareas del dot. Arriba a la derecha el «⋯» con las acciones (`GemieThreadActions`, que lee la última conversación del gemie, la misma que muestra el chat). Al vaciar o eliminar, el chat vuelve a leer (`CatalogStore.threadEpoch`). No se dibujó el filtro de ChatGPT: RN no filtra los hilos.
 - Pendiente: el estado «Needs attention» de ChatGPT es de las tareas; aquí «Open» va en ámbar. La lista no se pudo comprobar con datos reales (la vista previa no trae hilos).
 
@@ -1322,7 +1322,7 @@ de `packages/app` (RN 0.88.1, Expo 58):
 | `expo-location`, `expo-device`, `expo-crypto`, `@expo/app-integrity` | sensores, cripto | `extern native` Kotlin (Keystore, Play Integrity) | hueco |
 | `expo-notifications` | push | FCM (`extern native`) | hueco 13 |
 | `react-native-webview` | web embebida | WebView (Compose) | hueco 14 |
-| `react-native-audio-api`, `expo-audio`, LiveKit | voz, llamadas | `Video`/Media3 de la std; LiveKit nativo (`extern native`) | hueco 15 |
+| `react-native-audio-api`, `expo-audio`, LiveKit | voz, llamadas | `AudioStream` de la std (la llamada), `AudioRecorder` (el dictado); sin LiveKit (el original lo retiró) | hueco 15 cerrado para la llamada; falta un reproductor para los sonidos y el tono |
 | `@react-native-community/netinfo` | red | `ConnectionFrame` de Bloom (ya sale en pantalla) | hecho |
 | `@oxy.so/core`, `services`, `app-preset`, `contracts` | sesión, cliente | `OxyCore`/`OxyAccountUI` en Bloom (repo oxy) | rebanada 3 |
 | `react-query`, `zustand` | datos, estado | BloomData, `@Observable` | hecho para estado local |
@@ -1468,7 +1468,7 @@ es una coincidencia de dónde está el árbol de trabajo; en CI o en una copia f
 12. Bloom Updates (OTA nativo): la app RN usa Oxy Updates; la nativa no tiene OTA hasta que el VM de IR (ADR 0004 D4) exista.
 13. Push (FCM): sin módulo nativo en Bloom.
 14. WebView: sin nodo.
-15. Voz y llamadas: sin LiveKit ni captura de audio.
+15. Voz y llamadas: ~~sin LiveKit ni captura de audio~~. Cerrado para la llamada por `AudioStream` (Bloom #2165) y `CallUI` (#2155); quedan un reproductor de audio (tono, sonidos, lectura en voz alta) y los huecos de `platform-audio-stream-events`, `platform-call-ui`, `platform-call-dock-tabs` y `platform-ambient-wave` de la matriz.
 16. WebSocket y SSE: `HTTP` de la std no tiene streaming ni socket.
 17. Permisos en tiempo de ejecución (cámara, micrófono, contactos, calendario).
 
@@ -1503,6 +1503,27 @@ es una coincidencia de dónde está el árbol de trabajo; en CI o en una copia f
   `SocketIOClient` (4 s doblando hasta 30 s) en vez de 5 s hasta 60 s.
 - **Sin probar todavía**: eventos en vivo con una cuenta real. Una sonda sin token a `wss://api.gemies.ai/socket.io/` responde
   el `open` de Engine.IO y rechaza el namespace con `44{"message":"Authentication required"}`, que `SocketIOClient` reintenta.
+
+## 2026-12-17: la llamada de voz (AudioStream y CallUI de Bloom)
+
+- **El audio** es el `AudioStream` de la std (Bloom #2165, ADR 0017 de Bloom: una sesión de audio), en lugar de los worklets y
+  `react-native-audio-api` del original: `VoiceDevice` (`packages/sdk/bloom/lib/voice`) lo pone bajo la costura `VoiceAudio` de
+  `VoiceCall`, PCM16 24 kHz en los dos sentidos, sin convertir nada. El protocolo, la máquina de estados y la puerta ya estaban en
+  el SDK; `VoiceCall` dice ahora cada estado (`onState`) a quien la sigue fuera de una vista.
+- **La llamada** es una para toda la app: `GemieCalls` (`packages/sdk/bloom/components/gemie-call`, `import GemieCall`), el
+  `useVoiceLauncher` y el `VoiceSession` del original: puerta (sesión, `voice-mode`, créditos; `VoiceGate.bloom`), la
+  conversación donde vive (la del hilo del gemie por `openThread`; para Alia una nueva si no hay), los avisos al toast, el reloj
+  y el `CallDock` de BloomUI. La app la configura en la raíz (`gemiesCallHost`) y termina la llamada al cambiar de cuenta. El
+  `VoiceLauncher` por pantalla que se había portado antes se borró: la llamada es una.
+- **Una sola conducta para Alia y cada gemie** (decisión del dueño): `CallScreen` de BloomUI (#2155) presentado sobre toda la app
+  mientras la llamada está delante (`GemieCallPresentation`: `.sheet` con `BottomSheet(…).sizing(.fullScreen)`, sin ruta), y al
+  minimizarla (su control, arrastrar abajo, atrás) sigue y `CallDockPill` la devuelve o cuelga. Lo que dice entra en el hilo de su
+  conversación (`callThread`) y la copia guardada lo sustituye. No hay barra de voz en el compositor de Alia.
+- **La píldora**: Bloom solo la coloca en `BottomBar(…).accessory`, y Gemies usa la barra de `NavigationStack(tabs:)`, que no tiene
+  accesorio: va sobre el compositor de los chats del SDK (hueco `platform-call-dock-tabs`).
+- **Sin probar**: ninguna llamada real. Hace falta una sesión con un plan con `voice-mode` y un micrófono (el Pixel o el Chrome
+  de la web); comprobado solo `bloom check`, `bloom test` y el Kotlin de Android contra los pins. iOS en pausa (`AudioStream`
+  responde `.unavailable`).
 
 ## CI
 

@@ -1,0 +1,48 @@
+// The gate before a voice call and who a call is with, shared by every surface that offers one: from the original's `useVoiceLauncher`
+// (its gate and what it tells the person), the Gemies app's `useAppVoiceOptions` (`canStartVoice`) and `alia-gemie.ts`'s call rules.
+// The call that opens behind it is `GemieCalls` (components/gemie-call), one for the whole app.
+//
+// The outgoing ringback of a gemie's call (`startGemieRingback`) is not here yet: it needs Bloom's audio playback
+// (platform.voice-ringback).
+
+/// Alia's gemie: the official, global `agents` row everybody uses (ADR 0034 §2), seeded with this fixed id.
+public let ALIA_GEMIE_ID = "01a1cf00-cecf-7a24-868b-42b452105a6f"
+
+/// Older Alia messages and activity frames used a symbolic id or no actor id.
+public func canonicalGemieId(_ agentId: String?) -> String {
+  guard let id = agentId, id != "alia" else { return ALIA_GEMIE_ID }
+  return id
+}
+
+/// An outgoing call to another gemie (its call screen). Talking to Alia uses her inline voice mode.
+public func isGemieCall(_ agentId: String?) -> Bool { canonicalGemieId(agentId) != ALIA_GEMIE_ID }
+
+/// Why a call could not be opened; the host's gate answers with one.
+public enum VoiceBlockReason: String, Equatable {
+  case signIn = "sign-in"
+  case planRequired = "plan-required"
+  case creditsExhausted = "credits-exhausted"
+}
+
+/// The Gemies app's gate (`useAppVoiceOptions`): an account, a plan with voice (`voice-mode` in `GET /billing/entitlements`; not
+/// read yet counts as without), and credits (not read yet counts as enough).
+public func voiceGate(signedIn: Bool, voiceMode: Bool, credits: Double?) -> VoiceBlockReason? {
+  if !signedIn { return .signIn }
+  if !voiceMode { return .planRequired }
+  if let left = credits, left <= 0.0 { return .creditsExhausted }
+  return none
+}
+
+/// What the person is told when the gate refuses: out of credits is an error, the rest information.
+public func voiceBlockedNotice(_ reason: VoiceBlockReason, _ locale: String) -> VoiceNotice {
+  let text: String
+  switch reason {
+  case .signIn:
+    text = String(localized: "voice.blocked.sign-in", locale: locale)
+  case .planRequired:
+    text = String(localized: "voice.blocked.plan-required", locale: locale)
+  case .creditsExhausted:
+    text = String(localized: "voice.blocked.credits-exhausted", locale: locale)
+  }
+  return VoiceNotice(kind: reason == VoiceBlockReason.creditsExhausted ? .error : .info, text: text)
+}

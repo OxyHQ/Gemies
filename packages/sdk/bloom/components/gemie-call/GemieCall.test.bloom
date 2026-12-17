@@ -1,0 +1,95 @@
+// The app's call (`GemieCalls`) apart from a device: the token it authenticates with, CallUI's status of a call, Alia's transcript in
+// her thread, and the gate before a call (what it tells the person and the app, and that nothing opens).
+
+import CallUI
+import ChatKit
+import GemieCall
+import Voice
+
+test("the token is the bearer's, without its scheme") {
+  #expect(bearerToken("Bearer abc") == "abc")
+  #expect(bearerToken("abc") == "abc")
+  #expect(bearerToken("Bearer ") == none)
+  #expect(bearerToken(none) == none)
+}
+
+test("CallUI's status: calling until answered, active, reconnecting, ended however it ended") {
+  #expect(callStatusOf(VoiceCallState.connecting, answered: false) == CallStatus.calling)
+  #expect(callStatusOf(VoiceCallState.listening, answered: false) == CallStatus.calling)
+  #expect(callStatusOf(VoiceCallState.speaking, answered: true) == CallStatus.active)
+  #expect(callStatusOf(VoiceCallState.usingTool(tool: "search"), answered: true) == CallStatus.active)
+  #expect(callStatusOf(VoiceCallState.reconnecting, answered: true) == CallStatus.reconnecting)
+  #expect(callStatusOf(VoiceCallState.ended(reason: VoiceCloseReason.hangup), answered: true) == CallStatus.ended)
+  #expect(callStatusOf(VoiceCallState.failed(code: VoiceErrorCode.micDenied), answered: false) == CallStatus.ended)
+}
+
+test("Alia's thread in a call: the conversation, then what the call said, the stored copy in its place") {
+  let stored = [
+    ChatMessage(id: "m1", role: "user", text: "Hola"),
+    ChatMessage(id: "m2", role: "assistant", text: "¿Qué tal?"),
+  ]
+  let spoken = [
+    VoiceMessage(id: "m2", role: VoiceRole.assistant, content: "¿Qué", timestamp: 1.0, isStreaming: true, toolInvocations: []),
+    VoiceMessage(id: "v1", role: VoiceRole.user, content: "Bien", timestamp: 2.0, isStreaming: false, toolInvocations: []),
+  ]
+  let thread = callThread(stored, spoken)
+  #expect(thread.map { message in message.id } == ["m1", "m2", "v1"])
+  #expect(thread[1].text == "¿Qué tal?")
+  #expect(thread[2].role == "user")
+  #expect(thread[2].text == "Bien")
+  #expect(callThread(stored, []) == stored)
+}
+
+test("the gate: a refused call tells the person and the app why, and opens nothing") {
+  let calls = GemieCalls()
+  var told: [VoiceNotice] = []
+  var blocked: [VoiceBlockReason] = []
+  var host = GemieCallHost()
+  host.gate = { VoiceBlockReason.planRequired }
+  host.notify = { notice in told.append(notice) }
+  host.onBlocked = { reason in blocked.append(reason) }
+  calls.configure(host)
+  #expect(calls.configured)
+  await calls.place(CallPeer(name: "Craft", agentId: "agent-1"), conversation: "conv-1")
+  #expect(blocked == [VoiceBlockReason.planRequired])
+  #expect(told.count == 1)
+  #expect(told[0].kind == VoiceNoticeKind.info)
+  #expect(!calls.expanded)
+  #expect(!calls.active)
+  #expect(calls.call == none)
+}
+
+test("no conversation made, no call: the screen shows while it is made, then goes with the dock") {
+  let calls = GemieCalls()
+  var ended = 0
+  var shownWhileMaking = false
+  var host = GemieCallHost()
+  host.onCallEnded = { ended += 1 }
+  calls.configure(host)
+  await calls.place(
+    CallPeer(name: "Alia"),
+    conversation: none,
+    resolve: {
+      shownWhileMaking = calls.expanded && CallDock.shared.active && calls.status == CallStatus.calling
+      return none
+    },
+  )
+  #expect(shownWhileMaking)
+  #expect(!calls.expanded)
+  #expect(!calls.active)
+  #expect(!CallDock.shared.active)
+  #expect(calls.peer == none)
+  // Nothing was dialled: no call ended.
+  #expect(ended == 0)
+}
+
+test("minimised, the pill holds the call; a call that is over neither expands nor minimises") {
+  let calls = GemieCalls()
+  calls.expand()
+  #expect(!calls.expanded)
+  calls.minimise()
+  #expect(!calls.expanded)
+  #expect(!CallDock.shared.minimised)
+  #expect(calls.open(in: "conv-1") == none)
+  #expect(calls.status == CallStatus.ended)
+}

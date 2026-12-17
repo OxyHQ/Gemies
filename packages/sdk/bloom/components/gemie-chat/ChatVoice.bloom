@@ -1,0 +1,31 @@
+// What Alia's voice mode needs of the conversation it lives in (the original's `ensureConversation` and `refreshConversation`): a call
+// always has a conversation, so its transcript has a home, and the thread shows the stored copy of what the call said once it is saved.
+
+import Api
+import ChatKit
+
+/// The conversation a call opens in when none is open: a new one of Alia's, made the open one. None when it could not be made (the
+/// call then does not open).
+@MainActor
+func openConversation(_ store: ChatStore) async -> String? {
+  let host = ChatHost.shared
+  if !host.signedIn { return none }
+  do {
+    let made = try await host.api().newConversation(agent: none)
+    store.setConversation(made.id)
+    return made.id
+  } catch { return none }
+}
+
+/// Reads the conversation again after the call stored messages in it, while it is still the one open.
+@MainActor
+func rereadConversation(_ store: ChatStore, _ id: String) async {
+  if store.conversationId != id || store.busy { return }
+  do {
+    let conversation = try await ChatHost.shared.api().conversation(id)
+    if store.conversationId == id && !store.busy { store.load(chatMessages(conversation)) }
+  } catch {
+
+    // The call's own copy stays in the thread until the next read.
+  }
+}

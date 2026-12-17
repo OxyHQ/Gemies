@@ -27,6 +27,8 @@ public struct GemieComposer: View {
   var onClearReply: (() -> Void)? = none
   /// `.attached`: Alia's prompt pill with the power selector; `.detached`: a gemie's or a group's messaging bar.
   var mode: ComposerMode = .attached
+  /// The voice button's press (Alia's voice mode); none: it says voice is not there yet.
+  var onVoice: (() -> Void)? = none
   /// The line the "+" menu leaves when an item is chosen: the app sends text only for now.
   @State private var attached: String? = none
   /// The camera panel the add menu's Camera opens (`CameraSheet`).
@@ -138,7 +140,7 @@ public struct GemieComposer: View {
           onCancelRecording: { cancelDictation(dictation) },
           onStopRecording: { finish(send: false) },
           onSendRecording: { finish(send: true) },
-          emptyAction: VoiceButton(onPress: { attached = voiceWords(prefs.locale).soon }),
+          emptyAction: VoiceButton(onPress: { if let voice = onVoice { voice() } else { attached = voiceWords(prefs.locale).soon } }),
         },
       )
       // Alia's light (`ask-alia-pixel.mp4`): the composer lights its own card, with the card's corner and size as drawn (it

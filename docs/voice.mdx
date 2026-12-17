@@ -280,6 +280,10 @@ an audio-engine seam (`src/lib/voice-audio-engine*.ts`):
   build** (config plugin in `app.json`), and Android's echo cancellation is not
   engaged by this version (no `voiceCommunication` input preset) — a release gate
   (below).
+- **The Bloom app** (`bloom` branch, web and Android): Bloom's `AudioStream` is the engine
+  (`packages/sdk/bloom/lib/voice/VoiceDevice.bloom`, Bloom ADR 0017), the call is the SDK's `GemieCalls`
+  (`components/gemie-call`), and every call, Alia's and a gemie's, is BloomUI's `CallScreen` presented over the
+  app (no route) that keeps going under the `CallDock` pill once minimised. iOS waits for `AudioStream`'s engine there.
 
 States are honest: `connecting` → `listening` **only** after `session.ready`, the
 engine's first captured buffer **and** `input.ready`; `user-speaking`, `thinking`,

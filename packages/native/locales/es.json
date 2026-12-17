@@ -466,8 +466,7 @@
       "noReviews": "Todavía no hay reseñas"
     },
     "call": {
-      "start": "Llamar",
-      "unavailableTitle": "Las llamadas con un gemie aún no están disponibles en esta app."
+      "start": "Llamar"
     },
     "notFound": {
       "title": "Este gemie no está aquí",

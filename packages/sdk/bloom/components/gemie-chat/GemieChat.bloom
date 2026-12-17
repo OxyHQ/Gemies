@@ -12,8 +12,11 @@
 // it and its own controls (a sheet's close), never the screen.
 
 import Api
+import CallUI
 import ChatKit
 import Conversation
+import GemieCall
+import Voice
 
 public struct GemieChat: View {
   /// The conversation: its messages, its turn and its id.
@@ -58,6 +61,7 @@ public struct GemieChat: View {
   /// The line over the composer: why a send, a stop or a vote did not go through.
   @State private var notice: String? = none
   private let host = ChatHost.shared
+  private let calls = GemieCalls.shared
 
   /// Sends `words` as the person's turn: the composer's draft, or the answers of the questions Alia asked.
   func sendWords(_ words: String) {
@@ -82,6 +86,19 @@ public struct GemieChat: View {
 
   func send() { sendWords(draft) }
 
+  /// Alia's voice mode (the composer's voice button): the app's one call (`GemieCalls`), with her, in this conversation, made first when
+  /// none is open; what it says joins the thread and the stored copy replaces it once saved.
+  func startVoice() {
+    Task {
+      await calls.place(
+        CallPeer(name: "Alia"),
+        conversation: store.conversationId,
+        resolve: { await openConversation(store) },
+        onSaved: { id in Task { await rereadConversation(store, id) } },
+      )
+    }
+  }
+
   func regenerate(_ id: String) {
     let gemie = agent
     store
@@ -104,11 +121,13 @@ public struct GemieChat: View {
   public var body: some View {
     let text = chatText(host.locale)
     let leadName = members.isEmpty ? (lead.flatMap { g in agentName(g) } ?? "") : ""
+    // The call open in this conversation, whoever it is with: its words join the thread.
+    let spoken = calls.open(in: store.conversationId)?.messages ?? []
     // What the thread and the composer draw is read here, in the body, so a change of the store or of the screen's state draws
     // them again (a view function is drawn from what it is given).
     let thread = ChatThreadState(
-      state: store.state == .signedOut && host.signedIn ? .loading : store.state,
-      messages: always ? store.earlier + store.messages : store.messages,
+      state: !spoken.isEmpty ? .ready : store.state == .signedOut && host.signedIn ? .loading : store.state,
+      messages: callThread(always ? store.earlier + store.messages : store.messages, spoken),
       tail: chatTail(
         store,
         host.locale,
@@ -128,7 +147,7 @@ public struct GemieChat: View {
       questions: pendingQuestions(store.messages, streaming: store.busy),
     )
     // A turn sent makes the thread ready at once (`begin`): until then an empty conversation is its welcome.
-    if let welcomeView = empty, store.state != .ready {
+    if let welcomeView = empty, store.state != .ready && spoken.isEmpty {
       welcomeView()
       .bottomToolbar(
         composer(foot),
@@ -195,6 +214,10 @@ public struct GemieChat: View {
   /// The composer.
   func composer(_ foot: ChatFootState) -> some View {
     VStack(alignment: .center, spacing: .xs) {
+      // The call the person left with it going on: its pill over the composer brings it back or hangs up (BloomUI's call dock).
+      if CallDock.shared.shows() {
+        CallDockPill(statusLabels: callStatusLabels(host.locale), labels: callControlLabels(host.locale))
+      }
       GemieComposer(
         draft: $draft,
         notice: foot.notice,
@@ -205,6 +228,7 @@ public struct GemieChat: View {
         reply: foot.reply,
         onClearReply: { reply = none },
         mode: composerMode(agentId: agent, members: members.count),
+        onVoice: calls.configured ? { startVoice() } : none,
       )
     }
   }

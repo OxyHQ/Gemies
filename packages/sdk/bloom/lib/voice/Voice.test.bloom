@@ -339,6 +339,8 @@ final class Rig {
   var assertion: String? = none
   var saved: [String] = []
   var answered = 0
+  /// Each state the call told `onState`, by kind.
+  var states: [String] = []
   var call: VoiceCall? = none
 
   init(agentId: String? = "agent-1", callId: String? = none) {
@@ -362,6 +364,7 @@ final class Rig {
     )
     options.clock = time.clock()
     options.onAnswered = { self.answered += 1 }
+    options.onState = { state in self.states.append(state.kind) }
     options.onMessagesSaved = {
       conversationId, ids in
       self.saved.append("\(conversationId):\(ids.joined(separator: ","))")
@@ -1003,9 +1006,11 @@ test("the call screen's clock") {
   #expect(voiceCallDuration(6000) == "100:00")
 }
 
-// MARK: the launcher (the original's `useVoiceLauncher` and the app's gate)
+// MARK: the gate (the original's `useVoiceLauncher` and the app's)
 
 test("the gate: an account, a plan with voice and credits, in that order") {
+  #expect(voiceBlockedNotice(VoiceBlockReason.creditsExhausted, "en").kind == VoiceNoticeKind.error)
+  #expect(voiceBlockedNotice(VoiceBlockReason.planRequired, "en").kind == VoiceNoticeKind.info)
   #expect(voiceGate(signedIn: false, voiceMode: true, credits: 10.0) == VoiceBlockReason.signIn)
   #expect(
     voiceGate(signedIn: true, voiceMode: false, credits: 10.0) == VoiceBlockReason.planRequired,
@@ -1029,133 +1034,6 @@ test("Alia talks in her voice mode; any other gemie is a call") {
   #expect(isGemieCall("gemie-7"))
 }
 
-test("a request is for one conversation, account and gemie, for fifteen seconds") {
-  let asked = VoiceCallRequest(conversationId: "c1", accountId: "u1", actorId: "g1", at: 1000.0)
-  #expect(isRequestFor(asked, conversationId: "c1", accountId: "u1", actorId: "g1", now: 16000.0))
-  #expect(!isRequestFor(asked, conversationId: "c1", accountId: "u1", actorId: "g1", now: 16001.0))
-  #expect(!isRequestFor(asked, conversationId: "c2", accountId: "u1", actorId: "g1", now: 1000.0))
-  #expect(!isRequestFor(asked, conversationId: "c1", accountId: "u2", actorId: "g1", now: 1000.0))
-  #expect(!isRequestFor(asked, conversationId: "c1", accountId: "u1", actorId: "g2", now: 1000.0))
-  #expect(!isRequestFor(asked, conversationId: none, accountId: "u1", actorId: "g1", now: 1000.0))
-  #expect(!isRequestFor(none, conversationId: "c1", accountId: "u1", actorId: "g1", now: 1000.0))
-}
-
-/// A launcher and what its host heard.
-final class LauncherRig {
-  var blockedBy: VoiceBlockReason? = none
-  var notices: [VoiceNotice] = []
-  var blocked: [VoiceBlockReason] = []
-  var ended = 0
-  var made: String? = "new-conv"
-  var resolved = 0
-  let requests = VoiceCallRequests()
-  var launcher: VoiceLauncher? = none
-
-  init() {
-    var host = VoiceLauncherHost()
-    host.gate = { self.blockedBy }
-    host.onBlocked = { reason in self.blocked.append(reason) }
-    host.notify = { notice in self.notices.append(notice) }
-    host.onCallEnded = { self.ended += 1 }
-    host.resolveConversation = { beforeOpen in
-      self.resolved += 1
-      guard let id = self.made else { return none }
-      if !beforeOpen(id) { return none }
-      return id
-    }
-    host.now = { 1000.0 }
-    launcher = VoiceLauncher(host, requests: requests)
-  }
-
-  var it: VoiceLauncher {
-    launcher!
-  }
-}
-
-func place(
-  _ conversationId: String?,
-  account: String? = "u1",
-  agent: String? = none,
-  focused: Bool = true,
-) -> VoicePlace {
-  VoicePlace(conversationId: conversationId, accountId: account, agentId: agent, focused: focused)
-}
-
-test("the launcher: the gate says why and opens nothing") {
-  let rig = LauncherRig()
-  rig.blockedBy = VoiceBlockReason.planRequired
-  await rig.it.start(place("c1"))
-  #expect(!rig.it.isActive)
-  #expect(rig.blocked == [VoiceBlockReason.planRequired])
-  #expect(rig.notices == [VoiceNotice(kind: .info, text: "Voice mode needs a paid plan")])
-  #expect(rig.resolved == 0)
-}
-
-test("the launcher: an open conversation dials on the press; one call at a time; ending tells the host") {
-  let rig = LauncherRig()
-  await rig.it.start(place("c1"))
-  #expect(rig.it.isActive)
-  await rig.it.start(place("c1"))
-  #expect(rig.resolved == 0)
-  rig.it.end()
-  #expect(!rig.it.isActive)
-  #expect(rig.ended == 1)
-  // Ending what never opened tells nobody.
-  rig.it.end()
-  #expect(rig.ended == 1)
-}
-
-test("the launcher: not on show, no call") {
-  let rig = LauncherRig()
-  await rig.it.start(place("c1", focused: false))
-  #expect(!rig.it.isActive)
-}
-
-test("the launcher: with no conversation the host makes one, and the screen that shows it opens the call") {
-  let rig = LauncherRig()
-  await rig.it.start(place(none, agent: "g1"))
-  #expect(rig.resolved == 1)
-  #expect(!rig.it.isActive)
-  #expect(!rig.it.isPreparing)
-  #expect(rig.requests.request?.conversationId == "new-conv")
-  // Another account's screen, or another gemie's, does not take it.
-  let other = VoiceLauncher(VoiceLauncherHost(), requests: rig.requests)
-  other.follow(place("new-conv", account: "u2", agent: "g1"))
-  #expect(!other.isActive)
-  // The new conversation's screen does.
-  rig.it.follow(place("new-conv", agent: "g1"))
-  #expect(rig.it.isActive)
-  #expect(rig.requests.request == none)
-}
-
-test("the launcher: no conversation made, no call") {
-  let rig = LauncherRig()
-  rig.made = none
-  await rig.it.start(place(none))
-  #expect(rig.requests.request == none)
-  #expect(!rig.it.isActive)
-}
-
-test("the launcher: a call ends when its screen goes, or the account, conversation or gemie changes") {
-  let rig = LauncherRig()
-  await rig.it.start(place("c1"))
-  rig.it.follow(place("c1"))
-  #expect(rig.it.isActive)
-  rig.it.follow(place("c1", focused: false))
-  #expect(!rig.it.isActive)
-  #expect(rig.ended == 1)
-  await rig.it.start(place("c1"))
-  rig.it.follow(place("c2"))
-  #expect(!rig.it.isActive)
-  await rig.it.start(place("c1"))
-  rig.it.follow(place("c1", account: "u2"))
-  #expect(!rig.it.isActive)
-  await rig.it.start(place("c1"))
-  rig.it.follow(place("c1", agent: "g9"))
-  #expect(!rig.it.isActive)
-  #expect(rig.ended == 4)
-}
-
 test("the audio control: the loudspeaker where the device routes, and nothing where it cannot") {
   let rig = Rig()
   rig.audio.routes = true
@@ -1173,4 +1051,36 @@ test("the audio control: the loudspeaker where the device routes, and nothing wh
   #expect(fixed.it.onSpeaker)
   #expect(!fixed.it.outputMuted)
   #expect(fixed.audio.speakerCalls.isEmpty)
+}
+
+test("onState hears each state once, as it changes, the last one the end") {
+  let rig = Rig()
+  await rig.live()
+  rig.socket.receive("{\"type\":\"user.speech_started\",\"itemId\":\"u1\",\"seq\":3}")
+  rig.socket.receive("{\"type\":\"user.speech_stopped\",\"itemId\":\"u1\",\"seq\":4}")
+  rig.it.hangUp()
+  rig.it.hangUp()
+  #expect(rig.states == ["connecting", "listening", "user-speaking", "thinking", "ended"])
+}
+
+test("the device's audio: AudioStream's start as the call reads it, and the halo's level") {
+  #expect(voiceAudioStartOf(AudioStreamStart.started) == VoiceAudioStart.started)
+  #expect(voiceAudioStartOf(AudioStreamStart.denied) == VoiceAudioStart.denied)
+  #expect(voiceAudioStartOf(AudioStreamStart.blocked) == VoiceAudioStart.blocked)
+  #expect(voiceAudioStartOf(AudioStreamStart.unavailable) == VoiceAudioStart.unavailable)
+  #expect(voiceAudioFailure(voiceAudioStartOf(AudioStreamStart.blocked)) == VoiceErrorCode.micBlocked)
+  #expect(voiceHaloLevel(input: 0.3, output: 0.8, speaking: true) == 0.8)
+  #expect(voiceHaloLevel(input: 0.3, output: 0.8, speaking: false) == 0.3)
+  #expect(voiceHaloLevel(input: 1.4, output: 0.0, speaking: false) == 1.0)
+  let device = VoiceDevice()
+  #expect(device.outputLevel == 0.0)
+  #expect(!device.canRoute)
+}
+
+test("the call's language: the app's, as a regional tag when the device speaks it") {
+  #expect(speechLocale("es", device: "es_MX") == "es-MX")
+  #expect(speechLocale("es", device: "en-US") == "es")
+  #expect(speechLocale("pt-BR", device: "pt_PT") == "pt-BR")
+  #expect(speechLocale("en", device: "en") == "en")
+  #expect(speechLocale("", device: "fr-FR") == "en-US")
 }
