@@ -1456,7 +1456,7 @@
       "id": "settings.local-models",
       "item": "Modelos locales (/settings/local-models): ofrecer los modelos de tu máquina a Gemies",
       "ref": "packages/app/src/features/settings/ui/local-models-section.tsx#LocalModelsSection",
-      "status": "partial",
+      "status": "done",
       "covers": [
         "packages/app/src/features/settings/ui/LocalModelsSettings.bloom",
         "packages/app/src/features/settings/ui/LocalModelsSettings.d.bloom.ts",
@@ -1468,7 +1468,7 @@
       ],
       "native": ["packages/native/components/local-models/LocalModelsPage.bloom#LocalModelsPage"],
       "size": "L",
-      "blocker": ["bloom:settings-user-agent"],
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 1,
@@ -1479,7 +1479,7 @@
         "Avisos: rechazo de origen (CORS), no alcanzable y Safari",
         "Relé por WebSocket hacia el servidor de Gemies"
       ],
-      "note": "Página portada sección por sección: interruptor de consentimiento, dirección y nombre, «Probar conexión» con el número de modelos, los fallos (nada contesta, rechaza esta página con el comando OLLAMA_ORIGINS, estado HTTP, sin modelos) y la lista con «Gratis». Falta el aviso de Safari y el nombre del navegador en la etiqueta por defecto (Bloom no lee el user agent). Sin probar contra un Ollama real ni con sesión (bloom check y bloom test, no en dispositivo)."
+      "note": "Página portada sección por sección: interruptor de consentimiento, dirección y nombre, «Probar conexión» con el número de modelos, los fallos (nada contesta, rechaza esta página con el comando OLLAMA_ORIGINS, estado HTTP, sin modelos), el aviso de Safari (Device.current) y la lista con «Gratis». Sin probar contra un Ollama real ni con sesión (bloom check y bloom test, no en dispositivo)."
     },
     {
       "id": "settings.local-models-consent-endpoint",
@@ -1499,14 +1499,14 @@
       "id": "settings.local-models-list-status",
       "item": "Lista de modelos locales y estado, con avisos de rechazo y de Safari",
       "ref": "packages/app/src/features/settings/ui/local-models-section.tsx#notices",
-      "status": "partial",
+      "status": "done",
       "size": "M",
-      "blocker": ["bloom:settings-user-agent"],
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 1,
       "wave": 4,
-      "note": "Estado conectado/no conectado, fallo clasificado con HTTPClient.reachable (no-cors en la web) y la lista de modelos. Falta el aviso de Safari: Bloom no dice qué navegador es.",
+      "note": "Estado conectado/no conectado, fallo clasificado con HTTPClient.reachable (no-cors en la web), la lista de modelos y el aviso de Safari (Device.current.browser).",
       "native": ["packages/native/components/local-models/LocalModelsPage.bloom#LocalModelsPage"]
     },
     {
@@ -1827,14 +1827,6 @@
     }
   ],
   "gaps": [
-    {
-      "id": "settings-user-agent",
-      "title": "Qué navegador y qué sistema",
-      "needs": "Leer el navegador y el sistema de la página (el user agent): el original nombra el dispositivo «Chrome on macOS» en el selector de los otros dispositivos y avisa en Safari, que no deja a una página https llegar a localhost. Bloom no lo expone; la web dice «This browser» y no avisa.",
-      "origin": "packages/app/src/features/local-models/runtime/use-local-runtime.ts#defaultLabel",
-      "items": ["settings.local-models", "settings.local-models-list-status", "local.settings"],
-      "existing": ""
-    },
     {
       "id": "settings-window-width",
       "title": "Leer el ancho de la ventana",

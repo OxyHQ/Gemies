@@ -1,0 +1,23 @@
+// What this device is, as the original reads it from `Platform` and the user agent (`use-local-runtime.ts` `defaultLabel`,
+// `local-models-section.tsx` `isSafari` and `browserOrigin`), here from Bloom's `Device.current` and `Browser.origin`.
+
+/// What this device calls itself in another device's picker before the person names it (`defaultLabel`): descriptive, to tell two of
+/// the person's own machines apart. In a browser, the browser and its system (`Chrome on macOS`; the system only when it is macOS,
+/// Windows or Linux, `This browser` for one it cannot name); elsewhere `This android device` (`This ${Platform.OS} device`).
+func defaultLocalRuntimeLabel() -> String {
+  let device = Device.current
+  guard let browser = device.browser else { return "This \(device.platform.rawValue) device" }
+  let name = browser.family == .other ? "This browser" : browser.family.displayName
+  switch device.os {
+  case .macos, .windows, .linux:
+    return "\(name) on \(device.os.displayName)"
+  default:
+    return name
+  }
+}
+
+/// Whether this is Safari, the one desktop browser that refuses a localhost request from an https page.
+public func localRuntimeInSafari() -> Bool { Device.current.browser?.family == .safari }
+
+/// The page's origin, which a local server has to be told to accept (`OLLAMA_ORIGINS={{origin}} ollama serve`): none off the web.
+public func localRuntimeOrigin() -> String? { Browser.origin }

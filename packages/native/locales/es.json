@@ -1159,5 +1159,13 @@
     "choose": "Elige a tus compañeros",
     "selected": "Agentes elegidos: {names}",
     "caption": "Elige quién se une a la conversación."
+  },
+  "models": {
+    "localInvite": {
+      "title": "Modelos en tu propio ordenador",
+      "body": "Si tienes Ollama, LM Studio o similar, tus Gemies pueden responder con ellos. No se toca tu máquina hasta que digas que sí.",
+      "accept": "Buscarlos",
+      "decline": "Ahora no"
+    }
   }
 }

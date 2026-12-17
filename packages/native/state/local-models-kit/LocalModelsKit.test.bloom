@@ -1,7 +1,8 @@
 // This device's runtime, after the original's `local-runtime-migration.test.ts` and `use-local-runtime.ts`: the stored state read in
 // the original's shape (v1's opt-out kept), the probe's answers, the paths and payloads of the relay, the store's probe, and the relay
 // itself over a Gemies API the test plays (`SocketIOTransport`): a request served as head, bytes and end, a failure reported, an abort
-// and a lost connection stopping the run, and the catalogue announced on a connection and withdrawn with the consent.
+// and a lost connection stopping the run, and the catalogue announced on a connection and withdrawn with the consent; and when the
+// chat's invite may ask (`use-local-models-invite.ts`).
 
 import LocalModelsKit
 import Realtime
@@ -275,4 +276,13 @@ test("a failing local server is reported; an abort and a lost connection stop th
   stop()
   release()
   realtime.socket.close()
+}
+
+test("the invite asks only someone signed in, on a large screen, never asked and never answered") {
+  #expect(localModelsInviteEligible(signedIn: true, largeScreen: true, consent: LocalRuntimeConsent.unasked, inviteSeen: false))
+  #expect(!localModelsInviteEligible(signedIn: false, largeScreen: true, consent: LocalRuntimeConsent.unasked, inviteSeen: false))
+  #expect(!localModelsInviteEligible(signedIn: true, largeScreen: false, consent: LocalRuntimeConsent.unasked, inviteSeen: false))
+  #expect(!localModelsInviteEligible(signedIn: true, largeScreen: true, consent: LocalRuntimeConsent.declined, inviteSeen: false))
+  #expect(!localModelsInviteEligible(signedIn: true, largeScreen: true, consent: LocalRuntimeConsent.granted, inviteSeen: false))
+  #expect(!localModelsInviteEligible(signedIn: true, largeScreen: true, consent: LocalRuntimeConsent.unasked, inviteSeen: true))
 }
