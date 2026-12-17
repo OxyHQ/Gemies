@@ -1,6 +1,7 @@
 // The thread's lines, on the SDK's own modules: `deliveredBubbleTexts` cuts an assistant reply into its bubbles at the model's
 // paragraph separators and `visitDateBreaks` finds where a day starts.
 
+import Api
 import ChatKit
 import Conversation
 import MessageBubbleGroup
@@ -46,6 +47,7 @@ public func chatRows(
       message.text.trimmed().isEmpty &&
       message.pictures.isEmpty &&
       message.media.isEmpty &&
+      message.plan.isEmpty &&
       !message.tools.contains(where: { tool in tool.card }) {
       continue
     }
@@ -98,6 +100,8 @@ public func chatRows(
           workMs: index == 0 ? (worked[message.id] ?? -1) : -1,
           conversationId: message.conversationId,
           continues: index > 0 || continuesRun,
+          plan: index == 0 ? message.plan : [],
+          reasoned: index == 0 && message.reasoned,
         ),
       )
       index += 1

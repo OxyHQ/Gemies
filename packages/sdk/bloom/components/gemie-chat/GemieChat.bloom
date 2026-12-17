@@ -90,7 +90,24 @@ public struct GemieChat: View {
     )
   }
 
-  func send() { sendWords(draft) }
+  /// The name the CLI's questions and the follow-up line say: the conversation's gemie, or Alia.
+  func askerName() -> String {
+    let name = members.isEmpty ? (lead.flatMap { g in agentName(g) } ?? "") : ""
+    return name.isEmpty ? "Alia" : name
+  }
+
+  /// The way to decline the question the agent waits on, when there is one to decline: while it waits, a reply typed in the composer is the answer
+  /// (it declines and the words go to the agent), and the composer says so and sends instead of stopping (`decliningOption`, `replyDeclines`).
+  func decliningOption() -> ApprovalOption? { store.pendingApproval.flatMap { approvalOptionOfKind($0, "deny") } }
+
+  func send() {
+    let words = draft.trimmed()
+    if let entry = store.pendingApproval, let option = decliningOption(), !words.isEmpty {
+      Task { if await answerApproval(store, entry, option, feedback: words) { draft = "" } }
+      return
+    }
+    sendWords(draft)
+  }
 
   /// Alia's voice mode (the composer's voice button): the app's one call (`GemieCalls`), with her, in this conversation, made first when
   /// none is open; what it says joins the thread and the stored copy replaces it once saved.
@@ -236,11 +253,17 @@ public struct GemieChat: View {
       if CallDock.shared.shows() {
         CallDockPill(statusLabels: callStatusLabels(host.locale), labels: callControlLabels(host.locale))
       }
+      // Where the person's words are when they are not in the turn being answered yet, and the CLI's question waiting for them.
+      if let followUp = store.followUp { ChatFollowUp(state: followUp, agentName: askerName()) }
+      if store.pendingApproval != none { ChatApprovalBar(store: store, agentName: askerName()) }
       GemieComposer(
         draft: $draft,
         notice: foot.notice,
-        placeholder: placeholder,
-        busy: foot.busy,
+        placeholder: decliningOption() != none
+          ? String(localized: "chat.approval.replyPlaceholder", locale: host.locale).replacingOccurrences(of: "%{agent}", with: askerName())
+          : placeholder,
+        // Stop gives way to send while a reply would decline the question the agent waits on.
+        busy: foot.busy && (decliningOption() == none || draft.trimmed().isEmpty),
         onSend: { send() },
         onStop: { Task { notice = await stopTurn(store) } },
         reply: foot.reply,

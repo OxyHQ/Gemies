@@ -62,6 +62,29 @@ public func startFailure(_ error: Error) -> FailureInfo {
   return FailureInfo(code: "network")
 }
 
+/// What the app around the chat hears of a turn (the original host's `onUsage` and `onCreditsFallback`): the usage frame that ends it (the balance,
+/// a spending warning, whether it ran on the fallback) and a turn answered on the credits fallback, before its first token.
+public struct TurnHooks {
+  public var onUsage: (JSONValue) -> Void = { _ in }
+  public var onCreditsFallback: () -> Void = {}
+
+  public init() {}
+}
+
+/// What the person allowed for the session with the CLI that asked, read once something was allowed or answered by an earlier allowance
+/// (`useApprovalActions`'s grants); none to read otherwise. A list that cannot be read leaves the one held.
+public func readApprovalGrants(_ store: ChatStore, access: TurnAccess) async {
+  guard let conversation = store.conversationId else { return }
+  guard let asked = store.approvals.last(where: { $0.outcome == "allow_session" || $0.auto }) else {
+    store.setApprovalGrants([])
+    return
+  }
+  do {
+    let grants = try await access.api.approvalGrants(asked.agentId, conversationId: conversation)
+    if store.conversationId == conversation { store.setApprovalGrants(grants) }
+  } catch {}
+}
+
 /// Runs the turn `store` holds (its last words, turn id and reply id) to the gemie `agent` (none: Alia) at the power `model`
 /// (none: the API's default), with the host app's `clientContext`. Returns the words a gate refused, for the composer.
 ///
@@ -73,11 +96,12 @@ public func runStoreTurn(
   model: String?,
   access: TurnAccess,
   clientContext: String? = none,
+  hooks: TurnHooks = TurnHooks(),
 ) async -> String? {
   let host = GemieHost.shared
   let turnId = store.turnId
   host.turnStarted(GemieHostTurn(conversationId: store.conversationId, gemie: agent, turnId: turnId))
-  let back = await runHostedTurn(store, agent: agent, model: model, access: access, clientContext: clientContext)
+  let back = await runHostedTurn(store, agent: agent, model: model, access: access, clientContext: clientContext, hooks: hooks)
   // The turn's calls are performed before the app hears it ended (a page a tool changed is there when the sheet closes).
   await host.settle(store.conversationId)
   host.turnEnded(GemieHostTurn(conversationId: store.conversationId, gemie: agent, turnId: turnId))
@@ -91,6 +115,7 @@ func runHostedTurn(
   model: String?,
   access: TurnAccess,
   clientContext: String?,
+  hooks: TurnHooks,
 ) async -> String? {
   if store.conversationId == none {
     do {
@@ -158,6 +183,7 @@ func runHostedTurn(
             answer: { body in try await access.api.answerHostAction(action.turnId ?? request.turnId, body) },
           )
         },
+        events: turnEvents(store, access: access, hooks: hooks),
       )
       GemieHost.shared.delivered(conversation, outcomes.count)
       store
@@ -215,4 +241,20 @@ public func followAgentRun(_ store: ChatStore, _ run: ChatAgentRun, access: Turn
       if let status = try await access.api.agentSessionStatus(run.turnId) { store.hydrateAgentRun(run.turnId, status) }
     } catch {}
   }
+}
+
+/// The conversation's frames of a turn (`TurnEvents`): a CLI's questions and answers into the store, the reply's plan and reasoning, and the
+/// usage and the fallback to the app.
+func turnEvents(_ store: ChatStore, access: TurnAccess, hooks: TurnHooks) -> TurnEvents {
+  var events = TurnEvents()
+  events.onApproval = { request in store.addApproval(request) }
+  events.onApprovalResolved = {
+    resolved in
+    store.resolveApproval(resolved.requestId, resolved.outcome, auto: resolved.auto)
+    if resolved.outcome == "allow_session" || resolved.auto { Task { await readApprovalGrants(store, access: access) } }
+  }
+  events.onWork = { plan, reasoned in store.setLiveWork(plan: plan, reasoned: reasoned) }
+  events.onUsage = hooks.onUsage
+  events.onCreditsFallback = hooks.onCreditsFallback
+  return events
 }

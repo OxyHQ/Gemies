@@ -1,0 +1,29 @@
+// A plan the agent showed, as a Markdown document (the SDK's `lib/plan-markdown.ts`): what the plan card copies and downloads. Pure.
+
+import Api
+
+/// Continuation lines belong to the list item they follow, so they are indented under it.
+func planIndented(_ text: String) -> String {
+  var lines: [String] = []
+  for line in text.components(separatedBy: "\n") {
+    let kept = line.trimmed()
+    if !kept.isEmpty { lines.append(kept) }
+  }
+  return lines.joined(separator: "\n   ")
+}
+
+/// A plan as a Markdown document: its title, then the steps as a numbered list.
+public func planMarkdown(_ title: String, _ steps: [PlanStep]) -> String {
+  var items: [String] = []
+  var index = 0
+  for step in steps {
+    index += 1
+    let action = "\(index). \(planIndented(step.action))"
+    let description = planIndented(step.description)
+    items.append(description.isEmpty ? action : "\(action)\n   \(description)")
+  }
+  return "# \(title)\n\n\(items.joined(separator: "\n"))\n"
+}
+
+/// The name a downloaded plan is saved under (`exportFilename('plan', now)`): `plan-<day>.md`.
+public func planFileName(_ day: Date) -> String { "plan-\(String(day.iso8601.prefix(10))).md" }

@@ -45,6 +45,11 @@ public struct ChatTail {
   public var tools: [ChatTool] = []
   /// What the run of the gemie's agent on the person's computer has done (`agentActivity`), none with no run.
   public var agent: AgentActivity? = none
+  /// The plan the reply showed before it worked (`alia.plan_preview`), over it while it arrives.
+  public var plan: [PlanStep] = []
+  /// A coding CLI's questions in the conversation (`ChatApprovalCards`), after the last line; none with none. `approvalCount` follows them.
+  public var approvals: (() -> View)? = none
+  public var approvalCount: Int = 0
   public var onRetry: () -> Void = {}
   public var onDismiss: () -> Void = {}
 }
@@ -157,11 +162,11 @@ struct ChatFeedbackRows: View {
     let finished = row.role == "assistant" && row.last && !row.text.isEmpty
     Group {
       if finished && !handlers.regenerateId.isEmpty && row.messageId == handlers.regenerateId {
-        Item(words.regenerate).icon(.repeat).onPress { handlers.onRegenerate(row) }
+        Item(words.regenerate).icon(.refresh).onPress { handlers.onRegenerate(row) }
       }
       if finished && handlers.canVote {
-        Item(words.like).icon(.like).onPress { handlers.onVote(row, "up") }
-        Item(words.dislike).onPress { handlers.onVote(row, "down") }
+        Item(words.like).icon(.thumbUp).onPress { handlers.onVote(row, "up") }
+        Item(words.dislike).icon(.thumbDown).onPress { handlers.onVote(row, "down") }
       }
     }
   }
@@ -235,6 +240,8 @@ struct ChatBubble: View {
           .padding(.top, conversationGap(continues: false, afterSeparator: afterSeparator))
         }
       }
+      // The plan the agent showed before it worked, first (`ThreadRow`: `PlanPreviewCard` before the reply).
+      if !mine && row.first { ChatPlanSlot(steps: row.plan) }
       // Only the words are the bubble: a reply's cards stay above it, whole (`ThreadRow`'s bubbled reply).
       if !mine && row.first {
         for tool in row.tools {
@@ -312,7 +319,13 @@ struct ChatPlainTurn: View {
                 AiChatUserMessage(AiChatMessageLine(row.text), { animate: false })
               }
             } else {
-              if row.first && !workTools(row.tools).isEmpty { ChatWorkSummary(row: row) }
+              if row.first && !row.plan.isEmpty { ChatPlanCard(steps: row.plan).padding(.vertical, .sm) }
+              if row.first && !workTools(row.tools).isEmpty {
+                ChatWorkSummary(row: row)
+              } else if row.first && row.reasoned {
+                // A turn that reasoned without tools: its reasoning (`thought.reasoning`); the app has no thought panel to open from it.
+                TurnStatusLine(label: String(localized: "thought.reasoning", locale: prefs.locale), hint: "", onPress: none).padding(.bottom, .xs)
+              }
               // The tool results that are cards (`ToolResultCard`), each its own block of the turn, before its words (`ThreadRow`), once per message.
               if row.first {
                 for tool in row.tools {
@@ -359,7 +372,7 @@ struct ChatPlainActions: View {
           Item(words.reply).icon(.replyLine).onPress { handlers.onReply(row) }
         }
         if !handlers.regenerateId.isEmpty && row.messageId == handlers.regenerateId {
-          Item(words.regenerate).icon(.repeat).onPress { handlers.onRegenerate(row) }
+          Item(words.regenerate).icon(.refresh).onPress { handlers.onRegenerate(row) }
         }
         Item(words.select).icon(.checkboxCircleFill).onPress { handlers.onSelect(row.id) }
       },
@@ -620,10 +633,11 @@ struct ChatLines: View {
         VStack(alignment: .leading, spacing: .none) {
           ChatTailView(tail: tail, leadName: leadName, leadAgent: leadAgent, plain: plain)
           if let activity = tail.agent { ChatAgentRunLine(activity: activity, turnFailed: tail.phase == "failed") }
+          if let questions = tail.approvals { questions() }
         }
         .frame(width: .full)
       },
-      follow: "\(tail.phase)-\(tail.text.count)-\(tail.tools.count)-\(tail.agent?.eventCount ?? 0)",
+      follow: "\(tail.phase)-\(tail.text.count)-\(tail.tools.count)-\(tail.agent?.eventCount ?? 0)-\(tail.plan.count)-\(tail.approvalCount)",
       history: history,
       // Gemies' own look: the animated colour field behind the lines (Allo's and Mention's chats keep the theme's background).
       ambient: true,
@@ -705,6 +719,7 @@ struct ChatTailPlain: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: .none) {
+      ChatPlanSlot(steps: tail.plan)
       ChatTailCards(tools: tail.tools)
       VStack(alignment: .center, spacing: .none) {
         ChatTailWork(tools: tail.tools).frame(maxWidth: CONVERSATION_COLUMN)
@@ -805,6 +820,7 @@ struct ChatTailBubbles: View {
   var body: some View {
     let ready = tail.phase == "streaming" ? deliveredBubbleTexts(tail.text, true) : []
     VStack(alignment: .leading, spacing: .none) {
+      ChatPlanSlot(steps: tail.plan)
       // The reply's cards stay above its bubbles, whole, as they do once it is a message.
       for tool in tail.tools {
         if tool.card {

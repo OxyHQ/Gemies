@@ -516,12 +516,13 @@
       "noSession": false,
       "native": [
         "packages/sdk/bloom/components/gemie-chat/ChatWork.bloom#workLine",
-        "packages/sdk/bloom/state/chat-kit/ChatWork.bloom#turnElapsed"
+        "packages/sdk/bloom/state/chat-kit/ChatWork.bloom#turnElapsed",
+        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatPlainTurn"
       ],
       "verified": "code",
       "impact": 3,
       "wave": 2,
-      "note": "«Worked for 5m 32s» (turnTimings con las marcas del servidor) o «Worked»; sin «Reasoning» ni panel de pensamiento al que abrir."
+      "note": "«Worked for 5m 32s» (o «Worked») y, en un turno que razonó sin herramientas, «Reasoning» (el razonamiento del flujo; como en el original, solo la respuesta recibida por este cliente). La app no tiene panel de pensamiento: la línea no se pulsa."
     },
     {
       "id": "chat.thought-panel",
@@ -554,7 +555,7 @@
       "id": "chat.approval-cards",
       "item": "Tarjetas de aprobación de un CLI (Claude Code): qué quiere ejecutar y botones Permitir, Permitir en sesión y Denegar",
       "ref": "packages/sdk/src/components/thread/ApprovalCard.tsx#ApprovalCards",
-      "status": "missing",
+      "status": "partial",
       "covers": [
         "packages/sdk/src/components/thread/ActionApprovalCard.tsx",
         "packages/sdk/src/runtime/approvals.ts",
@@ -565,24 +566,33 @@
       "size": "M",
       "blocker": "session",
       "noSession": false,
+      "native": [
+        "packages/sdk/bloom/components/gemie-chat/ChatApprovals.bloom#ChatApprovalCards",
+        "packages/sdk/bloom/lib/api/Approvals.bloom#readApprovalRequest",
+        "packages/sdk/bloom/lib/api/Approvals.bloom#decideApproval"
+      ],
       "verified": "code",
       "impact": 3,
       "wave": 2,
-      "note": "El flujo trae alia.cli_permission_request; el nativo ignora los eventos con nombre salvo herramientas y razonamiento (Stream.bloom)."
+      "note": "Portado de ApprovalCard.tsx, approvals.ts, use-approval-actions.ts y decide-approval.ts: tarjetas tras la última línea con las opciones del agente (no a la izquierda, sí a la derecha), una respuesta aunque se pulse dos veces o en tarjeta y barra, «sin respuesta a tiempo» con 404/409, reintento si no se envió, Detener para el turno, y lo permitido en la sesión con Revocar. Sin la letra monoespaciada del resumen (Bloom no tiene fuente mono para Text). Sin probar con cuenta y un CLI real."
     },
     {
       "id": "chat.approval-bar",
       "item": "Barra de aprobación sobre el compositor con atajos de teclado y «escribir una respuesta rechaza»",
       "ref": "packages/sdk/src/components/ApprovalBar.tsx#ApprovalBar",
-      "status": "missing",
+      "status": "partial",
       "covers": ["packages/sdk/src/hooks/useApprovalShortcuts.ts"],
       "size": "S",
       "blocker": "session",
       "noSession": false,
+      "native": [
+        "packages/sdk/bloom/components/gemie-chat/ChatApprovals.bloom#ChatApprovalBar",
+        "packages/sdk/bloom/components/gemie-chat/GemieChat.bloom#decliningOption"
+      ],
       "verified": "code",
       "impact": 3,
       "wave": 2,
-      "note": "Va con las tarjetas de aprobación; los atajos son solo de teclado físico (web)."
+      "note": "La pregunta compacta sobre el compositor con «N más esperando», las teclas Y/A/N (.keyboardShortcut, sin modificadores y nunca mientras se escribe en un campo) con su Kbd, y escribir una respuesta la rechaza y se la dice al agente (el marcador lo dice, enviar sustituye a parar). Sin probar con cuenta."
     },
     {
       "id": "chat.agent-task-card",
@@ -782,29 +792,37 @@
       "id": "chat.plan-preview",
       "item": "Tarjeta de plan que el agente muestra antes de trabajar (plegable, copiar, descargar .md)",
       "ref": "packages/sdk/src/components/PlanPreviewCard.tsx#PlanPreviewCard",
-      "status": "missing",
+      "status": "partial",
       "covers": ["packages/sdk/src/lib/plan-markdown.ts"],
       "size": "S",
-      "blocker": ["session"],
+      "blocker": "session",
       "noSession": false,
+      "native": [
+        "packages/sdk/bloom/components/gemie-chat/ChatPlan.bloom#ChatPlanCard",
+        "packages/sdk/bloom/state/chat-kit/PlanMarkdown.bloom#planMarkdown"
+      ],
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "Solo se muestra; el agente no espera aprobación. Ya no espera a Bloom: usa Card, Collapsible e Item; falta leer el evento alia.plan_preview (o la llamada planPreview guardada) y portar la tarjeta."
+      "note": "alia.plan_preview es una tarjeta (Card, Collapsible) sobre la respuesta mientras llega y en el mensaje terminado; se pliega, se copia y se descarga como plan-<día>.md (saveFile). Como el original, solo la respuesta que este cliente recibió la tiene (no se guarda). Sin probar con cuenta."
     },
     {
       "id": "chat.follow-up-status",
       "item": "Línea «en cola» o «dirigiendo» sobre el compositor mientras el mensaje espera su turno",
       "ref": "packages/sdk/src/components/thread/FollowUpStatus.tsx#FollowUpStatus",
-      "status": "missing",
+      "status": "partial",
       "covers": ["packages/sdk/src/runtime/chat-turn-control.ts"],
       "size": "S",
-      "blocker": "none",
+      "blocker": "session",
       "noSession": false,
+      "native": [
+        "packages/sdk/bloom/components/gemie-chat/ChatApprovals.bloom#ChatFollowUp",
+        "packages/sdk/bloom/state/chat-kit/ChatStore.bloom#followUp"
+      ],
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "El nativo bloquea el envío mientras corre un turno (store.busy); no hay cola ni dirigir un turno en marcha."
+      "note": "Como FollowUpStatus.tsx: «en cola» mientras el primer mensaje espera a su conversación nueva y «dirigiendo» mientras va la respuesta a una pregunta del CLI. El original no encola envíos durante un turno: el triage lo pedía y no se añadió. Sin probar con cuenta."
     },
     {
       "id": "chat.new-conversation-offer",
@@ -858,11 +876,14 @@
       "size": "M",
       "blocker": "session",
       "noSession": false,
-      "native": ["packages/sdk/bloom/lib/api/Stream.bloom#ChatStreamState"],
+      "native": [
+        "packages/sdk/bloom/lib/api/Stream.bloom#ChatStreamState",
+        "packages/sdk/bloom/lib/api/Turn.bloom#TurnEvents"
+      ],
       "verified": "code",
       "impact": 3,
       "wave": 2,
-      "note": "El lector sigue alia.tool_result, alia.agent_tool y alia.reasoning para «Working/Thinking» y para las tarjetas en vivo, y alia.agent_turn para seguir la ejecución del agente; el resto se ignora."
+      "note": "Sigue alia.tool_result, alia.agent_tool, alia.reasoning (y delta.reasoning), alia.agent_turn, alia.context, alia.snapshot, alia.plan_preview (tarjeta del plan), alia.cli_permission_request/resolved (aprobaciones), alia.credits_fallback y el frame de uso (alia_usage o usage, en su chunk con choices vacío). alia.host_action llega con el registro de herramientas del anfitrión (#373). Faltan los de grupo (alia.agent_start/delta/end), alia.title, alia.suggest_new_conversation y alia.research_progress. Sin probar con cuenta."
     },
     {
       "id": "chat.stop-turn",
@@ -1002,7 +1023,7 @@
       "id": "chat.host-tools",
       "item": "Herramientas del anfitrión (host_action): el modelo mueve la pantalla de la app (abrir ajustes, navegar)",
       "ref": "packages/sdk/src/runtime/host-tools.ts",
-      "status": "missing",
+      "status": "partial",
       "covers": [
         "packages/app/src/features/chat/runtime/use-alia-host.ts",
         "packages/sdk/src/runtime/config.tsx",
@@ -1014,10 +1035,14 @@
       "size": "M",
       "blocker": "session",
       "noSession": false,
+      "native": [
+        "packages/sdk/bloom/state/chat-kit/GemieHost.bloom#GemieHost",
+        "packages/sdk/bloom/lib/api/HostTools.bloom#readHostAction"
+      ],
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "El nativo no declara herramientas del anfitrión con la petición ni procesa alia.host_action; sin ellas no hay efectos de pantalla."
+      "note": "El registro GemieHost (#373) declara las herramientas de la app anfitriona con la petición (host), ejecuta cada alia.host_action una vez y devuelve su resultado (con la siguiente petición o al momento en host-results). La app Gemies, como la original, no declara ninguna; la usan las apps que embeben el SDK (Homiio). Sin probar con cuenta."
     },
     {
       "id": "chat.turn-model",
@@ -1036,12 +1061,13 @@
       "noSession": false,
       "native": [
         "packages/sdk/bloom/lib/api/Turn.bloom#turnBody",
+        "packages/sdk/bloom/lib/api/Turn.bloom#TurnOptions",
         "packages/sdk/bloom/components/gemie-chat/ChatBody.bloom#PowerSlot"
       ],
       "verified": "preview",
       "impact": 3,
       "wave": 2,
-      "note": "Lleva model con el nivel (Auto…Ultra, visto el selector); no manda skillNames ni mcpServerId ni las opciones de modo del turno."
+      "note": "Lleva model con el nivel; el cuerpo ya sabe llevar skillIds, mcpServerId (o null para ninguno) y deepResearch (TurnOptions, con prueba). Falta el menú del compositor que los elige (turn-selection.ts), trabajo del compositor."
     },
     {
       "id": "chat.copy-message",
@@ -1125,7 +1151,7 @@
       "verified": "code",
       "impact": 4,
       "wave": 2,
-      "note": "Reacciones rápidas, Responder (no en mensajes de conversaciones anteriores del hilo), Copiar, Volver a generar (solo la última respuesta), Me gusta y No me gusta, Seleccionar. Faltan Leer en voz alta (sin audio) y Editar la pregunta (chat.edit-message). Kotlin no tiene los iconos thumbDown/refresh: «No me gusta» va sin icono."
+      "note": "Reacciones rápidas, Responder (no en mensajes de conversaciones anteriores del hilo), Copiar, Volver a generar (solo la última respuesta, icono refresh), Me gusta y No me gusta (thumbUp/thumbDown), Seleccionar. Faltan Leer en voz alta (bloom-audio-playback) y Editar la pregunta (chat.edit-message)."
     },
     {
       "id": "chat.hover-actions-web",
@@ -2456,15 +2482,15 @@
       "id": "chat.unsupported-roles",
       "item": "Mensajes de herramienta o sistema no se dibujan; un mensaje vacío con solo adjunto tampoco",
       "ref": "packages/sdk/src/runtime/thread/message-processor.ts#processMessage",
-      "status": "partial",
+      "status": "done",
       "size": "S",
-      "blocker": "session",
+      "blocker": "none",
       "noSession": false,
       "native": ["packages/sdk/bloom/state/chat-kit/ChatModel.bloom#chatMessages"],
       "verified": "code",
       "impact": 3,
       "wave": 2,
-      "note": "chatMessages descarta todo rol distinto de user y assistant y los mensajes sin texto ni tarjetas: una respuesta hecha solo de herramientas desaparece."
+      "note": "Como el original: la API solo sirve mensajes user y assistant (client-message.ts descarta system y tool) y readMessage hace lo mismo; una respuesta hecha solo de herramientas, tarjetas o preguntas se dibuja (spoke)."
     },
     {
       "id": "chat.open-agent-context",

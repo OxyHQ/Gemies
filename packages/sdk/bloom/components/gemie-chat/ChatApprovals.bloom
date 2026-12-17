@@ -1,0 +1,219 @@
+// A coding CLI asking its own user for permission to run something on their computer, in the conversation (ADR 0043 §5): the thread's cards
+// (`ApprovalCard.tsx`) and the composer's bar (`ApprovalBar.tsx`, with its keys, `useApprovalShortcuts`). Both answer through the same store
+// (`useApprovalActions`), so a question answered in one is answered in both, and pressing twice, or once in each, sends one answer. This is the
+// CLI's prompt to the person who runs it, not a permission Gemies or Oxy asks for.
+
+import Api
+import ChatKit
+import Conversation
+
+struct ApprovalWords {
+  let locale: String
+
+  func line(_ key: String, _ args: [String: String] = [:]) -> String {
+    var text = String(localized: "chat.approval.\(key)", locale: locale)
+    for (name, value) in args { text = text.replacingOccurrences(of: "%{\(name)}", with: value) }
+    return text
+  }
+
+  /// What an option says: the agent's own label as it gave it, a built-in one in the person's language (`approvalOptionLabel`).
+  func option(_ option: ApprovalOption) -> String { option.label.isEmpty ? line("option.\(option.kind)") : option.label }
+}
+
+/// Answers one question (`useApprovalActions.decide`): once however often it is pressed, the answer to Gemies, then the card says how it ended. An
+/// answer the server no longer takes reads "Timed out"; one that could not be sent is offered again with a line saying so. `cancel` also stops the
+/// turn. True when it was sent.
+@MainActor
+public func answerApproval(_ store: ChatStore, _ entry: ApprovalEntry, _ option: ApprovalOption, feedback: String = "") async -> Bool {
+  if !store.beginApprovalAnswer(entry.requestId, steering: !feedback.isEmpty) { return false }
+  let host = ChatHost.shared
+  var sent = false
+  do {
+    try await host.api().decideApproval(entry.agentId, entry.requestId, decision: option.kind, optionId: option.id, feedback: feedback)
+    store.resolveApproval(entry.requestId, option.kind, feedback: feedback)
+    sent = true
+  } catch let gone as ApprovalExpired {
+    store.resolveApproval(entry.requestId, "expired")
+    store.endApprovalAnswer(entry.requestId, sent: true)
+    return false
+  } catch {}
+  store.endApprovalAnswer(entry.requestId, sent: sent)
+  if sent && option.kind == "cancel" { let _ = await stopTurn(store) }
+  if sent && option.kind == "allow_session" { await readApprovalGrants(store, access: host.access()) }
+  return sent
+}
+
+/// Takes an allowance back; still listed when it could not be (the person can press it again).
+@MainActor
+func revokeApproval(_ store: ChatStore, _ grant: ApprovalGrant) async {
+  guard let asked = store.approvals.last(where: { $0.outcome == "allow_session" || $0.auto }) else { return }
+  do {
+    try await ChatHost.shared.api().revokeApprovalGrant(asked.agentId, grant.id)
+    store.setApprovalGrants(store.approvalGrants.filter { $0.id != grant.id })
+  } catch {}
+}
+
+/// The questions of the conversation in the thread, after its last line, and what the person allowed for the session.
+public struct ChatApprovalCards: View {
+  let store: ChatStore
+  /// Who is asking: the agent's name, as the thread names it.
+  let agentName: String
+  private let prefs = ChatHost.shared
+
+  public var body: some View {
+    let words = ApprovalWords(locale: prefs.locale)
+    VStack(alignment: .leading, spacing: .sm) {
+      for entry in store.approvals {
+        ChatApprovalCard(store: store, entry: entry, agentName: agentName, words: words).id(entry.requestId)
+      }
+      for grant in store.approvalGrants {
+        HStack(alignment: .center, spacing: .sm) {
+          Text("\(words.line("grant", ["tool": grant.tool])): \(grant.target)").font(.sm).foregroundStyle(.muted).lineLimit(1).shrink(.normal)
+          Button(words.line("revoke"))
+          .size(.compact)
+          .style(.plain)
+          .tint(.neutral)
+          .onPress { Task { await revokeApproval(store, grant) } }
+        }
+        .id(grant.id)
+      }
+    }
+    .padding(.horizontal, .lg)
+    .frame(maxWidth: CONVERSATION_COLUMN)
+  }
+}
+
+/// One question: who asks and what for, and the answers it offers (no on the left, yes on the right); once answered, one line saying how it ended.
+struct ChatApprovalCard: View {
+  let store: ChatStore
+  let entry: ApprovalEntry
+  let agentName: String
+  let words: ApprovalWords
+
+  var body: some View {
+    if entry.outcome != "pending" {
+      let said = words.line(entry.auto ? "resolved.auto" : "resolved.\(entry.outcome)", ["tool": entry.tool])
+      Text(entry.feedback.isEmpty ? said : "\(said) · “\(entry.feedback)”").font(.sm).foregroundStyle(.muted)
+    } else {
+      let sending = store.approvalSending.contains(entry.requestId)
+      Card {
+        CardBody {
+          VStack(alignment: .leading, spacing: .sm) {
+            HStack(alignment: .center, spacing: .sm) {
+              Icon(.alert).size(.sm).foreground(.warning)
+              Text(words.line("title", ["agent": agentName, "tool": entry.tool])).font(.sm).weight(.semibold).grow()
+            }
+            if !entry.summary.isEmpty { Text(entry.summary).font(.sm).lineLimit(4) }
+            if store.approvalFailed.contains(entry.requestId) {
+              Text(words.line("sendFailed")).font(.sm).foregroundStyle(.errorText)
+            }
+            // While an answer is on its way there is nothing to press: a second tap must not send another.
+            if !sending {
+              HStack(alignment: .center, spacing: .xs) {
+                for option in orderedApprovalOptions(entry.options) {
+                  ChatApprovalButton(store: store, entry: entry, option: option, words: words, keys: false).id(option.id)
+                }
+              }
+              .wrap()
+            }
+          }
+          .frame(width: .full)
+        }
+      }
+      .frame(width: .full)
+    }
+  }
+}
+
+/// An answer's button: solid for once, the rest subtle, stop in the danger's ink. In the bar, a built-in answer has its key (`y`, `a`, `n`), which
+/// answers it from a keyboard while no text field has the keys.
+struct ChatApprovalButton: View {
+  let store: ChatStore
+  let entry: ApprovalEntry
+  let option: ApprovalOption
+  let words: ApprovalWords
+  let keys: Bool
+
+  var body: some View {
+    let key = keys && option.label.isEmpty ? approvalShortcutKey(option.kind) : ""
+    if key.isEmpty {
+      Button(words.option(option))
+      .size(.compact)
+      .style(option.kind == "allow" ? .solid : .subtle)
+      .tint(option.kind == "cancel" ? .danger : .neutral)
+      .onPress { Task { let _ = await answerApproval(store, entry, option) } }
+    } else {
+      Button(HStack(alignment: .center, spacing: .xs) { Text(words.option(option)); Kbd(key.uppercased()).size(.sm) })
+      .size(.compact)
+      .style(option.kind == "allow" ? .solid : .subtle)
+      .tint(.neutral)
+      .onPress { Task { let _ = await answerApproval(store, entry, option) } }
+      .keyboardShortcut(key)
+    }
+  }
+}
+
+/// The question, compact, over the composer where the person is about to type: who asks and what it would run, the answers, and that a reply
+/// written below declines it and tells the agent why.
+public struct ChatApprovalBar: View {
+  let store: ChatStore
+  let agentName: String
+  private let prefs = ChatHost.shared
+
+  public var body: some View {
+    if let entry = store.pendingApproval {
+      let words = ApprovalWords(locale: prefs.locale)
+      let waiting = store.approvals.filter { $0.outcome == "pending" }.count
+      let busy = store.approvalSending.contains(entry.requestId)
+      let title = words.line("bar.title", ["agent": agentName, "tool": entry.tool])
+      VStack(alignment: .leading, spacing: .xs) {
+        Text(waiting > 1 ? "\(title) · \(words.line("bar.more", ["count": "\(waiting - 1)"]))" : title)
+        .font(.sm)
+        .weight(.semibold)
+        .lineLimit(1)
+        if !entry.summary.isEmpty { Text(entry.summary).font(.sm).lineLimit(2) }
+        Text(store.approvalFailed.contains(entry.requestId) ? words.line("sendFailed") : words.line("bar.replyHint", ["agent": agentName]))
+        .font(.xs)
+        .foregroundStyle(.muted)
+        if !busy {
+          HStack(alignment: .center, spacing: .xs) {
+            for option in orderedApprovalOptions(entry.options) {
+              ChatApprovalButton(store: store, entry: entry, option: option, words: words, keys: true).id(option.id)
+            }
+          }
+          .wrap()
+        }
+      }
+      .padding(.horizontal, .md)
+      .padding(.vertical, .sm)
+      .background(.popover)
+      .corner(.lg)
+      .role(.alert)
+      .frame(maxWidth: CONVERSATION_COLUMN)
+    }
+  }
+}
+
+/// Where something the person wrote is when it is not in the thread being answered yet (`FollowUpStatus.tsx`): `queued`, the first message of a
+/// conversation being made, waiting for it; `steering`, a reply to the waiting agent on its way into the running turn.
+public struct ChatFollowUp: View {
+  let state: String
+  let agentName: String
+  private let prefs = ChatHost.shared
+
+  public var body: some View {
+    HStack(alignment: .center, spacing: .sm) {
+      Icon(.time).size(.sm).foreground(.muted)
+      Text(
+        state == "queued"
+          ? String(localized: "chat.followUp.queued", locale: prefs.locale)
+          : String(localized: "chat.followUp.steering", locale: prefs.locale).replacingOccurrences(of: "%{agent}", with: agentName),
+      )
+      .font(.sm)
+      .foregroundStyle(.muted)
+    }
+    .padding(.horizontal, .lg)
+    .frame(maxWidth: CONVERSATION_COLUMN)
+  }
+}
+

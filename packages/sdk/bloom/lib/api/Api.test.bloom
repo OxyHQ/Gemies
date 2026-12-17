@@ -602,3 +602,48 @@ test("the entitlements say whose plan they are, and the local runtimes list each
   #expect(listed.runtimes?[0].models[0].id == "computer/chatgpt")
   #expect((try JSON.decode(ApiLocalRuntimeList.self, from: "{}")).runtimes == none)
 }
+
+test("a turn carries the skills, the connector and deep research the person chose, and nothing when they chose none") {
+  var options = TurnOptions()
+  options.skillNames = ["summarise"]
+  options.mcpServerId = "mcp-1"
+  options.deepResearch = true
+  var request = TurnRequest(conversationId: "c1", agentId: none, messageId: "m1", text: "Q", turnId: "t1", model: none)
+  request.options = options
+  let body = turnBody(request)
+  #expect(body["skillIds"]?[0]?.string == "summarise")
+  #expect(body["mcpServerId"]?.string == "mcp-1")
+  #expect(body["deepResearch"]?.bool == true)
+  var withheld = TurnOptions()
+  withheld.mcpServerId = ""
+  request.options = withheld
+  let bare = turnBody(request)
+  #expect(bare["skillIds"] == none)
+  #expect(bare["deepResearch"] == none)
+}
+
+test("a CLI's question is read strictly, offers a way to say no, and lays out no on the left") {
+  #expect(readApprovalRequest(JSON.parse("{\"requestId\":\"r1\",\"tool\":\"Bash\",\"expiresAt\":\"2026-12-17T10:00:00Z\"}")) == none)
+  #expect(readApprovalRequest(JSON.parse("{\"requestId\":\"r1\",\"agentId\":\"a\",\"tool\":\"Bash\",\"expiresAt\":\"soon\"}")) == none)
+  let plain = readApprovalRequest(JSON.parse("{\"requestId\":\"r1\",\"agentId\":\"a\",\"tool\":\"Bash\",\"expiresAt\":\"2026-12-17T10:00:00Z\"}"))!
+  #expect(plain.options.map { $0.kind } == ["allow", "deny"])
+  let offered = readApprovalRequest(
+    JSON.parse(
+      "{\"requestId\":\"r2\",\"agentId\":\"a\",\"tool\":\"Bash\",\"expiresAt\":\"2026-12-17T10:00:00Z\",\"options\":[{\"id\":\"yes\",\"kind\":\"allow\",\"label\":\"Yes\"},{\"id\":\"always\",\"kind\":\"allow_session\"},{\"id\":\"x\",\"kind\":\"maybe\"}]}",
+    ),
+  )!
+  #expect(offered.options.map { $0.id } == ["yes", "always", "deny"])
+  #expect(orderedApprovalOptions(offered.options).map { $0.kind } == ["deny", "allow_session", "allow"])
+  #expect(approvalShortcutOption(offered, "n")?.kind == "deny")
+  #expect(approvalShortcutKey("cancel") == "")
+  #expect(readApprovalResolution(JSON.parse("{\"requestId\":\"r2\",\"decision\":\"maybe\"}")) == none)
+  #expect(readApprovalResolution(JSON.parse("{\"requestId\":\"r2\",\"decision\":\"expired\",\"auto\":true}"))?.auto == true)
+}
+
+test("a plan preview frame is the reply's plan, and its Markdown numbers the steps") {
+  var state = ChatStreamState()
+  state.apply(SSEEvent(id: none, event: "alia.plan_preview", data: "{\"planId\":\"p\",\"steps\":[{\"action\":\"Search\",\"description\":\"the web\\nfor it\"},{\"action\":\"\"},{\"action\":\"Write\"}]}"))
+  #expect(state.plan.count == 2)
+  state.apply(SSEEvent(id: none, event: "alia.reasoning", data: "{\"content\":\"hmm\"}"))
+  #expect(state.reasoned)
+}

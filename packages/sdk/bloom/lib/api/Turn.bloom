@@ -46,6 +46,19 @@ public struct TurnRequest: Equatable {
   /// The host app's `host` member (`hostRequestJSON`): its slug, the tools it declares and the outcomes of its earlier actions; none for a
   /// chat that names no app (`GemieHost` in ChatKit builds it).
   public var host: JSONValue? = none
+  /// What the person chose to send this turn WITH (`SendOptions`, `turnRequest` of the host): the skills by name (`skillIds`), the connector
+  /// whose tools it may reach (`mcpServerId`; an empty one withholds every connector's), and deep research.
+  public var options: TurnOptions = TurnOptions()
+}
+
+/// A turn's own choices (`SendOptions` and the host's `turnRequest`).
+public struct TurnOptions: Equatable {
+  public var skillNames: [String] = []
+  /// None: the account's default; empty: no connector (`mcpServerId: null` of the original).
+  public var mcpServerId: String? = none
+  public var deepResearch: Bool = false
+
+  public init() {}
 }
 
 /// The user message's `content`, as JSON: the text, or with pictures a list of parts (`text`, then one `image_url` per picture, as the
@@ -94,6 +107,13 @@ public func turnBody(_ request: TurnRequest) -> JSONValue {
   if let reply = request.assistantMessageId { fields["assistantMessageId"] = String.encode(reply) }
   if let cut = request.truncateFrom { fields["truncateFrom"] = String.encode(cut) }
   if let app = request.host { fields["host"] = app }
+  if !request.options.skillNames.isEmpty {
+    fields["skillIds"] = Array.encode(request.options.skillNames, { name in String.encode(name) })
+  }
+  if let server = request.options.mcpServerId {
+    fields["mcpServerId"] = server.isEmpty ? JSONValue.null : String.encode(server)
+  }
+  if request.options.deepResearch { fields["deepResearch"] = Bool.encode(true) }
   if let target = request.replyMessageId {
     fields["replyTo"] = JSON.parse(
       "{\"messageId\":\(JSON.stringify(String.encode(target))),\"segmentIndex\":\(request.replySegment)}",
@@ -126,6 +146,37 @@ public func failureCode(status: Int, body: String) -> String {
   }
 }
 
+/// What a turn's stream says about the conversation rather than the reply (`use-conversation-stream.ts`'s named events): a coding CLI's question
+/// (`alia.cli_permission_request`) and its answer (`alia.cli_permission_resolved`), the usage frame that ends the turn (`alia_usage`, or the
+/// legacy `usage`, read on its `choices: []` chunk: the balance left, a spending warning, the fallback) and a turn the server answers on the
+/// credits fallback (`alia.credits_fallback`, before its first token).
+public struct TurnEvents {
+  public var onApproval: (ApprovalEntry) -> Void = { _ in }
+  public var onApprovalResolved: (ApprovalResolution) -> Void = { _ in }
+  public var onUsage: (JSONValue) -> Void = { _ in }
+  public var onCreditsFallback: () -> Void = {}
+  /// The reply's plan (`alia.plan_preview`) and whether it has reasoned, each time either changes.
+  public var onWork: ([PlanStep], Bool) -> Void = { _, _ in }
+
+  public init() {}
+
+  func take(_ name: String?, _ body: JSONValue) {
+    if let named = name {
+      if named == "alia.cli_permission_request" {
+        if let request = readApprovalRequest(body) { onApproval(request) }
+      } else if named == "alia.cli_permission_resolved" {
+        if let resolved = readApprovalResolution(body) { onApprovalResolved(resolved) }
+      } else if named == "alia.credits_fallback" {
+        onCreditsFallback()
+      }
+      return
+    }
+    if let usage = body["alia_usage"] ?? body["usage"] {
+      if usage["credits_remaining"] != none { onUsage(usage) }
+    }
+  }
+}
+
 /// Folds what arrives into the reply and tells the caller each time the text grew.
 public final class StreamSink {
   var parser = SSEParser()
@@ -140,6 +191,8 @@ public final class StreamSink {
   var working = false
   var thinking = false
   var calls: [ApiToolInvocation] = []
+  var plan: [PlanStep] = []
+  var reasoned = false
   var agentTurn: String? = none
   /// The number of the newest numbered frame applied: a frame at or below it (a replay that overlaps, the same frame on two connections) is dropped, so a delta is applied once.
   public private(set) var cursor = 0
@@ -147,6 +200,9 @@ public final class StreamSink {
   public var onContext: (JSONValue) -> Void = { _ in }
   /// Told each call the model made to the host app's tools (`alia.host_action`), once per frame: a frame applied once (`cursor`) is one call.
   public var onHostAction: (GemieHostAction) -> Void = { _ in }
+  /// Told the named frames that are the conversation's, not the reply's (`TurnEvents`): a CLI's question and its answer, the usage frame, a
+  /// turn answered on the credits fallback.
+  public var events: TurnEvents = TurnEvents()
 
   public init(
     onText: (String) -> Void,
@@ -163,14 +219,13 @@ public final class StreamSink {
   /// Applies one event to the reply, and says what the turn put in the context window when that is what it carries.
   func take(_ event: SSEEvent) {
     state.apply(event)
-    if event.event == "alia.context" {
-      if let body = try? JSON.parse(event.data) { onContext(body) }
-    }
+    if event.data == "[DONE]" { return }
+    guard let body = try? JSON.parse(event.data) else { return }
+    if event.event == "alia.context" { onContext(body) }
     if event.event == "alia.host_action" {
-      if let body = try? JSON.parse(event.data) {
-        if let action = readHostAction(body) { onHostAction(action) }
-      }
+      if let action = readHostAction(body) { onHostAction(action) }
     }
+    events.take(event.event, body)
   }
 
   /// Folds a chunk; whether it carried a frame the reply did not have.
@@ -202,6 +257,11 @@ public final class StreamSink {
     if state.calls != calls {
       calls = state.calls
       onTools(state.toolCalls)
+    }
+    if state.plan != plan || state.reasoned != reasoned {
+      plan = state.plan
+      reasoned = state.reasoned
+      events.onWork(plan, reasoned)
     }
     if let run = state.agentTurnId, run != (agentTurn ?? "") {
       agentTurn = run
@@ -249,10 +309,12 @@ public func streamTurn(
   onAgentTurn: (String, String) -> Void = { _, _ in },
   onContext: (JSONValue) -> Void = { _ in },
   onHostAction: (GemieHostAction) -> Void = { _ in },
+  events: TurnEvents = TurnEvents(),
 ) async throws -> ChatStreamState {
   let sink = StreamSink(onText: onText, onActivity: onActivity, onTools: onTools, onAgentTurn: onAgentTurn)
   sink.onContext = onContext
   sink.onHostAction = onHostAction
+  sink.events = events
   let client = gemiesClient(api)
     .adding(header: "authorization", value: authorization)
     .adding(header: "accept", value: "text/event-stream")

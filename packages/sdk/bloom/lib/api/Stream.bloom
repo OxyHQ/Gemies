@@ -54,6 +54,23 @@ public struct SSEParser {
   }
 }
 
+/// A step of the plan the agent shows before it works (`alia.plan_preview`, the SDK's `PlanStep`). Shown only: nothing waits on it.
+public struct PlanStep: Equatable {
+  public let action: String
+  public var description: String = ""
+}
+
+/// The steps of an `alia.plan_preview` frame (`steps`, each with its `action` and `description`); a step with no action is left out.
+public func readPlanSteps(_ body: JSONValue) -> [PlanStep] {
+  var out: [PlanStep] = []
+  for step in body["steps"]?.array ?? [] {
+    let action = step["action"]?.string ?? ""
+    if action.isEmpty { continue }
+    out.append(PlanStep(action: action, description: step["description"]?.string ?? ""))
+  }
+  return out
+}
+
 /// The reply as the stream has built it.
 public struct ChatStreamState: Equatable {
   /// The words so far, a paragraph separator (U+2029) where the model starts another bubble.
@@ -68,6 +85,10 @@ public struct ChatStreamState: Equatable {
   public private(set) var openTools: [String] = []
   /// The model is reasoning (`alia.reasoning`) and has not said words since.
   public private(set) var reasoning: Bool = false
+  /// The model reasoned at some point of the turn: what its status line says ("Reasoning") when it used no tools.
+  public private(set) var reasoned: Bool = false
+  /// The plan the agent showed before it worked (`alia.plan_preview`), drawn as a card over the reply.
+  public private(set) var plan: [PlanStep] = []
   /// The tool calls the reply made so far, with their results: what its work summary lists, and the questions it asked.
   var calls: [ApiToolInvocation] = []
   /// A call's arguments arrive in pieces after its first one, which names it: which call each `index` is, and the text so far.
@@ -224,7 +245,12 @@ public struct ChatStreamState: Equatable {
         let id = body["toolCallId"]?.string ?? ""
         if body["phase"]?.string == "result" { closeTool(id) } else { openTool(id) }
       } else if name == "alia.reasoning" {
-        if !(body["content"]?.string ?? "").isEmpty { reasoning = true }
+        if !(body["content"]?.string ?? "").isEmpty {
+          reasoning = true
+          reasoned = true
+        }
+      } else if name == "alia.plan_preview" {
+        plan = readPlanSteps(body)
       } else if name == "alia.agent_turn" {
         if let run = body["turnId"]?.string {
           if !run.isEmpty {
@@ -249,6 +275,10 @@ public struct ChatStreamState: Equatable {
           argText[id] = (argText[id] ?? "") + fragment
         }
       }
+    }
+    if !(body["choices"]?[0]?["delta"]?["reasoning"]?.string ?? "").isEmpty {
+      reasoning = true
+      reasoned = true
     }
     if let delta = body["choices"]?[0]?["delta"]?["content"]?.string {
       if !delta.isEmpty { reasoning = false }

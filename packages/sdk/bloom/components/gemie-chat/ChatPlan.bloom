@@ -1,0 +1,109 @@
+// The plan the agent shows before it works (`PlanPreviewCard.tsx`): only shown, nothing waits on it and nobody approves it. The person can fold it
+// away (while the card is drawn), copy it, or take it as a Markdown file. Bloom's `Card`, `Collapsible` and buttons, as the original's.
+
+import Api
+import ChatKit
+import Conversation
+
+/// The step number's column.
+let PLAN_STEP_NUMBER = 20.0
+
+struct PlanWords {
+  let title: String
+  let copy: String
+  let download: String
+  let collapse: String
+  let expand: String
+  let downloadFailed: String
+  let copied: String
+}
+
+func planWords(_ locale: String) -> PlanWords {
+  PlanWords(
+    title: String(localized: "planCard.title", locale: locale),
+    copy: String(localized: "planCard.copy", locale: locale),
+    download: String(localized: "planCard.download", locale: locale),
+    collapse: String(localized: "planCard.collapse", locale: locale),
+    expand: String(localized: "planCard.expand", locale: locale),
+    downloadFailed: String(localized: "planCard.downloadFailed", locale: locale),
+    copied: String(localized: "chat.copiedToClipboard", locale: locale),
+  )
+}
+
+public struct ChatPlanCard: View {
+  let steps: [PlanStep]
+  @State private var open: Bool = true
+  private let prefs = ChatHost.shared
+
+  func copy(_ words: PlanWords) {
+    Task {
+      await Pasteboard.general.setString(planMarkdown(words.title, steps))
+      toast.success(words.copied)
+    }
+  }
+
+  func download(_ words: PlanWords) {
+    Task {
+      do {
+        let _ = try await saveFile(data: planMarkdown(words.title, steps), name: planFileName(Date.now), type: "text/markdown")
+      } catch { toast.error(words.downloadFailed) }
+    }
+  }
+
+  public var body: some View {
+    let words = planWords(prefs.locale)
+    Card {
+      CardHeader {
+        HStack(alignment: .center, spacing: .sm) {
+          Icon(.listCheck3).size(.sm).foreground(.muted)
+          VStack(alignment: .leading, spacing: .none) { CardTitle(words.title) }.grow()
+          Button(Icon(.fileCopy)).style(.plain).tint(.neutral).size(.compact).label(words.copy).onPress { copy(words) }
+          Button(Icon(.download2)).style(.plain).tint(.neutral).size(.compact).label(words.download).onPress { download(words) }
+          Button(Icon(open ? .arrowUpS : .arrowDownS))
+          .style(.plain)
+          .tint(.neutral)
+          .size(.compact)
+          .label(open ? words.collapse : words.expand)
+          .onPress { open = !open }
+        }
+        .frame(width: .full)
+      }
+      Collapsible(open) {
+        CardBody {
+          VStack(alignment: .leading, spacing: .sm) {
+            // A plan has no ids and its steps never reorder: the position is the identity.
+            for index in 0..<steps.count {
+              HStack(alignment: .top, spacing: .sm) {
+                Text("\(index + 1)").font(.xs).weight(.bold).foregroundStyle(.muted).frame(width: PLAN_STEP_NUMBER)
+                VStack(alignment: .leading, spacing: .none) {
+                  Text(steps[index].action).font(.sm).weight(.medium)
+                  if !steps[index].description.isEmpty { Text(steps[index].description).font(.sm).foregroundStyle(.muted) }
+                }
+                .grow()
+              }
+              .id(index)
+            }
+          }
+          .frame(width: .full)
+        }
+      }
+    }
+    .frame(width: .full)
+  }
+}
+
+/// The plan of a reply in the thread's reading column, or nothing when it showed none.
+struct ChatPlanSlot: View {
+  let steps: [PlanStep]
+
+  var body: some View {
+    if !steps.isEmpty {
+      VStack(alignment: .center, spacing: .none) {
+        ChatPlanCard(steps: steps).frame(maxWidth: CONVERSATION_COLUMN)
+      }
+      .frame(width: .full)
+      .padding(.horizontal, .lg)
+      .padding(.vertical, .sm)
+    }
+  }
+}
