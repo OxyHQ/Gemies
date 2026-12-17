@@ -20,7 +20,7 @@ import { SystemPromptBuilder } from '../../lib/system-prompt-builder.js';
 import { convertToAISDKMessages, priorToolCallsOf } from '../../lib/message-converter.js';
 import { applyHostOutcomes, hostAwaitsResults, hostOutcomeResult } from '../../lib/host-tools.js';
 import { turnStepBounds } from '../../lib/chat/model-config.js';
-import { recordToolResults } from '../../db/chat/messageRepository.js';
+import { messagesFrom, recordToolResults } from '../../db/chat/messageRepository.js';
 import { listGroupMembers } from '../../db/chat/conversationMemberRepository.js';
 import { isGemieConversation } from '../../db/chat/gemieConversationRepository.js';
 import { serveGroupTurn } from '../../lib/chat/group-turn-http.js';
@@ -331,6 +331,40 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
       }
     }
 
+    /**
+     * An edit of a question, or asking for an answer again, names the person's message it replaces
+     * from (`truncateFrom`). The rows it replaces are read now, when the turn is accepted, so nothing
+     * stored while it runs is among them, and are removed only in the transaction that stores the
+     * turn (`conversation-saver.ts`). Nothing else removes a message.
+     */
+    let cut: readonly string[] | undefined;
+    if (req.body?.truncateFrom !== undefined) {
+      const from = usableMessageId(req.body.truncateFrom);
+      if (from === undefined) {
+        res.status(400).json({
+          error: {
+            type: 'invalid_request_error',
+            code: 'invalid_request',
+            param: 'truncateFrom',
+            message: '"truncateFrom" must be a non-empty string of at most 128 characters.',
+          },
+        });
+        return;
+      }
+      if (req.user?.id && !req.serviceApp && typeof req.body.conversationId === 'string') {
+        // The ids the client's history holds: an agent's own message it never saw is not its to replace.
+        const held = new Set<string>(
+          (Array.isArray(req.body.messages) ? req.body.messages : []).flatMap(
+            (message: unknown) => {
+              const id = (message as { id?: unknown } | null)?.id;
+              return typeof id === 'string' ? [id] : [];
+            },
+          ),
+        );
+        cut = await messagesFrom(getDb(), req.user.id, req.body.conversationId, from, held);
+      }
+    }
+
     if (req.body?.stream === true) deltas = coalesceDeltas(res);
 
     // This is the conversation's newest turn: one waiting out a usage limit there is not answered.
@@ -371,6 +405,7 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
           conversationId: req.body.conversationId,
           memberAgentIds: members,
           ...(replyTo && { replyTo }),
+          ...(cut && { cut }),
           requestId,
           startedAt: requestStartTime,
           signal: providerAbort.signal,
@@ -481,6 +516,7 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
         agentId: linkedAgent._id,
         assistantMessageId,
         ...(replyTo && { replyTo }),
+        ...(cut && { cut }),
         ...(host === undefined ? {} : { originApp: host.app }),
         messages,
         creditReservation: state.creditReservation,
@@ -635,6 +671,7 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
           conversationId,
           assistantMessageId,
           ...(replyTo && { replyTo }),
+          ...(cut && { cut }),
           messages,
           modelId: state.modelId,
           requestedModel,
@@ -870,6 +907,7 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
       conversationId,
       assistantMessageId,
       ...(replyTo && { replyTo }),
+      ...(cut && { cut }),
       ...(host === undefined ? {} : { originApp: host.app }),
       stepBounds: turnStepBounds(hostAwaitsResults(host)),
       ...(activity === undefined ? {} : { activity }),

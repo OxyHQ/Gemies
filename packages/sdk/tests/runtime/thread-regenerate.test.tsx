@@ -33,7 +33,7 @@ const chat = vi.hoisted(() => ({
   /** The list after the hook truncated it, i.e. what the replay is sent onto. */
   setTo: null as unknown,
   /** What the next `append` reports; 'failed' exercises the rollback path. */
-  outcome: 'sent' as 'sent' | 'failed' | 'errored',
+  outcome: 'sent' as 'sent' | 'failed' | 'errored' | 'aborted',
   /** Whether a reply is streaming. */
   loading: false,
   /** The options the streaming hook recorded per user turn it sent. */
@@ -59,6 +59,7 @@ vi.mock('../../src/runtime/use-conversation-stream', () => ({
     suggestedNewConversation: null,
     dismissSuggestedNewConversation: vi.fn(),
     turnOptionsOf: (id: string) => chat.turnOptions[id],
+    retryFailedTurn: vi.fn(async () => chat.outcome),
   }),
 }));
 
@@ -264,7 +265,9 @@ describe('regenerateMessage', () => {
     expect(chat.appended).toEqual([
       { role: 'user', content: [PICTURE, { type: 'text', text: 'describe' }] },
     ]);
-    expect(chat.appendedOptions).toEqual([{ mcpServerId: 'mcp-1', skillNames: ['summarise'] }]);
+    expect(chat.appendedOptions).toEqual([
+      { mcpServerId: 'mcp-1', skillNames: ['summarise'], truncateFrom: 'u1' },
+    ]);
   });
 
   it('sends the prompt with the options it was sent with, over the fallback', async () => {
@@ -279,7 +282,9 @@ describe('regenerateMessage', () => {
       await api.regenerateMessage('a1', { mcpServerId: null, skillNames: [] });
     });
 
-    expect(chat.appendedOptions).toEqual([{ mcpServerId: 'gmail', skillNames: ['digest'] }]);
+    expect(chat.appendedOptions).toEqual([
+      { mcpServerId: 'gmail', skillNames: ['digest'], truncateFrom: 'u1' },
+    ]);
   });
 
   it('refuses a user turn that has neither text nor attachments', async () => {
@@ -510,5 +515,78 @@ describe('a regenerate or an edit is a turn the host hears start', () => {
 
     expect(turnStarts).toEqual([]);
     expect(chat.appended).toEqual([]);
+  });
+});
+
+describe('a cut the server has not made yet', () => {
+  it('rides the next turn after a stopped regenerate, and stops riding once a turn is stored', async () => {
+    chat.messages = [
+      { id: 'u1', role: 'user', content: 'the question' },
+      { id: 'a1', role: 'assistant', content: 'the answer' },
+    ];
+    await mount();
+
+    // Stopped: nothing was stored, so the server still holds u1 and a1.
+    chat.outcome = 'aborted';
+    await act(async () => {
+      await api.regenerateMessage('a1');
+    });
+    expect(chat.appendedOptions.at(-1)).toMatchObject({ truncateFrom: 'u1' });
+
+    chat.outcome = 'sent';
+    await act(async () => {
+      await api.sendMessage('something else');
+    });
+    expect(chat.appendedOptions.at(-1)).toMatchObject({ truncateFrom: 'u1' });
+
+    await act(async () => {
+      await api.sendMessage('and then');
+    });
+    expect(
+      (chat.appendedOptions.at(-1) as { truncateFrom?: string } | undefined)?.truncateFrom,
+    ).toBeUndefined();
+  });
+
+  it('is made by a retry of the turn that carried it, and not owed after', async () => {
+    chat.messages = [
+      { id: 'u1', role: 'user', content: 'the question' },
+      { id: 'a1', role: 'assistant', content: 'the answer' },
+    ];
+    await mount();
+
+    chat.outcome = 'errored';
+    await act(async () => {
+      await api.regenerateMessage('a1');
+    });
+    chat.outcome = 'sent';
+    await act(async () => {
+      await api.retryFailedTurn();
+    });
+    await act(async () => {
+      await api.sendMessage('next');
+    });
+    expect(
+      (chat.appendedOptions.at(-1) as { truncateFrom?: string } | undefined)?.truncateFrom,
+    ).toBeUndefined();
+  });
+
+  it('is not owed after a turn refused before anything was stored', async () => {
+    chat.messages = [
+      { id: 'u1', role: 'user', content: 'the question' },
+      { id: 'a1', role: 'assistant', content: 'the answer' },
+    ];
+    await mount();
+
+    chat.outcome = 'failed';
+    await act(async () => {
+      await api.regenerateMessage('a1');
+    });
+    chat.outcome = 'sent';
+    await act(async () => {
+      await api.sendMessage('again');
+    });
+    expect(
+      (chat.appendedOptions.at(-1) as { truncateFrom?: string } | undefined)?.truncateFrom,
+    ).toBeUndefined();
   });
 });

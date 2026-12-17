@@ -21,6 +21,8 @@ export interface DeepResearchContext {
   /** The turn's gemie, which a conversation this turn creates belongs to. */
   agentId: string;
   replyTo?: MessageReply;
+  /** An edit or a regenerate: the rows it replaces, read when the turn was accepted (`truncateFrom`, `conversation-saver.ts`). */
+  cut?: readonly string[];
   assistantMessageId?: string;
   /** The embedding app (`host.app`), which labels a conversation this turn creates. */
   originApp?: string;
@@ -161,6 +163,7 @@ export async function handleDeepResearch(ctx: DeepResearchContext): Promise<Deep
         assistantResponse: result.report,
         assistantMessageId: ctx.assistantMessageId,
         ...(ctx.replyTo && { replyTo: ctx.replyTo }),
+        ...(ctx.cut && { cut: ctx.cut }),
         agentId: ctx.agentId,
         toolInvocations: [researchInvocation],
         ...(ctx.originApp === undefined ? {} : { originApp: ctx.originApp }),

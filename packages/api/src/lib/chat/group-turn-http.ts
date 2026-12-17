@@ -49,6 +49,8 @@ export async function serveGroupTurn(
     readonly userId: string;
     readonly conversationId: string;
     readonly replyTo?: MessageReply;
+    /** An edit or a regenerate: the rows it replaces (`messagesFrom`), removed when the person's message is stored. */
+    readonly cut?: readonly string[];
     readonly memberAgentIds: readonly string[];
     readonly requestId: string;
     readonly startedAt: number;
@@ -100,6 +102,7 @@ export async function serveGroupTurn(
     memberAgentIds,
     messages: history,
     ...(input.replyTo && { replyTo: input.replyTo }),
+    ...(input.cut && { cut: input.cut }),
     accessToken: req.accessToken,
     surfaceApplicationId: await appSurfaceOf(req),
     personalization: body.personalization !== false,

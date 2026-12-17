@@ -17,9 +17,12 @@ import {
   countMessages,
   countMessagesInConversation,
   existingClientMessageIds,
-  rewriteMessages,
+  deleteMessageRows,
   findLastMessage,
+  rowsReplaced,
   insertMessages,
+  listMessages,
+  updateMessageToolInvocations,
   toStoredMessage,
   type MessageRow,
   type NewMessage,
@@ -40,6 +43,7 @@ import {
 import { resolveUtilityModel, getAIModel } from './chat-core.js';
 import { log } from './logger.js';
 import { publishConversation, type ConversationChange } from './realtime/conversations.js';
+import { lockMessageThread } from '../db/chat/messageLock.js';
 
 // Known translations of "TITLE" that LLMs may produce
 const TAG = String.raw`ALIA_TITLE|TITLE|TÍTULO|TITRE|TITOLO|TITEL|ЗАГОЛОВОК`;
@@ -85,6 +89,12 @@ function stripTitleTags(content: string): string {
 export interface SaveConversationParams {
   /** The server-resolved quote on the incoming user turn. */
   replyTo?: MessageReply;
+  /**
+   * An edit of a question, or asking for an answer again (the request's `truncateFrom`): the rows
+   * it replaces, read when the turn was accepted (`messagesFrom`), removed in the same transaction
+   * that stores the turn. The only way a turn removes messages; without it a turn only adds.
+   */
+  cut?: readonly string[];
   userId: string;
   conversationId: string;
   messages: InputMessage[];
@@ -154,8 +164,10 @@ function isAppendConflict(err: unknown): boolean {
  *
  * Messages are stored append-only: the common case (client resent the exact
  * stored history plus a new turn) inserts only the delta, keyed by a monotonic
- * `seq`. Any divergence, legacy (seq-less) history, or append race falls back to
- * a full delete + reinsert so storage always converges on the client's view.
+ * `seq`. Any divergence, legacy (seq-less) history, or append race appends the
+ * person's new message and the reply after what is stored: a client's history
+ * never removes or replaces a stored message. Only an explicit cut removes
+ * messages (`truncateFrom`: an edit of a question, or asking for an answer again).
  */
 export async function saveConversation(params: SaveConversationParams): Promise<void> {
   const change = await storeConversation(params);
@@ -253,50 +265,153 @@ async function storeConversation(params: SaveConversationParams): Promise<Conver
   }
   await writeMetadata();
 
-  const [storedCount, lastStored] = await Promise.all([
-    countMessages(getDb(), userId, conversationId),
-    findLastMessage(getDb(), userId, conversationId),
-  ]);
+  return storeClientTurn(userId, conversationId, clientHistory, turnTail, params.cut);
+}
 
-  // Fast path: stored history is exactly the client history minus the new turn,
-  // with a contiguous seq that matches the client's last echoed message.
-  const canAppend =
-    storedCount === clientHistory.length - 1 &&
-    (storedCount === 0 ||
-      (lastStored?.seq === storedCount - 1 &&
-        sameMessage(lastStored, clientHistory[storedCount - 1])));
-
-  if (canAppend) {
-    const toAppend = [...clientHistory.slice(storedCount), ...turnTail];
-    if (toAppend.length === 0) return {};
+/**
+ * A client's turn, stored ONLY by adding to the thread: each message of the client's history and of
+ * the turn that the thread does not hold (by its id, or for a message sent without one, by being the
+ * stored message it matches) is appended after what is stored, in the client's order. A client's
+ * history is the model's context, never what the thread is: it used to be written over the stored
+ * one whenever the two differed, and a client that sent its last message alone (the Bloom app,
+ * 2026-12) cut every conversation it wrote in down to that turn.
+ *
+ * Two things change a stored message, both explicit: the rows an edit or a regenerate replaces
+ * (`cut`, read when the turn was accepted) are removed in the same transaction, and an answer whose
+ * client-side tools returned since it was stored takes their results (`withToolResults`). Either
+ * tells the person's other surfaces to read the thread again.
+ *
+ * One transaction under the thread's lock, retried on the conflict a concurrent writer that does not
+ * take the lock produces (a seq or a client id claimed meanwhile).
+ */
+async function storeClientTurn(
+  userId: string,
+  conversationId: string,
+  clientHistory: readonly InputMessage[],
+  turnTail: readonly InputMessage[],
+  cut: readonly string[] | undefined,
+): Promise<ConversationChange> {
+  for (let attempt = 1; ; attempt++) {
     try {
-      await insertMessages(
-        getDb(),
-        toAppend.map((message, i) =>
-          buildStoredMessage(message, userId, conversationId, storedCount + i),
-        ),
-      );
-      return { appendedFromSeq: storedCount };
+      return await getDb().transaction(async (tx) => {
+        await lockMessageThread(tx, userId, conversationId);
+        let stored = await listMessages(tx, userId, conversationId);
+        // A turn that names no cut may still be an older client asking an answer again (SDK ≤ 10.20,
+        // older native builds): only that unambiguous shape is read as a cut (`inferredRegenerate`).
+        const replaced = cut ?? inferredRegenerate(stored, clientHistory);
+        const removed = await deleteMessageRows(tx, userId, conversationId, replaced);
+        if (removed > 0) stored = await listMessages(tx, userId, conversationId);
+        const held = new Map(stored.map((row) => [row.clientMessageId ?? row.id, row]));
+        let updated = false;
+        const added: InputMessage[] = [];
+        // A legacy row without a client id is known by its row id (`toClientMessages`).
+        const known = stored.map((row) => ({
+          ...row,
+          clientMessageId: row.clientMessageId ?? row.id,
+        }));
+        // Only the history before the turn's own question is matched to stored messages: the question
+        // and the reply are new, whatever an earlier message of the thread said ("yes" twice is two).
+        const earlier = clientHistory.slice(0, -1);
+        const named = [
+          ...withStoredIds(known, earlier),
+          ...withStoredIds([], [...clientHistory.slice(-1), ...turnTail]),
+        ];
+        for (const [index, message] of named.entries()) {
+          const id = message.id as string;
+          const row = held.get(id);
+          if (row === undefined) {
+            // A message the client named is its own to add; one it sent without an id and that is no
+            // stored one is only the turn's own question (an older client's copy of the thread is
+            // not evidence of a message). A history that repeats a message stores it once.
+            const own = message.minted !== true || index >= earlier.length;
+            if (own && !added.some((kept) => kept.id === id)) added.push(message);
+            continue;
+          }
+          const results =
+            row.role === 'assistant'
+              ? withToolResults(row.toolInvocations, message.toolInvocations)
+              : null;
+          if (results !== null) {
+            await updateMessageToolInvocations(tx, row.id, results);
+            updated = true;
+          }
+        }
+        // After the last stored position; a legacy thread without `seq` continues after its count.
+        const lastSeq = stored.reduce<number | null>(
+          (max, row) => (row.seq !== null && (max === null || row.seq > max) ? row.seq : max),
+          null,
+        );
+        const from = lastSeq === null ? stored.length : lastSeq + 1;
+        await insertMessages(
+          tx,
+          added.map((message, index) =>
+            buildStoredMessage(message, userId, conversationId, from + index),
+          ),
+        );
+        if (removed > 0 || updated) return { reload: true };
+        return added.length === 0 ? {} : { appendedFromSeq: from };
+      });
     } catch (err) {
-      // Concurrent append claimed the same seq or message → converge via full rewrite below.
-      if (!isAppendConflict(err)) throw err;
+      if (attempt >= MAX_APPEND_ATTEMPTS || !isAppendConflict(err)) throw err;
     }
   }
+}
 
-  // Divergence / legacy / no-seq / race → full rewrite. seq is the absolute index.
-  // Messages an agent wrote on its own that this client has not seen yet are
-  // kept, in place: the client's copy is authoritative for what IT sent, not
-  // for what arrived while it was away.
-  await rewriteMessages(getDb(), userId, conversationId, (stored) => {
-    const allMessages = withStoredIds(stored, [
-      ...keepAgentOutreach(stored, clientHistory),
-      ...turnTail,
-    ]);
-    return allMessages.map((message, index) =>
-      buildStoredMessage(message, userId, conversationId, index),
+/**
+ * An older client's regenerate, read as the cut it means: the client's history is the stored thread up
+ * to a position (each message the stored one there, by id when both have one, else by role and
+ * words), and its question repeats the person's stored message at that position under another id.
+ * Then the rows from that position on are replaced, an agent's own message it does not hold kept.
+ *
+ * Only this shape: an edit (other words at that position) cannot be told from a device that missed
+ * the person's last turn sending its next message, which a cut would delete, so an older client's
+ * edit is appended instead (nothing lost). A history of one message is never a cut: that is what the
+ * Bloom app sent with every turn (2026-12), and what an edit of a thread's first question looks like.
+ */
+export function inferredRegenerate(
+  stored: readonly MessageRow[],
+  client: readonly InputMessage[],
+): string[] {
+  const asked = client.at(-1);
+  const at = client.length - 1;
+  if (asked?.role !== 'user' || at < 1 || stored.length <= at) return [];
+  for (let index = 0; index < at; index++) {
+    const row = stored[index] as MessageRow;
+    const mine = client[index] as InputMessage;
+    const same =
+      mine.id !== undefined && row.clientMessageId !== null
+        ? mine.id === row.clientMessageId
+        : sameMessage(row, mine);
+    if (!same) return [];
+  }
+  const replaced = stored[at] as MessageRow;
+  if (replaced.role !== 'user' || !sameMessage(replaced, asked)) return [];
+  if (asked.id !== undefined && asked.id === replaced.clientMessageId) return [];
+  const held = new Set(client.flatMap((message) => (message.id === undefined ? [] : [message.id])));
+  return rowsReplaced(stored.slice(at), held);
+}
+
+/**
+ * The stored tool calls of an answer with the results the client's copy holds and the stored one does
+ * not (a host tool that returned after the answer was stored), or `null` when it holds none new. Only
+ * a result is taken, for a call the answer made; nothing else of the client's copy is.
+ */
+export function withToolResults(
+  stored: unknown,
+  client: InputMessage['toolInvocations'],
+): ToolInvocation[] | null {
+  if (!Array.isArray(stored) || !Array.isArray(client)) return null;
+  let changed = false;
+  const merged = (stored as ToolInvocation[]).map((call) => {
+    if (call.state === 'result') return call;
+    const returned = client.find(
+      (mine) => mine.toolCallId === call.toolCallId && mine.state === 'result',
     );
+    if (returned === undefined) return call;
+    changed = true;
+    return { ...call, state: 'result' as const, result: returned.result };
   });
-  return { reload: true };
+  return changed ? merged : null;
 }
 
 /**

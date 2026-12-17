@@ -357,7 +357,7 @@ describe('a reply', () => {
     expect(chat.appended).toEqual([
       {
         message: { role: 'user', content: 'second question' },
-        options: { mcpServerId: 'gmail', skillNames: ['digest'] },
+        options: { mcpServerId: 'gmail', skillNames: ['digest'], truncateFrom: 'u2' },
       },
     ]);
     // Cut back to before the question it replays.
@@ -537,7 +537,7 @@ describe('a question', () => {
     expect(chat.appended).toEqual([
       {
         message: { role: 'user', content: 'a better second question' },
-        options: { mcpServerId: 'gmail', skillNames: ['digest'] },
+        options: { mcpServerId: 'gmail', skillNames: ['digest'], truncateFrom: 'u2' },
       },
     ]);
   });

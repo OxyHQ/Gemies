@@ -338,6 +338,27 @@ export function useConversationThread({
     labels,
   ]);
 
+  /**
+   * The cut an edit or a regenerate asked for (`truncateFrom`) that no stored turn has made yet: the
+   * server removes the replaced messages only when it stores the turn, and a turn that was stopped or
+   * failed stores nothing, while this thread already shows the cut. The next turn of the thread
+   * carries it until one is stored. `keptBefore` is how many messages stood before the cut, to tell
+   * whether a later edit starts earlier than it.
+   */
+  const pendingCut = useRef<{
+    conversationId: string | undefined;
+    messageId: string;
+    keptBefore: number;
+  } | null>(null);
+  const withPendingCut = useCallback(
+    (options?: SendOptions): SendOptions | undefined => {
+      const cut = pendingCut.current;
+      if (cut === null || cut.conversationId !== conversationId) return options;
+      return { ...options, truncateFrom: cut.messageId };
+    },
+    [conversationId],
+  );
+
   // Actions
   const sendMessage = useCallback(
     async (
@@ -356,7 +377,11 @@ export function useConversationThread({
       const messageContent = built ? built.content : content;
       reportDroppedAttachments(built?.dropped, labels);
 
-      const outcome = await append({ role: 'user', content: messageContent }, options);
+      const outcome = await append(
+        { role: 'user', content: messageContent },
+        withPendingCut(options),
+      );
+      if (outcome === 'sent') pendingCut.current = null;
 
       // Nothing was persisted server-side (a turn without an assistant response is
       // never saved), so returning the composer to its pre-send state is the whole
@@ -377,7 +402,7 @@ export function useConversationThread({
       releaseAttachments(attachments ?? []);
       return true;
     },
-    [isLoading, append, conversationId, host, labels, upload],
+    [isLoading, append, conversationId, host, labels, upload, withPendingCut],
   );
 
   const startConversation = useStartConversation({ agentId });
@@ -459,7 +484,24 @@ export function useConversationThread({
         return idx < 0 ? prev : prev.slice(0, idx);
       });
 
-      const outcome = await append({ role: 'user', content }, options);
+      // The server cuts the stored thread back from the same question (only an explicit cut removes
+      // messages), or from an earlier one a turn that was not stored still owes it.
+      const owed = pendingCut.current;
+      const editedAt = beforeEdit.findIndex((msg) => msg.id === messageId);
+      const keepsOwed =
+        owed !== null && owed.conversationId === conversationId && owed.keptBefore <= editedAt;
+      const cut = keepsOwed
+        ? owed
+        : { conversationId, messageId, keptBefore: Math.max(editedAt, 0) };
+      pendingCut.current = cut;
+      const outcome = await append(
+        { role: 'user', content },
+        { ...options, truncateFrom: cut.messageId },
+      );
+      // Stored: the cut is made. Refused before anything was stored: the thread comes back whole
+      // below, and only what was owed before this edit is still owed.
+      if (outcome === 'sent') pendingCut.current = null;
+      if (outcome === 'failed') pendingCut.current = keepsOwed ? owed : null;
 
       // append rolls back to the truncated list; only this scope still knows what
       // was cut, so it restores the rest and returns the edit to the composer.
@@ -535,6 +577,8 @@ export function useConversationThread({
     if (isLoading) return false;
     host.onTurnStart?.();
     const outcome = await retry();
+    // The retry carries the turn's own options, an edit's cut included: stored, nothing is owed.
+    if (outcome === 'sent') pendingCut.current = null;
     return outcome !== 'failed';
   }, [isLoading, retry, host]);
 

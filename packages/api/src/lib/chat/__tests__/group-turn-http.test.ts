@@ -39,6 +39,7 @@ function setup(options: {
   startedAt?: number;
   body?: Record<string, unknown>;
   signal?: AbortSignal;
+  cut?: readonly string[];
 }) {
   const bus = createInMemoryRoomBus();
   const chunks: string[] = [];
@@ -81,6 +82,7 @@ function setup(options: {
         userId: 'u1',
         conversationId: 'conv',
         memberAgentIds: ['a', 'b'],
+        ...(options.cut && { cut: options.cut }),
         requestId: 'req-1',
         startedAt: options.startedAt ?? Date.now(),
         signal: options.signal ?? new AbortController().signal,
@@ -337,6 +339,21 @@ describe('serveGroupTurn as a subscriber of the room', () => {
     await off.run();
     expect(off.prepareRoom).toHaveBeenCalledWith(
       expect.objectContaining({ personalization: false }),
+    );
+  });
+});
+
+describe('an edit in a group', () => {
+  it('hands the rows it replaces to the room, which removes them when it stores the person’s message', async () => {
+    const edit = setup({ cut: ['row-u2', 'row-a2'] });
+    await edit.run();
+    expect(edit.prepareRoom).toHaveBeenCalledWith(
+      expect.objectContaining({ cut: ['row-u2', 'row-a2'] }),
+    );
+    const plain = setup({});
+    await plain.run();
+    expect(plain.prepareRoom).toHaveBeenCalledWith(
+      expect.not.objectContaining({ cut: expect.anything() }),
     );
   });
 });

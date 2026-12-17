@@ -37,6 +37,8 @@ export interface PreparedRoom {
 
 interface PrepareRoomInput {
   readonly replyTo?: MessageReply;
+  /** An edit or a regenerate: the rows it replaces (`messagesFrom`), removed when the person's message is stored. */
+  readonly cut?: readonly string[];
   readonly userId: string;
   readonly conversationId: string;
   readonly memberAgentIds: readonly string[];
@@ -105,6 +107,7 @@ export const prepareRoom: PrepareRoom = async (input) => {
     messages: messages as unknown as SaveParams['messages'],
     assistantResponse: '',
     ...(input.replyTo && { replyTo: input.replyTo }),
+    ...(input.cut && { cut: input.cut }),
     omitLeadReply: true,
     agentId: ROOM_GEMIE_ID,
   });

@@ -112,6 +112,8 @@ export interface ProviderLoopParams {
   conversationId: string | undefined;
   /** The client's id for this turn's reply; see `ChatRequestContext`. */
   replyTo?: MessageReply;
+  /** An edit or a regenerate: the rows it replaces, read when the turn was accepted (`truncateFrom`, `conversation-saver.ts`). */
+  cut?: readonly string[];
   assistantMessageId: string | undefined;
   /** The embedding app (`host.app`), which labels a conversation this turn creates. */
   originApp?: string;
@@ -243,6 +245,7 @@ export async function runProviderLoop(params: ProviderLoopParams): Promise<Provi
     agentId,
     assistantMessageId,
     ...(params.replyTo && { replyTo: params.replyTo }),
+    ...(params.cut && { cut: params.cut }),
     messages,
     modelId: state.modelId,
     requestedModel,
@@ -386,6 +389,7 @@ export async function runProviderLoop(params: ProviderLoopParams): Promise<Provi
             conversationId,
             assistantMessageId,
             ...(params.replyTo && { replyTo: params.replyTo }),
+            ...(params.cut && { cut: params.cut }),
             ...(originApp === undefined ? {} : { originApp }),
             messages,
             creditReservation: state.creditReservation,

@@ -861,6 +861,7 @@ export function useConversationStream({
             ...(agentId && { agentId }),
             ...(deepResearchMode && { deepResearch: true }),
             ...(options?.mcpServerId === undefined ? {} : { mcpServerId: options.mcpServerId }),
+            ...(options?.truncateFrom === undefined ? {} : { truncateFrom: options.truncateFrom }),
             ...(hostMember === undefined ? {} : { host: hostMember }),
           }),
           signal: controller.signal,

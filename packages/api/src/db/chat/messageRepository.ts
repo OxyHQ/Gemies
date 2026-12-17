@@ -46,6 +46,7 @@ import { conversations, messages } from '../schema/chat';
 import {
   AGENT_OUTREACH_MESSAGE_ID_PREFIX,
   GROUP_REPLY_MESSAGE_ID_PREFIX,
+  isAgentWrittenMessageId,
 } from '../../domain/conversation.js';
 
 /** A stored message, as this repository reads it. */
@@ -861,6 +862,106 @@ export async function insertMessages(db: Executor, rows: readonly NewMessage[]):
       }),
     );
   });
+}
+
+/**
+ * What an edit of a question, or asking for an answer again, replaces: the row ids of one of the
+ * person's messages and of every message after it, in the thread's order (`seq`, a legacy row
+ * without one first, then by time), as the thread stands now. Read when the turn is accepted, so
+ * what is stored while it runs (an agent's outreach, a room's reply) is not among them. Empty when
+ * the message is not in the thread or is not the person's: an answer is never where a cut starts.
+ *
+ * A message an agent wrote on its own (outreach, a room member's reply) that the editing client
+ * does not hold (`clientIds`) is not its to replace: it stays, as the old rewrite kept it
+ * (`keepAgentOutreach`).
+ */
+export async function messagesFrom(
+  db: Executor,
+  oxyUserId: string,
+  conversationId: string,
+  messageId: string,
+  clientIds: ReadonlySet<string> = new Set(),
+): Promise<string[]> {
+  const rows = await db
+    .select({ id: messages.id, clientMessageId: messages.clientMessageId, role: messages.role })
+    .from(messages)
+    .where(and(eq(messages.oxyUserId, oxyUserId), eq(messages.conversationId, conversationId)))
+    .orderBy(sql`${messages.seq} asc nulls first`, asc(messages.createdAt));
+  // A client knows a message by its own id, or by the row's when it never had one (`toClientMessages`).
+  const start = rows.findIndex((row) => (row.clientMessageId ?? row.id) === messageId);
+  if (start < 0 || rows[start]?.role !== 'user') return [];
+  return rowsReplaced(rows.slice(start), clientIds);
+}
+
+/** The rows of a cut but an agent's own message the editing client does not hold. */
+export function rowsReplaced(
+  rows: readonly { id: string; clientMessageId: string | null }[],
+  clientIds: ReadonlySet<string>,
+): string[] {
+  return rows
+    .filter(
+      (row) =>
+        !isAgentWrittenMessageId(row.clientMessageId) ||
+        clientIds.has(row.clientMessageId as string),
+    )
+    .map((row) => row.id);
+}
+
+/**
+ * Remove these rows of a thread, with the reactions held on them and their reactions still to be
+ * delivered, inside the caller's transaction (which holds the thread's lock). The only way a turn
+ * removes messages: the rows an edit or a regenerate named (`messagesFrom`). Returns how many went.
+ */
+export async function deleteMessageRows(
+  tx: Executor,
+  oxyUserId: string,
+  conversationId: string,
+  rowIds: readonly string[],
+): Promise<number> {
+  if (rowIds.length === 0) return 0;
+  const thread = and(
+    eq(messages.oxyUserId, oxyUserId),
+    eq(messages.conversationId, conversationId),
+  );
+  const removed = await tx
+    .delete(messages)
+    .where(and(thread, inArray(messages.id, [...rowIds])))
+    .returning({ id: messages.id, clientMessageId: messages.clientMessageId });
+  if (removed.length === 0) return 0;
+  const targets = removed.map((row) => row.clientMessageId ?? row.id);
+  await tx
+    .delete(messageReactionStates)
+    .where(
+      and(
+        eq(messageReactionStates.oxyUserId, oxyUserId),
+        eq(messageReactionStates.conversationId, conversationId),
+        inArray(messageReactionStates.messageId, targets),
+      ),
+    );
+  await tx
+    .update(reactionEvents)
+    .set({ status: 'cancelled', leaseToken: null, leaseExpiresAt: null })
+    .where(
+      and(
+        eq(reactionEvents.oxyUserId, oxyUserId),
+        eq(reactionEvents.conversationId, conversationId),
+        inArray(reactionEvents.messageId, targets),
+        inArray(reactionEvents.status, ['pending', 'processing']),
+      ),
+    );
+  return removed.length;
+}
+
+/** A stored message's tool calls, replaced (an answer whose client-side tools have returned since it was stored). */
+export async function updateMessageToolInvocations(
+  tx: Executor,
+  rowId: string,
+  toolInvocations: unknown,
+): Promise<void> {
+  await tx
+    .update(messages)
+    .set({ toolInvocations: toolInvocations as typeof messages.$inferInsert.toolInvocations })
+    .where(eq(messages.id, rowId));
 }
 
 /**

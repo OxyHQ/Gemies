@@ -154,6 +154,12 @@ export interface SendOptions {
    * session; omitted means the person chose none.
    */
   skillNames?: string[];
+  /**
+   * An edit of a question, or asking for an answer again: the id of the person's message the
+   * stored conversation is cut back from (that message and everything after it) before this turn
+   * is stored. The server never removes a message otherwise, whatever history a turn carries.
+   */
+  truncateFrom?: string;
 }
 
 /** A resource an automation acts on or listens to. */
