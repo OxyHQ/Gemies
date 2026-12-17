@@ -1,0 +1,138 @@
+// Who is doing what, live (`RealtimeActivity.bloom`, the original's `realtime/activity.ts` and `activity-text.ts`): an entry per actor per
+// place, renewed by its frames, ended by `idle`, by its time running out and by a lost connection; and the busiest one said once. The
+// timer is the test's own: it records what was scheduled and fires it when the test says the time ran out.
+
+import Api
+import Realtime
+
+/// A clock the test drives: each scheduled end, its delay, whether it was cancelled.
+final class FakeTimers {
+  var delays: [Int] = []
+  var fires: [() -> Void] = []
+  var cancelled: [Bool] = []
+
+  func after(_ ms: Int, _ fire: () -> Void) -> () -> Void {
+    let index = fires.count
+    delays.append(ms)
+    fires.append(fire)
+    cancelled.append(false)
+    return { self.cancelled[index] = true }
+  }
+
+  /// The time of the scheduled end `index` ran out (a cancelled one never fires).
+  func run(_ index: Int) {
+    if !cancelled[index] { fires[index]() }
+  }
+}
+
+func activityStore(_ timers: FakeTimers) -> RealtimeActivityStore {
+  let store = RealtimeActivityStore()
+  store.after = { ms, fire in timers.after(ms, fire) }
+  return store
+}
+
+/// FIXTURE: an `activity` frame's data.
+func activity(_ conversation: String?, _ agent: String?, _ state: String, ttl: Int = 8000, name: String? = none) -> RealtimeActivity {
+  let named = name.map { n in ",\"name\":\"\(n)\"" } ?? ""
+  let place = conversation.map { c in "\"\(c)\"" } ?? "null"
+  let actor = agent.map { a in "\"\(a)\"" } ?? "null"
+  let text = "{\"conversationId\":\(place),\"actor\":{\"agentId\":\(actor)\(named)},\"state\":\"\(state)\",\"ttlMs\":\(ttl)}"
+  guard let read = readRealtimeActivity(JSON.parse(text)) else { fatal("fixture") }
+  return read
+}
+
+test("an activity frame is read with its place, actor, state and time; idle is no state; an unknown state is skipped") {
+  let typing = readRealtimeActivity(
+    JSON.parse("{\"conversationId\":\"c1\",\"actor\":{\"agentId\":\"a1\",\"name\":\"Pepe\"},\"state\":\"writing\",\"ttlMs\":8000}"),
+  )
+  #expect(typing?.conversationId == "c1")
+  #expect(typing?.agentId == "a1")
+  #expect(typing?.name == "Pepe")
+  #expect(typing?.state == ActorActivityState.writing)
+  #expect(typing?.ttlMs == 8000)
+  let idle = readRealtimeActivity(JSON.parse("{\"conversationId\":\"c1\",\"actor\":{\"agentId\":null},\"state\":\"idle\",\"ttlMs\":0}"))
+  #expect(idle != none)
+  #expect(idle?.state == none)
+  #expect(readRealtimeActivity(JSON.parse("{\"conversationId\":\"c1\",\"actor\":{},\"state\":\"dancing\",\"ttlMs\":1}")) == none)
+  #expect(readRealtimeActivity(JSON.parse("{\"conversationId\":\"c1\"}")) == none)
+}
+
+test("one entry per actor per place: the conversation, else the session, and Alia when no gemie is named") {
+  #expect(realtimeActivityKey(activity("c1", "a1", "writing")) == "c1|a1")
+  #expect(realtimeActivityKey(activity("c1", none, "writing")) == "c1|alia")
+  let session = RealtimeActivity(conversationId: none, sessionId: "s9", agentId: "a1", state: .tool, ttlMs: 1000)
+  #expect(realtimeActivityKey(session) == "session:s9|a1")
+}
+
+test("an entry lives for its frame's time, at least a second, and a new frame renews it") {
+  let timers = FakeTimers()
+  let store = activityStore(timers)
+  store.apply(activity("c1", "a1", "thinking", ttl: 200))
+  #expect(store.entries.count == 1)
+  #expect(timers.delays[0] == ACTIVITY_MIN_TTL_MS)
+  store.apply(activity("c1", "a1", "writing", ttl: 8000))
+  #expect(store.entries.count == 1)
+  #expect(store.entries[0].state == ActorActivityState.writing)
+  #expect(timers.cancelled[0])
+  #expect(timers.delays[1] == 8000)
+  // The first frame's time running out no longer ends the renewed entry.
+  timers.run(0)
+  #expect(store.entries.count == 1)
+  timers.run(1)
+  #expect(store.entries.isEmpty)
+}
+
+test("idle ends the actor's entry at once, and only that one") {
+  let timers = FakeTimers()
+  let store = activityStore(timers)
+  store.apply(activity("c1", "a1", "writing"))
+  store.apply(activity("c1", "a2", "thinking"))
+  store.apply(activity("c1", "a1", "idle"))
+  #expect(store.entries.count == 1)
+  #expect(store.entries[0].agentId == "a2")
+  #expect(timers.cancelled[0])
+}
+
+test("a lost connection ends everything, its timers too") {
+  let timers = FakeTimers()
+  let store = activityStore(timers)
+  store.apply(activity("c1", "a1", "writing"))
+  store.apply(activity("c2", "a2", "tool"))
+  store.clear()
+  #expect(store.entries.isEmpty)
+  #expect(timers.cancelled[0])
+  #expect(timers.cancelled[1])
+}
+
+test("a conversation lists who is active in it; a gemie is found wherever it is busy") {
+  let timers = FakeTimers()
+  let store = activityStore(timers)
+  store.apply(activity("c1", "a1", "writing"))
+  store.apply(activity("c2", "a2", "thinking"))
+  store.apply(activity("c1", "a3", "tool"))
+  #expect(store.inConversation("c1").map { $0.agentId ?? "" } == ["a1", "a3"])
+  #expect(store.inConversation(none).isEmpty)
+  #expect(store.inConversation("").isEmpty)
+  #expect(store.ofAgent("a2")?.conversationId == "c2")
+  #expect(store.ofAgent("a9") == none)
+}
+
+test("the busiest entry is said once: a tool over writing over thinking, the first of the busiest; none when nobody") {
+  let timers = FakeTimers()
+  let store = activityStore(timers)
+  let say: (String?, ActorActivityState) -> String = { name, state in "\(name ?? "-") \(state.rawValue)" }
+  #expect(activityText([], say) == none)
+  store.apply(activity("c1", "a1", "thinking", name: "Ana"))
+  store.apply(activity("c1", "a2", "writing", name: "Pepe"))
+  store.apply(activity("c1", "a3", "writing", name: "Lumen"))
+  #expect(activityText(store.entries, say) == "Pepe writing")
+  store.apply(activity("c1", "a4", "tool"))
+  #expect(activityText(store.entries, say) == "- tool")
+}
+
+test("the SDK's words name the actor, or say the state alone") {
+  #expect(activityWords("Pepe", .writing, "en") == "Pepe is typing…")
+  #expect(activityWords("Pepe", .tool, "es") == "Pepe está trabajando…")
+  #expect(activityWords(none, .thinking, "en") == "Thinking…")
+  #expect(activityWords("  ", .writing, "es") == "Escribiendo…")
+}

@@ -264,7 +264,12 @@
       "documents": "Documentos",
       "images": "Imágenes",
       "other": "Otros",
-      "all": "Todos"
+      "all": "Todos",
+      "searchFiles": "Buscar archivos",
+      "noFilesFound": "No se encontraron archivos",
+      "deleteFile": "Eliminar archivo",
+      "fileDeleted": "Archivo eliminado exitosamente",
+      "failedDeleteFile": "Error al eliminar archivo"
     },
     "connections": {
       "externalAgents": {
@@ -741,7 +746,10 @@
       "responding": "Alia está respondiendo",
       "unreadCount": "%{count} sin leer",
       "noAgentMessages": "Sin mensajes todavía",
-      "externalOffline": "Desconectado: su ordenador no está conectado"
+      "externalOffline": "Desconectado: su ordenador no está conectado",
+      "activityThinking": "%{name} está pensando…",
+      "activityWriting": "%{name} está escribiendo…",
+      "activityTool": "%{name} está trabajando…"
     },
     "welcome": {
       "headline": "Crea tus Gemies",

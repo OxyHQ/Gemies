@@ -202,7 +202,15 @@
       "queued": "Esperando para enviar tu mensaje…",
       "steering": "Enviando tu respuesta a %{agent}…"
     },
-    "copiedToClipboard": "Copiado al portapapeles"
+    "copiedToClipboard": "Copiado al portapapeles",
+    "activity": {
+      "thinking": "%{name} está pensando…",
+      "writing": "%{name} está escribiendo…",
+      "tool": "%{name} está trabajando…",
+      "thinkingBare": "Pensando…",
+      "writingBare": "Escribiendo…",
+      "toolBare": "Trabajando…"
+    }
   },
   "power": {
     "title": "Potencia",

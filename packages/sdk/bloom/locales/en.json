@@ -202,7 +202,15 @@
       "queued": "Waiting to send your message…",
       "steering": "Sending your reply to %{agent}…"
     },
-    "copiedToClipboard": "Copied to clipboard"
+    "copiedToClipboard": "Copied to clipboard",
+    "activity": {
+      "thinking": "%{name} is thinking…",
+      "writing": "%{name} is typing…",
+      "tool": "%{name} is working…",
+      "thinkingBare": "Thinking…",
+      "writingBare": "Typing…",
+      "toolBare": "Working…"
+    }
   },
   "power": {
     "title": "Power",

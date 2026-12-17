@@ -17,6 +17,7 @@ import GemieMark
 import GemieSidebar
 import Navigation
 import OxyAccountSheet
+import Realtime
 import Routes
 import Session
 import Settings
@@ -132,6 +133,8 @@ public struct GemiesSidebar: View {
   private let selection = SidebarSelection.shared
   private let history = ChatHistoryStore.shared
   private let activity = ChatActivity.shared
+  /// Who is doing what live, from the account's realtime connection (`useSidebarActivity`): it takes a row's second line.
+  private let live = RealtimeActivityStore.shared
   @Environment(\.openURL) private var openURL
   @Environment(\.pathname) private var pathname
 
@@ -567,7 +570,7 @@ public struct GemiesSidebar: View {
           selecting: selection.selecting,
           checked: selection.chosen.contains("group:\(group.id)"),
           hasActions: true,
-          activity: "",
+          activity: drawerActivityLine(live.inConversation(group.id).first, name: none, text),
           unread: group.unreadCount ?? 0,
           avatar: { GemieGroupMark(members: groupFaces(group)) },
           actions: {
@@ -590,7 +593,7 @@ public struct GemiesSidebar: View {
             selecting: selection.selecting,
             checked: selection.chosen.contains(agent.id),
             hasActions: true,
-            activity: "",
+            activity: drawerActivityLine(live.ofAgent(agent.id), name: agentName(agent), text),
             unread: agent.unreadCount ?? 0,
             avatar: { GemieMark(agent: agent, size: DRAWER_AVATAR) },
             actions: { GemieRowMenu(agent: agent, selecting: false, onLeave: { menu.hide() }) },
@@ -613,7 +616,7 @@ public struct GemiesSidebar: View {
           pinned: chat.pinned,
           selecting: selection.selecting,
           checked: selection.chosen.contains("chat:\(chat.id)"),
-          streaming: activity.isStreaming(chat.id),
+          streaming: activity.isStreaming(chat.id) || !live.inConversation(chat.id).isEmpty,
           respondingLabel: text.responding,
           unread: chat.unread,
           unreadLabel: text.unreadCount.replacingOccurrences(

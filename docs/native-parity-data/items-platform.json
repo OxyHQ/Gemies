@@ -781,15 +781,21 @@
       "id": "platform.realtime-activity",
       "item": "Actividad en vivo de un gemie (qué está haciendo) en la fila y la conversación",
       "ref": "packages/sdk/src/realtime/activity.ts",
-      "status": "missing",
+      "status": "partial",
       "covers": ["packages/sdk/src/realtime/activity-text.ts"],
       "size": "S",
-      "blocker": "none",
+      "native": [
+        "packages/sdk/bloom/lib/realtime/RealtimeActivity.bloom#RealtimeActivityStore",
+        "packages/sdk/bloom/lib/realtime/RealtimeActivity.bloom#followRealtimeActivity",
+        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatThread",
+        "packages/native/components/drawer/Drawer.bloom#GemiesSidebar"
+      ],
+      "blocker": "session",
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "Texto corto «escribiendo…/usando X» derivado de los eventos del socket. La conexión ya existe (platform.realtime-socket: GemiesRealtime.on(\"activity\")); falta el almacén con caducidad y el texto en la fila y la conversación."
+      "note": "Portado: almacén con caducidad (ttlMs, mínimo 1 s, idle y desconexión lo vacían), el texto del más ocupado («Pepe está escribiendo…») en la cabecera de la conversación y en las filas del cajón (gemies, grupos, chats). Con pruebas. Solo falta verlo con sesión y un gemie trabajando."
     },
     {
       "id": "platform.pwa-manifest",

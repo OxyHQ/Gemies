@@ -183,6 +183,11 @@ public struct AuthedAPI {
     try await decode("library", [:], ApiLibraryPage.self)
   }
 
+  /// Deletes one file of the person's Library (`DELETE /library/:id`).
+  public func deleteLibraryFile(_ id: String) async throws {
+    let _ = try await remove("library/\(percentEncoded(id))")
+  }
+
   /// What the person's gemies did, in sum (`GET /audit/summary`).
   public func auditSummary() async throws -> ApiAuditSummary {
     try await decode("audit/summary", [:], ApiAuditSummary.self)

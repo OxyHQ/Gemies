@@ -1,6 +1,8 @@
-// Settings → Storage (main's `StorageSection`, Bloom's `SettingsStoragePage`, read-only): the person's Library, what was attached in their
-// chats and what their gemies made, filtered by kind (documents, images, other), each file with its kind's icon, its name, when it was
-// added and its size, and a menu to open it or copy its link. Nothing is uploaded from here. Deleting a file stays the web's for now.
+// Settings → Storage (main's `StorageSection` over the Library's store, `library-store.ts`, drawn as Bloom's `SettingsStoragePage`): the
+// person's Library, what was attached in their chats and what their gemies made, newest first, filtered by kind (documents, images, other)
+// and by the name typed in its search, each file with its kind's icon, its name, when it was added and its size, a menu to open it or copy
+// its link, and its delete (`DELETE /library/:id`, as the page's trash button: no question first, the toast says how it went). Nothing is
+// uploaded from here (`upload={false}`): the Library holds only what the chats and the gemies put there.
 
 import Api
 import Session
@@ -25,6 +27,15 @@ public func libraryGlyph(_ file: ApiLibraryFile) -> Glyph {
   return .fileText
 }
 
+/// The files the page lists (`SettingsStoragePage`'s `filtered`): of the kind chosen (`all` is every kind) whose name holds the search,
+/// any case, the newest first.
+public func libraryShown(_ files: [ApiLibraryFile], kind: String, query: String) -> [ApiLibraryFile] {
+  let q = query.trimmed().lowercased()
+  return files
+  .filter { file in (kind == "all" || file.category == kind) && (q.isEmpty || file.name.lowercased().contains(q)) }
+  .sorted { a, b in (a.createdAt ?? "") > (b.createdAt ?? "") }
+}
+
 public struct StoragePage: View {
   private let prefs = Preferences.shared
   private let session = Session.shared
@@ -33,6 +44,8 @@ public struct StoragePage: View {
   @State private var reading: Bool = true
   /// The kind shown: `all`, `documents`, `images` or `other`.
   @State private var kind: String = "all"
+  /// The name searched for.
+  @State private var query: String = ""
 
   func t(_ key: String) -> String { String.localized("settings.storage.\(key)", locale: prefs.locale) }
 
@@ -45,6 +58,17 @@ public struct StoragePage: View {
     }
     files = (try? await session.api().library())?.files ?? []
     reading = false
+  }
+
+  /// Deletes one file (`deleteFile`): it leaves the list once the server says so, and the toast tells either way.
+  func delete(_ file: ApiLibraryFile) {
+    Task {
+      do {
+        try await session.api().deleteLibraryFile(file.id)
+        files = files.filter { $0.id != file.id }
+        toast.success(t("fileDeleted"))
+      } catch { toast.error(t("failedDeleteFile")) }
+    }
   }
 
   public var body: some View {
@@ -64,31 +88,39 @@ public struct StoragePage: View {
           Option("other", t("other")),
         )
         .label(t("title"))
-        GroupedSection {
-          for file in files.filter({ kind == "all" || $0.category == kind }) {
-            GroupedSectionItem(file.name)
-            .leadingView(Icon(libraryGlyph(file)).size(.md).foregroundStyle(.muted))
-            .description(
-              [Date.parse(iso8601: file.createdAt ?? "")?.formatted(date: .abbreviated, locale: prefs.locale) ?? "", librarySize(file.size, prefs.locale)]
-              .filter { !$0.isEmpty }
-              .joined(separator: " · "),
-            )
-            .trailing(
-              Menu(Button(Icon(.more)).iconOnly().style(.plain).shape(.circle).size(.compact).label(t("openFile"))) {
-                Item(t("openFile")).icon(.externalLink).onPress { if let url = URL(string: file.url ?? "") { openURL(url) } }
-                Item(t("copyLink")).icon(.fileCopy).onPress {
-                  Task {
-                    await Pasteboard.general.setString(file.url ?? "")
-                    toast.success(t("linkCopied"))
+        Search($query).placeholder(t("searchFiles"))
+        if libraryShown(files, kind: kind, query: query).isEmpty {
+          EmptyState(t("noFilesFound")).icon(.search)
+        } else {
+          GroupedSection {
+            for file in libraryShown(files, kind: kind, query: query) {
+              GroupedSectionItem(file.name)
+              .leadingView(Icon(libraryGlyph(file)).size(.md).foregroundStyle(.muted))
+              .description(
+                [Date.parse(iso8601: file.createdAt ?? "")?.formatted(date: .abbreviated, locale: prefs.locale) ?? "", librarySize(file.size, prefs.locale)]
+                .filter { !$0.isEmpty }
+                .joined(separator: " · "),
+              )
+              .trailing(
+                HStack(alignment: .center, spacing: .sm) {
+                  Button(Icon(.deleteBin)).iconOnly().style(.plain).shape(.circle).size(.compact).label(t("deleteFile")).onPress { delete(file) }
+                  Menu(Button(Icon(.more)).iconOnly().style(.plain).shape(.circle).size(.compact).label(t("openFile"))) {
+                    Item(t("openFile")).icon(.externalLink).onPress { if let url = URL(string: file.url ?? "") { openURL(url) } }
+                    Item(t("copyLink")).icon(.fileCopy).onPress {
+                      Task {
+                        await Pasteboard.general.setString(file.url ?? "")
+                        toast.success(t("linkCopied"))
+                      }
+                    }
                   }
-                }
-              },
-            )
-            .lines(1)
-            .id(file.id)
+                },
+              )
+              .lines(1)
+              .id(file.id)
+            }
           }
+          .separator(.line)
         }
-        .separator(.line)
       }
     }
     .task(id: session.accountId ?? "") { await load() }

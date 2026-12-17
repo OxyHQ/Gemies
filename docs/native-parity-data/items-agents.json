@@ -234,7 +234,7 @@
       "item": "Elegir el gemie predeterminado (se guarda en la cuenta, igual en todos los dispositivos)",
       "ref": "packages/app/src/features/agents/runtime/use-default-gemie.ts#useSetDefaultGemie",
       "status": "partial",
-      "blocker": "session",
+      "blocker": ["oxy:core-app-data"],
       "noSession": false,
       "verified": "preview",
       "impact": 2,
@@ -245,7 +245,7 @@
       ],
       "size": "M",
       "wave": 3,
-      "note": "Se elige en la ficha («Hacer predeterminado») y se guarda por dispositivo (KeyValueStore); el original usa Oxy appData y el menú de la fila."
+      "note": "Se elige en la ficha («Hacer predeterminado») y se guarda por dispositivo (KeyValueStore); el original lo guarda en Oxy appData (gemies/default-gemie, /users/me/app-data) y el menú de la fila. OxyCore .bloom (pin de oxy) no tiene cliente de appData."
     },
     {
       "id": "agents.my-gemies-load",
@@ -529,14 +529,14 @@
       "item": "Perfil público de una persona en /@usuario (portada, foto, nombre, handle, insignia, bio)",
       "ref": "packages/app/src/features/profile/ui/user-profile.tsx#UserProfile",
       "status": "missing",
-      "blocker": ["session"],
+      "blocker": ["oxy:core-profile-by-username"],
       "noSession": true,
       "verified": "code",
       "impact": 2,
       "covers": ["packages/app/src/features/profile/runtime/use-person-profile.ts"],
       "size": "M",
       "wave": 3,
-      "note": "Usa la cuenta pública de Oxy (useUserByUsername) y AiProfileCard de Bloom. El nativo no tiene cliente del directorio de Oxy."
+      "note": "Usa la cuenta pública de Oxy (useUserByUsername: GET /profiles/username/:u, kind distinto de bot) y AiProfileCard de Bloom. Falta en OxyCore .bloom (pin de oxy) la lectura tipada de un perfil por username (y kind/bio/description en OxyUser); sin ella no se porta."
     },
     {
       "id": "agents.detail-page",
@@ -1280,15 +1280,18 @@
       "item": "Fila del gemie con su último mensaje, «X está escribiendo…» en vivo y contador de no leídos",
       "ref": "packages/app/src/shell/sidebar.tsx#UnreadBadge",
       "status": "partial",
-      "blocker": ["native:realtime"],
+      "blocker": "session",
       "noSession": false,
       "verified": "preview",
       "impact": 3,
       "covers": ["packages/app/src/shell/sidebar.tsx"],
-      "native": ["packages/native/components/drawer/Drawer.bloom#GemiesSidebar"],
+      "native": [
+        "packages/native/components/drawer/Drawer.bloom#GemiesSidebar",
+        "packages/native/state/shell-kit/ShellText.bloom#drawerActivityLine"
+      ],
       "size": "M",
       "wave": 2,
-      "note": "La fila muestra la última línea (lastMessage de GET /agents/me) y el contador de no leídos, al día con los eventos `conversation`. Falta «X está escribiendo…»: el evento `activity` existe en el contrato (RealtimeContract) pero no hay almacén de actividad en el SDK de Bloom (paquete de tiempo real)."
+      "note": "La fila del gemie muestra su último mensaje (o «sin conexión» / «sin mensajes»), el contador de no leídos y, en vivo, «X está escribiendo…» desde la actividad del socket (RealtimeActivityStore); los grupos y los chats también. Sin probar con sesión y un gemie respondiendo."
     },
     {
       "id": "agents.drawer-row-menu",
@@ -1826,14 +1829,19 @@
       "id": "agents.library-files",
       "item": "Biblioteca de archivos de la cuenta (documentos, imágenes, otros): listar, subir, borrar, buscar",
       "ref": "packages/app/src/features/library/runtime/library-store.ts#useLibraryStore",
-      "status": "missing",
+      "status": "partial",
       "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 2,
+      "native": [
+        "packages/native/components/assistant/StoragePage.bloom#StoragePage",
+        "packages/native/components/assistant/StoragePage.bloom#libraryShown",
+        "packages/sdk/bloom/lib/api/Client.bloom#deleteLibraryFile"
+      ],
       "size": "M",
       "wave": 3,
-      "note": "GET /library por categoría; se ve en la galería del panel y en Ajustes › Almacenamiento. Se vacía al cambiar de cuenta."
+      "note": "Ajustes › Almacenamiento como el original (StorageSection): GET /library, filtro por tipo, búsqueda por nombre, más nuevos primero, abrir/copiar enlace y borrar (DELETE /library/:id, sin pregunta, con toast). Subir no: el original no sube desde ninguna pantalla (upload={false}; addFile no tiene llamador). Falta la galería del panel de trabajo (workspace-panel) y probarlo con sesión."
     },
     {
       "id": "agents.user-memory-store",
