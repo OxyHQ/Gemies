@@ -33,6 +33,13 @@ public struct GemieComposer: View {
   var store: ChatStore? = none
   /// Nothing can be written yet: the thread it would write in is still being read (`GemieChatContent`'s `disabled={closed || loading}`).
   var disabled: Bool = false
+  /// A gemie's starters, offered over an empty composer before anything was said (`firstTurn`), and what sends one.
+  var starters: [String] = []
+  var firstTurn: Bool = false
+  var onStarter: ((String) -> Void)? = none
+  /// What the lead offers to attach (`featureOffer`): Alia, and any chat with no gemie, every attachment.
+  var images: FeatureOffer = .available
+  var documents: FeatureOffer = .available
   /// The line the "+" menu leaves when an item is chosen: the app sends text only for now.
   @State private var attached: String? = none
   /// The camera panel the add menu's Camera opens (`CameraSheet`).
@@ -104,7 +111,26 @@ public struct GemieComposer: View {
       onPick: { attached = attachText(prefs.locale).soon },
       onPhotos: { addPhotos() },
       onCamera: { cameraOpen = true },
+      images: images,
+      documents: documents,
+      onLocked: { key in GemieHost.shared.featureLocked(key) },
     )
+  }
+
+  /// The hints over the card: what to ask of the files waiting, or the gemie's starters.
+  func hints() -> [DraftHint] {
+    composerHints(ChatDraft.shared.attachments, draft: draft, firstTurn: firstTurn, starters: starters, prefs.locale)
+  }
+
+  /// A hint chosen: a starter is sent as it is (`pickSuggestion`: it has no blanks to fill); any other fills the draft.
+  func pick(_ hint: DraftHint) {
+    if isStarterHint(hint) {
+      if let send = onStarter {
+        send(hint.prompt)
+        return
+      }
+    }
+    draft = hint.prompt
   }
 
   /// The line over the composer: what the dictation is doing or why it failed, else what the "+" menu said, else the screen's notice.
@@ -135,8 +161,8 @@ public struct GemieComposer: View {
           modeControl: PowerSlot(store: store),
           attachments: draftTiles(ChatDraft.shared.attachments),
           onRemoveAttachment: { id in ChatDraft.shared.remove(id) },
-          suggestions: draftHints(ChatDraft.shared.attachments, prefs.locale),
-          onSelectSuggestion: { hint, index in draft = hint.prompt },
+          suggestions: hints(),
+          onSelectSuggestion: { hint, index in pick(hint) },
           onMicrophone: { dictate() },
           microphoneLabel: voiceWords(prefs.locale).dictate,
           recording: dictation.phase == "recording",
@@ -164,8 +190,8 @@ public struct GemieComposer: View {
           leading: addMenu(),
           attachments: draftTiles(ChatDraft.shared.attachments),
           onRemoveAttachment: { id in ChatDraft.shared.remove(id) },
-          suggestions: draftHints(ChatDraft.shared.attachments, prefs.locale),
-          onSelectSuggestion: { hint, index in draft = hint.prompt },
+          suggestions: hints(),
+          onSelectSuggestion: { hint, index in pick(hint) },
           onMicrophone: { dictate() },
           microphoneLabel: voiceWords(prefs.locale).dictate,
           recording: dictation.phase == "recording",

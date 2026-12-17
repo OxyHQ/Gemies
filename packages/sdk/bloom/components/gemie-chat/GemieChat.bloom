@@ -58,12 +58,18 @@ public struct GemieChat: View {
   var onEditAgent: ((String) -> Void)? = none
   /// Renames the conversation (the host's dialog); none leaves Rename out of its menu.
   var onRename: (() -> Void)? = none
+  /// Opens a gemie's context (its instructions, memory and skills) from the menu (`onOpenAgentContext`); none leaves it out.
+  var onAgentContext: ((String) -> Void)? = none
   /// What an empty conversation shows instead of its state (Alia's welcome); none shows the state.
   var empty: (() -> View)? = none
   /// The bubble the next message replies to.
   @State private var reply: ChatReply? = none
   /// The line over the composer: why a send or a stop did not go through.
   @State private var notice: String? = none
+  /// What the gemie's profile and features say (`useAgentProfile`, `useAgentFeatures`): the starters its empty chat offers, and what of
+  /// Alia's features it offers the person present, read each time the chat opens on it (a gate moves with the person's plan).
+  @State private var starters: [String] = []
+  @State private var features: [ApiAgentFeature] = []
   private let host = ChatHost.shared
   private let calls = GemieCalls.shared
 
@@ -119,6 +125,21 @@ public struct GemieChat: View {
     }
     sendWords(draft)
   }
+
+  /// The gemie's starters and features, for its chat: none signed out (the API answers only the person), and none when it cannot be read
+  /// (its starters are an offer, its attachments then none).
+  func loadOffer() async {
+    starters = []
+    features = []
+    guard let gemie = agent else { return }
+    if !host.signedIn { return }
+    do { starters = starterPrompts(try await host.api().agentProfile(gemie)) } catch { starters = [] }
+    do { features = try await host.api().agentFeatures(gemie) } catch { features = [] }
+  }
+
+  /// What the lead offers of an attachment: Alia, a group or a chat with no gemie every one (`features` undefined); a gemie what its
+  /// answer lists.
+  func offer(_ key: String) -> FeatureOffer { featureOffer(agent == none ? none : features, key) }
 
   /// Alia's voice mode (the composer's voice button): the app's one call (`GemieCalls`), with her, in this conversation, made first when
   /// none is open; what it says joins the thread and the stored copy replaces it once saved.
@@ -210,6 +231,7 @@ public struct GemieChat: View {
       defer { leave() }
       await Task.cancellation
     }
+    .task(id: "\(agent ?? "")-\(host.accountId ?? "")") { await loadOffer() }
   }
 
   /// The thread, or the state in its place.
@@ -243,6 +265,7 @@ public struct GemieChat: View {
       editAgents: editAgents,
       onEditAgent: onEditAgent,
       onRename: onRename,
+      onAgentContext: onAgentContext,
       onSignIn: { host.signIn() },
     )
   }
@@ -284,6 +307,11 @@ public struct GemieChat: View {
         onVoice: calls.configured ? { startVoice() } : none,
         store: store,
         disabled: reading(),
+        starters: starters,
+        firstTurn: store.messages.isEmpty && store.earlier.isEmpty && !foot.busy,
+        onStarter: { prompt in sendWords(prompt) },
+        images: offer(GEMIE_FEATURE_IMAGES),
+        documents: offer(GEMIE_FEATURE_DOCUMENTS),
       )
     }
   }

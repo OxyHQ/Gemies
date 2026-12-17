@@ -182,6 +182,8 @@ public struct ApiSkill: Codable, Equatable {
   public let license: String?
   public let sourceRepo: String?
   public let sourceUrl: String?
+  /// `GET /skills/installed` only: whether the person turned it on.
+  public let enabled: Bool?
 
   public var id: String {
     _id

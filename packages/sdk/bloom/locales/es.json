@@ -107,7 +107,8 @@
       "exportFailed": "No se pudo exportar esta conversación.",
       "rename": "Cambiar nombre",
       "newChat": "Nueva conversación",
-      "shareStoppedDescription": "El enlace ya no abre esta conversación."
+      "shareStoppedDescription": "El enlace ya no abre esta conversación.",
+      "contextNamed": "Contexto de {name}"
     },
     "turnFailed": "Alia no ha podido responder ahora mismo.",
     "turnInterrupted": "Alia se interrumpió antes de terminar.",

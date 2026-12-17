@@ -1,0 +1,194 @@
+// A gemie's context: a conversion of the original's `features/agents/ui/edit/agent-context.tsx` and `sections/agent-skills-section.tsx`
+// (the bloom line's Expo app before its deletion, `7ce4fef11^`), opened from a conversation's menu ("Pepe's context") at the editor's own
+// address with `?mode=context`. What the gemie is told (its instructions), what it remembers about the person and which skills it has.
+// Whoever may edit it edits the instructions and the skills here, saved by the editor's own autosave (`GemieEditorSession`); anyone else
+// reads that the instructions are private. The person's own assistant (Alia, `reach` `person`) has Oxy's instructions, her memory in
+// Settings and every skill the person turned on; an external gemie's context is its computer's, and signed out there is nothing to show.
+
+import AgentCreator
+import Api
+import CatalogKit
+import EditorKit
+import Navigation
+import Session
+import Settings
+import SettingsDialog
+import SkillsKit
+
+/// The editor of a gemie's context: the editor's draft and its autosave (`useAgentDraftAutosave`), seeded once from the gemie.
+struct GemieContextEditor: View {
+  let agent: ApiEditedAgent
+  let onClose: () -> Void
+  @State private var session: GemieEditorSession = GemieEditorSession(agent)
+
+  var body: some View { GemieContextPanel(agent: agent, editor: session, onClose: onClose) }
+}
+
+/// The name the context shows: the person's assistant's own (Alia until her account exists), else the gemie's (`agentDisplayName`).
+func contextName(_ agent: ApiEditedAgent) -> String {
+  if editsPersonsAssistant(agent) { return agent.name ?? "Alia" }
+  return agent.name ?? agent.handle ?? "Agent"
+}
+
+/// Whether the gemie runs on the person's computer (`agent.external`): its context is its CLI's, as `GET /agents/me` says.
+func runsExternally(_ id: String) -> Bool {
+  for gemie in CatalogStore.shared.mine { if gemie.id == id { return gemie.external != none } }
+  return false
+}
+
+/// The context (`AgentContextPanel`): its title and the gemie's name in the bar with Close, then the notice that stands for it, or the
+/// instructions, the memory and the skills.
+struct GemieContextPanel: View {
+  /// The gemie, or none signed out (the notice says to sign in).
+  let agent: ApiEditedAgent?
+  /// The editor's session when the person may edit the gemie; none shows its context as text.
+  let editor: GemieEditorSession?
+  let onClose: () -> Void
+  private let prefs = Preferences.shared
+
+  /// What stands for the whole context (`notice`): sign in, or the external gemie's own.
+  func notice(_ locale: String) -> String? {
+    guard let gemie = agent else { return editorText("agents.context.signIn", locale) }
+    if !Session.shared.signedIn { return editorText("agents.context.signIn", locale) }
+    if runsExternally(gemie.id) { return editorText("agents.context.external", locale) }
+    return none
+  }
+
+  var body: some View {
+    let locale = prefs.locale
+    let name = agent.map { gemie in contextName(gemie) } ?? ""
+    let personsAssistant = agent.map { gemie in editsPersonsAssistant(gemie) } ?? false
+    ScrollView {
+      VStack(alignment: .leading, spacing: .lg) {
+        if let said = notice(locale) {
+          Text(said).font(.sm)
+        } else if let gemie = agent {
+          if editor != none { Text(editorText("agents.context.autoSave", locale)).font(.sm).foreground(.muted) }
+          ContextInstructions(editor: editor, personsAssistant: personsAssistant)
+          if personsAssistant {
+            // Alia's memory is the person's own, kept in Settings (`onOpenAliaMemory`).
+            AgentCreatorSection(title: editorText("agents.context.memory", locale)) {
+              EditorButtonRow(label: editorText("agents.context.manageMemory", locale), onPress: { gemiesSettings.open("memory") })
+            }
+          } else {
+            EditorMemorySection(agentId: gemie.id, name: name, title: editorText("agents.context.memory", locale))
+          }
+          ContextSkills(editor: editor, personsAssistant: personsAssistant)
+        }
+      }
+      .padding(.md)
+      .frame(width: .full)
+    }
+    .label(editorText("agents.context.title", locale))
+    .topToolbar(
+      TopToolbar(editorText("agents.context.title", locale))
+        .subtitle(name)
+        .toolbar(
+          Button(Icon(.close)).iconOnly().style(.subtle).tint(.neutral).label(editorText("agents.context.close", locale)).onPress { onClose() },
+        )
+        .navigationBarBackButtonHidden(),
+    )
+  }
+}
+
+/// The instructions (`AgentCreatorSection` "Instructions"): a field of 5 to 16 lines to whoever may edit the gemie, else why they are not
+/// shown (Oxy's for Alia, private for any other).
+struct ContextInstructions: View {
+  let editor: GemieEditorSession?
+  let personsAssistant: Bool
+  private let prefs = Preferences.shared
+
+  var body: some View {
+    let locale = prefs.locale
+    let title = editorText("agents.context.instructions", locale)
+    AgentCreatorSection(title: title) {
+      AgentCreatorField(label: title, multiline: true, divider: false) {
+        if let session = editor {
+          TextEditor(
+            Binding(get: session.draft.systemPrompt ?? "", set: { text in session.editPrompt(text, locale) }),
+            title,
+          )
+          .rows(CONTEXT_PROMPT_MIN_LINES)
+          .autoResize(CONTEXT_PROMPT_MAX_LINES)
+          .placeholder(editorText("agents.context.instructionsPlaceholder", locale))
+          .frame(width: .full)
+        } else {
+          Text(editorText(personsAssistant ? "agents.context.aliaInstructions" : "agents.context.privateInstructions", locale)).font(.sm)
+        }
+      }
+    }
+  }
+}
+
+/// The skills (`AgentSkillsSection`): switches over the person's installed skills to link them to the gemie; Alia's are the ones the person
+/// turned on, read only; to whoever may not edit the gemie, that changing them needs that. Managing them is Settings' Skills.
+struct ContextSkills: View {
+  let editor: GemieEditorSession?
+  let personsAssistant: Bool
+  @State private var installed: [ApiSkill] = []
+  @State private var state: String = "loading"
+  private let prefs = Preferences.shared
+
+  /// The rows: the linked skills and the installed ones (`SkillLinks`'s `rows`).
+  func rows() -> [ContextSkillRow] {
+    contextSkillRows(personsAssistant: personsAssistant, linked: editor?.draft.skills ?? [], installed: installed)
+  }
+
+  func load() async {
+    state = "loading"
+    do {
+      installed = try await Session.shared.api().installedSkills().skills
+      state = "ready"
+    } catch { state = "failed" }
+  }
+
+  var body: some View {
+    let locale = prefs.locale
+    AgentCreatorSection(title: editorText("agents.context.skills.title", locale)) { Group {
+      if editor == none && !personsAssistant {
+        EditorNote(text: editorText("agents.context.skills.private", locale), divider: false)
+      } else {
+        for (index, row) in rows().enumerated() {
+          if let session = editor, !personsAssistant {
+            EditorGrantRow(
+              label: row.label,
+              detail: none,
+              checked: row.linked,
+              disabled: false,
+              a11y: row.label,
+              onChange: { on in session.editSkills(toggledSkills(session.draft.skills ?? [], installed, id: row.id, on: on), locale) },
+            )
+            .id(row.id)
+          } else {
+            ContextSkillLine(label: row.label, divider: index > 0).id(row.id)
+          }
+        }
+        if state == "loading" {
+          EditorSkeletonRows(rows: 2, control: false)
+        } else if state == "failed" {
+          EditorNote(text: editorText("agents.context.skills.loadFailed", locale), divider: !rows().isEmpty)
+          EditorButtonRow(label: editorText("agents.retry", locale), onPress: { Task { await load() } })
+        } else if rows().isEmpty {
+          EditorNote(text: editorText("agents.context.skills.empty", locale), divider: false)
+        }
+        EditorButtonRow(label: editorText("agents.context.skills.manage", locale), onPress: { gemiesSettings.open("skills") })
+      }
+    }}
+    .task(id: Session.shared.accountId ?? "") { if editor != none || personsAssistant { await load() } }
+  }
+}
+
+/// A skill as text (`styles.row`): its name, a hairline above it unless it is the first.
+struct ContextSkillLine: View {
+  let label: String
+  let divider: Bool
+
+  var body: some View {
+    Text(label)
+      .font(.sm)
+      .padding(.vertical, .smPlus)
+      .padding(.trailing, .smPlus)
+      .frame(width: .full)
+      .border(divider ? .border : .transparent, .thin, .top)
+  }
+}

@@ -42,7 +42,16 @@ public func openGemieDetail(_ id: String) {
 /// A gemie's editor (`agentEditRoute`): `/@handle/edit`, or `/agents/edit/<id>` for a gemie with no handle to address it by.
 public func gemieEditRoute(_ id: String) -> Route {
   if let handle = handleForAgentId(id, knownGemies()) {
-    if !handle.isEmpty { return Route.gemieEdit(handle: handle) }
+    if !handle.isEmpty { return Route.gemieEdit(handle: handle, mode: none) }
   }
-  return Route.agentEdit(id: id)
+  return Route.agentEdit(id: id, mode: none)
+}
+
+/// A gemie's context (`agentEditRoute(agent, 'context')`): its editor's address with `?mode=context`, which shows its instructions,
+/// memory and skills.
+public func gemieContextRoute(_ id: String) -> Route {
+  if let handle = handleForAgentId(id, knownGemies()) {
+    if !handle.isEmpty { return Route.gemieEdit(handle: handle, mode: "context") }
+  }
+  return Route.agentEdit(id: id, mode: "context")
 }

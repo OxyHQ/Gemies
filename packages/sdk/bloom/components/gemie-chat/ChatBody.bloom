@@ -175,6 +175,8 @@ struct ChatBody: View {
   var onEditAgent: ((String) -> Void)? = none
   /// Renames the conversation (the host's dialog); none leaves Rename out of its menu.
   var onRename: (() -> Void)? = none
+  /// Opens a gemie's context (its instructions, memory and skills) from the menu (`onOpenAgentContext`); none leaves it out.
+  var onAgentContext: ((String) -> Void)? = none
   let onSignIn: () -> Void
   private let prefs = ChatHost.shared
 
@@ -221,6 +223,7 @@ struct ChatBody: View {
         onEditAgent: onEditAgent,
         onRename: onRename,
         loading: state == .loading,
+        onAgentContext: onAgentContext,
       )
     } else {
       ScrollView {
@@ -319,16 +322,25 @@ struct AddMenu: View {
   let onPick: () -> Void
   let onPhotos: () -> Void
   let onCamera: () -> Void
+  /// What the lead offers of each attachment (`useAttachMenu`'s `offers`): Alia every one; a gemie what its features list. An absent one
+  /// has no row; a locked one keeps its row and hands its feature to the host's upsell (`onLocked`) instead of opening a picker.
+  var images: FeatureOffer = .available
+  var documents: FeatureOffer = .available
+  var onLocked: (String) -> Void = { _ in }
   private let prefs = ChatHost.shared
 
   var body: some View {
     let words = attachText(prefs.locale)
     // ConversationInput.tsx:237-251, useAttachMenu.ts:36-45: the host's rows (photos, files) under "Add", and the rich messages (poll,
-    // contact, location) under "Share", here a submenu.
+    // contact, location) under "Share", here a submenu. The camera's photo is an image: it is offered as the photos are.
     Menu(Button(Icon(.add)).shape(.circle).style(.subtle).tint(.neutral).label(words.add)) {
-      Item(words.camera).onPress { onCamera() }.icon(.camera)
-      Item(words.photos).onPress { onPhotos() }.icon(.mediaAttachment)
-      Item(words.files).onPress { onPick() }.icon(.fileText)
+      if images != .absent {
+        Item(words.camera).onPress { if images == .locked { onLocked(GEMIE_FEATURE_IMAGES) } else { onCamera() } }.icon(.camera)
+        Item(words.photos).onPress { if images == .locked { onLocked(GEMIE_FEATURE_IMAGES) } else { onPhotos() } }.icon(.mediaAttachment)
+      }
+      if documents != .absent {
+        Item(words.files).onPress { if documents == .locked { onLocked(GEMIE_FEATURE_DOCUMENTS) } else { onPick() } }.icon(.fileText)
+      }
       Submenu(words.share) {
         Item(words.poll).onPress { onPick() }.icon(.barChartBox)
         Item(words.contact).onPress { onPick() }.icon(.user)
@@ -459,12 +471,28 @@ func draftTiles(_ items: [ChatAttachment]) -> [DraftTile] {
 }
 
 /// A suggestion over the card while files wait (the captures of ChatGPT's composer): its emoji, its label and the text it puts in the draft.
-struct DraftHint {
-  let id: String
-  let label: String
-  let emoji: String
-  let prompt: String
+public struct DraftHint {
+  /// `starter-<n>` for one of a gemie's starters, which sends its prompt; any other id puts its prompt in the draft.
+  public let id: String
+  public let label: String
+  public let emoji: String
+  public let prompt: String
 }
+
+/// What the composer offers over the card: with files waiting, what to ask of them; with none, an empty draft and nothing said yet, the
+/// gemie's starters (its welcome suggestions, `GemieChatContent`'s `starters`), each its prompt.
+public func composerHints(_ items: [ChatAttachment], draft: String, firstTurn: Bool, starters: [String], _ locale: String) -> [DraftHint] {
+  if !items.isEmpty { return draftHints(items, locale) }
+  if !firstTurn || !draft.trimmed().isEmpty { return [] }
+  var out: [DraftHint] = []
+  for index in 0..<starters.count {
+    out.append(DraftHint(id: "starter-\(index)", label: starters[index], emoji: "", prompt: starters[index]))
+  }
+  return out
+}
+
+/// Whether a hint is a gemie's starter: picking it sends its prompt (it is no template), where the others fill the draft.
+public func isStarterHint(_ hint: DraftHint) -> Bool { hint.id.hasPrefix("starter-") }
 
 func draftHints(_ items: [ChatAttachment], _ locale: String) -> [DraftHint] {
   var out: [DraftHint] = []

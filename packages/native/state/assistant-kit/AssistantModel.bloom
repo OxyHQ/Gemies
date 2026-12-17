@@ -56,6 +56,88 @@ public func personalityStyle(_ tone: String) -> String {
   PERSONALITY_STYLES.contains(tone) ? tone : "alia"
 }
 
+/// What the sample phrase tells the model of a personality (`PERSONALITY_STYLES` of the original's `personality-styles.ts`): its name, its
+/// voice and lines in that voice, the examples the prompt quotes. English, as the original sends them: they shape the model's voice, the
+/// person never reads them.
+public struct PersonalityVoice: Equatable {
+  public let name: String
+  public let tagline: String
+  public let subtitles: [String]
+}
+
+public func personalityVoice(_ style: String) -> PersonalityVoice {
+  switch style {
+  case "brief":
+    PersonalityVoice(name: "Brief", tagline: "Concise and efficient", subtitles: [
+      "What's on your mind?", "Ready when you are.", "Let's get to it.", "Go ahead.", "What do you need?", "Straight to business.",
+    ])
+  case "chill":
+    PersonalityVoice(name: "Chill", tagline: "Relaxed and easygoing", subtitles: [
+      "No rush, what's on your mind?", "Take your time, I'm here.", "Easy does it. What's up?", "Just vibing. How can I help?",
+      "All good over here. What do you need?", "Whenever you're ready, no pressure.",
+    ])
+  case "sweet":
+    PersonalityVoice(name: "Sweet", tagline: "Warm and encouraging", subtitles: [
+      "So happy to see you!", "Ready to make today amazing!", "What wonderful thing are we working on?", "You've got this. How can I help?",
+      "Let's make something great together!", "I'm here for you. What's on your heart?",
+    ])
+  case "witty":
+    PersonalityVoice(name: "Witty", tagline: "Clever and playful", subtitles: [
+      "Plot twist: I'm here to help.", "Another day, another fascinating problem.", "Let's make this interesting.",
+      "Ready to connect some dots?", "I've got thoughts. You've got questions. Let's go.", "Consider me intrigued.",
+    ])
+  case "mentor":
+    PersonalityVoice(name: "Mentor", tagline: "Thoughtful and guiding", subtitles: [
+      "Let's break this down together.", "What are you trying to achieve?", "Walk me through what you've got so far.",
+      "There's a great way to think about this.", "Consider the bigger picture here.", "Let's start with the fundamentals.",
+    ])
+  case "bold":
+    PersonalityVoice(name: "Bold", tagline: "Confident and direct", subtitles: [
+      "Here's the deal.", "Don't hold back. What do you need?", "Let's get straight to it.", "I'll give it to you straight.",
+      "No sugarcoating. What are we solving?", "Ready to make a decision? Let me help.",
+    ])
+  default:
+    PersonalityVoice(name: "Alia", tagline: "Direct, calm, helpful", subtitles: [
+      "How can I help you today?", "What are you working on?", "What can I do for you?", "Ready to help. What do you need?",
+      "Let's get started. What's up?", "Here whenever you need me.",
+    ])
+  }
+}
+
+/// How long a chosen personality waits before its sample is asked for (the original's 300 ms debounce): a quick run through the picker
+/// asks for the last one only.
+public let SAMPLE_PHRASE_DELAY_SECONDS = 0.3
+
+/// Two of the voice's lines, drawn without repeating (`pickRandom(style.subtitles, 2)`): each draw (0 to 1) picks one of what is left.
+public func sampleExamples(_ subtitles: [String], draws: [Double]) -> [String] {
+  var left = subtitles
+  var out: [String] = []
+  for draw in draws {
+    if left.isEmpty { break }
+    let at = min(Int(draw * Double(left.count)), left.count - 1)
+    out.append(left[at])
+    left.remove(at: at)
+  }
+  return out
+}
+
+/// The sample phrase's request to Alia (`POST /alia/chat`, `usePersonalitySamplePhrase`): streamed, no tool, no model and no token cap
+/// (the server's default model answers it, and a cap would count a reasoning model's thinking); the system line puts on the voice, the
+/// person's line asks for a personal greeting. No conversation is named, so nothing is stored.
+public func samplePhraseBody(_ voice: PersonalityVoice, examples: [String]) -> JSONValue {
+  let first = examples.count > 0 ? examples[0] : ""
+  let second = examples.count > 1 ? examples[1] : ""
+  let system = "Adopt the \"\(voice.name)\" personality for this message only. Voice: \(voice.tagline). Examples of this voice:\n- \"\(first)\"\n- \"\(second)\""
+  let user = "Greet me as if I just opened the app. One or two sentences max. Make it personal — reference what you know about me (my name, job, interests, location, anything). Be natural, not generic. Never say \"as your AI\" or mention being an AI. Just greet me like a real person would in the \"\(voice.name)\" style. Output only the greeting, nothing else."
+  return jsonObject([
+    "stream": Bool.encode(true),
+    "tool_choice": String.encode("none"),
+    "messages": Array.encode([("system", system), ("user", user)]) { line in
+      jsonObject(["role": String.encode(line.0), "content": String.encode(line.1)])
+    },
+  ])
+}
+
 /// What the person has chosen and not saved yet. An empty choice is "no choice": Alia's own measure.
 public struct PreferenceDraft: Equatable {
   public var language: String

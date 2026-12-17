@@ -493,14 +493,19 @@
       "id": "agents.thread-starters",
       "item": "Sugerencias del gemie en su chat vacío (starters) y menú de adjuntos según sus features",
       "ref": "packages/sdk/src/runtime/agents.ts#featureOffer",
-      "status": "missing",
-      "blocker": "none",
+      "status": "partial",
+      "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 3,
+      "native": [
+        "packages/sdk/bloom/lib/api/AgentProfile.bloom#featureOffer",
+        "packages/sdk/bloom/components/gemie-chat/GemieChat.bloom#GemieChat",
+        "packages/sdk/bloom/components/gemie-chat/ChatBody.bloom#AddMenu"
+      ],
       "size": "M",
       "wave": 3,
-      "note": "ApiAgent no lee starters ni features (GET /agents/:id/features); el chat de un gemie nuevo sale vacío y el «+» ofrece todo."
+      "note": "GemieChat lee GET /v1/agents/:id/profile (starters) y /features al abrir el chat de un gemie: el chat vacío ofrece sus starters sobre el compositor (se envían al pulsar) y el «+» solo cámara/fotos y archivos según featureOffer (un bloqueado sigue y llama a la oferta de la app (GemieHost.onFeatureLocked)). Falta probarlo con una cuenta real."
     },
     {
       "id": "agents.username-resolution",
@@ -1000,28 +1005,37 @@
       "id": "agents.editor-context",
       "item": "Modo contexto del editor: instrucciones (system prompt), memoria y skills del gemie",
       "ref": "packages/app/src/features/agents/ui/edit/agent-context.tsx#AgentContext",
-      "status": "missing",
+      "status": "partial",
       "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "covers": ["packages/app/src/features/agents/ui/edit/agent-context-surface.tsx"],
+      "native": [
+        "packages/native/components/gemie-editor/GemieContext.bloom#GemieContextPanel",
+        "packages/native/components/gemie-editor/GemieEditor.bloom#GemieEditorLoader",
+        "packages/sdk/bloom/components/gemie-chat/ConversationMenu.bloom#ConversationMenu"
+      ],
       "size": "M",
       "wave": 3,
-      "note": "Para Alia no hay instrucciones editables (aviso) y la memoria se gestiona en Ajustes; para un externo solo un aviso."
+      "note": "GemieContext.bloom: /@handle/edit?mode=context (y /agents/edit/<id>?mode=context), abierto desde «Contexto de X» del menú de la conversación con sesión. Instrucciones, memoria (Alia: botón a Ajustes › Memoria) y skills; avisos para Alia (por reach == \"person\"), externos y sin sesión. Falta probarlo con una cuenta real."
     },
     {
       "id": "agents.editor-instructions",
       "item": "Instrucciones del gemie (textarea con autoguardado)",
       "ref": "packages/app/src/features/agents/ui/edit/agent-context.tsx#AgentContextPanel",
-      "status": "missing",
+      "status": "partial",
       "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 2,
+      "native": [
+        "packages/native/components/gemie-editor/GemieContext.bloom#ContextInstructions",
+        "packages/native/state/editor-kit/EditorModel.bloom#draftBody"
+      ],
       "size": "S",
       "wave": 3,
-      "note": "Campo systemPrompt con 5 a 16 líneas; sin sesión dice «inicia sesión»."
+      "note": "Campo systemPrompt de 5 a 16 líneas en el contexto, guardado por el autoguardado del editor (un PATCH tras 1 s); el borrador solo envía systemPrompt y skills si la respuesta los traía, así un guardado nunca los vacía. Sin sesión dice «inicia sesión». Falta probarlo con una cuenta real."
     },
     {
       "id": "agents.editor-work",
@@ -1091,14 +1105,18 @@
       "id": "agents.editor-skills-link",
       "item": "Vincular skills instaladas al gemie (o ver las de Alia)",
       "ref": "packages/app/src/features/agents/ui/edit/sections/agent-skills-section.tsx#AgentSkillsSection",
-      "status": "missing",
+      "status": "partial",
       "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 2,
+      "native": [
+        "packages/native/components/gemie-editor/GemieContext.bloom#ContextSkills",
+        "packages/native/state/editor-kit/EditorModel.bloom#contextSkillRows"
+      ],
       "size": "S",
       "wave": 3,
-      "note": "Interruptores sobre las skills instaladas; para Alia es solo lectura de las activadas. Usa GrantSwitchRow."
+      "note": "Interruptores sobre GET /skills/installed (vinculadas primero); para Alia (reach == \"person\") solo lectura de las activadas; sin permiso, el aviso. Se guardan por id con el borrador. Falta probarlo con una cuenta real."
     },
     {
       "id": "agents.editor-telegram-bot",

@@ -62,11 +62,15 @@ public struct IdentityDraft: Equatable {
   public var color: String
 }
 
-/// The row's half (`AgentDraft`, the part this editor draws): the tagline, the description and the character, no colour.
+/// The row's half (`AgentDraft`, the part this editor draws): the tagline, the description and the character, no colour; and what its
+/// context edits, the instructions and the linked skills. Those two are none when the gemie's answer did not carry them: a draft never
+/// sends what it does not hold, so a save cannot empty them.
 public struct AgentDraft: Equatable {
   public var tagline: String
   public var description: String
   public var character: AgentLook
+  public var systemPrompt: String? = none
+  public var skills: [ApiLinkedSkill]? = none
 }
 
 /// The identity a gemie opens with. Seeded once: nothing re-seeds it while it is edited.
@@ -76,7 +80,13 @@ public func identityDraft(_ agent: ApiEditedAgent) -> IdentityDraft {
 
 /// The draft a gemie opens with.
 public func agentDraft(_ agent: ApiEditedAgent) -> AgentDraft {
-  AgentDraft(tagline: agent.tagline ?? "", description: agent.description ?? "", character: editorLook(agent.character))
+  AgentDraft(
+    tagline: agent.tagline ?? "",
+    description: agent.description ?? "",
+    character: editorLook(agent.character),
+    systemPrompt: agent.systemPrompt,
+    skills: agent.skills,
+  )
 }
 
 /// The editor's agent (`AgentCreatorAgent`) from the two halves: the name and colour the account's, the rest the row's.
@@ -92,12 +102,66 @@ public func creatorAgent(_ id: String, _ identity: IdentityDraft, _ draft: Agent
 }
 
 /// The row's fields `PATCH /agents/:id` is sent on a pause (`saveDraft`).
+/// The instructions and the skills go with it when the draft holds them (the skills by id, replaced whole, `use-agent-autosave.ts`).
 public func draftBody(_ draft: AgentDraft) -> [String: JSONValue] {
-  [
+  var fields: [String: JSONValue] = [
     "tagline": String.encode(draft.tagline),
     "description": String.encode(draft.description),
     "character": characterBody(draft.character),
   ]
+  if let prompt = draft.systemPrompt { fields["systemPrompt"] = String.encode(prompt) }
+  if let linked = draft.skills { fields["skills"] = Array.encode(linked) { skill in String.encode(skill._id) } }
+  return fields
+}
+
+// MARK: Its context
+
+/// The instructions field's height (`rows={5}`, `maxRows={16}`).
+public let CONTEXT_PROMPT_MIN_LINES = 5
+public let CONTEXT_PROMPT_MAX_LINES = 16
+
+/// One row of the context's skills: a skill, whether it is linked, and its name.
+public struct ContextSkillRow: Equatable {
+  public let id: String
+  public let label: String
+  public let linked: Bool
+}
+
+/// The skills the context lists (`SkillLinks`): for the person's own assistant the installed skills that are on, read only; for any
+/// other gemie the linked ones first, then the installed ones not linked yet.
+public func contextSkillRows(personsAssistant: Bool, linked: [ApiLinkedSkill], installed: [ApiSkill]) -> [ContextSkillRow] {
+  var out: [ContextSkillRow] = []
+  if personsAssistant {
+    for skill in installed {
+      if skill.enabled == true { out.append(ContextSkillRow(id: skill._id, label: skill.displayName ?? skill.name, linked: false)) }
+    }
+    return out
+  }
+  var ids: [String] = []
+  for skill in linked {
+    ids.append(skill._id)
+    out.append(ContextSkillRow(id: skill._id, label: skill.displayName ?? skill.name, linked: true))
+  }
+  for skill in installed {
+    if !ids.contains(skill._id) {
+      out.append(ContextSkillRow(id: skill._id, label: skill.displayName ?? skill.name, linked: false))
+    }
+  }
+  return out
+}
+
+/// The linked skills once one is switched (`onCheckedChange`): added at the end, or taken out; a switch to what it already is changes nothing.
+public func toggledSkills(_ linked: [ApiLinkedSkill], _ installed: [ApiSkill], id: String, on: Bool) -> [ApiLinkedSkill] {
+  let has = linked.contains(where: { skill in skill._id == id })
+  if on == has { return linked }
+  if !on { return linked.filter { skill in skill._id != id } }
+  for skill in installed {
+    if skill._id == id {
+      return linked +
+        [ApiLinkedSkill(_id: skill._id, name: skill.name, displayName: skill.displayName, icon: skill.icon, color: skill.color)]
+    }
+  }
+  return linked
 }
 
 /// The account's fields `PATCH /agents/:id` is sent (`saveIdentity`): the name, and the colour only when it changed (Oxy weighs a colour

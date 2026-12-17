@@ -24,6 +24,8 @@ public struct AliaChat: View {
   /// Opens Alia's editor from the conversation's menu (her identity locked, her accounts the person's own: ADR 0035), by her gemie's id; none
   /// leaves it out (an app that is not Gemies).
   var onEditAgent: ((String) -> Void)? = none
+  /// Opens a gemie's context (its instructions, memory and skills) from the menu (`onOpenAgentContext`); none leaves it out.
+  var onAgentContext: ((String) -> Void)? = none
   private let host = ChatHost.shared
 
   public var body: some View {
@@ -56,6 +58,7 @@ public struct AliaChat: View {
       actions: { AliaToolbarActions(recent: recent, talking: talking, words: words, onOpen: open, onNewChat: startNew) },
       editAgents: [(ALIA_GEMIE_ID, "Alia", none)],
       onEditAgent: onEditAgent,
+      onAgentContext: onAgentContext,
       empty: {
         AliaWelcome(
           draft: $draft,

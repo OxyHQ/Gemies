@@ -93,6 +93,8 @@ public struct ChatScreen: View {
           onRename: {
             ChatRename.shared.open(conversationId, title: conversationTitle, onRenamed: { title in conversationTitle = title })
           },
+          // Each gemie's context from the menu, signed in (`contextAvailable`).
+          onAgentContext: session.signedIn ? { id in push(gemieContextRoute(id)) } : none,
         )
       }
     }

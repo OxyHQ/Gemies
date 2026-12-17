@@ -37,7 +37,14 @@ struct AliaContent: View {
       AliaWelcome(intro: $intro, leaving: intro && !welcomed(), leading: leading)
     } else {
       // The original's home welcome had no title: the greeting is the mark.
-      AliaChat(draft: $draft, leading: leading, welcomeTitle: "", onEditAgent: { id in push(gemieEditRoute(id)) })
+      AliaChat(
+        draft: $draft,
+        leading: leading,
+        welcomeTitle: "",
+        onEditAgent: { id in push(gemieEditRoute(id)) },
+        // Her context from the menu, signed in (`contextAvailable`): her instructions are Oxy's, her memory Settings'.
+        onAgentContext: Session.shared.signedIn ? { id in push(gemieContextRoute(id)) } : none,
+      )
     }
   }
 }

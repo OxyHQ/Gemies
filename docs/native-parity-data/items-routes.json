@@ -439,7 +439,7 @@
       "noSession": false,
       "verified": "crawl",
       "impact": 3,
-      "note": "Página nativa; sin probar con cuenta real.",
+      "note": "Página nativa; la personalidad elegida pide a Alia su saludo en streaming (POST /alia/chat, sin herramientas ni conversación), con el saludo fijo mientras y si falla, como use-personality-sample-phrase.ts. Sin probar con cuenta real.",
       "size": "M",
       "blocker": "session",
       "native": ["packages/native/components/assistant/AssistantScreens.bloom#PersonalizationPage"],

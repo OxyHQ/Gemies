@@ -230,9 +230,51 @@ public struct PersonalizationPageActions: View {
 
 /// Settings → Personalization: the language, the length and the personality Alia answers by, saved as a whole.
 public struct PersonalizationPage: View {
+  /// The chosen personality's sample (`usePersonalitySamplePhrase`): Alia's greeting in its voice as it streams, each style's kept once
+  /// it arrived whole; the style's own greeting while it is asked for and when it cannot be.
+  @State private var phrase: String = ""
+  @State private var streaming: Bool = false
+  @State private var samples: [String: String] = [:]
   private let prefs = Preferences.shared
   private let session = Session.shared
   private let store = AssistantStore.shared
+
+  /// Asks Alia for the style's greeting, after a pause (a run through the picker asks for the last one only). Choosing another style
+  /// cancels this one, and its connection with it.
+  func samplePhrase(_ style: String) async {
+    let greeting = personalityGreeting(style, prefs.locale)
+    if let kept = samples[style] {
+      phrase = kept
+      return
+    }
+    phrase = greeting
+    streaming = false
+    if !session.signedIn { return }
+    do { try await sleep(for: .seconds(SAMPLE_PHRASE_DELAY_SECONDS)) } catch { return }
+    guard let bearer = await session.authorization() else { return }
+    let voice = personalityVoice(style)
+    let examples = sampleExamples(voice.subtitles, draws: [Double.random(in: 0.0, to: 1.0), Double.random(in: 0.0, to: 1.0)])
+    let sink = StreamSink(onText: { text in if !text.isEmpty { phrase = text } }, onActivity: { _, _ in })
+    streaming = true
+    phrase = ""
+    do {
+      let _ = try await gemiesClient(gemiesAPIBase)
+        .adding(header: "authorization", value: bearer)
+        .adding(header: "accept", value: "text/event-stream")
+        .stream(.post, "alia/chat", json: samplePhraseBody(voice, examples: examples)) { chunk in let _ = sink.push(chunk) }
+    } catch {
+      if isCancelled(error) { return }
+    }
+    streaming = false
+    let said = sink.state.text.trimmed()
+    if said.isEmpty || sink.state.failure != none {
+      phrase = greeting
+    } else {
+      var kept = samples
+      kept[style] = sink.state.text
+      samples = kept
+    }
+  }
 
   func change(_ id: String, _ value: String) { store.edit(id, value) }
 
@@ -283,7 +325,7 @@ public struct PersonalizationPage: View {
       PersonalizationPreference(
         id: "tone",
         title: text.styleTitle,
-        description: personalityGreeting(style, prefs.locale),
+        description: "\(phrase.isEmpty ? "…" : phrase)\(streaming ? " |" : "")",
         value: style,
         choices: styleRows(),
       ),
@@ -313,6 +355,7 @@ public struct PersonalizationPage: View {
       }
     }
     .task(id: session.accountId ?? "") { await loadMemory() }
+    .task(id: "\(style)-\(session.accountId ?? "")") { await samplePhrase(style) }
   }
 }
 

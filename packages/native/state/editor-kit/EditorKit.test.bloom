@@ -119,3 +119,37 @@ test("the shared bots' default shows a gemie only when one bot is linked") {
   #expect(sharedDefaultChoice(["g1"]) == "g1")
   #expect(sharedDefaultChoice(["g1", none]) == "")
 }
+
+func fixtureSkill(_ json: String) -> ApiSkill {
+  do { return try JSON.decode(ApiSkill.self, from: json) } catch { fatal("fixture") }
+}
+
+test("the draft writes the instructions and the skills it holds, and never ones it does not") {
+  let owned = fixtureEdited(
+    "{\"id\":\"g1\",\"systemPrompt\":\"FIXTURE be brief\",\"skills\":[{\"_id\":\"s1\",\"name\":\"pdf\",\"displayName\":\"PDF\"}],\"reach\":\"grants\"}",
+  )
+  let body = draftBody(agentDraft(owned))
+  #expect(body["systemPrompt"]?.string == "FIXTURE be brief")
+  #expect(body["skills"]?[0]?.string == "s1")
+  #expect(!editsPersonsAssistant(owned))
+  // An answer without them (another viewer's) leaves both out: a save cannot empty them.
+  let bare = draftBody(agentDraft(fixtureEdited("{\"id\":\"g2\"}")))
+  #expect(bare["systemPrompt"] == none)
+  #expect(bare["skills"] == none)
+  #expect(editsPersonsAssistant(fixtureEdited("{\"id\":\"anything\",\"reach\":\"person\"}")))
+}
+
+test("the context lists the linked skills, then the installed ones; Alia's are the ones turned on") {
+  let linked = [ApiLinkedSkill(_id: "s1", name: "pdf", displayName: "PDF", icon: none, color: none)]
+  let installed = [
+    fixtureSkill("{\"_id\":\"s1\",\"name\":\"pdf\",\"enabled\":true}"),
+    fixtureSkill("{\"_id\":\"s2\",\"name\":\"maps\",\"displayName\":\"Maps\",\"enabled\":false}"),
+  ]
+  let rows = contextSkillRows(personsAssistant: false, linked: linked, installed: installed)
+  #expect(rows == [ContextSkillRow(id: "s1", label: "PDF", linked: true), ContextSkillRow(id: "s2", label: "Maps", linked: false)])
+  #expect(contextSkillRows(personsAssistant: true, linked: linked, installed: installed) == [ContextSkillRow(id: "s1", label: "pdf", linked: false)])
+  let added = toggledSkills(linked, installed, id: "s2", on: true)
+  #expect(added.map { skill in skill._id } == ["s1", "s2"])
+  #expect(toggledSkills(added, installed, id: "s1", on: false).map { skill in skill._id } == ["s2"])
+  #expect(toggledSkills(linked, installed, id: "s1", on: true) == linked)
+}
