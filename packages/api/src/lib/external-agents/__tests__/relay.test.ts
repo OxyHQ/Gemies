@@ -48,8 +48,18 @@ const linkOf = (agentId: string, credential: string | null) => ({
 let server: http.Server;
 let port: number;
 const sockets: WebSocket[] = [];
+const AUTH_TIMEOUT_MS = 300;
+
+/**
+ * The relay's timers (the auth deadline, a turn's timeout, the heartbeat) run on vitest's clock and
+ * move only when a test advances it. On the real clock the auth deadline raced every test's own
+ * auth frame, and on a loaded machine it won: the socket closed before it ever said `auth-ok`.
+ * Sockets, and so every wait below, stay real.
+ */
+const RELAY_TIMERS = ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] as const;
 
 beforeEach(async () => {
+  vi.useFakeTimers({ toFake: [...RELAY_TIMERS] });
   state.tokens.clear();
   state.links.clear();
   state.tokens.set('tok-nate', 'user-nate');
@@ -58,7 +68,7 @@ beforeEach(async () => {
   server = http.createServer();
   routeWebSocketUpgrades(server, {
     socketIoPath: '/socket.io/',
-    routes: [externalAgentRelayRoute(undefined, { authTimeoutMs: 300 })],
+    routes: [externalAgentRelayRoute(undefined, { authTimeoutMs: AUTH_TIMEOUT_MS })],
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   port = (server.address() as { port: number }).port;
@@ -68,25 +78,83 @@ afterEach(async () => {
   for (const socket of sockets.splice(0)) socket.terminate();
   shutdownExternalAgentRelay();
   await new Promise<void>((resolve) => server.close(() => resolve()));
+  vi.useRealTimers();
 });
 
-function open(): Promise<{ ws: WebSocket; frames: Record<string, unknown>[] }> {
+type Frame = Record<string, unknown>;
+
+/** What a test waits for, woken by the event that settles it rather than by polling. */
+function waitable<T>() {
+  const items: T[] = [];
+  const waiting = new Set<() => void>();
+  return {
+    items,
+    push(item: T): void {
+      items.push(item);
+      for (const wake of [...waiting]) wake();
+    },
+    /** The first item, among those so far or still to come, that `match` accepts. */
+    first(match: (item: T) => boolean = () => true): Promise<T> {
+      return new Promise((resolve) => {
+        const look = (): void => {
+          const found = items.find(match);
+          if (found === undefined) return;
+          waiting.delete(look);
+          resolve(found);
+        };
+        waiting.add(look);
+        look();
+      });
+    },
+    /** Resolves once `count` items have arrived. */
+    count(count: number): Promise<void> {
+      return new Promise((resolve) => {
+        const look = (): void => {
+          if (items.length < count) return;
+          waiting.delete(look);
+          resolve();
+        };
+        waiting.add(look);
+        look();
+      });
+    },
+  };
+}
+
+interface Client {
+  ws: WebSocket;
+  /** Every frame the relay sent, in order. */
+  frames: Frame[];
+  /** The first frame of `type` (or the first frame at all), once it has arrived. */
+  frame(type?: string): Promise<Frame>;
+  /** The close code, once the socket is closed. */
+  closed: Promise<number>;
+  /** A ping answered: the relay has handled everything this client sent before it. */
+  roundTrip(): Promise<void>;
+}
+
+function open(): Promise<Client> {
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(`ws://127.0.0.1:${port}/ws/external-agent`);
-    const frames: Record<string, unknown>[] = [];
-    ws.on('message', (data) => frames.push(JSON.parse(data.toString())));
-    ws.on('open', () => resolve({ ws, frames }));
+    const received = waitable<Frame>();
+    ws.on('message', (data) => received.push(JSON.parse(data.toString())));
+    const closed = new Promise<number>((done) => ws.once('close', (code) => done(code)));
+    ws.on('open', () =>
+      resolve({
+        ws,
+        frames: received.items,
+        frame: (type) => received.first((f) => type === undefined || f.type === type),
+        closed,
+        roundTrip: () =>
+          new Promise<void>((done) => {
+            ws.once('pong', () => done());
+            ws.ping();
+          }),
+      }),
+    );
     ws.on('error', reject);
     sockets.push(ws);
   });
-}
-
-async function waitFor(check: () => boolean, ms = 2000): Promise<void> {
-  const deadline = Date.now() + ms;
-  while (!check()) {
-    if (Date.now() > deadline) throw new Error('timed out waiting');
-    await new Promise((r) => setTimeout(r, 10));
-  }
 }
 
 async function authenticate(auth: Record<string, unknown>) {
@@ -99,16 +167,13 @@ const connect = (credential = CREDENTIAL, agentId = 'agent-1') =>
   authenticate({ credential, agentId });
 
 async function firstFrame(auth: Record<string, unknown>) {
-  const client = await authenticate(auth);
-  await waitFor(() => client.frames.length > 0);
-  return client.frames[0];
+  return (await authenticate(auth)).frame();
 }
 
 describe('external agent relay', () => {
   it('opens a live link with its own credential and reports presence', async () => {
-    const { frames } = await connect();
-    await waitFor(() => frames.length > 0);
-    expect(frames[0]).toEqual({
+    const { frame } = await connect();
+    expect(await frame()).toEqual({
       type: 'auth-ok',
       agentId: 'agent-1',
       features: ['approvals', 'checkpoints', 'egress'],
@@ -117,10 +182,9 @@ describe('external agent relay', () => {
   });
 
   it('refuses another credential, and closes the socket', async () => {
-    const { frames, ws } = await connect('gxa_someone-else');
-    await waitFor(() => frames.length > 0);
-    expect(frames[0]).toEqual({ type: 'auth-error', reason: 'invalid_credential' });
-    await waitFor(() => ws.readyState === WebSocket.CLOSED);
+    const { frame, closed } = await connect('gxa_someone-else');
+    expect(await frame()).toEqual({ type: 'auth-error', reason: 'invalid_credential' });
+    await closed;
     expect(await isExternalAgentReachable('agent-1')).toBe(false);
   });
 
@@ -159,14 +223,18 @@ describe('external agent relay', () => {
     });
   });
 
-  it('closes a socket that never authenticates', async () => {
-    const { ws } = await open();
-    await waitFor(() => ws.readyState === WebSocket.CLOSED);
+  it('closes a socket that never authenticates, once its time is up', async () => {
+    const { ws, closed, roundTrip } = await open();
+    vi.advanceTimersByTime(AUTH_TIMEOUT_MS - 1);
+    await roundTrip();
+    expect(ws.readyState).toBe(WebSocket.OPEN);
+    vi.advanceTimersByTime(1);
+    expect(await closed).toBe(4001);
   });
 
   it('streams a turn: deltas are surfaced and end resolves with the full text', async () => {
-    const { ws, frames } = await connect();
-    await waitFor(() => frames.length > 0);
+    const { ws, frame } = await connect();
+    await frame();
     const deltas: string[] = [];
     const turn = runExternalTurn({
       agentId: 'agent-1',
@@ -174,19 +242,18 @@ describe('external agent relay', () => {
       history: [{ role: 'user', content: 'earlier' }],
       onDelta: (t) => deltas.push(t),
     });
-    await waitFor(() => frames.some((f) => f.type === 'turn'));
-    const frame = frames.find((f) => f.type === 'turn') as { turnId: string; task: string };
-    expect(frame.task).toBe('say hi');
-    ws.send(JSON.stringify({ type: 'delta', turnId: frame.turnId, text: 'Hel' }));
-    ws.send(JSON.stringify({ type: 'delta', turnId: frame.turnId, text: 'lo' }));
-    ws.send(JSON.stringify({ type: 'end', turnId: frame.turnId }));
+    const asked = (await frame('turn')) as { turnId: string; task: string };
+    expect(asked.task).toBe('say hi');
+    ws.send(JSON.stringify({ type: 'delta', turnId: asked.turnId, text: 'Hel' }));
+    ws.send(JSON.stringify({ type: 'delta', turnId: asked.turnId, text: 'lo' }));
+    ws.send(JSON.stringify({ type: 'end', turnId: asked.turnId }));
     await expect(turn).resolves.toEqual({ response: 'Hello' });
     expect(deltas).toEqual(['Hel', 'lo']);
   });
 
   it('carries the folder of a session in the turn frame, and none for a turn without one', async () => {
-    const { ws, frames } = await connect();
-    await waitFor(() => frames.length > 0);
+    const { ws, frames, frame } = await connect();
+    await frame();
     const withFolder = runExternalTurn({
       agentId: 'agent-1',
       task: 'a',
@@ -194,27 +261,24 @@ describe('external agent relay', () => {
       threadKey: 'c-1',
       cwd: '/home/ana/app',
     });
-    await waitFor(() => frames.some((f) => f.type === 'turn'));
-    const first = frames.find((f) => f.type === 'turn') as { turnId: string; cwd?: string };
+    const first = (await frame('turn')) as { turnId: string; cwd?: string };
     expect(first.cwd).toBe('/home/ana/app');
     ws.send(JSON.stringify({ type: 'end', turnId: first.turnId, text: 'ok' }));
     await withFolder;
 
     frames.length = 0;
     const plain = runExternalTurn({ agentId: 'agent-1', task: 'b', history: [] });
-    await waitFor(() => frames.some((f) => f.type === 'turn'));
-    const second = frames.find((f) => f.type === 'turn') as { turnId: string };
+    const second = (await frame('turn')) as { turnId: string };
     expect(second).not.toHaveProperty('cwd');
     ws.send(JSON.stringify({ type: 'end', turnId: second.turnId, text: 'ok' }));
     await plain;
   });
 
   it('asks the daemon for its CLI’s sessions and keeps only well-formed entries', async () => {
-    const { ws, frames } = await connect();
-    await waitFor(() => frames.length > 0);
+    const { ws, frame } = await connect();
+    await frame();
     const listing = listSessionsOf('agent-1');
-    await waitFor(() => frames.some((f) => f.type === 'list-sessions'));
-    const ask = frames.find((f) => f.type === 'list-sessions') as { requestId: string };
+    const ask = (await frame('list-sessions')) as { requestId: string };
     ws.send(
       JSON.stringify({
         type: 'sessions',
@@ -240,24 +304,24 @@ describe('external agent relay', () => {
   });
 
   it('ignores a listing for a request that is not its own, and fails when nobody is connected', async () => {
-    const { ws, frames } = await connect();
-    await waitFor(() => frames.length > 0);
+    const { ws, frame } = await connect();
+    await frame();
     ws.send(JSON.stringify({ type: 'sessions', requestId: 'never-asked', sessions: [] }));
     await expect(listSessionsOf('agent-9')).rejects.toThrow(/not connected/);
   });
 
   it('fails a pending listing when the daemon drops', async () => {
-    const { ws, frames } = await connect();
-    await waitFor(() => frames.length > 0);
+    const { ws, frame } = await connect();
+    await frame();
     const listing = listSessionsOf('agent-1');
-    await waitFor(() => frames.some((f) => f.type === 'list-sessions'));
+    await frame('list-sessions');
     ws.close();
     await expect(listing).rejects.toThrow(/disconnected/);
   });
 
   it('surfaces the tools the daemon reports, validated, tagged with their own turn only', async () => {
-    const { ws, frames } = await connect();
-    await waitFor(() => frames.length > 0);
+    const { ws, frame } = await connect();
+    await frame();
     const seen: unknown[] = [];
     const turn = runExternalTurn({
       agentId: 'agent-1',
@@ -265,8 +329,7 @@ describe('external agent relay', () => {
       history: [],
       onActivity: (a) => seen.push(a),
     });
-    await waitFor(() => frames.some((f) => f.type === 'turn'));
-    const { turnId } = frames.find((f) => f.type === 'turn') as { turnId: string };
+    const { turnId } = (await frame('turn')) as { turnId: string };
     const send = (activity: unknown, id = turnId) =>
       ws.send(JSON.stringify({ type: 'activity', turnId: id, activity }));
     send({ id: 'a', tool: 'Read', summary: '/w/a.txt', status: 'running' });
@@ -285,8 +348,8 @@ describe('external agent relay', () => {
   });
 
   it('carries the patch of the files an edit changed, normalised, on the call that finishes', async () => {
-    const { ws, frames } = await connect();
-    await waitFor(() => frames.length > 0);
+    const { ws, frame } = await connect();
+    await frame();
     const seen: ExternalActivity[] = [];
     const turn = runExternalTurn({
       agentId: 'agent-1',
@@ -295,8 +358,7 @@ describe('external agent relay', () => {
       cwd: '/work/app',
       onActivity: (a) => seen.push(a),
     });
-    await waitFor(() => frames.some((f) => f.type === 'turn'));
-    const { turnId } = frames.find((f) => f.type === 'turn') as { turnId: string };
+    const { turnId } = (await frame('turn')) as { turnId: string };
     const send = (activity: unknown) =>
       ws.send(JSON.stringify({ type: 'activity', turnId, activity }));
     const edit = {
@@ -336,8 +398,8 @@ describe('external agent relay', () => {
   });
 
   it('carries a command’s output and exit code, bounded, and drops what is not text or a number', async () => {
-    const { ws, frames } = await connect();
-    await waitFor(() => frames.length > 0);
+    const { ws, frame } = await connect();
+    await frame();
     const seen: unknown[] = [];
     const turn = runExternalTurn({
       agentId: 'agent-1',
@@ -345,8 +407,7 @@ describe('external agent relay', () => {
       history: [],
       onActivity: (a) => seen.push(a),
     });
-    await waitFor(() => frames.some((f) => f.type === 'turn'));
-    const { turnId } = frames.find((f) => f.type === 'turn') as { turnId: string };
+    const { turnId } = (await frame('turn')) as { turnId: string };
     const send = (activity: unknown) =>
       ws.send(JSON.stringify({ type: 'activity', turnId, activity }));
     send({ id: 'a', tool: 'Bash', status: 'running', outputDelta: 'PASS\n' });
@@ -369,17 +430,16 @@ describe('external agent relay', () => {
   });
 
   it('surfaces a permission question and its closing, validated, and carries the answer to the daemon', async () => {
-    const { ws, frames } = await connect();
-    await waitFor(() => frames.length > 0);
-    const events: unknown[] = [];
+    const { ws, frame } = await connect();
+    await frame();
+    const events = waitable<unknown>();
     const turn = runExternalTurn({
       agentId: 'agent-1',
       task: 'a',
       history: [],
       onApproval: (e) => events.push(e),
     });
-    await waitFor(() => frames.some((f) => f.type === 'turn'));
-    const { turnId } = frames.find((f) => f.type === 'turn') as { turnId: string };
+    const { turnId } = (await frame('turn')) as { turnId: string };
     const requestId = '11111111-2222-4333-8444-555555555555';
     const expiresAt = new Date(Date.now() + 60_000).toISOString();
     const send = (frame: object) => ws.send(JSON.stringify(frame));
@@ -397,11 +457,10 @@ describe('external agent relay', () => {
     send({ type: 'approval-request', turnId: 'another-turn', requestId, tool: 'Bash', expiresAt });
     send({ type: 'approval-resolved', turnId, requestId, decision: 'allow' });
     send({ type: 'approval-resolved', turnId, requestId, decision: 'whatever' });
-    await waitFor(() => events.length === 2);
+    await events.count(2);
 
     answerExternalApproval('agent-1', requestId, { decision: 'allow' });
-    await waitFor(() => frames.some((f) => f.type === 'approval'));
-    expect(frames.find((f) => f.type === 'approval')).toEqual({
+    expect(await frame('approval')).toEqual({
       type: 'approval',
       requestId,
       decision: 'allow',
@@ -409,24 +468,23 @@ describe('external agent relay', () => {
 
     send({ type: 'end', turnId, text: 'ok' });
     await turn;
-    expect(events).toEqual([
+    expect(events.items).toEqual([
       { kind: 'request', requestId, tool: 'Bash', summary: 'x'.repeat(200), expiresAt },
       { kind: 'resolved', requestId, decision: 'allow' },
     ]);
   });
 
   it("passes the agent's own options through and tells the daemon what the person chose", async () => {
-    const { ws, frames } = await connect();
-    await waitFor(() => frames.length > 0);
-    const events: unknown[] = [];
+    const { ws, frame } = await connect();
+    await frame();
+    const events = waitable<unknown>();
     const turn = runExternalTurn({
       agentId: 'agent-1',
       task: 'a',
       history: [],
       onApproval: (e) => events.push(e),
     });
-    await waitFor(() => frames.some((f) => f.type === 'turn'));
-    const { turnId } = frames.find((f) => f.type === 'turn') as { turnId: string };
+    const { turnId } = (await frame('turn')) as { turnId: string };
     const requestId = '11111111-2222-4333-8444-555555555555';
     ws.send(
       JSON.stringify({
@@ -442,8 +500,7 @@ describe('external agent relay', () => {
         ],
       }),
     );
-    await waitFor(() => events.length === 1);
-    expect(events[0]).toMatchObject({
+    expect(await events.first()).toMatchObject({
       options: [
         { id: 'opt-1', kind: 'allow', label: 'Run it' },
         { id: 'opt-3', kind: 'deny' },
@@ -456,8 +513,7 @@ describe('external agent relay', () => {
       optionId: 'opt-3',
       feedback: 'Not in this repo',
     });
-    await waitFor(() => frames.some((f) => f.type === 'approval'));
-    expect(frames.find((f) => f.type === 'approval')).toEqual({
+    expect(await frame('approval')).toEqual({
       type: 'approval',
       requestId,
       decision: 'deny',
@@ -469,11 +525,10 @@ describe('external agent relay', () => {
     await turn;
   });
   it('fails a turn when the daemon reports an error', async () => {
-    const { ws, frames } = await connect();
-    await waitFor(() => frames.length > 0);
+    const { ws, frame } = await connect();
+    await frame();
     const turn = runExternalTurn({ agentId: 'agent-1', task: 'x', history: [] });
-    await waitFor(() => frames.some((f) => f.type === 'turn'));
-    const { turnId } = frames.find((f) => f.type === 'turn') as { turnId: string };
+    const { turnId } = (await frame('turn')) as { turnId: string };
     ws.send(JSON.stringify({ type: 'error', turnId, message: 'codex exited 1' }));
     await expect(turn).rejects.toThrow('codex exited 1');
   });
@@ -485,47 +540,50 @@ describe('external agent relay', () => {
   });
 
   it('fails an in-flight turn when the daemon drops', async () => {
-    const { ws, frames } = await connect();
-    await waitFor(() => frames.length > 0);
+    const { ws, frame } = await connect();
+    await frame();
     const turn = runExternalTurn({ agentId: 'agent-1', task: 'x', history: [] });
-    await waitFor(() => frames.some((f) => f.type === 'turn'));
+    await frame('turn');
     ws.terminate();
     await expect(turn).rejects.toThrow(/disconnected/);
     expect(await isExternalAgentReachable('agent-1')).toBe(false);
   });
 
   it('times a turn out and tells the daemon to cancel', async () => {
-    const { frames } = await connect();
-    await waitFor(() => frames.length > 0);
+    const { frame } = await connect();
+    await frame();
     const turn = runExternalTurn({ agentId: 'agent-1', task: 'x', history: [], timeoutMs: 50 });
+    await frame('turn');
+    vi.advanceTimersByTime(50);
     await expect(turn).rejects.toThrow(/did not answer/);
-    await waitFor(() => frames.some((f) => f.type === 'cancel'));
+    await frame('cancel');
   });
 
   it('cuts the daemon off on revocation', async () => {
-    const { ws, frames } = await connect();
-    await waitFor(() => frames.length > 0);
+    const { frame, closed } = await connect();
+    await frame();
     disconnectExternalAgent('agent-1', { reason: 'revoked' });
-    await waitFor(() => frames.some((f) => f.type === 'revoked'));
-    await waitFor(() => ws.readyState === WebSocket.CLOSED);
+    await frame('revoked');
+    expect(await closed).toBe(4004);
     expect(await isExternalAgentReachable('agent-1')).toBe(false);
   });
 
   it('cuts off the daemon of a replaced credential, untold, and keeps one holding the new credential', async () => {
     const old = await connect();
-    await waitFor(() => old.frames.length > 0);
+    await old.frame();
     disconnectExternalAgent('agent-1', { reason: 'credential-replaced', credentialHash: 'new' });
-    await waitFor(() => old.ws.readyState === WebSocket.CLOSED);
+    expect(await old.closed).toBe(4003);
     expect(old.frames.some((f) => f.type === 'revoked')).toBe(false);
 
     state.links.set('agent-1', linkOf('agent-1', 'gxa_new'));
     const fresh = await connect('gxa_new');
-    await waitFor(() => fresh.frames.length > 0);
+    await fresh.frame();
     disconnectExternalAgent('agent-1', {
       reason: 'credential-replaced',
       credentialHash: hashExternalAgentCredential('gxa_new'),
     });
-    await new Promise((r) => setTimeout(r, 30));
+    // Its pong comes back after the relay handled the cut-off: it stayed connected.
+    await fresh.roundTrip();
     expect(fresh.ws.readyState).toBe(WebSocket.OPEN);
     expect(await isExternalAgentReachable('agent-1')).toBe(true);
   });
@@ -534,11 +592,13 @@ describe('external agent relay', () => {
     state.links.set('agent-2', linkOf('agent-2', 'gxa_two'));
     const one = await connect(CREDENTIAL, 'agent-1');
     const two = await connect('gxa_two', 'agent-2');
-    await waitFor(() => one.frames.length > 0 && two.frames.length > 0);
-    const turn = runExternalTurn({ agentId: 'agent-1', task: 'x', history: [], timeoutMs: 200 });
-    await waitFor(() => one.frames.some((f) => f.type === 'turn'));
-    const { turnId } = one.frames.find((f) => f.type === 'turn') as { turnId: string };
+    await Promise.all([one.frame(), two.frame()]);
+    const turn = runExternalTurn({ agentId: 'agent-1', task: 'x', history: [] });
+    const { turnId } = (await one.frame('turn')) as { turnId: string };
     two.ws.send(JSON.stringify({ type: 'end', turnId, text: 'forged' }));
-    await expect(turn).rejects.toThrow(/did not answer/);
+    // The relay has handled the forged answer before the turn's own agent gives the real one.
+    await two.roundTrip();
+    one.ws.send(JSON.stringify({ type: 'end', turnId, text: 'real' }));
+    await expect(turn).resolves.toEqual({ response: 'real' });
   });
 });
