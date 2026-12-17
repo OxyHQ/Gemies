@@ -125,3 +125,37 @@ test("a turn of a host app carries its host member, and a stream hands each host
 test("a shared conversation's link is its one public page") {
   #expect(gemiesSharedConversationUrl("abc") == "https://gemies.ai/shared/abc")
 }
+
+test("limits are counted in UTF-16 units, as the server counts them, and a cut never splits a character") {
+  var emoji = ""
+  for _ in 0..<300 { emoji += "👍" }
+  // 300 emoji are 600 units: over the 500 the server keeps.
+  let cut = hostOutcomeJSON("call_1", GemieHostOutcome(outcome: .applied, detail: emoji))
+  #expect(cut["detail"]?.string?.utf16.count == HOST_DETAIL_MAX)
+  #expect(cutUTF16("a👍", 2) == "a")
+  #expect(cutUTF16("short", 500) == "short")
+  var caption = ""
+  for _ in 0..<2001 { caption += "👍" }
+  let image = try! JSON.parse("{\"type\":\"image\",\"mediaType\":\"image/png\",\"data\":\"AAAA\"}")
+  #expect(hostResultProblem(image) == none)
+  var withCaption = image.object ?? [:]
+  withCaption["text"] = String.encode(caption)
+  #expect(hostResultProblem(jsonObject(withCaption)) != none)
+}
+
+test("a schema's keywords are checked through every nested schema") {
+  #expect(schemaProblem(schema("{\"type\":\"object\",\"properties\":{\"a\":{\"type\":[\"string\",\"null\"]}}}"), "s") == none)
+  #expect(schemaProblem(schema("{\"type\":\"object\",\"properties\":{\"a\":{\"type\":\"date\"}}}"), "s") != none)
+  #expect(schemaProblem(schema("{\"type\":\"object\",\"properties\":[]}"), "s") != none)
+  #expect(schemaProblem(schema("{\"type\":\"object\",\"required\":[1]}"), "s") != none)
+  #expect(schemaProblem(schema("{\"type\":\"object\",\"anyOf\":[]}"), "s") != none)
+  #expect(schemaProblem(schema("{\"type\":\"string\",\"maxLength\":\"ten\"}"), "s") != none)
+  #expect(schemaProblem(schema("{\"type\":\"string\",\"pattern\":\"(\"}"), "s") != none)
+  #expect(schemaProblem(schema("{\"type\":\"array\",\"items\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"nope\"}}}"), "s") != none)
+}
+
+test("an invalid_host refusal names the tool by its index or its name") {
+  #expect(refusedHostTool("Invalid host: tools.apply_search.inputSchema") == "apply_search")
+  #expect(refusedHostTool("Invalid host: tools.3.name: Invalid string") == "3")
+  #expect(refusedHostTool("Invalid host: app: Invalid string") == none)
+}

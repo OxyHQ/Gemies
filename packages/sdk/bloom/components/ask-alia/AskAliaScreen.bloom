@@ -9,7 +9,7 @@ import GemieChat
 struct AskAliaScreen: View {
   var body: some View {
     if let gemie = AskAlia.shared.gemie {
-      AskGemieChat(agent: gemie, draft: Binding(get: AskAlia.shared.draft, set: { text in AskAlia.shared.setDraft(text) }))
+      AskGemieChat(agent: gemie, draft: Binding(get: AskAlia.shared.draftOf(gemie), set: { text in AskAlia.shared.keepDraft(text, of: gemie) }))
     } else {
       AliaChat(draft: Binding(get: AskAlia.shared.draft, set: { text in AskAlia.shared.setDraft(text) }))
       .task(id: AskAlia.shared.account) { await AskAlia.shared.loadCurrent() }

@@ -314,14 +314,17 @@ GemieHost.shared.configure(GemieHostApp(
     // action.toolCallId, action.name, action.input (JSONValue)
     return GemieHostOutcome(outcome: .applied, detail: "Done: the page under this chat now shows it.")
   })],
-  onTurnStart: { … }, onTurnEnd: { AskAlia.shared.dismiss() },
+  onTurnStart: { turn in … },                    // every turn of every chat: turn.conversationId, turn.gemie, turn.turnId
+  onTurnEnd: { turn in if turn.acted { AskAlia.shared.dismiss() } },   // only where a tool changed the page
   onFeatureLocked: { feature in openUpsell() }, onShare: { link in share(link.url) },
 ))
 GemieToolRenderers.shared.register("homiio:searchListings") { result in ListingCards(result.output) }
 ```
 
-A call reaches `perform` once (`applied | inline | rejected | stale | failed`, with a line for the model); its outcome rides the
-conversation's next request, or, for a tool declared with `awaitsResult: true`, is answered at once with its `result`. A call to
+A call reaches `perform` once, after the conversation's calls before it (`applied | inline | rejected | stale | failed`, with a line
+for the model); its outcome rides the conversation's next request, which waits for every call made before it, or, for a tool
+declared with `awaitsResult: true`, is answered at once with its `result`. Limits are counted in UTF-16 units, as the server
+counts them. A request the server refuses (a 400) drops the outcomes it carried, and a tool an `invalid_host` names is left out. A call to
 a tool the app did not declare is `rejected` without asking it, and a declaration the server would refuse is left out and said in
 `GemieHost.shared.refused`. A renderer draws a catalogue tool's result (`oxy_homiio__searchListings` is `homiio:searchListings`)
 in the turn in place of its step; it receives `GemieToolResult` (`app`, `tool`, `toolCallId`, `input`, `output`). What the screen

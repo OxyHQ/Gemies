@@ -31,11 +31,11 @@ struct AskGemieChat: View {
       placeholder: chatText(host.locale).placeholder,
       conversationId: chat.conversationId,
       onCleared: { chat.load([]) },
-      onDeleted: { ask.startNew() },
+      onDeleted: { ask.startOver(agent) },
       actions: {
         ButtonGroup {
           if !chat.messages.isEmpty || chat.conversationId != none {
-            Button(Icon(.editBox).label(newChat)).shape(.circle).label(newChat).onPress { ask.startNew() }
+            Button(Icon(.editBox).label(newChat)).shape(.circle).label(newChat).onPress { ask.startOver(agent) }
           }
         }
       },

@@ -33,6 +33,15 @@ public struct GemieConversationShare: Equatable {
   public let url: String
 }
 
+/// One turn as the app hears of it: its conversation (none until the turn started one), the gemie it went to (none: Alia), its id, and
+/// whether one of the app's tools was `applied` in it (only known when it ended).
+public struct GemieHostTurn: Equatable {
+  public let conversationId: String?
+  public let gemie: String?
+  public let turnId: String
+  public var acted: Bool = false
+}
+
 /// What the app brings to every turn its chats send.
 public struct GemieHostApp {
   /// The app's slug (`^[a-z][a-z0-9-]{0,31}$`): the model sees its tools as `host_<app>__<name>`, and the conversations its turns start are
@@ -41,11 +50,12 @@ public struct GemieHostApp {
   /// Its tools, at most 16 (`HOST_TOOLS_MAX`). What its screen shows is not part of them: that is the turn's client context
   /// (`AskAliaHost.context`, `ChatAccount.context`).
   public var tools: [GemieHostTool] = []
-  /// A turn was sent (a host tool's staleness is measured from here).
-  public var onTurnStart: () -> Void = {}
-  /// The turn stopped: its answer was written, it failed or it was stopped. What waited for the answer (closing the sheet over the page a tool
-  /// changed) runs now.
-  public var onTurnEnd: () -> Void = {}
+  /// A turn was sent (a host tool's staleness is measured from here). Every turn of every chat the app draws, with its conversation and
+  /// gemie.
+  public var onTurnStart: (GemieHostTurn) -> Void = { _ in }
+  /// The turn stopped (its answer was written, it failed or it was stopped) and its tools' calls were performed. What waited for the
+  /// answer runs now, only where a tool acted (`turn.acted`: closing the sheet over the page a tool changed).
+  public var onTurnEnd: (GemieHostTurn) -> Void = { _ in }
   /// A gemie's feature gate refused the turn (`feature_entitlement_required`), by the feature's key: the app shows its own upsell, and the
   /// person's words go back to the composer.
   public var onFeatureLocked: (String) -> Void = { _ in }
@@ -69,6 +79,10 @@ public final class GemieHost {
   var performed: [String: Bool] = [:]
   /// The outcomes waiting for their conversation's next request, oldest first, by conversation.
   var ready: [String: [JSONValue]] = [:]
+  /// Each conversation's calls, performed one after another in the order the model made them: the last one's task.
+  var chains: [String: Task<Unit>] = [:]
+  /// The turns in which a tool was `applied`, by turn id.
+  var actedTurns: [String: Bool] = [:]
 
   public init() {}
 
@@ -129,6 +143,50 @@ public final class GemieHost {
     ready[key] = count >= held.count ? [] : Array(held.dropFirst(count))
   }
 
+  /// A request of `conversation` was refused as it stood (a 400: the server will refuse the same body again). Its outcomes are dropped, so
+  /// the next turn is not refused for them too; when the refusal names a tool (`invalid_host`, `tools.<index or name>…`), that tool is left
+  /// out of every later turn and said in `refused`.
+  public func refusedRequest(_ conversation: String?, code: String, message: String) {
+    ready[conversation ?? ""] = []
+    if code != "invalid_host" { return }
+    guard let named = refusedHostTool(message) else { return }
+    let index = Int(named)
+    var kept: [GemieHostTool] = []
+    for (at, tool) in tools.enumerated() {
+      if at == index || tool.name == named {
+        refused.append("The server refused the tool \"\(tool.name)\": \(message)")
+      } else {
+        kept.append(tool)
+      }
+    }
+    tools = kept
+  }
+
+  /// Performs `action`, made in the turn `turnId` of `conversation`, after the calls before it in that conversation (`take`), so their effects
+  /// and outcomes keep the model's order; `settle` waits for them.
+  public func dispatch(
+    _ action: GemieHostAction,
+    conversation: String?,
+    turnId: String,
+    answer: (JSONValue) async throws -> Void,
+  ) {
+    let key = conversation ?? ""
+    let before = chains[key]
+    chains[key] = Task.run {
+      _ in
+      if let previous = before { let _ = try? await previous.value() }
+      if await self.take(action, conversation: conversation, answer: answer) == GemieHostOutcomeKind.applied {
+        self.actedTurns[turnId] = true
+      }
+    }
+  }
+
+  /// Waits until every call of `conversation` dispatched so far was performed and its outcome queued: the next request reads them all.
+  public func settle(_ conversation: String?) async {
+    guard let last = chains[conversation ?? ""] else { return }
+    let _ = try? await last.value()
+  }
+
   /// What came of `action`, by the rules every host keeps: a call to another app, or to a tool this app did not declare, is `rejected` without
   /// asking the app; any other is the tool's `perform`.
   public func perform(_ action: GemieHostAction) async -> GemieHostOutcome {
@@ -143,31 +201,36 @@ public final class GemieHost {
 
   /// Performs `action`, made in a turn of `conversation`, once: its outcome waits for the conversation's next request, or, when the model
   /// waits for it, is sent at once with `answer` (the turn's `host-results`, never retried: a failed send leaves the model reading that the app
-  /// did not answer in time). False when the call had already been performed and nothing was done.
+  /// did not answer in time). What came of it, none when the call had already been performed and nothing was done.
   public func take(
     _ action: GemieHostAction,
     conversation: String?,
     answer: (JSONValue) async throws -> Void,
-  ) async -> Bool {
-    if performed[action.toolCallId] == true { return false }
+  ) async -> GemieHostOutcomeKind? {
+    if performed[action.toolCallId] == true { return none }
     performed[action.toolCallId] = true
     let outcome = await perform(action)
     if action.awaitsResult {
       do { try await answer(hostAnswerJSON(action.toolCallId, outcome)) } catch {}
-      return true
+      return outcome.outcome
     }
     let key = conversation ?? ""
     var held = ready[key] ?? []
     held.append(hostOutcomeJSON(action.toolCallId, outcome))
     ready[key] = held
-    return true
+    return outcome.outcome
   }
 
   /// A turn was sent.
-  public func turnStarted() { host?.onTurnStart() }
+  public func turnStarted(_ turn: GemieHostTurn) { host?.onTurnStart(turn) }
 
-  /// The turn stopped, whatever ended it.
-  public func turnEnded() { host?.onTurnEnd() }
+  /// The turn stopped, whatever ended it, once its calls were performed: the app hears whether a tool acted in it.
+  public func turnEnded(_ turn: GemieHostTurn) {
+    var ended = turn
+    ended.acted = actedTurns[turn.turnId] == true
+    let _ = actedTurns.removeValue(forKey: turn.turnId)
+    host?.onTurnEnd(ended)
+  }
 
   /// A gemie's feature gate refused the turn: the app's upsell, by the feature's key.
   public func featureLocked(_ feature: String) { host?.onFeatureLocked(feature) }
@@ -186,6 +249,8 @@ public final class GemieHost {
     refused = []
     performed = [:]
     ready = [:]
+    chains = [:]
+    actedTurns = [:]
   }
 }
 

@@ -40,6 +40,8 @@ public struct GemieHostAction: Equatable {
   public var turnId: String? = none
 }
 
+// Every length here is in UTF-16 units, as the server measures them (Zod's `.max`, `JSON.stringify(…).length`): an emoji is two.
+
 /// The longest `detail` the API keeps.
 public let HOST_DETAIL_MAX = 500
 /// The longest awaited `result` the API takes, as JSON.
@@ -66,9 +68,89 @@ public func hostToolProblem(name: String, description: String, inputSchema: JSON
     return "The tool name \"\(name)\" is not ^[a-z][a-z0-9_]{0,47}$."
   }
   let said = description.trimmed()
-  if said.isEmpty || said.count > 1024 { return "The tool \"\(name)\" needs a description of 1 to 1024 characters." }
+  if said.isEmpty || said.utf16.count > 1024 { return "The tool \"\(name)\" needs a description of 1 to 1024 characters." }
   if inputSchema["type"]?.string != "object" { return "The tool \"\(name)\"'s inputSchema needs an object root." }
+  if let problem = schemaProblem(inputSchema, "inputSchema") { return "The tool \"\(name)\"'s \(problem)" }
   return none
+}
+
+/// The keywords whose value is a number.
+let SCHEMA_NUMBERS: [String] = [
+  "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf", "minLength", "maxLength", "minItems", "maxItems",
+  "minProperties", "maxProperties",
+]
+/// The keywords whose value is a list of schemas.
+let SCHEMA_LISTS: [String] = ["anyOf", "oneOf", "allOf"]
+/// The types a schema names.
+let SCHEMA_TYPES: [String] = ["object", "array", "string", "number", "integer", "boolean", "null"]
+
+/// Why `schema` (at `path`) is not a JSON Schema the server's converter takes (`jsonObjectSchemaToZod`, Zod's `fromJSONSchema`, which
+/// refuses the whole host when it throws), or none: the shape of each keyword it reads, through every nested schema. A boolean is a schema.
+public func schemaProblem(_ schema: JSONValue, _ path: String) -> String? {
+  if schema.bool != none { return none }
+  guard let fields = schema.object else { return "\(path) is not a schema (an object)." }
+  if let type = fields["type"] {
+    let names = type.array.map { list in list.map { item in item.string ?? "" } } ?? [type.string ?? ""]
+    if names.isEmpty { return "\(path).type names no type." }
+    for named in names {
+      if !SCHEMA_TYPES.contains(named) { return "\(path).type \"\(named)\" is not a JSON Schema type." }
+    }
+  }
+  if let properties = fields["properties"] {
+    guard let each = properties.object else { return "\(path).properties is not an object." }
+    for (key, value) in each {
+      if let problem = schemaProblem(value, "\(path).properties.\(key)") { return problem }
+    }
+  }
+  if let required = fields["required"] {
+    guard let names = required.array else { return "\(path).required is not a list." }
+    for item in names {
+      if item.string == none { return "\(path).required names something that is not a string." }
+    }
+  }
+  if let items = fields["items"] {
+    if let list = items.array {
+      for (index, item) in list.enumerated() {
+        if let problem = schemaProblem(item, "\(path).items.\(index)") { return problem }
+      }
+    } else if let problem = schemaProblem(items, "\(path).items") {
+      return problem
+    }
+  }
+  if let extra = fields["additionalProperties"] {
+    if let problem = schemaProblem(extra, "\(path).additionalProperties") { return problem }
+  }
+  if let not = fields["not"] {
+    if let problem = schemaProblem(not, "\(path).not") { return problem }
+  }
+  for key in SCHEMA_LISTS {
+    if let value = fields[key] {
+      guard let list = value.array, !list.isEmpty else { return "\(path).\(key) is not a list of schemas." }
+      for (index, item) in list.enumerated() {
+        if let problem = schemaProblem(item, "\(path).\(key).\(index)") { return problem }
+      }
+    }
+  }
+  if let choices = fields["enum"] {
+    guard let list = choices.array, !list.isEmpty else { return "\(path).enum is not a list of values." }
+  }
+  for key in SCHEMA_NUMBERS {
+    if let value = fields[key] {
+      if value.number == none { return "\(path).\(key) is not a number." }
+    }
+  }
+  if let pattern = fields["pattern"] {
+    guard let text = pattern.string, (try? Regex(text)) != none else { return "\(path).pattern is not a regular expression." }
+  }
+  return none
+}
+
+/// `text` cut to at most `limit` UTF-16 units, never inside a character.
+public func cutUTF16(_ text: String, _ limit: Int) -> String {
+  if text.utf16.count <= limit { return text }
+  var out = text.prefix(limit)
+  while out.utf16.count > limit { out = out.dropLast() }
+  return out
 }
 
 /// A tool as a request declares it.
@@ -90,7 +172,7 @@ public func hostOutcomeJSON(_ toolCallId: String, _ outcome: GemieHostOutcome) -
     "toolCallId": String.encode(toolCallId),
     "outcome": String.encode(outcome.outcome.rawValue),
   ]
-  let detail = outcome.detail.count > HOST_DETAIL_MAX ? outcome.detail.prefix(HOST_DETAIL_MAX) : outcome.detail
+  let detail = cutUTF16(outcome.detail, HOST_DETAIL_MAX)
   if !detail.isEmpty { fields["detail"] = String.encode(detail) }
   return jsonObject(fields)
 }
@@ -131,12 +213,12 @@ public func hostResultProblem(_ result: JSONValue) -> String? {
     let data = image["data"]?.string ?? ""
     if data.isEmpty || data.hasPrefix("data:") { return "An image result's data is standard base64 with no data: prefix." }
     if let text = image["text"] {
-      if text.string == none || (text.string ?? "").count > 4000 {
+      if text.string == none || (text.string ?? "").utf16.count > 4000 {
         return "An image result's text is a string of at most 4000 characters."
       }
     }
   }
-  if JSON.stringify(result).count > HOST_RESULT_MAX { return "The result was too large to send." }
+  if JSON.stringify(result).utf16.count > HOST_RESULT_MAX { return "The result was too large to send." }
   return none
 }
 
@@ -189,4 +271,11 @@ extension AuthedAPI {
   public func answerHostAction(_ turnId: String, _ answer: JSONValue) async throws {
     let _ = try await write("v1/chat/turns/\(percentEncoded(turnId))/host-results", answer)
   }
+}
+
+/// The tool an `invalid_host` refusal names (`Invalid host: tools.<index or name>…`, the server's message): its index or name in the
+/// declaration, none when it names no tool.
+public func refusedHostTool(_ message: String) -> String? {
+  guard let found = message.firstMatch(of: try! Regex("^Invalid host: tools\\.([^.:]+)")) else { return none }
+  return found.groups[0] ?? none
 }

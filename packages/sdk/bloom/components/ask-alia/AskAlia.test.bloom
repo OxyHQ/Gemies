@@ -62,10 +62,13 @@ func askGemieSteps() -> [String] {
   steps.append("signed out opens: \(ask.open(gemie: "sindi")), sign-ins \(signIns), on \(ask.gemie ?? "Alia")")
   signedIn = true
   steps.append("Alia opens: \(ask.open(draft: "For Alia")), titled \(ask.title)")
-  steps.append("Sindi opens: \(ask.open(gemie: "sindi", draft: "Flats in Barcelona")), on \(ask.gemie ?? "Alia"), draft \(ask.draft)")
+  steps.append("Sindi opens: \(ask.open(gemie: "sindi", draft: "Flats in Barcelona")), on \(ask.gemie ?? "Alia"), draft \(ask.draftOf("sindi"))")
   steps.append("Sindi's thread is the account's: \(ask.thread(of: "sindi").account)")
-  steps.append("Sindi again: \(ask.open(gemie: "sindi")), draft \(ask.draft)")
-  steps.append("Alia again: \(ask.open()), on \(ask.gemie ?? "Alia"), draft [\(ask.draft)]")
+  steps.append("Sindi again: \(ask.open(gemie: "sindi")), draft \(ask.draftOf("sindi"))")
+  steps.append("Alia again: \(ask.open()), on \(ask.gemie ?? "Alia"), draft \(ask.draft)")
+  ask.thread(of: "sindi").begin(text: "Flats?", messageId: "m1", turnId: "t1")
+  ask.startOver("sindi")
+  steps.append("Sindi started over: \(ask.thread(of: "sindi").messages.count) messages, draft [\(ask.draftOf("sindi"))]")
   return steps
 }
 
@@ -77,7 +80,8 @@ test("the sheet opens on the gemie it is asked, each with its own draft, and on 
       "Sindi opens: true, on sindi, draft Flats in Barcelona",
       "Sindi's thread is the account's: ask-gemie-test",
       "Sindi again: true, draft Flats in Barcelona",
-      "Alia again: true, on Alia, draft []",
+      "Alia again: true, on Alia, draft For Alia",
+      "Sindi started over: 0 messages, draft []",
     ],
   )
 }

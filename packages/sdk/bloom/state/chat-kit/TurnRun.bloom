@@ -74,9 +74,13 @@ public func runStoreTurn(
   access: TurnAccess,
   clientContext: String? = none,
 ) async -> String? {
-  GemieHost.shared.turnStarted()
+  let host = GemieHost.shared
+  let turnId = store.turnId
+  host.turnStarted(GemieHostTurn(conversationId: store.conversationId, gemie: agent, turnId: turnId))
   let back = await runHostedTurn(store, agent: agent, model: model, access: access, clientContext: clientContext)
-  GemieHost.shared.turnEnded()
+  // The turn's calls are performed before the app hears it ended (a page a tool changed is there when the sheet closes).
+  await host.settle(store.conversationId)
+  host.turnEnded(GemieHostTurn(conversationId: store.conversationId, gemie: agent, turnId: turnId))
   return back
 }
 
@@ -102,8 +106,10 @@ func runHostedTurn(
       if store.conversationId == open { store.adoptHistory(conversationHistory(read)) }
     } catch { return settleFailure(store, startFailure(error)) }
   }
-  // The host app's outcomes this request carries: delivered once the server took it.
+  // The host app's outcomes this request carries, once every call made before it was performed (a call still running when the person
+  // answered would read as still dispatched): delivered once the server took the request.
   let conversation = store.conversationId
+  await GemieHost.shared.settle(conversation)
   let outcomes = GemieHost.shared.outcomes(conversation)
   let request = TurnRequest(
     conversationId: store.conversationId,
@@ -144,14 +150,13 @@ func runHostedTurn(
         onContext: { body in ContextUsageStore.shared.note(body) },
         // A call to the host app's tools: performed by the app, its outcome sent with the next request (or at once, when the model waits).
         onHostAction: { action in
-          Task {
-            let _ = await GemieHost.shared
-              .take(
-                action,
-                conversation: conversation,
-                answer: { body in try await access.api.answerHostAction(action.turnId ?? request.turnId, body) },
-              )
-          }
+          GemieHost.shared
+          .dispatch(
+            action,
+            conversation: conversation,
+            turnId: request.turnId,
+            answer: { body in try await access.api.answerHostAction(action.turnId ?? request.turnId, body) },
+          )
         },
       )
       GemieHost.shared.delivered(conversation, outcomes.count)
@@ -172,6 +177,8 @@ func runHostedTurn(
       }
       // The server took the request and the turn failed on its stream: the outcomes it carried were delivered.
       if failed.status == 200 { GemieHost.shared.delivered(conversation, outcomes.count) }
+      // Refused as it stood: the same outcomes (or the tool the server named) would be refused on every later turn.
+      if failed.status == 400 { GemieHost.shared.refusedRequest(conversation, code: failed.info.code, message: failed.info.message) }
       return settleFailure(store, failed.info)
     } catch { return settleFailure(store, FailureInfo(code: "network")) }
   }

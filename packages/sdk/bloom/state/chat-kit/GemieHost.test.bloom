@@ -85,9 +85,9 @@ test("each call is performed once, and its outcome rides its conversation's next
     ),
   )
   var answered = 0
-  #expect(await host.take(hostAction("c1", "navigate"), conversation: "conv", answer: { _ in answered += 1 }))
+  #expect(await host.take(hostAction("c1", "navigate"), conversation: "conv", answer: { _ in answered += 1 }) == GemieHostOutcomeKind.stale)
   // The same call again (the stream repeated it): nothing is done.
-  #expect(!(await host.take(hostAction("c1", "navigate"), conversation: "conv", answer: { _ in answered += 1 })))
+  #expect(await host.take(hostAction("c1", "navigate"), conversation: "conv", answer: { _ in answered += 1 }) == none)
   #expect(asked == 1)
   #expect(answered == 0)
   let waiting = host.outcomes("conv")
@@ -126,7 +126,7 @@ test("an awaited call is answered at once with its result, never queued") {
   #expect(host.request([])?["tools"]?[0]?["awaitsResult"]?.bool == true)
   var sent: [JSONValue] = []
   let action = GemieHostAction(toolCallId: "c1", app: "astro", name: "read_tab", input: jsonObject([:]), awaitsResult: true, turnId: "t1")
-  #expect(await host.take(action, conversation: "conv", answer: { body in sent.append(body) }))
+  #expect(await host.take(action, conversation: "conv", answer: { body in sent.append(body) }) == GemieHostOutcomeKind.applied)
   #expect(sent.count == 1)
   #expect(sent[0]["result"]?.string == "The tab's text")
   #expect(host.outcomes("conv").isEmpty)
@@ -139,17 +139,17 @@ test("the app hears each turn start and end, a feature gate and a share") {
   .configure(
     GemieHostApp(
       app: "homiio",
-      onTurnStart: { events.append("start") },
-      onTurnEnd: { events.append("end") },
+      onTurnStart: { turn in events.append("start:\(turn.gemie ?? "Alia")") },
+      onTurnEnd: { turn in events.append("end:\(turn.acted)") },
       onFeatureLocked: { feature in events.append("locked:\(feature)") },
       onShare: { link in events.append("share:\(link.url)") },
     ),
   )
-  host.turnStarted()
-  host.turnEnded()
+  host.turnStarted(GemieHostTurn(conversationId: "c1", gemie: "sindi", turnId: "t1"))
+  host.turnEnded(GemieHostTurn(conversationId: "c1", gemie: "sindi", turnId: "t1"))
   host.featureLocked("sindi.files")
   #expect(host.share(GemieConversationShare(conversationId: "c1", token: "tok", url: "https://gemies.ai/shared/tok")))
-  #expect(events == ["start", "end", "locked:sindi.files", "share:https://gemies.ai/shared/tok"])
+  #expect(events == ["start:sindi", "end:false", "locked:sindi.files", "share:https://gemies.ai/shared/tok"])
   // An app with no share of its own leaves the link to the menu.
   #expect(!GemieHost().share(GemieConversationShare(conversationId: "c1", token: "tok", url: "u")))
 }
@@ -195,4 +195,91 @@ test("a catalogue tool the app draws is a card of its own, with what it was give
   #expect(workTools(tools).count == 2)
   GemieToolRenderers.shared.reset()
   #expect(!readTools([search])[0].card)
+}
+
+test("a conversation's calls are performed in the model's order, all before its next request reads them, and the turn says a tool acted") {
+  let host = GemieHost()
+  var done: [String] = []
+  host
+  .configure(
+    GemieHostApp(
+      app: "homiio",
+      tools: [
+        GemieHostTool(
+          name: "slow",
+          description: "Takes a while.",
+          inputSchema: objectSchema(),
+          perform: { action in
+            try? await sleep(for: .milliseconds(30))
+            done.append(action.toolCallId)
+            return GemieHostOutcome(outcome: .applied)
+          },
+        ),
+        GemieHostTool(
+          name: "quick",
+          description: "At once.",
+          inputSchema: objectSchema(),
+          perform: { action in
+            done.append(action.toolCallId)
+            return GemieHostOutcome(outcome: .rejected)
+          },
+        ),
+      ],
+    ),
+  )
+  host.dispatch(hostAction("c1", "slow"), conversation: "conv", turnId: "t1", answer: { _ in })
+  host.dispatch(hostAction("c2", "quick"), conversation: "conv", turnId: "t1", answer: { _ in })
+  await host.settle("conv")
+  #expect(done == ["c1", "c2"])
+  let waiting = host.outcomes("conv")
+  #expect(waiting.count == 2)
+  #expect(waiting[0]["toolCallId"]?.string == "c1")
+  #expect(waiting[1]["toolCallId"]?.string == "c2")
+  var ended: [Bool] = []
+  host.configure(GemieHostApp(app: "homiio", tools: host.tools, onTurnEnd: { turn in ended.append(turn.acted) }))
+  host.turnEnded(GemieHostTurn(conversationId: "conv", gemie: none, turnId: "t1"))
+  host.turnEnded(GemieHostTurn(conversationId: "conv", gemie: none, turnId: "t2"))
+  #expect(ended == [true, false])
+}
+
+test("a request the server refused drops its outcomes, and the tool an invalid_host names is left out of later turns") {
+  let host = GemieHost()
+  host
+  .configure(
+    GemieHostApp(
+      app: "homiio",
+      tools: [
+        GemieHostTool(name: "navigate", description: "Go.", inputSchema: objectSchema(), perform: { _ in GemieHostOutcome(outcome: .applied) }),
+        GemieHostTool(name: "apply_search", description: "Search.", inputSchema: objectSchema(), perform: { _ in GemieHostOutcome(outcome: .applied) }),
+      ],
+    ),
+  )
+  let _ = await host.take(hostAction("c1", "navigate"), conversation: "conv", answer: { _ in })
+  #expect(host.outcomes("conv").count == 1)
+  host.refusedRequest("conv", code: "request_failed", message: "")
+  #expect(host.outcomes("conv").isEmpty)
+  #expect(host.tools.count == 2)
+  host.refusedRequest("conv", code: "invalid_host", message: "Invalid host: tools.apply_search.inputSchema")
+  #expect(host.tools.map { tool in tool.name } == ["navigate"])
+  #expect(host.refused.count == 1)
+  host.refusedRequest("conv", code: "invalid_host", message: "Invalid host: tools.0.name: Invalid string")
+  #expect(host.tools.isEmpty)
+}
+
+test("a tool whose schema the server's converter would refuse is left out with the reason") {
+  let host = GemieHost()
+  let broken = try! JSON.parse("{\"type\":\"object\",\"properties\":{\"city\":{\"type\":\"text\"}}}")
+  let fine = try! JSON.parse("{\"type\":\"object\",\"properties\":{\"city\":{\"type\":\"string\",\"maxLength\":80},\"tags\":{\"type\":\"array\",\"items\":{\"enum\":[\"a\",\"b\"]}}},\"required\":[\"city\"],\"additionalProperties\":false}")
+  host
+  .configure(
+    GemieHostApp(
+      app: "homiio",
+      tools: [
+        GemieHostTool(name: "broken", description: "Bad schema.", inputSchema: broken, perform: { _ in GemieHostOutcome(outcome: .applied) }),
+        GemieHostTool(name: "fine", description: "Good schema.", inputSchema: fine, perform: { _ in GemieHostOutcome(outcome: .applied) }),
+      ],
+    ),
+  )
+  #expect(host.tools.map { tool in tool.name } == ["fine"])
+  #expect(host.refused.count == 1)
 }
