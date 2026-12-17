@@ -1,7 +1,7 @@
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
-import express, { type RequestHandler } from 'express';
-import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import express, { type ErrorRequestHandler, type RequestHandler } from 'express';
+import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
 
 vi.mock('../../middleware/channel-auth.js', () => ({
   authenticateIntegrations: vi.fn<RequestHandler>((_req, res) => {
@@ -10,7 +10,11 @@ vi.mock('../../middleware/channel-auth.js', () => ({
 }));
 vi.mock('../../lib/observability/metrics.js', () => ({ channelAdmissionLimited: vi.fn() }));
 vi.mock('../../lib/channels/accept-inbound.js', () => ({ enqueueSystemBotMessage: vi.fn() }));
-vi.mock('../../lib/channels/inbound-sweep.js', () => ({ processAcceptedChannelInbound: vi.fn() }));
+// A promise, as the real one returns: a bare `vi.fn()` made the route's `.catch` throw after its
+// 202, and Express then destroyed the socket of every request, which the next fetch could reuse.
+vi.mock('../../lib/channels/inbound-sweep.js', () => ({
+  processAcceptedChannelInbound: vi.fn(async () => undefined),
+}));
 vi.mock('../../lib/gemie-telegram-bot.js', () => ({ answerGemieTelegramMessage: vi.fn() }));
 
 import { log } from '../../lib/logger.js';
@@ -21,15 +25,25 @@ import channelBots from '../channel-bots.js';
 
 let server: Server;
 let base: string;
+/** What the route threw. Express answers it by destroying the socket, so none may go unseen. */
+const thrown: unknown[] = [];
 
 beforeAll(async () => {
   const app = express();
   app.set('trust proxy', 1);
   app.use('/channel-bots', express.json(), channelBots);
+  app.use(((error, _req, _res, next) => {
+    thrown.push(error);
+    next(error);
+  }) satisfies ErrorRequestHandler);
   server = await new Promise<Server>((resolve) => {
     const listening = app.listen(0, '127.0.0.1', () => resolve(listening));
   });
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/channel-bots`;
+});
+
+afterEach(() => {
+  expect(thrown).toEqual([]);
 });
 
 afterAll(() => new Promise<void>((resolve) => server.close(() => resolve())));
