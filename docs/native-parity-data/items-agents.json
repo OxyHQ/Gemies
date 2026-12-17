@@ -1392,7 +1392,7 @@
       "covers": ["packages/app/src/shell/sidebar-menus.tsx"],
       "size": "M",
       "wave": 3,
-      "note": "Cada chat (y cada grupo) tiene su «⋯»: renombrar (diálogo de Bloom, POST /conversations con el hilo leído de nuevo, como el original), fijar, favorito (PATCH /conversations/:id) y borrar con confirmación. Falta mover a proyecto o carpeta, que llega con los proyectos. Sin probar con cuenta real.",
+      "note": "Cada chat (y cada grupo) tiene su «⋯»: renombrar (diálogo de Bloom, PATCH /conversations/:id { title }, solo el título: #406), fijar, favorito (PATCH /conversations/:id) y borrar con confirmación. Falta mover a proyecto o carpeta, que llega con los proyectos. Sin probar con cuenta real.",
       "native": [
         "packages/native/components/drawer/DrawerMenus.bloom#ChatRowMenu",
         "packages/native/components/drawer/ChatActions.bloom#RenameChatDialog"

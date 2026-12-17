@@ -1379,7 +1379,7 @@
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "Desde el menú de la fila en el cajón y desde el «⋯» de la conversación: el diálogo de Bloom con el título, Guardar cuando hay algo nuevo; como el original, lee el hilo y lo guarda con el título (POST /conversations: la API no tiene ruta solo de título; `savedMessages` limpia como `normalizeConversationMessages`, probado). La fila y la barra lo dicen al instante y vuelven al anterior si el servidor lo rechaza. Sin probar con cuenta real.",
+      "note": "Desde el menú de la fila en el cajón y desde el «⋯» de la conversación: el diálogo de Bloom con el título, Guardar cuando hay algo nuevo, y PATCH /conversations/:id { title } (solo el título, marcado como del usuario; nunca los mensajes). La ruta es la de #406 (en producción); si el servidor lo rechaza, la fila vuelve al título anterior con el aviso. La fila y la barra lo dicen al instante. Sin probar con cuenta real.",
       "native": [
         "packages/native/components/drawer/ChatActions.bloom#RenameChatDialog",
         "packages/native/state/shell-kit/DrawerDialogs.bloom#ChatRename",

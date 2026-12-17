@@ -83,42 +83,6 @@ func answerJSON(_ response: HTTPResponse) -> JSONValue? {
   return try? JSON.parse(response.text)
 }
 
-/// A stored conversation's messages as a save writes them back (`normalizeConversationMessages` of the SDK): without the host's `system`
-/// context, which is never part of the thread, and with the one sequence the former optimistic-send race stored (the person's message, an
-/// empty reply, the same message again) collapsed to the first message. Repeated prompts with a real reply between them stay.
-public func savedMessages(_ messages: [JSONValue]) -> [JSONValue] {
-  var kept: [JSONValue] = []
-  for message in messages { if message["role"]?.string != "system" { kept.append(message) } }
-  var out: [JSONValue] = []
-  var index = 0
-  while index < kept.count {
-    let current = kept[index]
-    if index + 2 < kept.count && current["role"]?.string == "user" && isEmptyReply(kept[index + 1]) &&
-      kept[index + 2]["role"]?.string == "user" && sameContent(current["content"], kept[index + 2]["content"]) {
-      out.append(current)
-      index += 3
-    } else {
-      out.append(current)
-      index += 1
-    }
-  }
-  return out
-}
-
-/// An assistant message that never got its answer (`isEmptyAssistantPlaceholder`): no words, no thinking, no tools, no agent.
-func isEmptyReply(_ message: JSONValue) -> Bool {
-  if message["role"]?.string != "assistant" { return false }
-  if message["content"]?.string != "" { return false }
-  if !(message["thinking"]?.string ?? "").isEmpty { return false }
-  if !(message["toolInvocations"]?.array ?? []).isEmpty { return false }
-  if let info = message["agentInfo"], jsonIsObject(info) { return false }
-  return true
-}
-
-func sameContent(_ a: JSONValue?, _ b: JSONValue?) -> Bool {
-  JSON.stringify(a ?? JSONValue.null) == JSON.stringify(b ?? JSONValue.null)
-}
-
 public enum ApiError: Error {
   /// The call needs the person and nobody is signed in.
   case noSession
@@ -338,19 +302,11 @@ public struct AuthedAPI {
     let _ = try await remove("conversations/\(id)")
   }
 
-  /// Renames the conversation (`renameConversation` of the SDK). The API has no title-only route: `POST /conversations` writes the title AND
-  /// replaces the messages, so the whole thread is read fresh first (`GET conversations/:id`) and saved back with the new title, its messages
-  /// as the server holds them (`savedMessages`: the same cleaning the original's `fetchConversation` does). A conversation between two gemies
-  /// is refused (403), as every save of one is.
+  /// Renames the conversation (`PATCH conversations/:id { title }`): the title alone, kept as the person's (the server never replaces it with
+  /// one it generates). Nothing of the thread is sent: a rename that saved the thread back over `POST /conversations` replaced the stored
+  /// messages with what the client held. A conversation between two gemies is refused (403).
   public func renameConversation(_ id: String, title: String) async throws {
-    guard let fresh = try await fetch("conversations/\(id)", [:]) else { throw ApiError.noSession }
-    let messages = savedMessages(fresh["messages"]?.array ?? [])
-    let fields: [String: JSONValue] = [
-      "conversationId": String.encode(id),
-      "title": String.encode(title),
-      "messages": Array.encode(messages) { message in message },
-    ]
-    if try await write("conversations", jsonObject(fields)) == none { throw ApiError.noSession }
+    if try await patch("conversations/\(id)", jsonObject(["title": String.encode(title)])) == none { throw ApiError.noSession }
   }
 
   /// Pins or unpins a conversation on the person's account (`PATCH conversations/:id { pinned }`): how the account files its conversations now.
