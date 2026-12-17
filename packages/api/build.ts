@@ -1,5 +1,5 @@
 import * as esbuild from 'esbuild';
-import { cp } from 'fs/promises';
+import { cp } from 'node:fs/promises';
 
 // Keep every node_modules dependency external, @oxy.so/* included.
 //
@@ -157,6 +157,21 @@ await esbuild.build({
   target: 'node20',
   format: 'esm',
   outfile: 'dist/scripts/migrate-to-oxy-files.js',
+  plugins: [externalizeNodeModules],
+  sourcemap: false,
+  minify: false,
+  logLevel: 'info',
+});
+
+// The history-wipe report (`src/scripts/history-wipe-report.ts`) is a read-only ECS one-shot
+// (`production-history-wipe-report.yml`): the runtime image has no src/ directory.
+await esbuild.build({
+  entryPoints: ['src/scripts/history-wipe-report.ts'],
+  bundle: true,
+  platform: 'node',
+  target: 'node20',
+  format: 'esm',
+  outfile: 'dist/scripts/history-wipe-report.js',
   plugins: [externalizeNodeModules],
   sourcemap: false,
   minify: false,

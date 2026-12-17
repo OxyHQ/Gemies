@@ -1,0 +1,86 @@
+name: Production history-wipe report (read-only)
+
+# Counts the conversations whose stored history the Bloom client's one-message turns wiped (2026-12-17; the client fix is
+# #397, the server's append-only change follows). Runs `packages/api/dist/scripts/history-wipe-report.js` once as an ECS
+# one-shot of the LIVE alia task definition (its database secret, role and network), in one read-only transaction, and
+# prints its single `GEMIES_HISTORY_WIPE_REPORT` line: counts and conversation ids, never a message's content.
+#
+# Main only, no `environment:` (oxy-github-deploy trusts `ref:refs/heads/main`), dispatched by hand with a reason, as the
+# production canaries are.
+
+on:
+  workflow_dispatch:
+    inputs:
+      since:
+        description: The first day a Bloom client could have sent a turn (ISO date)
+        required: true
+        type: string
+        default: '2026-12-01'
+      reason:
+        description: Auditable reason
+        required: true
+        type: string
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: production-history-wipe-report
+  cancel-in-progress: false
+
+jobs:
+  report:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      AWS_REGION: us-west-2
+      CLUSTER: oxy-cluster
+      SERVICE: alia
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::237343248947:role/oxy-github-deploy
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Run the read-only report
+        env:
+          SINCE: ${{ inputs.since }}
+          REASON: ${{ inputs.reason }}
+        run: |
+          set -euo pipefail
+          [[ "$SINCE" =~ ^20[0-9]{2}-[0-1][0-9]-[0-3][0-9]$ ]] || { echo '::error::since is not a YYYY-MM-DD date'; exit 1; }
+          [ -n "$REASON" ] || { echo '::error::reason is required'; exit 1; }
+          service_json=$(aws ecs describe-services --cluster "$CLUSTER" --services "$SERVICE" --query 'services[0]' --output json)
+          live=$(jq -r '.taskDefinition' <<<"$service_json")
+          task_json=$(aws ecs describe-task-definition --task-definition "$live" --query 'taskDefinition' --output json)
+          [ "$(jq '[.containerDefinitions[] | select(.name == "alia")] | length' <<<"$task_json")" = 1 ] || { echo '::error::task definition lacks exactly one alia container'; exit 1; }
+          log_group=$(jq -r '.containerDefinitions[] | select(.name == "alia") | .logConfiguration.options["awslogs-group"]' <<<"$task_json")
+          log_prefix=$(jq -r '.containerDefinitions[] | select(.name == "alia") | .logConfiguration.options["awslogs-stream-prefix"]' <<<"$task_json")
+          network=$(jq -c '.networkConfiguration.awsvpcConfiguration' <<<"$service_json")
+          strategy=$(jq -c '.capacityProviderStrategy // []' <<<"$service_json")
+          if [ "$strategy" != "[]" ]; then
+            placement=(--capacity-provider-strategy "$strategy")
+          else
+            placement=(--launch-type "$(jq -r '.launchType // "FARGATE"' <<<"$service_json")")
+          fi
+          overrides=$(jq -cn --arg since "$SINCE" '{containerOverrides:[{name:"alia",command:["bun","packages/api/dist/scripts/history-wipe-report.js",("--since=" + $since)]}]}')
+          run=$(aws ecs run-task --cluster "$CLUSTER" "${placement[@]}" --task-definition "$live" \
+            --network-configuration "$(jq -cn --argjson n "$network" '{awsvpcConfiguration:$n}')" \
+            --overrides "$overrides" --started-by "gh-history-wipe-report-${GITHUB_RUN_ID}" \
+            --tags "key=OxyOperation,value=GemiesHistoryWipeReport" "key=OxyTaskFamily,value=oxy-alia" "key=OxyRunId,value=${GITHUB_RUN_ID}" --output json)
+          task=$(jq -r '.tasks[0].taskArn // empty' <<<"$run")
+          [ -n "$task" ] && [ "$(jq '.failures | length' <<<"$run")" = 0 ] || { echo '::error::ECS refused the report task'; exit 1; }
+          aws ecs wait tasks-stopped --cluster "$CLUSTER" --tasks "$task"
+          exit_code=$(aws ecs describe-tasks --cluster "$CLUSTER" --tasks "$task" --query 'tasks[0].containers[?name==`alia`].exitCode | [0]' --output text)
+          stream="$log_prefix/alia/${task##*/}"
+          result=''
+          for attempt in $(seq 1 12); do
+            result=$(aws logs filter-log-events --log-group-name "$log_group" --log-stream-names "$stream" --filter-pattern 'GEMIES_HISTORY_WIPE_REPORT' --query 'events[].message' --output text 2>/dev/null || true)
+            [ -n "$result" ] && break
+            sleep 5
+          done
+          [ "$exit_code" = 0 ] && [ -n "$result" ] || { echo "::error::the report failed (exit=$exit_code)"; exit 1; }
+          json=${result#*GEMIES_HISTORY_WIPE_REPORT }
+          jq '{since, conversationsWithTurnsSince, affectedConversations, affectedPeople, missingTurnsUpperBound, orphanReactions, rewrittenAfterCreation}' <<<"$json" | tee -a "$GITHUB_STEP_SUMMARY"
+          jq -c '.conversations[]' <<<"$json"
