@@ -688,46 +688,54 @@
       "status": "partial",
       "covers": ["packages/sdk/src/runtime/usage-limit-error.ts"],
       "native": [
-        "packages/sdk/bloom/lib/api/Turn.bloom#failureCode",
-        "packages/sdk/bloom/components/gemie-chat/ChatText.bloom#failureWords"
+        "packages/sdk/bloom/components/gemie-chat/ChatUsageLimit.bloom#ChatUsageLimitDialog",
+        "packages/sdk/bloom/components/gemie-chat/ChatUsageLimit.bloom#limitWords"
       ],
       "size": "M",
-      "blocker": "none",
+      "blocker": "session",
       "noSession": false,
       "verified": "code",
       "impact": 4,
       "wave": 2,
-      "note": "El título, la descripción y la cuenta atrás de cada límite (créditos, ritmo, ventana, proveedor, modelo) salen en la tarjeta del turno fallido (failureWords). Faltan «Mejorar plan» y «Comprar créditos» y la presentación como diálogo."
+      "note": "Diálogo de Bloom con el icono, el título y la descripción de cada límite (ventana con cuenta atrás en vivo, proveedor con su hora, reanudación automática, modelo, créditos, ritmo) y sus botones: Mejorar plan (→ /subscribe), Comprar créditos (→ Ajustes → Uso), Reintentar en m:ss (deshabilitado), Reintentar o Entendido. Sin probar con cuenta."
     },
     {
       "id": "settings.credits-low-balance-warning",
       "item": "Aviso de saldo bajo (<50) y de gasto inusual tras un turno",
       "ref": "packages/app/src/features/chat/runtime/use-credit-warnings.ts#useCreditWarnings",
-      "status": "missing",
+      "status": "partial",
       "size": "S",
-      "blocker": "none",
+      "blocker": "session",
       "noSession": false,
+      "native": [
+        "packages/native/state/billing-kit/CreditNotices.bloom#warnLow",
+        "packages/native/app/_layout.bloom#warnLowCredits"
+      ],
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "Toasts una vez por cuenta y sesión. Necesita leer credit_warning del frame de uso del turno."
+      "note": "Menos de 50 créditos y más de cero: un toast una vez por cuenta y sesión con «Comprar más», al mostrarse una conversación y tras cada turno; el gasto inusual va con chat.credit-warnings. Sin probar con cuenta."
     },
     {
       "id": "settings.credits-fallback-banner",
       "item": "Banda sobre el compositor cuando responde un modelo ligero por falta de créditos",
       "ref": "packages/app/src/features/billing/ui/credits-fallback-banner.tsx#CreditsFallbackBanner",
-      "status": "missing",
+      "status": "partial",
       "covers": [
         "packages/app/src/features/billing/runtime/credits-fallback.ts",
         "packages/app/src/features/billing/runtime/credits-fallback-store.ts"
       ],
       "size": "S",
-      "blocker": "none",
+      "blocker": "session",
       "noSession": false,
+      "native": [
+        "packages/native/state/billing-kit/CreditNotices.bloom#fallbackShows",
+        "packages/sdk/bloom/components/gemie-chat/ChatUsageLimit.bloom#ChatComposerNotice"
+      ],
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "Se apaga sola al llegar saldo. Necesita la señal de turno en fallback del flujo de chat."
+      "note": "alia.credits_fallback (y el frame de uso) encienden la banda sobre el compositor con «Añadir créditos»; un frame sin fallback la apaga, y se va sola en cuanto hay saldo (créditos más la bolsa del producto). Sin probar con cuenta."
     },
     {
       "id": "settings.power-entitlement",

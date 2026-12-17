@@ -1485,5 +1485,16 @@
   "orgInvite": {
     "unavailableTitle": "Esta invitación ya no está disponible",
     "unavailableDescription": "Pide a una persona administradora de la organización que te dé acceso en Oxy."
+  },
+  "usageLimit": {
+    "creditsRemaining": "%{count} créditos restantes.",
+    "buyMore": "Comprar más",
+    "warningMessage": "Estás gastando más de lo habitual hoy. A este ritmo, los créditos duran ~%{days} días.",
+    "criticalMessage": "Uso elevado — los créditos podrían agotarse en ~%{days} día(s).",
+    "spendingHighToday": "Estás gastando más de lo habitual hoy."
+  },
+  "creditsFallback": {
+    "notice": "Estás en un modelo más ligero hasta que se recarguen o añadas créditos. Las herramientas están en pausa.",
+    "addCredits": "Añadir créditos"
   }
 }

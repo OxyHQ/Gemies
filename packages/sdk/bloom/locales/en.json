@@ -373,7 +373,18 @@
     "modelLockedDesc": "Upgrade your plan to use this model.",
     "providerTitle": "Usage limit reached",
     "providerDescription": "The model reached its usage limit. It resets at %{time}.",
-    "autoResumeDescription": "Your message is saved. It will be answered automatically after %{time}."
+    "autoResumeDescription": "Your message is saved. It will be answered automatically after %{time}.",
+    "windowTitle": "Usage limit reached",
+    "limitReachedTitle": "Limit reached",
+    "windowDescription": "You've used what your plan allows in 5 hours. It frees up in %{time}, or upgrade for more.",
+    "windowFreed": "Your usage limit has freed up. You can continue.",
+    "limitReachedDescription": "You've reached the limit for your plan. Upgrade for more.",
+    "tryAgainIn": "Try again in %{time}",
+    "upgradePlan": "Upgrade Plan",
+    "gotIt": "Got it",
+    "tryAgain": "Try Again",
+    "buyCredits": "Buy Credits",
+    "inputDisabledPlaceholder": "Usage limit reached"
   },
   "thought": {
     "worked": "Worked",
@@ -524,5 +535,6 @@
     "download": "Download plan as Markdown",
     "downloadFailed": "Couldn't download the plan",
     "expand": "Expand plan"
-  }
+  },
+  "composer": {}
 }

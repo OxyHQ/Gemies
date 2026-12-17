@@ -1,0 +1,67 @@
+// What the app says about credits around a conversation, ported from the original app: the banner over the composer while a turn ran on the credits
+// fallback (`credits-fallback.ts`, `credits-fallback-store.ts`, `CreditsFallbackBanner`), and the warnings before a turn fails for credits
+// (`use-credit-warnings.ts`): a low balance once per account and session, and the server's spending warning from a turn's usage frame (`onUsage` of
+// `use-alia-host.ts`). Session state, never stored.
+
+import Api
+
+/// Below this balance, and above zero, the person is told before a turn fails (`LOW_CREDITS_THRESHOLD`).
+public let LOW_CREDITS = 50.0
+public let LOW_CREDITS_TOAST_ID = "low-credits"
+public let USAGE_WARNING_TOAST_ID = "usage-warning"
+
+/// The spending warning of a usage frame (`alia_usage.credit_warning`, `credit-anomaly.ts` of the API): today's spend is at least twice the week's
+/// daily average.
+public struct UsageWarning: Equatable {
+  public let critical: Bool
+  public let daysRemaining: Int
+}
+
+/// The warning a usage frame carries, when it carries one of the two levels.
+public func readUsageWarning(_ usage: JSONValue) -> UsageWarning? {
+  guard let warning = usage["credit_warning"] else { return none }
+  let level = warning["level"]?.string ?? ""
+  if level != "warning" && level != "critical" { return none }
+  let days = warning["daysRemaining"]?.number ?? 0.0
+  return UsageWarning(critical: level == "critical", daysRemaining: Int(days.rounded()))
+}
+
+/// What the warning says: the server says 999 days when the daily refresh covers the spend.
+public func usageWarningKey(_ warning: UsageWarning) -> String {
+  if warning.daysRemaining >= 999 { return "usageLimit.spendingHighToday" }
+  return warning.critical ? "usageLimit.criticalMessage" : "usageLimit.warningMessage"
+}
+
+/// The credits left to spend: the balance and what a product allowance still holds.
+public func availableCredits(_ credits: ApiCredits?) -> Double {
+  (credits?.credits ?? 0.0) + (credits?.productAllowance?.remaining ?? 0.0)
+}
+
+/// The notices' state for the session: whether the latest turn ran on the fallback, and the accounts already told their balance is low.
+@Observable
+public final class CreditNotices {
+  public static let shared = CreditNotices()
+  /// The latest turn was answered on the credits fallback (`alia.credits_fallback`, again on its usage frame); a usage frame without it ends it.
+  public private(set) var fallback: Bool = false
+  var warned: [String] = []
+
+  public init() {}
+
+  public func setFallback(_ on: Bool) { fallback = on }
+
+  /// The banner shows: a turn ran on the fallback and the person still holds no credits. It goes the moment a refill or a purchase lands.
+  public func fallbackShows(_ credits: ApiCredits?) -> Bool { fallback && availableCredits(credits) <= 0.0 }
+
+  /// Whether `account` is to be told now that its balance is low (once per account and session): fewer than 50 credits and more than none.
+  public func warnLow(_ account: String, balance: Double?) -> Bool {
+    guard let left = balance else { return false }
+    if left <= 0.0 || left >= LOW_CREDITS || warned.contains(account) { return false }
+    warned.append(account)
+    return true
+  }
+
+  /// A new account in front, or nobody: nothing of the previous one's.
+  public func reset() {
+    fallback = false
+  }
+}

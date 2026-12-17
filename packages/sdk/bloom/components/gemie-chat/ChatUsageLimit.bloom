@@ -1,0 +1,153 @@
+// The dialog a usage limit answers with (`usage-limit-dialog.tsx` of the app, `UsageLimitError` of the SDK): what stands between the person and the
+// next reply (the plan's window, the provider's limit, a model the plan does not include, credits, the request rate), with a live countdown where
+// there is a wait, and the way past it: Upgrade plan (the app's plans) and Buy credits (Settings → Usage). The composer stays closed while it is up.
+// The SDK's own (every app's conversation draws it); where the person goes is the app's (`ChatAccount.openPlans`, `openCredits`).
+
+import Api
+import ChatKit
+import Conversation
+
+/// `m:ss` (`formatCountdown`).
+func limitCountdown(_ seconds: Int) -> String { countdownLabel(seconds) }
+
+func limitText(_ key: String, _ locale: String) -> String { String(localized: "usageLimit.\(key)", locale: locale) }
+
+/// The dialog's title, description and buttons for a limit at `countdown` seconds from its end (the original's branches, in its order).
+struct LimitWords {
+  let title: String
+  let description: String
+  let icon: Glyph
+}
+
+func limitWords(_ info: FailureInfo, countdown: Int, _ locale: String) -> LimitWords {
+  let kind = failureKind(info)
+  let window = info.limit == WINDOW_LIMIT
+  let provider = kind == .provider
+  let upgrade = limitOffersUpgrade(info)
+  let reset = resetClock(info.resetsAt, locale)
+  let resumeAt = info.autoResume && !reset.isEmpty ? reset : ""
+  let title = window
+    ? limitText("windowTitle", locale)
+    : provider
+      ? limitText("providerTitle", locale)
+      : kind == .model
+        ? limitText("modelLockedTitle", locale)
+        : kind == .credits ? limitText("outOfCreditsTitle", locale) : upgrade ? limitText("limitReachedTitle", locale) : limitText("slowDownTitle", locale)
+  var description = ""
+  if !resumeAt.isEmpty {
+    description = limitText("autoResumeDescription", locale).replacingOccurrences(of: "%{time}", with: resumeAt)
+  } else if provider && !reset.isEmpty {
+    description = limitText("providerDescription", locale).replacingOccurrences(of: "%{time}", with: reset)
+  } else if window {
+    description = countdown > 0
+      ? limitText("windowDescription", locale).replacingOccurrences(of: "%{time}", with: limitCountdown(countdown))
+      : limitText("windowFreed", locale)
+  } else if kind == .model {
+    description = limitText("modelLockedDesc", locale)
+  } else if kind == .credits {
+    description = limitText("outOfCreditsDescription", locale)
+  } else if upgrade {
+    description = limitText("limitReachedDescription", locale)
+  } else {
+    description = countdown > 0
+      ? limitText("slowDownDescription", locale).replacingOccurrences(of: "%{time}", with: limitCountdown(countdown))
+      : limitText("slowDownGeneric", locale)
+  }
+  // What stands between the person and the next reply: the plan, the credits, the plan's limit, or only a moment's wait.
+  let icon: Glyph = kind == .model ? .lock : kind == .credits ? .bankCard : upgrade ? .flashlight : .time
+  return LimitWords(title: title, description: description, icon: icon)
+}
+
+public struct ChatUsageLimitDialog: View {
+  let store: ChatStore
+  /// Seconds left of the wait (`retryAfter`), counting down while the dialog is up.
+  @State private var countdown: Int = 0
+  private let prefs = ChatHost.shared
+
+  func tick(_ seconds: Int) async {
+    var left = seconds
+    countdown = left
+    while left > 0 {
+      do { try await sleep(for: .seconds(1)) } catch { return }
+      left -= 1
+      countdown = left
+    }
+  }
+
+  /// Whether the dialog offers Upgrade plan (the original's `upgrade` action), where the app has its plans.
+  func offersPlans(_ info: FailureInfo) -> Bool {
+    let kind = failureKind(info)
+    if prefs.openPlans == none || kind == .provider { return false }
+    return info.limit == WINDOW_LIMIT || kind == .model || kind == .credits || limitOffersUpgrade(info)
+  }
+
+  /// The other button (the original's last action): Buy credits, a wait, Try again or Got it, and whether it waits (disabled).
+  func closing(_ info: FailureInfo, _ locale: String) -> (String, Bool, Bool) {
+    let kind = failureKind(info)
+    let waiting = limitText("tryAgainIn", locale).replacingOccurrences(of: "%{time}", with: limitCountdown(countdown))
+    let resumes = info.autoResume && !resetClock(info.resetsAt, locale).isEmpty
+    if kind == .provider || kind == .model { return (limitText("gotIt", locale), false, false) }
+    if info.limit == WINDOW_LIMIT {
+      if resumes { return (limitText("gotIt", locale), false, false) }
+      return countdown > 0 ? (waiting, true, false) : (limitText("tryAgain", locale), false, false)
+    }
+    if kind == .credits {
+      return prefs.openCredits == none ? (limitText("gotIt", locale), false, false) : (limitText("buyCredits", locale), false, true)
+    }
+    if limitOffersUpgrade(info) { return countdown > 0 ? (waiting, true, false) : (limitText("tryAgain", locale), false, false) }
+    return countdown > 0 ? (waiting, true, false) : (limitText("gotIt", locale), false, false)
+  }
+
+  func buyCredits() { prefs.openCredits?() }
+
+  func plans() { prefs.openPlans?() }
+
+  public var body: some View {
+    let locale = prefs.locale
+    let info = store.limit ?? FailureInfo(code: "")
+    let words = limitWords(info, countdown: countdown, locale)
+    let close = closing(info, locale)
+    Group {
+    if offersPlans(info) {
+      Dialog(VStack(alignment: .center, spacing: .none) { IconCircle(words.icon).size(.lg) }.frame(width: .full))
+      .title(words.title)
+      .message(words.description)
+      .buttons(
+        [
+          { label: limitText("upgradePlan", locale), onPress: { plans() } },
+          { label: close.0, color: "cancel", disabled: close.1, onPress: { if close.2 { buyCredits() } } },
+        ],
+      )
+      .presented(Binding(get: store.limit != none, set: { open in if !open { store.dismissLimit() } }))
+    } else {
+      Dialog(VStack(alignment: .center, spacing: .none) { IconCircle(words.icon).size(.lg) }.frame(width: .full))
+      .title(words.title)
+      .message(words.description)
+      .buttons([{ label: close.0, color: "cancel", disabled: close.1, onPress: { if close.2 { buyCredits() } } }])
+      .presented(Binding(get: store.limit != none, set: { open in if !open { store.dismissLimit() } }))
+    }
+    }
+    .task(id: "\(info.code)|\(info.retryAfter)|\(store.limit != none)") {
+      if store.limit != none && info.retryAfter > 0 { await tick(info.retryAfter) } else { countdown = 0 }
+    }
+  }
+}
+
+/// The app's line over the composer (`CreditsFallbackBanner`: a lighter model until credits come back), with the one thing to do about it. It never
+/// closes the composer.
+public struct ChatComposerNotice: View {
+  let notice: ChatNotice
+
+  public var body: some View {
+    HStack(alignment: .center, spacing: .sm) {
+      Text(notice.text).font(.xs).foregroundStyle(.muted).grow().shrink(.normal)
+      Button(notice.actionLabel).style(.subtle).tint(.accent).size(.compact).onPress { notice.onAction() }
+    }
+    .padding(.horizontal, .md)
+    .padding(.vertical, .xs)
+    .background(.popover)
+    .corner(.lg)
+    .role(.alert)
+    .frame(maxWidth: CONVERSATION_COLUMN)
+  }
+}

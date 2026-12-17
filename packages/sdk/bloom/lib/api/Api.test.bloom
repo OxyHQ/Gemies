@@ -389,7 +389,7 @@ test("a failure is a limit, a gate, a sign-in or a failed turn") {
   #expect(gate.feature == "voice")
   let provider = failureInfo(
     status: 503,
-    body: "{\"error\":{\"code\":\"limit\",\"resetsAt\":\"2026-12-07T10:00:00Z\",\"autoResume\":true,\"details\":{\"limitType\":\"provider_usage_limit\"}}}",
+    body: "{\"error\":{\"code\":\"limit\",\"resetsAt\":\"2026-12-07T10:00:00Z\",\"autoResume\":true,\"details\":{\"limitType\":\"provider_usage\"}}}",
   )
   #expect(failureKind(provider) == FailureKind.provider)
   #expect(provider.autoResume)
@@ -679,4 +679,18 @@ test("the attach menu offers Alia every attachment and a gemie only what its fea
   #expect(featureOffer(features, GEMIE_FEATURE_DOCUMENTS) == FeatureOffer.locked)
   #expect(featureOffer([], GEMIE_FEATURE_IMAGES) == FeatureOffer.absent)
   #expect(featureOffer([ApiAgentFeature(key: GEMIE_FEATURE_IMAGES, state: "other", remaining: none)], GEMIE_FEATURE_IMAGES) == FeatureOffer.absent)
+}
+
+test("a limit is told apart as the original does: the window and a stream's rate limit are waits, credits and models are upgrades") {
+  let window = streamFailure(
+    JSON.parse("{\"error\":{\"type\":\"rate_limit_error\",\"code\":\"USAGE_WINDOW_EXCEEDED\",\"retryAfter\":90,\"suggestedAction\":\"wait\",\"details\":{\"limitType\":\"usage_window\"}}}"),
+  )!
+  #expect(failureKind(window) == FailureKind.rate)
+  #expect(isUsageLimit(window))
+  #expect(window.limit == WINDOW_LIMIT)
+  #expect(limitOffersUpgrade(window) == false)
+  let credits = failureInfo(status: 402, body: "{\"error\":{\"code\":\"INSUFFICIENT_CREDITS\"}}")
+  #expect(isUsageLimit(credits))
+  #expect(limitOffersUpgrade(credits))
+  #expect(isUsageLimit(failureInfo(status: 500, body: "{\"error\":{\"code\":\"turn_failed\",\"reference\":\"r\"}}")) == false)
 }

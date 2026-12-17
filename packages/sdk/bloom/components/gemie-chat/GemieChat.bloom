@@ -291,12 +291,18 @@ public struct GemieChat: View {
       // Where the person's words are when they are not in the turn being answered yet, and the CLI's question waiting for them.
       if let followUp = store.followUp { ChatFollowUp(state: followUp, agentName: askerName()) }
       if store.pendingApproval != none { ChatApprovalBar(store: store, agentName: askerName()) }
+      // A usage limit's dialog: presented over the screen while the turn's limit stands.
+      ChatUsageLimitDialog(store: store)
+      // The app's line (the credits fallback's).
+      if let said = host.composerNotice { ChatComposerNotice(notice: said) }
       GemieComposer(
         draft: $draft,
         notice: foot.notice,
-        placeholder: decliningOption() != none
-          ? String(localized: "chat.approval.replyPlaceholder", locale: host.locale).replacingOccurrences(of: "%{agent}", with: askerName())
-          : placeholder,
+        placeholder: store.limit != none
+          ? String(localized: "usageLimit.inputDisabledPlaceholder", locale: host.locale)
+          : decliningOption() != none
+            ? String(localized: "chat.approval.replyPlaceholder", locale: host.locale).replacingOccurrences(of: "%{agent}", with: askerName())
+            : placeholder,
         // Stop gives way to send while a reply would decline the question the agent waits on.
         busy: foot.busy && (decliningOption() == none || draft.trimmed().isEmpty),
         onSend: { send() },
@@ -306,7 +312,8 @@ public struct GemieChat: View {
         mode: composerMode(agentId: agent, members: members.count),
         onVoice: calls.configured ? { startVoice() } : none,
         store: store,
-        disabled: reading(),
+        // Closed while the thread is read, and while a usage limit's dialog says what stands in the way (`closed || loading`).
+        disabled: store.limit != none || reading(),
         starters: starters,
         firstTurn: store.messages.isEmpty && store.earlier.isEmpty && !foot.busy,
         onStarter: { prompt in sendWords(prompt) },

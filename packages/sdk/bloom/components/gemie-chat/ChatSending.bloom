@@ -127,6 +127,7 @@ func runTurn(_ store: ChatStore, _ agent: String?, power: Bool) async -> String?
     model: power ? powerModel(host.power(in: store)) : none,
     access: host.access(),
     clientContext: host.context,
+    hooks: host.turnHooks(),
   )
 }
 

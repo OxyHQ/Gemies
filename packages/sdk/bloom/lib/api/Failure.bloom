@@ -6,8 +6,11 @@
 /// The error code of a gate that refuses a feature the plan does not include (`FEATURE_ENTITLEMENT_REQUIRED`).
 public let FEATURE_LOCKED = "feature_entitlement_required"
 
-/// The `details.limitType` of a provider's own usage limit (`PROVIDER_USAGE_LIMIT_TYPE`).
-public let PROVIDER_LIMIT = "provider_usage_limit"
+/// The `details.limitType` of a provider's own usage limit (`PROVIDER_USAGE_LIMIT_TYPE`, `domain/usage-limit.ts` of the API).
+public let PROVIDER_LIMIT = "provider_usage"
+
+/// The `details.limitType` of the plan's rolling usage window (`request-context.ts`'s `USAGE_WINDOW_EXCEEDED`).
+public let WINDOW_LIMIT = "usage_window"
 
 /// A failed turn's error as the API sent it.
 public struct FailureInfo: Equatable {
@@ -32,6 +35,9 @@ public struct FailureInfo: Equatable {
   public var autoResume: Bool = false
   /// An HTTP status the refusal came with (0 on a stream's error frame or no answer).
   public var status: Int = 0
+  /// The OpenAI-shaped `type` (`rate_limit_error` for a limit to wait out) and what the server suggests (`upgrade` or `wait`).
+  public var type: String = ""
+  public var suggestedAction: String = ""
 }
 
 /// The id of a refused request: `error.traceId` of the OpenAI shape, or `traceId` beside an `error` that is a string.
@@ -54,6 +60,8 @@ func readFailure(_ error: JSONValue, code: String, trace: String, status: Int) -
     resetsAt: error["resetsAt"]?.string ?? "",
     autoResume: error["autoResume"]?.bool ?? false,
     status: status,
+    type: error["type"]?.string ?? "",
+    suggestedAction: error["suggestedAction"]?.string ?? "",
   )
 }
 
@@ -121,6 +129,7 @@ public func failureKind(_ info: FailureInfo) -> FailureKind {
     return .credits
   }
   if info.status == 429 ||
+    info.type == "rate_limit_error" ||
     info.code == "rate_limited" ||
     info.code == "rate_limit_error" ||
     info.code == "RATE_LIMIT_EXCEEDED" {
@@ -128,4 +137,17 @@ public func failureKind(_ info: FailureInfo) -> FailureKind {
   }
   if info.code == "unauthorized" { return .signIn }
   return .failed
+}
+
+/// A refusal for the person's usage (`UsageLimitError` of the SDK): out of credits, a limit to wait out (the plan's window, the request rate, the
+/// provider's), or a model the plan does not include. It is answered with the limit's dialog, not with a failed turn's card.
+public func isUsageLimit(_ info: FailureInfo) -> Bool {
+  let kind = failureKind(info)
+  return kind == .credits || kind == .rate || kind == .model || kind == .provider
+}
+
+/// The plan has more to offer (`shouldShowUpgrade`): the server suggests it, or credits or a model's plan stand in the way.
+public func limitOffersUpgrade(_ info: FailureInfo) -> Bool {
+  let kind = failureKind(info)
+  return info.suggestedAction == "upgrade" || kind == .credits || kind == .model
 }

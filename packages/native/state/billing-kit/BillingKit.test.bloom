@@ -310,3 +310,30 @@ test("a gate reads the plan's features: off until they are read, and off again s
   store.loadEntitlements(none)
   #expect(!store.entitled("voice-mode"))
 }
+
+test("the fallback's banner shows while a turn ran on it and no credits are left, and goes once credits land") {
+  let notices = CreditNotices()
+  #expect(notices.fallbackShows(none) == false)
+  notices.setFallback(true)
+  #expect(notices.fallbackShows(none))
+  #expect(notices.fallbackShows(fixtureCredits("free", "2026-12-01", "2026-12-31").with(credits: 12.0)) == false)
+  notices.setFallback(false)
+  #expect(notices.fallbackShows(none) == false)
+}
+
+test("a low balance is told once per account and session, and never at zero or above the threshold") {
+  let notices = CreditNotices()
+  #expect(notices.warnLow("a1", balance: 0.0) == false)
+  #expect(notices.warnLow("a1", balance: 80.0) == false)
+  #expect(notices.warnLow("a1", balance: 12.0))
+  #expect(notices.warnLow("a1", balance: 10.0) == false)
+  #expect(notices.warnLow("a2", balance: 10.0))
+}
+
+test("a usage frame's spending warning, and what it says") {
+  let warning = readUsageWarning(JSON.parse("{\"credits_remaining\":3,\"credit_warning\":{\"level\":\"critical\",\"daysRemaining\":2.4}}"))
+  #expect(warning == UsageWarning(critical: true, daysRemaining: 2))
+  #expect(usageWarningKey(warning!) == "usageLimit.criticalMessage")
+  #expect(usageWarningKey(UsageWarning(critical: false, daysRemaining: 999)) == "usageLimit.spendingHighToday")
+  #expect(readUsageWarning(JSON.parse("{\"credits_remaining\":3}")) == none)
+}
