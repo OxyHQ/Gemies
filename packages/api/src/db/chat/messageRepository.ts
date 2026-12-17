@@ -30,7 +30,7 @@ import { pollOf } from '../../lib/chat/media.js';
 import { hydrateReactionRows, mutateMessageReaction } from './reactionRepository.js';
 import { messageReactionStates, reactionEvents } from '../schema/message-reactions.js';
 import type { AvatarCharacter } from '@oxy.so/contracts';
-import { and, asc, desc, eq, gte, inArray, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, or, sql } from 'drizzle-orm';
 import { turnContentText } from '@gemies/server/internal';
 import { gemieExchangeMessagePrefixes } from '../../lib/chat/gemies/policy.js';
 import type {
@@ -860,6 +860,48 @@ export async function insertMessages(db: Executor, rows: readonly NewMessage[]):
         });
       }),
     );
+  });
+}
+
+/**
+ * Cut a thread back to before one of the person's messages: that message and every one after it go.
+ *
+ * The only way a turn removes messages (an edit of a question, or asking for an answer again: the
+ * request's `truncateFrom`, `lib/conversation-saver.ts`). It is explicit, named by the message, and
+ * only a message the person wrote can be its start: a history a client sent that holds less than the
+ * thread never removes anything. Returns how many messages went; none when the message is not in the
+ * thread, is not the person's, or has no position (a legacy row).
+ */
+export async function truncateMessagesFrom(
+  db: Executor,
+  oxyUserId: string,
+  conversationId: string,
+  clientMessageId: string,
+): Promise<number> {
+  return db.transaction(async (tx) => {
+    await lockMessageThread(tx, oxyUserId, conversationId);
+    const thread = and(
+      eq(messages.oxyUserId, oxyUserId),
+      eq(messages.conversationId, conversationId),
+    );
+    const [start] = await tx
+      .select({ seq: messages.seq, role: messages.role })
+      .from(messages)
+      // A client knows a message by its own id, or by the row's when it never had one (`toClientMessages`).
+      .where(
+        and(
+          thread,
+          or(
+            eq(messages.clientMessageId, clientMessageId),
+            and(isNull(messages.clientMessageId), eq(messages.id, clientMessageId)),
+          ),
+        ),
+      )
+      .limit(1)
+      .for('update');
+    if (start === undefined || start.role !== 'user' || start.seq === null) return 0;
+    const removed = await tx.delete(messages).where(and(thread, gte(messages.seq, start.seq)));
+    return removed.count;
   });
 }
 

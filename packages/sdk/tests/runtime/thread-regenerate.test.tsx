@@ -264,7 +264,9 @@ describe('regenerateMessage', () => {
     expect(chat.appended).toEqual([
       { role: 'user', content: [PICTURE, { type: 'text', text: 'describe' }] },
     ]);
-    expect(chat.appendedOptions).toEqual([{ mcpServerId: 'mcp-1', skillNames: ['summarise'] }]);
+    expect(chat.appendedOptions).toEqual([
+      { mcpServerId: 'mcp-1', skillNames: ['summarise'], truncateFrom: 'u1' },
+    ]);
   });
 
   it('sends the prompt with the options it was sent with, over the fallback', async () => {
@@ -279,7 +281,9 @@ describe('regenerateMessage', () => {
       await api.regenerateMessage('a1', { mcpServerId: null, skillNames: [] });
     });
 
-    expect(chat.appendedOptions).toEqual([{ mcpServerId: 'gmail', skillNames: ['digest'] }]);
+    expect(chat.appendedOptions).toEqual([
+      { mcpServerId: 'gmail', skillNames: ['digest'], truncateFrom: 'u1' },
+    ]);
   });
 
   it('refuses a user turn that has neither text nor attachments', async () => {

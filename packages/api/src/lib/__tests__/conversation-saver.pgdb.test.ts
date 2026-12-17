@@ -173,7 +173,7 @@ describe('saveConversation (append-only)', () => {
     expect(rows.slice(0, 2).map((row) => row.id)).toEqual(firstIds);
   });
 
-  it('(b) an edited history diverges from the stored tail and forces a rewrite', async () => {
+  it('(b) a history that differs from the stored one adds the new turn and removes nothing', async () => {
     await saveConversation({
       agentId: ALIA_GEMIE_ID,
       userId: USER,
@@ -192,18 +192,126 @@ describe('saveConversation (append-only)', () => {
     });
 
     const rows = await stored();
+    // The client's A1 is its own view, never stored over the thread: what is stored stays, and the
+    // person's new message and the reply are added after it.
     expect(rows.map((row) => [row.seq, row.content])).toEqual([
       [0, 'U1'],
-      [1, 'A1'],
+      [1, 'EDITED-DIFFERENT'],
       [2, 'U2'],
       [3, 'A2'],
     ]);
-    // Every row is new: the thread converged on the client's view by being
-    // rewritten, which is the whole point of the slow path.
-    expect(rows.some((row) => firstIds.includes(row.id))).toBe(false);
+    expect(rows.slice(0, 2).map((row) => row.id)).toEqual(firstIds);
   });
 
-  it('(c) a legacy conversation whose tail has no seq forces a rewrite', async () => {
+  it('a client that sends less than the thread holds never deletes anything', async () => {
+    await saveConversation({
+      agentId: ALIA_GEMIE_ID,
+      userId: USER,
+      conversationId: CONV,
+      messages: [{ role: 'user', content: 'U1', id: 'u-1' }],
+      assistantResponse: 'A1',
+      assistantMessageId: 'a-1',
+    });
+    await saveConversation({
+      agentId: ALIA_GEMIE_ID,
+      userId: USER,
+      conversationId: CONV,
+      messages: [
+        { role: 'user', content: 'U1', id: 'u-1' },
+        { role: 'assistant', content: 'A1', id: 'a-1' },
+        { role: 'user', content: 'U2', id: 'u-2' },
+      ],
+      assistantResponse: 'A2',
+      assistantMessageId: 'a-2',
+    });
+    const before = (await stored()).map((row) => row.id);
+
+    // What the Bloom app sent until 2026-12-17: the new message alone.
+    await saveConversation({
+      agentId: ALIA_GEMIE_ID,
+      userId: USER,
+      conversationId: CONV,
+      messages: [{ role: 'user', content: 'U3', id: 'u-3' }],
+      assistantResponse: 'A3',
+      assistantMessageId: 'a-3',
+    });
+
+    const rows = await stored();
+    expect(rows.map((row) => [row.seq, row.clientMessageId])).toEqual([
+      [0, 'u-1'],
+      [1, 'a-1'],
+      [2, 'u-2'],
+      [3, 'a-2'],
+      [4, 'u-3'],
+      [5, 'a-3'],
+    ]);
+    expect(rows.slice(0, 4).map((row) => row.id)).toEqual(before);
+  });
+
+  it('an edit cuts the thread back from the question it names, and only from a question', async () => {
+    await saveConversation({
+      agentId: ALIA_GEMIE_ID,
+      userId: USER,
+      conversationId: CONV,
+      messages: [{ role: 'user', content: 'U1', id: 'u-1' }],
+      assistantResponse: 'A1',
+      assistantMessageId: 'a-1',
+    });
+    await saveConversation({
+      agentId: ALIA_GEMIE_ID,
+      userId: USER,
+      conversationId: CONV,
+      messages: [
+        { role: 'user', content: 'U1', id: 'u-1' },
+        { role: 'assistant', content: 'A1', id: 'a-1' },
+        { role: 'user', content: 'U2', id: 'u-2' },
+      ],
+      assistantResponse: 'A2',
+      assistantMessageId: 'a-2',
+    });
+
+    // An answer, or a message the thread does not hold, cuts nothing.
+    for (const truncateFrom of ['a-1', 'nowhere']) {
+      await saveConversation({
+        agentId: ALIA_GEMIE_ID,
+        userId: USER,
+        conversationId: CONV,
+        truncateFrom,
+        messages: [{ role: 'user', content: 'U1', id: 'u-1' }],
+        assistantResponse: 'A1',
+        assistantMessageId: 'a-1',
+      });
+    }
+    expect((await stored()).map((row) => row.clientMessageId)).toEqual([
+      'u-1',
+      'a-1',
+      'u-2',
+      'a-2',
+    ]);
+
+    // U2 reworded (or asked again): the thread is cut back from it, then the turn is appended.
+    await saveConversation({
+      agentId: ALIA_GEMIE_ID,
+      userId: USER,
+      conversationId: CONV,
+      truncateFrom: 'u-2',
+      messages: [
+        { role: 'user', content: 'U1', id: 'u-1' },
+        { role: 'assistant', content: 'A1', id: 'a-1' },
+        { role: 'user', content: 'U2, reworded', id: 'u-3' },
+      ],
+      assistantResponse: 'A3',
+      assistantMessageId: 'a-3',
+    });
+    expect((await stored()).map((row) => [row.seq, row.clientMessageId])).toEqual([
+      [0, 'u-1'],
+      [1, 'a-1'],
+      [2, 'u-3'],
+      [3, 'a-3'],
+    ]);
+  });
+
+  it('(c) a legacy conversation whose tail has no seq keeps it and is appended to', async () => {
     // Exactly what `routes/webhooks.ts` writes: rows with no ordering at all.
     await db.execute(sql`
       insert into ${messages} (id, conversation_id, oxy_user_id, role, content, seq)
@@ -221,15 +329,15 @@ describe('saveConversation (append-only)', () => {
 
     const rows = await stored();
     expect(rows.map((row) => [row.seq, row.content])).toEqual([
-      [0, 'U1'],
-      [1, 'A1'],
+      [null, 'U1'],
+      [null, 'A1'],
       [2, 'U2'],
       [3, 'A2'],
     ]);
-    expect(rows.some((row) => row.id.startsWith('saver-legacy'))).toBe(false);
+    expect(rows.slice(0, 2).map((row) => row.id)).toEqual(['saver-legacy-0', 'saver-legacy-1']);
   });
 
-  it('(d) a REAL duplicate seq falls back to a full rewrite and loses nothing', async () => {
+  it('(d) a REAL duplicate seq appends after the concurrent writer and loses nothing', async () => {
     /**
      * The race, produced rather than mocked. Two turns are stored, so the fast
      * path is available; the hook then claims seq 2 — the position the append is
@@ -268,15 +376,14 @@ describe('saveConversation (append-only)', () => {
     });
 
     const rows = await stored();
+    // The concurrent writer's message stays where it landed; this turn follows it.
     expect(rows.map((row) => [row.seq, row.content])).toEqual([
       [0, 'U1'],
       [1, 'A1'],
-      [2, 'U2'],
-      [3, 'A2'],
+      [2, 'squatter'],
+      [3, 'U2'],
+      [4, 'A2'],
     ]);
-    // The squatter is gone rather than sitting at seq 2 beside the rewrite,
-    // which is only true because the fallback DELETES before it reinserts.
-    expect(rows.some((row) => row.id === 'saver-squatter')).toBe(false);
   });
 
   it('re-throws a non-duplicate failure instead of destroying the thread', async () => {
@@ -352,7 +459,7 @@ describe('saveConversation (append-only)', () => {
       assistantResponse: 'A1',
       assistantMessageId: 'a-1',
     });
-    // The rewrite path too: a history that diverges from what is stored.
+    // The append path too: a history that differs from what is stored.
     await saveConversation({
       agentId: ALIA_GEMIE_ID,
       userId: USER,
@@ -367,6 +474,7 @@ describe('saveConversation (append-only)', () => {
 
     expect((await stored()).map((row) => [row.role, row.clientMessageId])).toEqual([
       ['user', 'u-1'],
+      ['assistant', 'a-1'],
       ['assistant', 'a-2'],
     ]);
   });
@@ -490,7 +598,7 @@ describe('saveConversation keeps the client’s message ids', () => {
     expect((await stored()).map((row) => row.clientMessageId)).toEqual([u1, a1, 'u-2', 'a-2']);
   });
 
-  it('keeps a vote across the rewrite an edit forces', async () => {
+  it('keeps the votes of what an edit leaves', async () => {
     await saveConversation({
       agentId: ALIA_GEMIE_ID,
       userId: USER,
@@ -514,12 +622,12 @@ describe('saveConversation keeps the client’s message ids', () => {
     await voteMessage(db, USER, CONV, 'a-1', 'down');
     await voteMessage(db, USER, CONV, 'a-2', 'up');
 
-    // U2 edited: the client cuts back to it and sends the new version, which
-    // diverges from the stored tail and rewrites the whole thread.
+    // U2 edited: the client cuts back to it and sends the new version, naming the cut.
     await saveConversation({
       agentId: ALIA_GEMIE_ID,
       userId: USER,
       conversationId: CONV,
+      truncateFrom: 'u-2',
       messages: [
         { role: 'user', content: 'U1', id: 'u-1' },
         { role: 'assistant', content: 'A1', id: 'a-1' },
@@ -558,9 +666,10 @@ describe('saveConversation keeps the client’s message ids', () => {
       assistantResponse: 'another answer',
     });
 
+    // Appended after what is stored: the earlier answer keeps its vote, and the new one has none.
     const rows = await stored();
-    expect(rows.map((row) => row.vote)).toEqual([null, null]);
-    expect(rows.map((row) => row.clientMessageId)).not.toContain(a1);
+    expect(rows.map((row) => row.vote)).toEqual([null, 'up', null, null]);
+    expect(rows.map((row) => row.clientMessageId).filter((id) => id === a1)).toHaveLength(1);
   });
 
   it('ignores an id that is not a usable name', async () => {

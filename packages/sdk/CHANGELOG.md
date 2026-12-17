@@ -1,5 +1,13 @@
 # @gemies/sdk
 
+## 10.21.0
+
+### An edit names where the conversation is cut back
+
+Editing a question and asking for an answer again send `truncateFrom` (the id of the question) with the
+turn: the API now cuts the stored conversation back only when a turn names the cut, and otherwise only
+adds the new message and the reply, whatever history a turn carries. `SendOptions` gains `truncateFrom`.
+
 ## 10.20.0
 
 ### Consent to be called

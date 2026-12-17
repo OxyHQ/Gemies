@@ -29,6 +29,8 @@ export interface LifecycleContext {
   agentId: string;
   /** The client's id for this turn's reply, which the reply is stored under. */
   replyTo?: MessageReply;
+  /** An edit or a regenerate: the person's message the thread is cut back from (`truncateFrom`, `conversation-saver.ts`). */
+  truncateFrom?: string;
   assistantMessageId?: string;
   messages: ChatMessage[];
   /** The `publisher/model` (or local runtime model) the turn ran on. */
@@ -153,6 +155,7 @@ export async function saveConversationResult(
       assistantResponse,
       assistantMessageId,
       ...(ctx.replyTo && { replyTo: ctx.replyTo }),
+      ...(ctx.truncateFrom && { truncateFrom: ctx.truncateFrom }),
       toolInvocations,
       agentId,
       ...(originApp === undefined ? {} : { originApp }),

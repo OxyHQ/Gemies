@@ -459,7 +459,11 @@ export function useConversationThread({
         return idx < 0 ? prev : prev.slice(0, idx);
       });
 
-      const outcome = await append({ role: 'user', content }, options);
+      // The server cuts the stored thread back from the same question: only an explicit cut removes messages.
+      const outcome = await append(
+        { role: 'user', content },
+        { ...options, truncateFrom: messageId },
+      );
 
       // append rolls back to the truncated list; only this scope still knows what
       // was cut, so it restores the rest and returns the edit to the composer.

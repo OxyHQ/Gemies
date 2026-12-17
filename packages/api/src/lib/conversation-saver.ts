@@ -17,9 +17,9 @@ import {
   countMessages,
   countMessagesInConversation,
   existingClientMessageIds,
-  rewriteMessages,
   findLastMessage,
   insertMessages,
+  truncateMessagesFrom,
   toStoredMessage,
   type MessageRow,
   type NewMessage,
@@ -85,6 +85,12 @@ function stripTitleTags(content: string): string {
 export interface SaveConversationParams {
   /** The server-resolved quote on the incoming user turn. */
   replyTo?: MessageReply;
+  /**
+   * An edit of a question, or asking for an answer again (the request's `truncateFrom`): the
+   * person's message the thread is cut back from before the turn is stored. It is the only way a
+   * turn removes messages; without it a turn only adds.
+   */
+  truncateFrom?: string;
   userId: string;
   conversationId: string;
   messages: InputMessage[];
@@ -154,8 +160,10 @@ function isAppendConflict(err: unknown): boolean {
  *
  * Messages are stored append-only: the common case (client resent the exact
  * stored history plus a new turn) inserts only the delta, keyed by a monotonic
- * `seq`. Any divergence, legacy (seq-less) history, or append race falls back to
- * a full delete + reinsert so storage always converges on the client's view.
+ * `seq`. Any divergence, legacy (seq-less) history, or append race appends the
+ * person's new message and the reply after what is stored: a client's history
+ * never removes or replaces a stored message. Only an explicit cut removes
+ * messages (`truncateFrom`: an edit of a question, or asking for an answer again).
  */
 export async function saveConversation(params: SaveConversationParams): Promise<void> {
   const change = await storeConversation(params);
@@ -253,6 +261,11 @@ async function storeConversation(params: SaveConversationParams): Promise<Conver
   }
   await writeMetadata();
 
+  // An edit or a regenerate names where the thread is cut back from; nothing else removes a message.
+  if (params.truncateFrom !== undefined) {
+    await truncateMessagesFrom(getDb(), userId, conversationId, params.truncateFrom);
+  }
+
   const [storedCount, lastStored] = await Promise.all([
     countMessages(getDb(), userId, conversationId),
     findLastMessage(getDb(), userId, conversationId),
@@ -278,25 +291,39 @@ async function storeConversation(params: SaveConversationParams): Promise<Conver
       );
       return { appendedFromSeq: storedCount };
     } catch (err) {
-      // Concurrent append claimed the same seq or message → converge via full rewrite below.
+      // A concurrent append claimed the same seq or message: appended after it, below.
       if (!isAppendConflict(err)) throw err;
     }
   }
 
-  // Divergence / legacy / no-seq / race → full rewrite. seq is the absolute index.
-  // Messages an agent wrote on its own that this client has not seen yet are
-  // kept, in place: the client's copy is authoritative for what IT sent, not
-  // for what arrived while it was away.
-  await rewriteMessages(getDb(), userId, conversationId, (stored) => {
-    const allMessages = withStoredIds(stored, [
-      ...keepAgentOutreach(stored, clientHistory),
-      ...turnTail,
-    ]);
-    return allMessages.map((message, index) =>
-      buildStoredMessage(message, userId, conversationId, index),
-    );
+  /**
+   * Anything else (the client's history differs from the stored one, holds less or more, a legacy
+   * thread without `seq`, a concurrent append) only ADDS: the person's new message and the reply,
+   * after whatever the thread holds by then. A client's history is the model's context, never what
+   * the thread is: it used to be written over the stored one here, and a client that sent its last
+   * message alone (the Bloom app, 2026-12) cut every conversation it wrote in down to that turn. A
+   * thread with nothing stored yet takes the whole history the client sent.
+   */
+  const added = storedCount === 0 ? clientHistory : incoming === undefined ? [] : [incoming];
+  // A message is stored once per thread: a history that repeats one keeps its first copy.
+  const seen = new Set<string>();
+  const appended = withStoredIds([], [...added, ...turnTail]).filter((message) => {
+    const id = message.id as string;
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
   });
-  return { reload: true };
+  const done = await appendAtEnd(
+    userId,
+    conversationId,
+    appended.map((message) => message.id as string),
+    (from, kept) =>
+      appended
+        .filter((message) => kept.has(message.id as string))
+        .map((message, index) => buildStoredMessage(message, userId, conversationId, from + index)),
+    async () => undefined,
+  );
+  return done === null ? {} : { appendedFromSeq: done.from };
 }
 
 /**
