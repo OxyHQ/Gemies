@@ -36,16 +36,14 @@ import {
   listAgentsByAuthor,
 } from '../../db/agents/agentRepository.js';
 import {
-  isPersonsOwnAssistant,
   loadAgentForActor,
   refusalMessage,
   refusalStatus,
-  callerMayEditAgent,
   setAgentAccountCharacter,
   verifyAgentAccount,
   type AgentAccountRefusal,
 } from '../../lib/agent-account.js';
-import { agentOpensOn } from '../../lib/agent-availability.js';
+import { agentCardAccess } from '../../lib/agent-card-access.js';
 import { findAgentByOxyHandle } from '../../lib/agent-identity.js';
 import { appSurfaceOf } from '../../lib/app-surface.js';
 import {
@@ -53,7 +51,6 @@ import {
   attachAgentIdentities,
   attachAgentIdentity,
 } from '../../lib/agent-identity.js';
-import { gemieOxyAccountId } from '../../lib/gemie-oxy-actor.js';
 import { isAgentColor } from '../../lib/agent-color.js';
 import { latestMessagePerAgent, unreadPerAgent } from '../../db/chat/conversationRepository.js';
 import {
@@ -358,34 +355,14 @@ async function respondWithAgent(
   res: Response,
   found: NonNullable<Awaited<ReturnType<typeof findAgentById>>>,
 ): Promise<void> {
-  const mayEdit = await callerMayEditAgent(found, {
-    oxyUserId: req.user?.id,
-    accessToken: req.accessToken,
-  });
-
-  /**
-   * Who may grant it their own connected accounts (ADR 0035 as amended): its editors, and on every
-   * person's own assistant (Alia) every person. Her card is theirs to read for that, though she is
-   * not listed (a draft-like `is_published = false` until her Oxy account exists). A gemie with no
-   * Oxy account has no actor to use one with (ADR 0036). The same rule as `loadGrantableGemie`.
-   */
-  const mayGrantAccounts =
-    isPersonsOwnAssistant(found) || (mayEdit && gemieOxyAccountId(found) !== null);
-
-  // A draft is not in the catalogue and not addressable by a stranger.
-  if (!found.isPublished && !mayEdit && !mayGrantAccounts) {
-    res.status(404).json({ error: 'Agent not found' });
-    return;
-  }
-  // Nor is an agent Oxy confines to another app (ADR 0021). Whoever may edit it
-  // or grant it their accounts still loads it for that: editing is not
-  // opening. (Alia's account does not exist in Oxy yet, so Oxy places her
-  // nowhere; her card is for granting her the person's own accounts.)
-  if (
-    !mayEdit &&
-    !mayGrantAccounts &&
-    (await agentOpensOn(found, await appSurfaceOf(req))) !== 'reachable'
-  ) {
+  // Who may see it is `agentCardAccess`'s, shared with gemies.ai's pages. A draft, an agent out of
+  // reach and an agent Oxy could not place are this card's one 404.
+  const { verdict, mayEdit, mayGrantAccounts } = await agentCardAccess(
+    found,
+    { oxyUserId: req.user?.id, accessToken: req.accessToken },
+    () => appSurfaceOf(req),
+  );
+  if (verdict !== 'visible') {
     res.status(404).json({ error: 'Agent not found' });
     return;
   }

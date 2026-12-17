@@ -36,6 +36,7 @@ import { aliaTaskQueueCounts } from './lib/alia-task-queue.js';
 import { agentSessionQueueCounts } from './lib/task-queue.js';
 import { startSpeechClipSweeper, stopSpeechClipSweeper } from './lib/speech-clips.js';
 import { startOxyFileSync, stopOxyFileSync } from './lib/files/oxy-file-sync.js';
+import { createWebDocumentRoutes } from './routes/webDocuments.js';
 import oxyFilesWebhookRouter from './routes/oxy-files-webhook.js';
 import { log } from './lib/logger.js';
 import {
@@ -152,6 +153,10 @@ const activity = startEcosystemTraffic({
   onError: (error) => observabilityExportFailed('activity', error),
 });
 app.use(activity.observeHttp);
+// gemies.ai's pages for its web app's Worker (Bloom ADR 0013, `routes/webDocuments.ts`): only a
+// request with `X-Bloom-Document: parts`, answered before the CORS, the limits and the index at `/`,
+// so nothing of the API is reachable through gemies.ai. Every other request goes on.
+app.use(createWebDocumentRoutes());
 
 // Handle HTTP server errors (e.g. EADDRINUSE)
 server.on('error', (error: NodeJS.ErrnoException) => {

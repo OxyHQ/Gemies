@@ -52,29 +52,48 @@ async function conversationAgent(conversationAgentId: string): Promise<SharedAge
   };
 }
 
+/**
+ * The live share a token names, with its conversation: `missing` for every way it is not one
+ * (a malformed, unknown, expired or revoked token, a conversation since deleted), `limited` past
+ * the link's reads per minute. The one read of a link, for this route and for gemies.ai's page of
+ * it (`routes/webDocuments.ts`), so both count against the same budget and agree on what is live.
+ */
+export async function lookUpShare(token: string): Promise<
+  | { kind: 'missing' }
+  | { kind: 'limited'; retryAfterSeconds: number }
+  | {
+      kind: 'live';
+      share: NonNullable<Awaited<ReturnType<typeof findLiveShare>>>;
+      conversation: NonNullable<Awaited<ReturnType<typeof findConversation>>>;
+    }
+> {
+  if (!TOKEN.test(token)) return { kind: 'missing' };
+  const limit = await checkWindowLimit(
+    `rl:shared:${shareTokenHash(token)}`,
+    SHARED_READS_PER_MINUTE,
+    // Public route: a Redis outage degrades to a bounded per-instance limit, never to none.
+    { onUnavailable: 'local' },
+  );
+  if (!limit.allowed) return { kind: 'limited', retryAfterSeconds: limit.resetInSeconds ?? 60 };
+  const share = await findLiveShare(getDb(), token);
+  if (share === null) return { kind: 'missing' };
+  const conversation = await findConversation(getDb(), share.oxyUserId, share.conversationId);
+  if (conversation === undefined) return { kind: 'missing' };
+  return { kind: 'live', share, conversation };
+}
+
 router.get('/:token', async (req: Request, res: Response) => {
   res.setHeader('X-Robots-Tag', 'noindex');
   res.setHeader('Cache-Control', 'no-store');
   const notFound = () => res.status(404).json({ error: 'Shared conversation not found' });
   try {
-    const token = String(req.params.token);
-    if (!TOKEN.test(token)) return notFound();
-
-    const limit = await checkWindowLimit(
-      `rl:shared:${shareTokenHash(token)}`,
-      SHARED_READS_PER_MINUTE,
-      // Public route: a Redis outage degrades to a bounded per-instance limit, never to none.
-      { onUnavailable: 'local' },
-    );
-    if (!limit.allowed) {
-      res.setHeader('Retry-After', String(limit.resetInSeconds ?? 60));
+    const found = await lookUpShare(String(req.params.token));
+    if (found.kind === 'limited') {
+      res.setHeader('Retry-After', String(found.retryAfterSeconds));
       return res.status(429).json({ error: 'Too many requests' });
     }
-
-    const share = await findLiveShare(getDb(), token);
-    if (share === null) return notFound();
-    const conversation = await findConversation(getDb(), share.oxyUserId, share.conversationId);
-    if (conversation === undefined) return notFound();
+    if (found.kind === 'missing') return notFound();
+    const { share, conversation } = found;
 
     const [rows, agent] = await Promise.all([
       listMessages(getDb(), share.oxyUserId, share.conversationId),

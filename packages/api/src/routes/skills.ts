@@ -105,9 +105,10 @@ function handleWriteError(res: Response, err: unknown, action: string): void {
  * A skill by row id or by name, in the namespace this caller can see.
  *
  * The order matters: an id is unambiguous, a name is only unique per owner, and
- * a caller's own skill wins over a public one with the same name.
+ * a caller's own skill wins over a public one with the same name. With no caller (gemies.ai's
+ * pages, `routes/webDocuments.ts`) it is the public skills only.
  */
-async function resolveVisibleSkill(
+export async function resolveVisibleSkill(
   idOrName: string,
   oxyUserId?: string,
 ): Promise<PublicSkill | null> {
