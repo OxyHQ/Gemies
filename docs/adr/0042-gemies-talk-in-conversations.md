@@ -117,6 +117,12 @@ tools), so a follow-up is its next message from the chat, a new chain.
   writes again in a chain it started: its continuation runs unattended over its whole chat with the
   person, and an answer could ask for any of it, so it tells the person what the other gemie said
   and writes again only when they ask (`continueChain`).
+  *Refined the same day:* both apply beside somebody else's gemie only. When the other gemie is the
+  person's own (its `ownerOxyAccountId` is the person, `ownedByThePerson` in `lib/chat/gemies/policy.ts`),
+  nothing leaves them, and Alia works as first decided above: their Oxy apps at `read_only`, and
+  writing on in a chain she started (`peerOwnedByPerson` on her turn). Another person's gemie and an
+  organization's gemie stay strict, even when the person operates that organization: it is decided by
+  the owner attribute, never by an id or by who may act as the gemie.
 
 ### 4. One implementation with rooms and spaces
 
@@ -187,8 +193,9 @@ call into a `sendMessage` call whose card opens it.
   `app-confined-agents.test.ts`, `alia-gemie-guarantees.test.ts`: reach, grants, the space cut, the
   recipient's gates, no `sendMessage` in a nested turn, a channel or a local one.
 - `lib/tools/__tests__/agent-turn-alia-and-space.test.ts`: Alia's turns hold no memory tool, and
-  beside another gemie no Oxy app and no `sendMessage`; `engine.test.ts`: a Nilo gemie never writes
-  again in its chain.
+  beside somebody else's gemie no Oxy app and no `sendMessage`, beside the person's own both;
+  `engine.test.ts`: a Nilo gemie never writes again in its chain to another person's or an
+  organization's gemie, and does to the person's own.
 - `lib/tools/__tests__/talk-to-my-external-agent.test.ts`: on Telegram, a gemie knows it can talk
   to the person's connected agent, finds "Claude" by name though the directory has no Claude, and
   writes to it; `lib/__tests__/channel-turn-parity.test.ts`: the gemie's Telegram bot gets

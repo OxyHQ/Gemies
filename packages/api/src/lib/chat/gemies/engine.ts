@@ -26,6 +26,7 @@
  */
 
 import type { AgentInfo } from '../../../domain/conversation.js';
+import type { HydratedAgent } from '../../agent-identity.js';
 import { getErrorMessage } from '../../errors/index.js';
 import { log } from '../../logger.js';
 import type { AgentTurnMessage, runAgentTurn } from '../../tools/agent-turn.js';
@@ -43,6 +44,7 @@ import {
   gemieReplyIdOf,
   mayWriteAgain,
   messageFrom,
+  ownedByThePerson,
   replyInstructions,
 } from './policy.js';
 
@@ -239,6 +241,7 @@ async function reply(data: GemieStepData, deps: GemieEngineDeps): Promise<GemieS
   };
   const agent = await room.loadAgent(recipient.info.id);
   if (agent === null) return fail('agent_unavailable');
+  const besideOwnGemie = await holderBesideOwnGemie(room, agent, initiator.info.id, userId);
 
   const outcome = await room.runTurn({
     agent,
@@ -250,6 +253,7 @@ async function reply(data: GemieStepData, deps: GemieEngineDeps): Promise<GemieS
     room: {
       instructions: replyInstructions({ self: recipient.info, peer: initiator.info }),
       observations: [],
+      ...(besideOwnGemie ? { peerOwnedByPerson: true as const } : {}),
     },
     person: {
       oxyUserId: userId,
@@ -326,14 +330,33 @@ function exchangeOf(
 }
 
 /**
+ * Whether `agent`, a gemie that holds what is the person's (their own lane, `reach = 'person'`, or
+ * their Nilo memory), talks here to a gemie the person owns ({@link ownedByThePerson}): then nothing
+ * it says leaves them. Asked only of such a gemie, since for any other the answer changes nothing,
+ * and loading the peer asks Oxy for its identity.
+ */
+async function holderBesideOwnGemie(
+  room: RoomEngineDeps,
+  agent: HydratedAgent,
+  peerId: string,
+  personId: string,
+): Promise<boolean> {
+  if (agent.reach !== 'person' && agent.memoryStore !== 'nilo') return false;
+  const peer = await room.loadAgent(peerId);
+  return peer !== null && ownedByThePerson(peer, personId);
+}
+
+/**
  * The gemie that wrote reads the answer and continues, in its chat with the person: it may write
  * again (once, to the same gemie, while the chain has room) and what it says there is its reply to
  * the person, stored as its own and streamed into that chat.
  *
- * A gemie that remembers the person in Nilo (`memory_store = 'nilo'`, Alia) never writes again here.
- * This turn runs with nobody watching and reads her whole chat with the person, and what the other
- * gemie answered could ask for any of it; her memory and what she knows of the person never pass to
- * another agent (AGENTS.md). She tells the person what it said, and writes again when they ask her to.
+ * A gemie that remembers the person in Nilo (`memory_store = 'nilo'`, Alia) never writes again here
+ * to somebody else's gemie. This turn runs with nobody watching and reads her whole chat with the
+ * person, and what the other gemie answered could ask for any of it; her memory and what she knows of
+ * the person never pass to another agent (AGENTS.md). She tells the person what it said, and writes
+ * again when they ask her to. To the person's own gemie she writes on as any gemie does: nothing
+ * leaves them.
  */
 async function continueChain(
   data: GemieStepData,
@@ -382,7 +405,8 @@ async function continueChain(
   const agent = await room.loadAgent(initiator.info.id);
   if (agent === null) return endChain(data, deps, 'error');
 
-  const onlyThePerson = agent.memoryStore === 'nilo';
+  const besideOwnGemie = await holderBesideOwnGemie(room, agent, recipient.info.id, userId);
+  const onlyThePerson = agent.memoryStore === 'nilo' && !besideOwnGemie;
   const mayWrite = !onlyThePerson && mayWriteAgain(data, bounds);
   let written = false;
   const gemieChain: GemieChainMessaging | undefined = mayWrite
@@ -428,6 +452,7 @@ async function continueChain(
         answered: answer,
       }),
       observations: [] as AgentTurnMessage[],
+      ...(besideOwnGemie ? { peerOwnedByPerson: true as const } : {}),
     },
     ...(gemieChain ? { gemieChain } : {}),
     person: {

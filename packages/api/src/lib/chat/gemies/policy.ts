@@ -44,6 +44,23 @@ export function mayWriteAgain(usage: GemieChainUsage, bounds: GemieChainBounds):
   return usage.messages + 2 <= bounds.maxMessages && usage.tokens < bounds.maxTokens;
 }
 
+// ── Whose gemie ──
+
+/**
+ * Whether a gemie is the person's own: its owner (`ownerOxyAccountId`, the bot account's parent in
+ * Oxy, or who made a `local` one) IS the person the chain works for. An organization's gemie is not,
+ * even for a person who operates that organization; a row with no owner is nobody's.
+ *
+ * Beside such a gemie nothing Alia knows of the person leaves them, so she works as ADR 0042 §3
+ * first gave her: their apps, read-only, and writing on in a chain she started.
+ */
+export function ownedByThePerson(
+  gemie: { readonly ownerOxyAccountId: string | null },
+  personId: string,
+): boolean {
+  return gemie.ownerOxyAccountId !== null && gemie.ownerOxyAccountId === personId;
+}
+
 // ── Ids ──
 
 /** The id a gemie's own message to another is stored under: `gemie-message-<chain>-<turn>`. */
