@@ -322,3 +322,79 @@ test("a deleted gemie leaves the person's own and the catalogue") {
   #expect(store.mine.map { agent in agent.id } == ["b", "c"])
   #expect(store.agents.map { agent in agent.id } == ["b", "c"])
 }
+
+func fixtureSpace(_ id: String, _ name: String, _ members: [String]) -> ApiSpace {
+  ApiSpace(id: id, name: name, instructions: none, conversationId: "room-\(id)", memberAgentIds: members)
+}
+
+func fixtureInSpace(_ id: String, _ name: String, _ space: String?) -> ApiAgent {
+  let field = space.map { s in ",\"spaceId\":\"\(s)\"" } ?? ""
+  do { return try JSON.decode(ApiAgent.self, from: "{\"id\":\"\(id)\",\"name\":\"\(name)\"\(field)}") } catch { fatal("fixture") }
+}
+
+test("a gemie in a space leaves the flat list, and Alia is never offered to a space") {
+  let agents = [fixtureInSpace("a", "Ana", "s1"), fixtureInSpace("b", "Bea", none), fixtureAliaAgent()]
+  #expect(agentsOutsideSpaces(agents).map { agent in agent.id } == ["b", "01a1cf00"])
+  #expect(spaceCandidates(agents).map { agent in agent.id } == ["b"])
+}
+
+test("a space lists its room and its members in its order; an empty one only says to add some") {
+  let agents = [fixtureInSpace("a", "Ana", "s1"), fixtureInSpace("b", "Bea", "s1")]
+  let plans = planSpaces([fixtureSpace("s1", "Launch", ["b", "a", "gone"]), fixtureSpace("s2", "Empty", [])], agents, [])
+  let sections = spaceSections(plans, query: "")
+  #expect(sections[0].members.map { agent in agent.id } == ["b", "a"])
+  #expect(sections[0].room)
+  #expect(sections[0].addRow == false)
+  #expect(sections[1].room == false)
+  #expect(sections[1].addRow)
+}
+
+test("a search keeps a space by its name whole, else only its members that match") {
+  let agents = [fixtureInSpace("a", "Ana", "s1"), fixtureInSpace("b", "Bea", "s1")]
+  let plans = planSpaces([fixtureSpace("s1", "Launch", ["a", "b"])], agents, [])
+  #expect(spaceSections(plans, query: "laun")[0].members.count == 2)
+  let byMember = spaceSections(plans, query: "bea")
+  #expect(byMember[0].members.map { agent in agent.id } == ["b"])
+  #expect(byMember[0].room == false)
+  #expect(spaceSections(plans, query: "zzz").isEmpty)
+}
+
+test("a refused space request says why only for a full space or a gemie in another") {
+  #expect(spaceRefusal(status: 409, body: "{\"code\":\"space_full\"}") == "space_full")
+  #expect(spaceRefusal(status: 409, body: "{\"code\":\"agent_in_other_space\"}") == "agent_in_other_space")
+  #expect(spaceRefusal(status: 409, body: "{\"code\":\"collection_limit\"}") == "")
+  #expect(spaceRefusal(status: 500, body: "{\"code\":\"space_full\"}") == "")
+}
+
+test("the dialog adds gemies while the space has seats") {
+  #expect(spaceChoice(["a"], "b", seats: 2) == ["a", "b"])
+  #expect(spaceChoice(["a", "b"], "c", seats: 2) == ["a", "b"])
+  #expect(spaceChoice(["a", "b"], "a", seats: 2) == ["b"])
+}
+
+test("a closed space folder stays closed for its account") {
+  let store = SpacesStore()
+  store.bind("acct-test-spaces")
+  store.setOpen("s1", false)
+  #expect(store.isOpen("s1") == false)
+  store.setOpen("s1", true)
+  #expect(store.isOpen("s1"))
+}
+
+test("the space dialog saves only what its mode asks for and something new") {
+  let dialog = SpaceDialogState()
+  dialog.open("create", none)
+  #expect(dialog.savable == false)
+  dialog.name = "Launch"
+  #expect(dialog.savable)
+  let space = fixtureSpace("s1", "Launch", ["a", "b", "c", "d", "e"])
+  dialog.open("rename", space)
+  #expect(dialog.name == "Launch")
+  #expect(dialog.savable == false)
+  dialog.open("addAgents", space)
+  #expect(dialog.seats == 1)
+  dialog.toggle("x")
+  dialog.toggle("y")
+  #expect(dialog.chosen == ["x"])
+  #expect(dialog.savable)
+}

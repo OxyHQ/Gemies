@@ -24,7 +24,7 @@ struct DrawerMore: View {
   }
 }
 
-/// A gemie row's menu (`GemieRowMenu`): its page, edit it, share it, pin it, make it the default, pause or resume it, delete it. Every gemie the
+/// A gemie row's menu (`GemieRowMenu`): its page, edit it, share it, move it to a space, pin it, make it the default, pause or resume it, delete it. Every gemie the
 /// drawer lists is the person's own (`GET /agents/me` lists the gemies they author), so the owner's actions are offered. Its computer is not:
 /// the app has no screen for it.
 struct GemieRowMenu: View {
@@ -59,9 +59,11 @@ struct GemieRowMenu: View {
       external: agent.external != none,
       offline: agent.status == "offline",
       paused: paused,
-      spaces: false,
+      // Never the person's own assistant: the API refuses to move her into a space.
+      spaces: !SpacesStore.shared.spaces.isEmpty && !isPersonsAssistant(agent),
       selecting: selecting,
     )
+    let spaces = SpacesStore.shared.spaces
     Menu(DrawerMore(label: String(localized: "agents.options", args: ["name": agentName(agent)], locale: locale))) {
       for key in keys {
         if key == "-" {
@@ -74,6 +76,16 @@ struct GemieRowMenu: View {
           Item(String(localized: "agents.edit", locale: locale)).onPress { go(gemieEditRoute(agent.id)) }
         } else if key == "share" {
           Item(String(localized: "agents.share", locale: locale)).onPress { shareGemie(agent, locale: locale) }
+        } else if key == "space" {
+          Submenu(String(localized: "spaces.moveToSpace", locale: locale)) {
+            Section {
+              Item(String(localized: "spaces.noSpace", locale: locale)).tag("")
+              for space in spaces { Item(space.name).tag(space.id).id(space.id) }
+            }
+            .selection(
+              Binding(get: agent.spaceId ?? "", set: { value in moveGemieToSpace(agent, value.isEmpty ? none : value, locale: locale) }),
+            )
+          }
         } else if key == "pin" {
           Item(pinned ? text.unpinGemie : text.pinGemie).onPress { selection.setPinned([agent.id], !pinned, from: pins()) }
         } else if key == "default" {
@@ -94,7 +106,7 @@ struct GemieRowMenu: View {
       }
     }
     // A menu reads its rows once: it is drawn again when what they say changes.
-    .id("gemie-\(agent.id)-\(pinned)-\(current)-\(agent.status ?? "")-\(selecting)")
+    .id("gemie-\(agent.id)-\(pinned)-\(current)-\(agent.status ?? "")-\(selecting)-\(agent.spaceId ?? "")-\(spaces.count)")
   }
 }
 

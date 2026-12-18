@@ -86,11 +86,12 @@ struct RootLayout: View {
         // The new group's dialog, opened from the drawer's "+" (the original's `GroupPickerDialog`).
         GroupPicker()
         // The drawer's dialogs: a chat's new name (its menu and the conversation's), the invitation (the account menu's "Invite friends"), and a
-        // project's and a folder's (the tree's "+" and their menus).
+        // project's and a folder's (the tree's "+" and their menus), and a space's (the "+"'s "Build your team" and its menu).
         RenameChatDialog()
         InviteDialog()
         ProjectDialog()
         FolderDialog()
+        SpaceDialog()
       }
     }
     // The cold boot of the Oxy session: the app's own credential, else the device's. It never signs in. The SDK's conversations
@@ -103,6 +104,11 @@ struct RootLayout: View {
     // The person's own gemies, for the drawer, from the first screen (not only once the middle tab has opened).
     .task(id: Session.shared.accountId ?? "") {
       await loadMyGemies()
+    }
+    // The person's spaces, for the drawer's sections (ADR 0028), with which of them they folded on this device.
+    .task(id: Session.shared.accountId ?? "") {
+      SpacesStore.shared.bind(Session.shared.accountId)
+      await loadSpaces()
     }
     // What the account's plan includes (the voice call's gate reads `voice-mode`, the composer's power selector `power-selector`) and what
     // it holds (the account menu leaves "Upgrade to Pro" out for someone who pays), read when the account changes.

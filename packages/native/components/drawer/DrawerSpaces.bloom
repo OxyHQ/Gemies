@@ -1,0 +1,243 @@
+// The drawer's spaces (ADR 0028; `use-sidebar-spaces.tsx`, `sidebar-space-menus.tsx` and `space-dialog.tsx` of the original): one section per
+// space, folding (kept on this device), its menu beside the name; its room ("General", the members' faces together and the last thing said)
+// first, then its gemies drawn as the flat list draws them, and in an empty space the muted "Add Gemies". Every change reads the spaces, the
+// person's gemies (their `spaceId`) and their conversations (the room) again, as the original's mutations do.
+
+import Api
+import Catalog
+import CatalogKit
+import ChatKit
+import GemieMark
+import GemieSidebar
+import Routes
+import Session
+import Settings
+import ShellKit
+
+/// The spaces, read for the account in front; nothing signed out.
+@MainActor
+public func loadSpaces() async {
+  let store = SpacesStore.shared
+  if !Session.shared.signedIn {
+    store.load([])
+    return
+  }
+  if store.spaces.isEmpty { store.show(.loading) }
+  do { store.load(try await Session.shared.api().spaces()) } catch { store.show(.failed) }
+}
+
+/// After a change: the spaces, the person's gemies and their conversations, read again (`useRefreshSpaces`).
+@MainActor
+func refreshSpaces() async {
+  await loadSpaces()
+  await loadMyGemies()
+  await loadChatHistory()
+}
+
+/// The sentence for a refused space request (`spaceFailureMessage`): a full space and a gemie in another say so, anything else is generic.
+func spaceFailure(_ error: Error, locale: String) -> String {
+  var code = ""
+  if let http = HTTPError.cast(error) { code = spaceRefusal(status: http.status, body: http.body) }
+  if code == "space_full" { return String(localized: "spaces.full", count: Double(SPACE_MAX_AGENTS), locale: locale) }
+  if code == "agent_in_other_space" { return String(localized: "spaces.inOtherSpace", locale: locale) }
+  return String(localized: "spaces.saveFailed", locale: locale)
+}
+
+/// Puts a gemie in a space, or (none) takes it out of the one it is in (`move`): the gemie row's menu.
+@MainActor
+func moveGemieToSpace(_ agent: ApiAgent, _ spaceId: String?, locale: String) {
+  let from = agent.spaceId ?? ""
+  let to = spaceId ?? ""
+  if from == to { return }
+  Task {
+    do {
+      if to.isEmpty {
+        try await Session.shared.api().setSpaceMember(from, agent.id, false)
+      } else {
+        try await Session.shared.api().setSpaceMember(to, agent.id, true)
+      }
+      await refreshSpaces()
+    } catch { toast.error(spaceFailure(error, locale: locale)) }
+  }
+}
+
+/// Deletes a space after asking (`askDelete`): its room goes with it, and is left when it is the conversation on screen; its gemies go back to
+/// the list.
+@MainActor
+func askDeleteSpace(_ space: ApiSpace, pathname: String, locale: String) {
+  Task {
+    let sure = await confirm(
+      title: String(localized: "spaces.deleteTitle", locale: locale),
+      message: String(localized: "spaces.deleteDescription", args: ["name": space.name], locale: locale),
+      confirmLabel: String(localized: "common.delete", locale: locale),
+      cancelLabel: String(localized: "common.cancel", locale: locale),
+      destructive: true,
+    )
+    if !sure { return }
+    do {
+      try await Session.shared.api().deleteSpace(space.id)
+      if pathname == href(Route.conversation(id: space.conversationId)) { replace(Route.alia) }
+      await refreshSpaces()
+    } catch { toast.error(String(localized: "spaces.deleteFailed", locale: locale)) }
+  }
+}
+
+/// A space's menu (`SpaceActions`): rename, edit the brief, add a gemie (not to a full space), delete.
+struct SpaceMenu: View {
+  let space: ApiSpace
+  private let prefs = Preferences.shared
+  private let dialog = SpaceDialogState.shared
+  @Environment(\.pathname) private var pathname
+
+  var body: some View {
+    let locale = prefs.locale
+    Menu(DrawerMore(label: String(localized: "spaces.options", args: ["name": space.name], locale: locale))) {
+      Item(String(localized: "spaces.rename", locale: locale)).onPress { dialog.open("rename", space) }
+      Item(String(localized: "spaces.editBrief", locale: locale)).onPress { dialog.open("brief", space) }
+      if space.memberAgentIds.count < SPACE_MAX_AGENTS {
+        Item(String(localized: "spaces.addAgent", locale: locale)).onPress { dialog.open("addAgents", space) }
+      }
+      Divider()
+      Item(String(localized: "spaces.delete", locale: locale))
+      .destructive()
+      .onPress { askDeleteSpace(space, pathname: pathname, locale: locale) }
+    }
+    .id("space-\(space.id)-\(space.memberAgentIds.count)")
+  }
+}
+
+/// A space's room ("General"): its members' faces together and the last thing said there; it opens as any conversation.
+struct SpaceRoomRow: View {
+  let plan: SpacePlan
+  let text: ShellText
+  let active: Bool
+  let onOpen: () -> Void
+  private let prefs = Preferences.shared
+
+  func faces() -> [ApiAgent] {
+    var out: [ApiAgent] = []
+    for member in plan.members { if out.count < 3 { out.append(member) } }
+    return out
+  }
+
+  var body: some View {
+    let last = (plan.room?.lastMessage ?? "").trimmed()
+    SidebarRow(
+      title: String(localized: "spaces.general", locale: prefs.locale),
+      description: last.isEmpty ? text.noAgentMessages : last,
+      time: "",
+      active: active,
+      selecting: false,
+      checked: false,
+      hasActions: false,
+      activity: "",
+      unread: plan.room?.unreadCount ?? 0,
+      avatar: { GemieGroupMark(members: faces()) },
+      actions: { EmptyView() },
+      onPress: { onOpen() },
+      onToggle: {},
+      onLongPress: {},
+    )
+  }
+}
+
+/// The space dialog (`SpaceDialog`): what its mode asks (a name, a brief, the gemies that go in, as the group picker picks them), created or
+/// saved; it stays open and says why when the API refuses.
+public struct SpaceDialog: View {
+  private let dialog = SpaceDialogState.shared
+  private let prefs = Preferences.shared
+  private let catalogue = CatalogStore.shared
+
+  func titleKey() -> String {
+    if dialog.mode == "rename" { return "spaces.renameTitle" }
+    if dialog.mode == "brief" { return "spaces.briefTitle" }
+    if dialog.mode == "addAgents" { return "spaces.addAgentsTitle" }
+    return "spaces.createTitle"
+  }
+
+  func submit() {
+    if !dialog.savable { return }
+    let mode = dialog.mode
+    let space = dialog.space
+    let name = dialog.name.trimmed()
+    let brief = dialog.brief.trimmed()
+    let chosen = dialog.chosen
+    let locale = prefs.locale
+    dialog.setBusy(true)
+    Task {
+      do {
+        let api = Session.shared.api()
+        if mode == "create" {
+          try await api.createSpace(name: name, instructions: brief.isEmpty ? none : brief, agentIds: chosen)
+        } else if mode == "rename", let target = space {
+          try await api.updateSpace(target.id, name: name, instructions: none)
+        } else if mode == "brief", let target = space {
+          try await api.updateSpace(target.id, name: none, instructions: brief)
+        } else if let target = space {
+          // One request per gemie, in the order picked; the first refusal stops the rest.
+          for id in chosen { try await api.setSpaceMember(target.id, id, true) }
+        }
+        dialog.close()
+        await refreshSpaces()
+      } catch {
+        dialog.setBusy(false)
+        toast.error(spaceFailure(error, locale: locale))
+        // What was saved before a refusal stays saved: the lists say so.
+        await refreshSpaces()
+      }
+    }
+  }
+
+  public var body: some View {
+    let locale = prefs.locale
+    let candidates = spaceCandidates(catalogue.mine)
+    Dialog(
+      VStack(alignment: .leading, spacing: .lg) {
+        if dialog.asksName {
+          TextField(Binding(get: dialog.name, set: { value in dialog.name = value }), String(localized: "spaces.name", locale: locale))
+          .maxLength(SPACE_NAME_MAX)
+          .autoFocus()
+          .onSubmit { if dialog.mode == "rename" { submit() } }
+        }
+        if dialog.asksBrief {
+          VStack(alignment: .leading, spacing: .xs) {
+            TextEditor(Binding(get: dialog.brief, set: { value in dialog.brief = value }), String(localized: "spaces.brief", locale: locale))
+            .placeholder(String(localized: "spaces.briefPlaceholder", locale: locale))
+            Text(String(localized: "spaces.briefHint", locale: locale)).font(.body2).foregroundStyle(.muted)
+          }
+        }
+        if dialog.asksAgents {
+          VStack(alignment: .leading, spacing: .sm) {
+            Text(String(localized: "spaces.chooseAgents", count: Double(dialog.seats), locale: locale)).font(.body2).foregroundStyle(.muted)
+            if candidates.isEmpty {
+              Text(String(localized: "spaces.noFreeAgents", locale: locale)).font(.body2).foregroundStyle(.muted)
+            } else {
+              VStack(alignment: .leading, spacing: .none) {
+                for agent in candidates {
+                  GroupPickerRow(agent: agent, checked: dialog.chosen.contains(agent.id), onToggle: { dialog.toggle(agent.id) }).id(agent.id)
+                }
+              }
+              .role(.list)
+              .label(String(localized: "spaces.chooseAgents", count: Double(dialog.seats), locale: locale))
+              .frame(width: .full)
+            }
+          }
+        }
+      },
+    )
+    .title(String(localized: titleKey(), locale: locale))
+    .buttons(
+      [
+        { label: String(localized: "common.cancel", locale: locale), color: "cancel" },
+        {
+          label: String(localized: dialog.mode == "create" ? "common.create" : "common.save", locale: locale),
+          disabled: !dialog.savable,
+          loading: dialog.busy,
+          shouldCloseOnPress: false,
+          onPress: { submit() },
+        },
+      ],
+    )
+    .presented(Binding(get: dialog.mode != "", set: { on in if !on { dialog.close() } }))
+  }
+}

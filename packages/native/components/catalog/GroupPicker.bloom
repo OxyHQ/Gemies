@@ -15,14 +15,14 @@ import Routes
 import Session
 import Settings
 
-/// A gemie's row (the original's `List` item with `role: 'checkbox'` and `selecting`): its portrait, or once checked the selection mark in its
+/// A gemie's row to check (the original's `List` item with `role: 'checkbox'` and `selecting`; the space dialog's gemies too): its portrait, or once checked the selection mark in its
 /// place (`AvatarSelectionMark`, Bloom's one base for a person picked for a group), and its name. Pressing it checks or unchecks it.
-struct GroupPickerRow: View {
-  let agent: ApiAgent
-  let checked: Bool
-  let onToggle: () -> Void
+public struct GroupPickerRow: View {
+  public let agent: ApiAgent
+  public let checked: Bool
+  public let onToggle: () -> Void
 
-  var body: some View {
+  public var body: some View {
     ListItem(agentName(agent))
     .prefix(
       checked ? AvatarSelectionMark(size: CAT_AVATAR, checked: true) : GemieMark(

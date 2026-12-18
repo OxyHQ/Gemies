@@ -54,6 +54,8 @@ public struct ApiAgent: Codable, Equatable, Identifiable {
   public let reach: String?
   /// Who may reach it: `public` (anyone) or `private` (its owner alone), as the catalogue lists both.
   public let access: String?
+  /// The space it is in (ADR 0028), none outside every space; `GET /agents/me` only.
+  public var spaceId: String? = none
 
   /// The same gemie with what its thread row says (the last line, when it was written, the replies not read) and its computer, as a
   /// realtime event changes them.
@@ -89,6 +91,7 @@ public struct ApiAgent: Codable, Equatable, Identifiable {
       external: computer,
       reach: reach,
       access: access,
+      spaceId: spaceId,
     )
   }
 
@@ -126,6 +129,7 @@ public struct ApiAgent: Codable, Equatable, Identifiable {
       external: external,
       reach: reach,
       access: access,
+      spaceId: spaceId,
     )
   }
 }
@@ -891,4 +895,24 @@ public struct ApiReferral: Codable, Equatable {
 public struct ApiReferralHistory: Codable, Equatable {
   public let referrals: [ApiReferral]
   public let total: Int?
+}
+
+/// A space of the person's (ADR 0028, `GET /spaces`): a folder of their gemies with its brief and its room, the group conversation its
+/// gemies share (`General`).
+public struct ApiSpace: Codable, Equatable, Identifiable {
+  public let id: String
+  public let name: String
+  /// The brief every gemie in it reads.
+  public let instructions: String?
+  public let conversationId: String
+  /// Its gemies, in the order they answer.
+  public let memberAgentIds: [String]
+}
+
+public struct ApiSpaceList: Codable, Equatable {
+  public let spaces: [ApiSpace]
+}
+
+public struct ApiSpaceEnvelope: Codable, Equatable {
+  public let space: ApiSpace?
 }

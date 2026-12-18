@@ -1,0 +1,188 @@
+// The person's spaces (ADR 0028; `use-spaces.ts`, `space-rows.ts` and `spaces-open-store.ts` of the original): folders of their own gemies, each
+// with its brief and its room ("General"). The drawer lists one section per space; a gemie in a space is listed there and not in the flat list.
+// The pure rules are here, held by tests: who is outside every space, what each folder holds, what a search keeps, and why a request was refused.
+
+import Api
+
+/// The most gemies one space holds (`SPACE_MAX_AGENTS`, the API's `MAX_SPACE_MEMBERS`), and the longest name and brief.
+public let SPACE_MAX_AGENTS = 6
+public let SPACE_NAME_MAX = 60
+public let SPACE_BRIEF_MAX = 4000
+
+/// The gemies the flat list shows (`agentsOutsideSpaces`): the ones in no space.
+public func agentsOutsideSpaces(_ agents: [ApiAgent]) -> [ApiAgent] {
+  agents.filter { agent in (agent.spaceId ?? "").isEmpty }
+}
+
+/// The gemies a space can be given (the dialog's `candidates`): the person's own outside every space, never their own assistant (Alia), whom the
+/// API refuses to move into one.
+public func spaceCandidates(_ agents: [ApiAgent]) -> [ApiAgent] {
+  agentsOutsideSpaces(agents).filter { agent in !isPersonsAssistant(agent) }
+}
+
+/// What one space folder holds (`SpacePlan`): its gemies in the space's order (an id the person's list lacks is left out), its room's
+/// conversation when the list holds it, and whether the room is shown (an empty space has none to open).
+public struct SpacePlan: Equatable {
+  public let space: ApiSpace
+  public let members: [ApiAgent]
+  public let room: ApiConversationSummary?
+  public let showRoom: Bool
+}
+
+public func planSpaces(_ spaces: [ApiSpace], _ agents: [ApiAgent], _ conversations: [ApiConversationSummary]) -> [SpacePlan] {
+  var out: [SpacePlan] = []
+  for space in spaces {
+    var members: [ApiAgent] = []
+    for id in space.memberAgentIds {
+      if let agent = agents.first(where: { held in held.id == id }) { members.append(agent) }
+    }
+    out
+    .append(
+      SpacePlan(
+        space: space,
+        members: members,
+        room: conversations.first(where: { held in held.id == space.conversationId }),
+        showRoom: !space.memberAgentIds.isEmpty,
+      ),
+    )
+  }
+  return out
+}
+
+/// One space's section as the drawer draws it for a search (`buildSpaceSections`): its room first when shown, the members the search keeps, and
+/// the muted "Add Gemies" row of an empty space. A search keeps a space whose name matches whole, otherwise only the members that match; a space
+/// it leaves nothing in is not drawn.
+public struct SpaceSection: Equatable {
+  public let plan: SpacePlan
+  public let room: Bool
+  public let members: [ApiAgent]
+  public let addRow: Bool
+}
+
+public func spaceSections(_ plans: [SpacePlan], query: String) -> [SpaceSection] {
+  var out: [SpaceSection] = []
+  for plan in plans {
+    let nameMatches = searchMatches(plan.space.name, query)
+    let shown = nameMatches ? plan.members : plan.members.filter { agent in searchMatches(agentName(agent), query) }
+    if !nameMatches && shown.isEmpty { continue }
+    out
+    .append(
+      SpaceSection(
+        plan: plan,
+        room: plan.showRoom && nameMatches,
+        members: shown,
+        addRow: plan.members.isEmpty && plan.space.memberAgentIds.isEmpty,
+      ),
+    )
+  }
+  return out
+}
+
+/// Why the API refused a space request (`spaceErrorCode`): `space_full` or `agent_in_other_space` from a 409's `code`, "" for anything else.
+public func spaceRefusal(status: Int, body: String) -> String {
+  if status != 409 { return "" }
+  let code = (try? JSON.parse(body))?["code"]?.string ?? ""
+  return code == "space_full" || code == "agent_in_other_space" ? code : ""
+}
+
+/// The gemies a dialog may add (`toggle`): a chosen one goes, a new one joins while the space has seats left.
+public func spaceChoice(_ chosen: [String], _ id: String, seats: Int) -> [String] {
+  if chosen.contains(id) { return chosen.filter { held in held != id } }
+  return chosen.count < seats ? chosen + [id] : chosen
+}
+
+let spacesStore = KeyValueStore(name: "gemies.spaces")
+
+/// The person's spaces and which of their folders they closed (kept on this device by account: a folder is open until closed).
+@Observable
+public final class SpacesStore {
+  public static let shared = SpacesStore()
+
+  public private(set) var spaces: [ApiSpace] = []
+  public private(set) var state: CatalogState = .empty
+  public private(set) var closed: [String] = []
+  var account: String = ""
+
+  public init() {}
+
+  public func show(_ next: CatalogState) { state = next }
+
+  public func load(_ read: [ApiSpace]) {
+    spaces = read
+    state = .ready
+  }
+
+  /// The account in front: its closed folders, nothing of the previous one's.
+  public func bind(_ accountId: String?) {
+    account = accountId ?? ""
+    spaces = []
+    state = accountId == none ? .empty : .loading
+    let stored = account.isEmpty ? "" : (spacesStore.string("closed.\(account)") ?? "")
+    closed = stored.isEmpty ? [] : stored.components(separatedBy: ",")
+  }
+
+  public func isOpen(_ spaceId: String) -> Bool { !closed.contains(spaceId) }
+
+  public func setOpen(_ spaceId: String, _ open: Bool) {
+    let others = closed.filter { id in id != spaceId }
+    closed = open ? others : others + [spaceId]
+    if !account.isEmpty { spacesStore.set(closed.joined(separator: ","), for: "closed.\(account)") }
+  }
+}
+
+/// The space dialog (`SpaceDialogState`): making a space (`create`: name, brief and its first gemies), renaming one (`rename`), rewriting its
+/// brief (`brief`) or adding gemies to it (`addAgents`); `""` is closed.
+@Observable
+public final class SpaceDialogState {
+  public static let shared = SpaceDialogState()
+
+  public private(set) var mode: String = ""
+  public private(set) var space: ApiSpace? = none
+  public var name: String = ""
+  public var brief: String = ""
+  public private(set) var chosen: [String] = []
+  public private(set) var busy: Bool = false
+
+  public init() {}
+
+  public func open(_ next: String, _ target: ApiSpace?) {
+    mode = next
+    space = target
+    name = next == "rename" ? (target?.name ?? "") : ""
+    brief = next == "brief" ? (target?.instructions ?? "") : ""
+    chosen = []
+    busy = false
+  }
+
+  public func close() {
+    mode = ""
+    space = none
+  }
+
+  public func setBusy(_ on: Bool) { busy = on }
+
+  /// The seats the space has left for the gemies picked here.
+  public var seats: Int {
+    mode == "addAgents" ? SPACE_MAX_AGENTS - (space?.memberAgentIds.count ?? 0) : SPACE_MAX_AGENTS
+  }
+
+  public func toggle(_ id: String) { chosen = spaceChoice(chosen, id, seats: seats) }
+
+  public var asksName: Bool { mode == "create" || mode == "rename" }
+
+  public var asksBrief: Bool { mode == "create" || mode == "brief" }
+
+  public var asksAgents: Bool { mode == "create" || mode == "addAgents" }
+
+  /// Nothing to save yet (`unchanged`) or something that cannot be (`invalid`): the button waits.
+  public var savable: Bool {
+    let typedName = name.trimmed()
+    let typedBrief = brief.trimmed()
+    if asksName && (typedName.isEmpty || typedName.count > SPACE_NAME_MAX) { return false }
+    if asksBrief && typedBrief.count > SPACE_BRIEF_MAX { return false }
+    if mode == "rename" && typedName == (space?.name ?? "") { return false }
+    if mode == "brief" && typedBrief == (space?.instructions ?? "").trimmed() { return false }
+    if mode == "addAgents" && chosen.isEmpty { return false }
+    return mode != "" && !busy
+  }
+}

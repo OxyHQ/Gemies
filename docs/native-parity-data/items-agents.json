@@ -1309,7 +1309,7 @@
       ],
       "size": "M",
       "wave": 2,
-      "note": "El «⋯» de cada gemie (bajo puntero fino en lugar de la hora; en el móvil, con la fila elegida por pulsación larga, en la barra de selección) ofrece Seleccionar, ficha, editar, compartir, fijar, predeterminado, pausar/reanudar y borrar, según `gemieMenuKeys` (probado); el de Alia, editar. Falta «Mover a un espacio» (llega con los espacios) y «Ordenador»: la app no tiene la pantalla agents/computer. Sin probar con cuenta real."
+      "note": "El «⋯» de cada gemie (bajo puntero fino en lugar de la hora; en el móvil, con la fila elegida por pulsación larga, en la barra de selección) ofrece Seleccionar, ficha, editar, compartir, mover a un espacio, fijar, predeterminado, pausar/reanudar y borrar, según `gemieMenuKeys` (probado); el de Alia, editar. Falta «Ordenador»: la app no tiene la pantalla agents/computer. Sin probar con cuenta real."
     },
     {
       "id": "agents.pinned-gemies",
@@ -1349,7 +1349,7 @@
       ],
       "size": "S",
       "wave": 4,
-      "note": "Con una fila elegida la barra muestra su propio menú; con varias, fijar o desfijar juntos (gemies en este dispositivo, chats en la cuenta) y borrar en lote chats, grupos y gemies propios con una confirmación que lista lo que se va y avisos de hecho/fallo/parcial (`selectionTargets`, `batchOutcome`, probados). Proyectos y carpetas no entran en el lote: sus filas son TreeItem de BloomUI, que no se pueden elegir (sin pulsación larga ni casilla). Faltan los espacios (llegan con ellos). Sin probar con cuenta real."
+      "note": "Con una fila elegida la barra muestra su propio menú; con varias, fijar o desfijar juntos (gemies en este dispositivo, chats en la cuenta) y borrar en lote chats, grupos y gemies propios con una confirmación que lista lo que se va y avisos de hecho/fallo/parcial (`selectionTargets`, `batchOutcome`, probados). Proyectos y carpetas no entran en el lote: sus filas son TreeItem de BloomUI, que no se pueden elegir (sin pulsación larga ni casilla). Los espacios tampoco: su sección aún no se puede elegir. Sin probar con cuenta real."
     },
     {
       "id": "agents.drawer-search",
@@ -1456,7 +1456,7 @@
       "id": "agents.spaces-sidebar",
       "item": "Espacios: carpetas de gemies con su sala «General» y los gemies dentro",
       "ref": "packages/app/src/shell/use-sidebar-spaces.tsx#useSidebarSpaces",
-      "status": "missing",
+      "status": "done",
       "blocker": ["session"],
       "noSession": false,
       "verified": "code",
@@ -1474,33 +1474,44 @@
         "Abrir la sala como conversación de grupo",
         "Mover un gemie a un espacio desde su menú"
       ],
-      "note": "ADR 0028. Un espacio tiene nombre, instrucciones, hasta SPACE_MAX_AGENTS gemies y una sala (conversación) propia."
+      "note": "Una sección por espacio (GET /spaces) tras «Tus Gemies», plegable (guardado en este dispositivo por cuenta) con su menú junto al nombre: su sala «General» (caras de los miembros y lo último dicho; abre la conversación), sus gemies como en la lista plana (que ya no los repite) y en un espacio vacío «Añade Gemies». La búsqueda deja un espacio por su nombre o solo los miembros que coinciden. Mover un gemie desde su menú (submenú con el espacio marcado), nunca a Alia (`spaceCandidates` por `reach`, como pide #376). `planSpaces`, `spaceSections`, `agentsOutsideSpaces` probados. Sin probar con cuenta real.",
+      "native": [
+        "packages/native/components/drawer/Drawer.bloom#GemiesSidebar",
+        "packages/native/components/drawer/DrawerSpaces.bloom#SpaceRoomRow",
+        "packages/native/state/catalog-kit/Spaces.bloom#spaceSections",
+        "packages/native/state/catalog-kit/Spaces.bloom#SpacesStore"
+      ]
     },
     {
       "id": "agents.spaces-dialog",
       "item": "Diálogo de espacio: crear (nombre, brief, primeros gemies), renombrar, editar brief y añadir gemies",
       "ref": "packages/app/src/features/spaces/ui/space-dialog.tsx#SpaceDialog",
-      "status": "missing",
+      "status": "done",
       "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "size": "M",
       "wave": 3,
-      "note": "Errores space_full y agent_in_other_space con su frase. Solo ofrece gemies propios que no estén en otro espacio."
+      "note": "Diálogo de Bloom con lo que pide cada modo: crear (nombre, descripción y primeros gemies, como el selector de grupo), renombrar, editar la descripción, añadir gemies (solo los propios fuera de todo espacio, hasta los asientos libres). Si la API lo rechaza se queda abierto y dice «Un espacio admite hasta 6 Gemies» (space_full) o «Ese Gemie ya está en otro espacio» (agent_in_other_space), si no el genérico (`spaceRefusal`, probado). Sin probar con cuenta real.",
+      "native": [
+        "packages/native/components/drawer/DrawerSpaces.bloom#SpaceDialog",
+        "packages/native/state/catalog-kit/Spaces.bloom#SpaceDialogState"
+      ]
     },
     {
       "id": "agents.spaces-menu",
       "item": "Menú del espacio: renombrar, editar brief, añadir gemie, borrar",
       "ref": "packages/app/src/shell/sidebar-space-menus.tsx#SpaceMenu",
-      "status": "missing",
+      "status": "done",
       "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 1,
       "size": "S",
       "wave": 3,
-      "note": "Añadir gemie se oculta cuando el espacio está lleno."
+      "note": "Renombrar, editar descripción, añadir gemie (oculto con el espacio lleno) y eliminar con confirmación (su sala se va con él; si estaba delante se vuelve a Alia). Sin probar con cuenta real.",
+      "native": ["packages/native/components/drawer/DrawerSpaces.bloom#SpaceMenu"]
     },
     {
       "id": "agents.drawer-create-menu",
@@ -1514,7 +1525,7 @@
       "native": ["packages/native/components/drawer/DrawerCreate.bloom#DrawerCreateMenu"],
       "size": "S",
       "wave": 2,
-      "note": "Nuevo chat funciona; Gemie abre el chat de Alia con el primer mensaje; Grupo abre el diálogo del grupo; Equipo (espacios) sigue abriendo gemies.ai. En la web del nativo no salen los textos de ayuda (.subtitle no se dibuja en DOM)."
+      "note": "Nuevo chat funciona; Gemie abre el chat de Alia con el primer mensaje; Grupo abre el diálogo del grupo; Equipo abre el diálogo de un espacio nuevo. En la web del nativo no salen los textos de ayuda (.subtitle no se dibuja en DOM)."
     },
     {
       "id": "agents.drawer-links",

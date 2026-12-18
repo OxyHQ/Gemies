@@ -765,7 +765,10 @@
     "installed": "Instaladas",
     "official": "Oficiales",
     "community": "Comunidad",
-    "empty": "Todavía no hay skills en el catálogo.",
+    "empty": {
+      "title": "Aún no hay skills",
+      "message": "Todavía no hay skills en el catálogo."
+    },
     "noResults": "Ninguna skill coincide.",
     "failed": {
       "title": "No se pudo cargar el catálogo",
@@ -800,11 +803,13 @@
     "importing": "Importando…",
     "imported": {
       "one": "Importada 1 skill",
-      "other": "Importadas %{count} skills"
+      "other": "Importadas %{count} skills",
+      "many": "Importadas"
     },
     "rejected": {
       "one": "1 skill del repositorio no se pudo leer",
-      "other": "%{count} skills del repositorio no se pudieron leer"
+      "other": "%{count} skills del repositorio no se pudieron leer",
+      "many": "skills del repositorio no se pudieron leer"
     },
     "loadMore": "Ver más",
     "uninstall": "Desinstalar",
@@ -848,7 +853,9 @@
     "installedSkill": "%{name} está instalada",
     "create": "Crear",
     "createSignIn": "Inicia sesión para escribir una skill",
-    "editSignIn": "Inicia sesión para editar tus skills"
+    "editSignIn": "Inicia sesión para editar tus skills",
+    "isInstalled": "Instalada",
+    "skills": "skills"
   },
   "billing": {
     "title": "Elige tu plan",
@@ -1534,5 +1541,32 @@
   "creditsFallback": {
     "notice": "Estás en un modelo más ligero hasta que se recarguen o añadas créditos. Las herramientas están en pausa.",
     "addCredits": "Añadir créditos"
+  },
+  "spaces": {
+    "createTitle": "Nuevo espacio",
+    "renameTitle": "Renombrar espacio",
+    "briefTitle": "Editar descripción",
+    "addAgentsTitle": "Añadir Gemies",
+    "name": "Nombre",
+    "brief": "Descripción",
+    "briefPlaceholder": "¿Para qué sirve este espacio?",
+    "briefHint": "Todos los Gemies del espacio la leen.",
+    "chooseAgents": "Elige los Gemies que entran (hasta {{count}})",
+    "noFreeAgents": "Todos tus Gemies ya están en un espacio.",
+    "general": "General",
+    "addAgents": "Añade Gemies",
+    "options": "Opciones de {{name}}",
+    "rename": "Renombrar",
+    "editBrief": "Editar descripción",
+    "addAgent": "Añadir Gemie",
+    "delete": "Eliminar espacio",
+    "deleteTitle": "¿Eliminar este espacio?",
+    "deleteDescription": "Se elimina «{{name}}» y su conversación General. Sus Gemies se conservan y vuelven a la lista de Gemies.",
+    "deleteFailed": "No se pudo eliminar el espacio. Inténtalo de nuevo.",
+    "moveToSpace": "Mover a un espacio…",
+    "noSpace": "Sin espacio",
+    "full": "Un espacio admite hasta {{count}} Gemies.",
+    "inOtherSpace": "Ese Gemie ya está en otro espacio.",
+    "saveFailed": "No se pudo guardar el espacio. Inténtalo de nuevo."
   }
 }
