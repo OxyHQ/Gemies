@@ -87,6 +87,13 @@
   },
   "overrides": [
     {
+      // The string catalogs, sorted by key at every level: every pull request used to append its keys at the end of
+      // en.json and es.json, so any two open ones conflicted there. Sorted, a key has one place; `biome check` names it
+      // (the object's sorted diff) and `biome check --write` puts it there.
+      "includes": ["packages/native/locales/*.json", "packages/sdk/bloom/locales/*.json"],
+      "assist": { "actions": { "source": { "useSortedKeys": "on" } } }
+    },
+    {
       "includes": ["**/bloom.json"],
       "json": {
         "parser": { "allowComments": true, "allowTrailingCommas": true },
