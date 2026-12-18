@@ -1741,7 +1741,7 @@
       "id": "chat.exchange-thread",
       "item": "Conversación entre dos gemies, de solo lectura, con retratos y aviso",
       "ref": "packages/sdk/src/components/GemieBetweenGemies.tsx#GemieBetweenGemies",
-      "status": "partial",
+      "status": "done",
       "covers": [
         "packages/sdk/src/components/thread/ExchangeThread.web.tsx",
         "packages/sdk/src/components/thread/ExchangeThread.android.tsx",
@@ -1758,12 +1758,13 @@
       "noSession": false,
       "native": [
         "packages/sdk/bloom/state/exchange-kit/ExchangeRows.bloom#exchangeLines",
+        "packages/sdk/bloom/components/gemie-chat/ChatBody.bloom#ExchangeChat",
         "packages/native/components/chat/ChatScreen.bloom#ChatScreen"
       ],
       "verified": "preview",
       "impact": 2,
       "wave": 3,
-      "note": "Visto /c/preview-exchange con «Read only»; la conversación real llega por kind gemies; sin retratos (portrait vacío) ni «está respondiendo» en vivo."
+      "note": "Visto /c/preview-exchange con «Read only»; cada turno bajo la marca de su gemie (GemieAuthorMark: la de un gemie conocido, si no sus iniciales). Abierta, sigue en vivo lo que los gemies añaden y los turnos de su sala (followOpenThread). Lo en vivo sin probar con sesión."
     },
     {
       "id": "chat.header-status-line",

@@ -13,6 +13,7 @@ import ExchangePresentation
 import GemieExchange
 import GemieMark
 import GroupWelcome
+import Realtime
 
 /// A turn's portrait in a conversation between gemies, the size of a gemie's mark over its reply (`THREAD_MARK`).
 let EXCHANGE_PORTRAIT = 20.0
@@ -50,6 +51,19 @@ public struct ExchangeChat: View {
       onAuthor: { id in },
       onCopy: { copied in Task { await Pasteboard.general.setString(copied) } },
     )
+    // The gemies may still be talking: what they add and their room's turns arrive while it is open (`useRoomEvents` of
+    // `GemieBetweenGemies`), on the account's realtime connection.
+    .task(id: "\(store.conversationId ?? "")-\(prefs.accountId ?? "")") {
+      guard let account = prefs.accountId, store.conversationId != none else { return }
+      let stop = followOpenThread(
+        store,
+        GemiesRealtime.shared(prefs.apiURL),
+        account: account,
+        reread: { id in Task { await rereadConversation(store, id) } },
+      )
+      defer { stop() }
+      await Task.cancellation
+    }
   }
 }
 
