@@ -7,6 +7,8 @@
 // - `conversation.deleted`: a gemie's thread lost a conversation; its row's unread total.
 // - `gemies`: a gemie made, edited or deleted on any device; the person's gemies are read again.
 // - `presence`: an external gemie's computer came online or went away.
+// - `activity`: what a gemie is doing now ("Pepe is typing…"), for the drawer's rows and the conversation's header, until its frame's
+//   time runs out, it says `idle`, or the connection is lost (`followRealtimeActivity`).
 // - `credits`: the balance as the server settled it, else the credits read again when they are held.
 // - `notification`: the inbox and its badge read again.
 // - `connections`: the connected accounts (the connectors and the WhatsApp and Telegram accounts) read again when they are held.
@@ -49,6 +51,8 @@ public func followAppRealtime(account: String) -> () -> Void {
   var wasDown = false
   var stops: [() -> Void] = [
     attachRealtimeStores(realtime, account: account),
+    // Who is doing what ("Pepe is typing…"): the drawer's rows and a conversation's header read it; a lost connection ends it.
+    followRealtimeActivity(realtime, account: account),
     realtime.on("conversation", account: account) { frame in threadMoved(frame) },
     realtime.on("conversation.deleted", account: account) { frame in threadShrank(frame) },
     realtime.on("gemies", account: account) { _ in gemiesChanged() },

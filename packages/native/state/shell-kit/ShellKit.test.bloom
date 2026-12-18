@@ -1,3 +1,4 @@
+import Realtime
 import ShellKit
 
 test("the menu starts closed, opens, and closes clearing its search") {
@@ -82,4 +83,14 @@ test("a new project starts on the first colour, an edited one on its own") {
   #expect(project.editing == "p1")
   #expect(project.color == "#10b981")
   #expect(PROJECT_COLORS.count == 6)
+}
+
+test("a drawer row says who is busy there: the row's own name, else the frame's, else Alia's; nothing when nobody") {
+  let text = shellText("en")
+  let typing = ActorActivityEntry(key: "c1|a1", conversationId: "c1", sessionId: none, agentId: "a1", name: "Pepe", state: .writing, tool: none)
+  #expect(drawerActivityLine(typing, name: "Craft", text) == "Craft is typing…")
+  #expect(drawerActivityLine(typing, name: none, text) == "Pepe is typing…")
+  let alia = ActorActivityEntry(key: "c1|alia", conversationId: "c1", sessionId: none, agentId: none, name: none, state: .tool, tool: "search")
+  #expect(drawerActivityLine(alia, name: none, shellText("es")) == "Alia está trabajando…")
+  #expect(drawerActivityLine(none, name: "Craft", text) == "")
 }

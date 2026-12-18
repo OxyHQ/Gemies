@@ -11,6 +11,7 @@ import Conversation
 import GemieMark
 import GemieThread
 import MessageBubbleGroup
+import Realtime
 
 let CHAT_MARK = 20.0
 let CHAT_LINK_MARK = 24.0
@@ -560,7 +561,10 @@ public struct ChatThread: View {
     .topToolbar(
       conversationToolbar(
         picked.count > 0 ? selectedLabel(picked.count, words) : (members.isEmpty && !plain ? "" : title),
-        subtitle: members.isEmpty ? none : chatHeaderStatus(tail, members, ChatHost.shared.locale),
+        // WhatsApp's header: under the names, this reply's own state, else what one of the conversation's gemies is doing now as the
+        // account's realtime activity says it (`GemieParticipants`' `useConversationActivityText`).
+        subtitle: members.isEmpty ? none : chatHeaderStatus(tail, members, ChatHost.shared.locale) ??
+          conversationActivityText(conversationId, ChatHost.shared.locale),
         // Alia's own thread: her name as plain text, no capsule over the lines.
         capsule: picked.count > 0 || !members.isEmpty,
         visual: {

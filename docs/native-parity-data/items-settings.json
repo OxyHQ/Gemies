@@ -869,23 +869,24 @@
       "slices": [
         "Leer la biblioteca (archivos, tipo, tamaño, fecha) y pintar la lista",
         "Filtro por tipo y orden",
-        "Menú por archivo: abrir, copiar enlace, borrar con confirmación"
+        "Menú por archivo: abrir, copiar enlace, borrar"
       ],
-      "note": "La página nativa existe (StoragePage, solo lectura): biblioteca filtrada por tipo, abrir y copiar enlace. Borrar un archivo sigue en la web."
+      "note": "StoragePage: la biblioteca filtrada por tipo y por la búsqueda del nombre, más nuevos primero, abrir, copiar enlace y borrar. Falta lo de la tabla de Bloom: ordenar por columna (nombre, fecha, tamaño), «más antiguos primero», páginas y selección múltiple; y verlo con sesión."
     },
     {
       "id": "settings.storage-file-actions",
       "item": "Acciones por archivo: abrir, copiar enlace y borrar",
       "ref": "packages/app/src/features/settings/ui/storage-section.tsx#toStoredFile",
-      "status": "missing",
+      "status": "partial",
       "covers": ["packages/app/src/features/library/runtime/library-store.ts"],
+      "native": ["packages/native/components/assistant/StoragePage.bloom#StoragePage"],
       "size": "S",
-      "blocker": "none",
+      "blocker": "session",
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "Borrar con toast de éxito/fallo; enlace al portapapeles."
+      "note": "Portado: abrir, copiar el enlace (toast «Link copied») y borrar (DELETE /library/:id, sin pregunta, toast de éxito o fallo). Solo falta probarlo con sesión."
     },
     {
       "id": "settings.storage-signed-out",

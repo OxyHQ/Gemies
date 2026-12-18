@@ -11,3 +11,24 @@ test("a Library file's size reads in its unit") {
   #expect(librarySize(512, "en") == "512 B")
   #expect(librarySize(none, "en") == "")
 }
+
+func libraryFile(_ id: String, _ name: String, _ category: String, _ at: String) -> ApiLibraryFile {
+  do {
+    return try JSON.decode(
+      ApiLibraryFile.self,
+      from: "{\"_id\":\"\(id)\",\"name\":\"\(name)\",\"category\":\"\(category)\",\"createdAt\":\"\(at)\"}",
+    )
+  } catch { fatal("fixture") }
+}
+
+test("Storage lists the kind chosen, the names holding the search in any case, the newest first") {
+  let files = [
+    libraryFile("1", "Report.pdf", "documents", "2026-12-01T10:00:00.000Z"),
+    libraryFile("2", "photo.png", "images", "2026-12-03T10:00:00.000Z"),
+    libraryFile("3", "budget report.xlsx", "documents", "2026-12-02T10:00:00.000Z"),
+  ]
+  #expect(libraryShown(files, kind: "all", query: "").map { $0.id } == ["2", "3", "1"])
+  #expect(libraryShown(files, kind: "documents", query: "").map { $0.id } == ["3", "1"])
+  #expect(libraryShown(files, kind: "all", query: " REPORT ").map { $0.id } == ["3", "1"])
+  #expect(libraryShown(files, kind: "images", query: "report").isEmpty)
+}

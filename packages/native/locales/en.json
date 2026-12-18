@@ -264,7 +264,12 @@
       "documents": "Documents",
       "images": "Images",
       "other": "Other",
-      "all": "All"
+      "all": "All",
+      "searchFiles": "Search files",
+      "noFilesFound": "No files found",
+      "deleteFile": "Delete file",
+      "fileDeleted": "File deleted successfully",
+      "failedDeleteFile": "Failed to delete file"
     },
     "connections": {
       "externalAgents": {
@@ -740,7 +745,10 @@
       "responding": "Alia is responding",
       "unreadCount": "%{count} unread",
       "noAgentMessages": "No messages yet",
-      "externalOffline": "Offline: its computer is not connected"
+      "externalOffline": "Offline: its computer is not connected",
+      "activityThinking": "%{name} is thinking…",
+      "activityWriting": "%{name} is typing…",
+      "activityTool": "%{name} is working…"
     },
     "welcome": {
       "headline": "Create your Gemies",

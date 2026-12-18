@@ -1,3 +1,5 @@
+import Realtime
+
 public struct ShellText {
   public let title: String
   public let openMenu: String
@@ -48,6 +50,9 @@ public struct ShellText {
   public let unreadCount: String
   public let noAgentMessages: String
   public let externalOffline: String
+  public let activityThinking: String
+  public let activityWriting: String
+  public let activityTool: String
 }
 
 public func shellText(_ locale: String) -> ShellText {
@@ -101,5 +106,17 @@ public func shellText(_ locale: String) -> ShellText {
     unreadCount: String(localized: "shell.menu.unreadCount", locale: locale),
     noAgentMessages: String(localized: "shell.menu.noAgentMessages", locale: locale),
     externalOffline: String(localized: "shell.menu.externalOffline", locale: locale),
+    activityThinking: String(localized: "shell.menu.activityThinking", locale: locale),
+    activityWriting: String(localized: "shell.menu.activityWriting", locale: locale),
+    activityTool: String(localized: "shell.menu.activityTool", locale: locale),
   )
+}
+
+/// What a row says while its gemie or its conversation is busy (`useSidebarActivity`'s `say`): "Pepe is typing…", named by the row's own
+/// name when it has one, else by the frame's, else Alia's; empty when nobody is doing anything there.
+public func drawerActivityLine(_ entry: ActorActivityEntry?, name: String?, _ text: ShellText) -> String {
+  guard let busy = entry else { return "" }
+  let who = name ?? busy.name ?? "Alia"
+  let words = busy.state == .writing ? text.activityWriting : busy.state == .tool ? text.activityTool : text.activityThinking
+  return words.replacingOccurrences(of: "%{name}", with: who)
 }

@@ -1,0 +1,199 @@
+// Who is doing what, live: WhatsApp's "typing…" for gemies (`activity` frames, docs/realtime.mdx). A port of the original's
+// `realtime/activity.ts` (the store) and `realtime/activity-text.ts` (its words), and of the part of `realtime/react.tsx` that feeds it
+// (`attachActivity`).
+//
+// One entry per actor per place (a conversation, or an agent session with none). An entry lives for the `ttlMs` its frame states and is
+// renewed by the server's heartbeat; `idle` removes it at once, and so does a lost connection: a stale "typing…" is worse than none, and
+// a reconnect hears the truth within one heartbeat.
+
+import Api
+
+/// What an actor is doing (`ActivityState` but `idle`, which is no entry).
+public enum ActorActivityState: String {
+  case thinking
+  case writing
+  case tool
+}
+
+/// An `activity` signal as sent (`RealtimeActivity`): `state` none is `idle`.
+public struct RealtimeActivity: Equatable {
+  public let conversationId: String?
+  public var sessionId: String? = none
+  public let agentId: String?
+  public var name: String? = none
+  public let state: ActorActivityState?
+  public var tool: String? = none
+  public let ttlMs: Int
+}
+
+/// An `activity` frame's data, or none when it says no state this client knows.
+public func readRealtimeActivity(_ data: JSONValue) -> RealtimeActivity? {
+  guard let said = data["state"]?.string else { return none }
+  var state: ActorActivityState? = none
+  if said != "idle" {
+    guard let known = ActorActivityState(rawValue: said) else { return none }
+    state = known
+  }
+  let actor = data["actor"]
+  return RealtimeActivity(
+    conversationId: data["conversationId"]?.string,
+    sessionId: data["sessionId"]?.string,
+    agentId: actor?["agentId"]?.string,
+    name: actor?["name"]?.string,
+    state: state,
+    tool: data["tool"]?.string,
+    ttlMs: data["ttlMs"]?.int ?? 0,
+  )
+}
+
+/// One actor's activity in one place.
+public struct ActorActivityEntry: Equatable {
+  /// Its place and actor (`keyOf`): the conversation, else the session, and the gemie (`alia` with none).
+  public let key: String
+  public let conversationId: String?
+  public let sessionId: String?
+  public let agentId: String?
+  public let name: String?
+  public let state: ActorActivityState
+  public let tool: String?
+}
+
+/// Where an activity lives: one entry per actor per place.
+public func realtimeActivityKey(_ activity: RealtimeActivity) -> String {
+  let place = activity.conversationId ?? "session:\(activity.sessionId ?? "")"
+  return "\(place)|\(activity.agentId ?? "alia")"
+}
+
+/// The shortest life of an entry, whatever its frame says.
+public let ACTIVITY_MIN_TTL_MS = 1000
+
+/// A callback after a while, with the call that cancels it: the device's clock in the app, the test's own in a test.
+public func activityTimer(_ ms: Int, _ fire: () -> Void) -> () -> Void {
+  let timer = Task.run { signal in
+    try await sleep(for: .milliseconds(Double(ms)), cancellation: signal)
+    fire()
+  }
+  return { timer.cancel() }
+}
+
+/// Who is doing what, across the account's conversations and sessions (the original's `useRealtimeActivityStore`). The account's
+/// realtime connection feeds it (`followRealtimeActivity`); the drawer's rows and a conversation's header read it.
+@Observable
+public final class RealtimeActivityStore {
+  public static let shared = RealtimeActivityStore()
+
+  /// In the order they started.
+  public private(set) var entries: [ActorActivityEntry] = []
+  @ObservationIgnored var timers: [String: () -> Void] = [:]
+  /// How an entry's end is scheduled.
+  @ObservationIgnored public var after: (Int, () -> Void) -> () -> Void = activityTimer
+
+  public init() {}
+
+  func cancel(_ key: String) {
+    if let stop = timers[key] { stop() }
+    timers.removeValue(forKey: key)
+  }
+
+  func remove(_ key: String) {
+    if entries.contains(where: { $0.key == key }) { entries = entries.filter { $0.key != key } }
+  }
+
+  /// A frame: `idle` ends the actor's entry at once; any other state starts or renews it for its `ttlMs`.
+  public func apply(_ activity: RealtimeActivity) {
+    let key = realtimeActivityKey(activity)
+    cancel(key)
+    guard let state = activity.state else {
+      remove(key)
+      return
+    }
+    let entry = ActorActivityEntry(
+      key: key,
+      conversationId: activity.conversationId,
+      sessionId: activity.sessionId,
+      agentId: activity.agentId,
+      name: activity.name,
+      state: state,
+      tool: activity.tool,
+    )
+    if entries.contains(where: { $0.key == key }) {
+      entries = entries.map { held in held.key == key ? entry : held }
+    } else {
+      entries = entries + [entry]
+    }
+    timers[key] = after(max(ACTIVITY_MIN_TTL_MS, activity.ttlMs)) {
+      self.timers.removeValue(forKey: key)
+      self.remove(key)
+    }
+  }
+
+  /// Everything ends: the connection was lost, or the account left.
+  public func clear() {
+    for stop in timers.values { stop() }
+    timers = [:]
+    if !entries.isEmpty { entries = [] }
+  }
+
+  /// Who is active in one conversation (`selectConversationActivity`).
+  public func inConversation(_ conversationId: String?) -> [ActorActivityEntry] {
+    guard let id = conversationId, !id.isEmpty else { return [] }
+    return entries.filter { $0.conversationId == id }
+  }
+
+  /// What one gemie is doing anywhere, the first of its entries (the drawer's `ofAgent`).
+  public func ofAgent(_ agentId: String) -> ActorActivityEntry? {
+    entries.first(where: { $0.agentId == agentId })
+  }
+}
+
+/// How busy a state is: a tool over writing over thinking.
+func activityRank(_ state: ActorActivityState) -> Int {
+  switch state {
+  case .thinking: return 1
+  case .writing: return 2
+  case .tool: return 3
+  }
+}
+
+/// The busiest entry, said once (`activityText`): "Pepe is typing…" for the first of the busiest; none when nobody is doing anything.
+public func activityText(_ activity: [ActorActivityEntry], _ say: (String?, ActorActivityState) -> String) -> String? {
+  var top: ActorActivityEntry? = none
+  for entry in activity {
+    if let held = top {
+      if activityRank(entry.state) > activityRank(held.state) { top = entry }
+    } else {
+      top = entry
+    }
+  }
+  return top.map { entry in say(entry.name, entry.state) }
+}
+
+/// The SDK's words for an actor's activity (`labels.activity`): "Pepe is typing…", or "Typing…" with no name.
+public func activityWords(_ name: String?, _ state: ActorActivityState, _ locale: String) -> String {
+  if let who = name, !who.trimmed().isEmpty {
+    return String(localized: "chat.activity.\(state.rawValue)", locale: locale).replacingOccurrences(of: "%{name}", with: who)
+  }
+  return String(localized: "chat.activity.\(state.rawValue)Bare", locale: locale)
+}
+
+/// What the busiest actor in a conversation is doing, in the reader's words, or none (`useConversationActivityText`).
+@MainActor
+public func conversationActivityText(_ conversationId: String?, _ locale: String) -> String? {
+  activityText(RealtimeActivityStore.shared.inConversation(conversationId), { name, state in activityWords(name, state, locale) })
+}
+
+/// Feeds `account`'s `activity` frames into the store (`attachActivity`), until the call it returns: the app's realtime hold. A lost
+/// connection ends every entry (what happened while away is unknown), and so does the end of the hold.
+@MainActor
+public func followRealtimeActivity(_ realtime: GemiesRealtime, account: String) -> () -> Void {
+  let store = RealtimeActivityStore.shared
+  let offFrames = realtime.on("activity", account: account) { frame in
+    if let activity = readRealtimeActivity(frame.data) { store.apply(activity) }
+  }
+  let offStatus = realtime.onStatus { connected in if !connected { store.clear() } }
+  return {
+    offFrames()
+    offStatus()
+    store.clear()
+  }
+}
