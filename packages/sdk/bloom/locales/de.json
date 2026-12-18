@@ -1,16 +1,16 @@
 {
   "alia": {
     "launcher": {
-      "ask": "Alia fragen",
       "answering": "Alia antwortet",
+      "ask": "Alia fragen",
       "suggestions": {
         "idea": {
-          "text": "Hilf mir, eine Idee zu entwickeln.",
-          "draft": "Hilf mir, eine Idee zu durchdenken. Frag mich, was ich im Sinn habe."
+          "draft": "Hilf mir, eine Idee zu durchdenken. Frag mich, was ich im Sinn habe.",
+          "text": "Hilf mir, eine Idee zu entwickeln."
         },
         "start": {
-          "text": "Wo fange ich an?",
-          "draft": "Hilf mir, einen ersten Schritt zu wählen. Frag mich, was ich erreichen möchte."
+          "draft": "Hilf mir, einen ersten Schritt zu wählen. Frag mich, was ich erreichen möchte.",
+          "text": "Wo fange ich an?"
         }
       }
     }

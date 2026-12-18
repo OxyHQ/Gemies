@@ -1,16 +1,16 @@
 {
   "alia": {
     "launcher": {
-      "ask": "Alia’ya sor",
       "answering": "Alia yanıtlıyor",
+      "ask": "Alia’ya sor",
       "suggestions": {
         "idea": {
-          "text": "Bir fikri geliştirmeme yardım et.",
-          "draft": "Bir fikri düşünmeme yardım et. Aklımda ne olduğunu bana sor."
+          "draft": "Bir fikri düşünmeme yardım et. Aklımda ne olduğunu bana sor.",
+          "text": "Bir fikri geliştirmeme yardım et."
         },
         "start": {
-          "text": "Nereden başlamalıyım?",
-          "draft": "İlk adımı seçmeme yardım et. Neyi başarmak istediğimi bana sor."
+          "draft": "İlk adımı seçmeme yardım et. Neyi başarmak istediğimi bana sor.",
+          "text": "Nereden başlamalıyım?"
         }
       }
     }
