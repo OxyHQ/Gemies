@@ -203,6 +203,7 @@
       "steering": "Sending your reply to %{agent}…"
     },
     "copiedToClipboard": "Copied to clipboard",
+    "agentFailed": "%{name} couldn't answer.",
     "activity": {
       "thinking": "%{name} is thinking…",
       "writing": "%{name} is typing…",

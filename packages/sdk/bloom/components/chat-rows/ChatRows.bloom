@@ -42,6 +42,11 @@ public func chatRows(
   var rows: [ChatRow] = []
   var previous: ThreadSpeaker? = none
   for message in messages {
+    // A group member's turn that ended unanswered with nothing said: the thread says that member could not answer (`chat.agentFailed`).
+    if message.failed && message.text.trimmed().isEmpty && message.tools.isEmpty, let name = message.author {
+      rows.append(ChatRow(id: "failed-\(message.id)", kind: "failed", role: "assistant", text: name))
+      continue
+    }
     // A bubble thread draws no work (`showsWork`): a reply that only worked has nothing to say there. Its cards it does draw, above its bubble.
     if showTime &&
       message.text.trimmed().isEmpty &&

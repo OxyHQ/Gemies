@@ -11,7 +11,7 @@ public struct ChatMessage: Equatable, Identifiable {
   public let id: String
   /// `user` or `assistant`; anything else the API stores (tool, system) is not shown.
   public let role: String
-  public let text: String
+  public var text: String
   /// ISO 8601; none for a message sent a moment ago.
   public var createdAt: String? = none
   /// The gemie's name when a gemie other than the conversation's wrote it.
@@ -42,6 +42,9 @@ public struct ChatMessage: Equatable, Identifiable {
   public var plan: [PlanStep] = []
   /// The model reasoned during the turn (the stream's reasoning): a reply that used no tools says so in its status line ("Reasoning").
   public var reasoned: Bool = false
+  /// A group member's turn that ended without being answered (a room turn's `turnOutcome: 'failed'`, `RoomEvents.bloom`): with no words, the
+  /// thread says that member could not answer.
+  public var failed: Bool = false
 }
 
 /// One line of the thread: a day's label, or a bubble.
@@ -136,6 +139,7 @@ func readMessage(_ message: ApiMessage) -> ChatMessage? {
     authorId: message.agentInfo?.id,
     pictures: pictures,
     images: pictures,
+    reactions: message.reactions ?? [],
     media: cards,
     tools: tools,
   )

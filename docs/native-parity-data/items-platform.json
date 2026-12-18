@@ -783,11 +783,12 @@
       "id": "platform.realtime-account-events",
       "item": "Listas de la app al día por eventos: fila del gemie (último mensaje y no leídos), créditos, borrados, runtimes locales",
       "ref": "packages/app/src/features/realtime/runtime/use-app-realtime.ts#useAppRealtime",
-      "status": "partial",
+      "status": "done",
       "native": [
         "packages/native/lib/app-realtime/AppRealtime.bloom#followAppRealtime",
         "packages/native/state/catalog-kit/CatalogModel.bloom#patchAgentRow",
-        "packages/native/state/billing-kit/BillingStore.bloom#setBalance"
+        "packages/native/state/billing-kit/BillingStore.bloom#setBalance",
+        "packages/native/components/gemie-editor/TelegramBotSection.bloom#EditorTelegramBotSection"
       ],
       "size": "M",
       "blocker": "none",
@@ -795,13 +796,13 @@
       "verified": "code",
       "impact": 4,
       "wave": 1,
-      "note": "Hecho: fila del gemie (último mensaje y no leídos, en el orden del servidor), no leídos tras un borrado, gemies releídos, presencia del ordenador externo, saldo de créditos, bandeja de Activity, cuentas conectadas, relectura tras reconectar y tras reset. También los runtimes locales de la cuenta (evento runtimes, al reconectar y tras reset). Falta lo que el nativo aún no tiene como lista: agentes externos, bot de Telegram y espacios. Sin probar en vivo con una cuenta real."
+      "note": "Fila del gemie (último mensaje y no leídos), no leídos tras un borrado, gemies releídos, agentes externos y presencia, saldo, Activity, cuentas conectadas, runtimes, relectura al reconectar y tras reset (también los espacios), y el bot de Telegram del gemie mientras su tarjeta se ve. La importación de lo archivado por dispositivo no aplica: el nativo nunca lo guardó en el dispositivo. Sin probar con sesión."
     },
     {
       "id": "platform.realtime-activity",
       "item": "Actividad en vivo de un gemie (qué está haciendo) en la fila y la conversación",
       "ref": "packages/sdk/src/realtime/activity.ts",
-      "status": "partial",
+      "status": "done",
       "covers": ["packages/sdk/src/realtime/activity-text.ts"],
       "size": "S",
       "native": [
@@ -815,7 +816,7 @@
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "Portado: almacén con caducidad (ttlMs, mínimo 1 s, idle y desconexión lo vacían), el texto del más ocupado («Pepe está escribiendo…») en la cabecera de la conversación y en las filas del cajón (gemies, grupos, chats). Con pruebas. Solo falta verlo con sesión y un gemie trabajando."
+      "note": "Portado: almacén con caducidad (ttlMs, mínimo 1 s, idle y desconexión lo vacían), el texto del más ocupado («Pepe está escribiendo…») en la cabecera de la conversación y en las filas del cajón (gemies, grupos, chats); la sala de un grupo lo publica por miembro. Con pruebas; sin probar con sesión."
     },
     {
       "id": "platform.pwa-manifest",

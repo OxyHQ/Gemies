@@ -22,8 +22,9 @@
 // - this device's own models (Settings → Local models), offered on the same connection while the person said yes
 //   (`followLocalRuntime`, the original's `useLocalRuntime`).
 //
-// Left out, because the native app has no list for them yet: a gemie's Telegram bot's read (`gemies`), the spaces (`reset`) and the
-// import of what a device filed before folders were the account's.
+// - `gemies` also reads a gemie's own Telegram bot again while its editor card shows it (`EditorTelegramBotSection`).
+//
+// Left out, because the native app has no such store: the import of what a device filed before folders were the account's.
 
 import Activity
 import ActivityKit
@@ -158,6 +159,8 @@ func rereadAfterReset() async {
   if ConnectorsStore.shared.connectedState == .ready { await loadConnected() }
   if AccountsStore.shared.answer != none { await loadConnectedAccounts() }
   if ExternalStore.shared.list != none { await loadExternalAgents() }
+  // The spaces too: one made or emptied on another device while this one was behind.
+  if !SpacesStore.shared.spaces.isEmpty { await loadSpaces() }
   await loadAccountRuntimes()
 }
 

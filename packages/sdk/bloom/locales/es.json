@@ -203,6 +203,7 @@
       "steering": "Enviando tu respuesta a %{agent}…"
     },
     "copiedToClipboard": "Copiado al portapapeles",
+    "agentFailed": "%{name} no pudo responder.",
     "activity": {
       "thinking": "%{name} está pensando…",
       "writing": "%{name} está escribiendo…",

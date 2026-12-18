@@ -7,9 +7,8 @@
 // - `collections`: the person's folders, projects, pins and favourites, replaced whole (`file`).
 //
 // What must be read again is the app's to read (the store never asks the network by itself): after a `reset` and on `connections`
-// the app's own wiring reads its lists again. The messages an open thread gained (`appended`, `reload`) and reactions
-// (`message.reaction`) are not applied here: a thread is its screen's own `ChatStore`, which no registry names, and its turn appends
-// the reply without merging by id (docs/native-parity.md, `chat.realtime-socket`).
+// the app's own wiring reads its lists again. An open thread is its screen's own `ChatStore`: the screen follows it while it is on
+// screen (`followOpenThread`), with the messages it gained, its reactions and its room.
 
 import Api
 import Realtime
@@ -32,4 +31,53 @@ public func applyRealtimeFrame(_ frame: RealtimeFrame, account: String) {
 /// Keeps `account`'s conversation stores in step with `realtime` until the call it returns (`attachRealtimeStore`).
 public func attachRealtimeStores(_ realtime: GemiesRealtime, account: String) -> () -> Void {
   realtime.on("*", account: account) { frame in applyRealtimeFrame(frame, account: account) }
+}
+
+/// Keeps the open conversation of `store` in step with `account`'s realtime connection, until the call it returns (the screen's, while
+/// it shows the conversation; the original's `applyRealtimeFrame` on the thread's messages and `useRoomEvents`):
+///
+/// - `conversation`: the messages it gained, merged by id (`mergeAppended`); a thread the server rewrote (`reload`) is read again.
+/// - `message.reaction`: a message's reactions as they were saved, on any device.
+/// - `room`: a group's members speaking, during the person's request and after it (`applyRoom`); a room quiet for `ROOM_SILENCE_MS`
+///   whose end was lost is ended as that end would have.
+/// - too far behind to catch up (`reset`): the conversation is read again.
+///
+/// `reread` reads the conversation again (the screen's own read). `after` schedules the silence (the device's clock, a test's own).
+@MainActor
+public func followOpenThread(
+  _ store: ChatStore,
+  _ realtime: GemiesRealtime,
+  account: String,
+  reread: (String) -> Void,
+  after: (Int, () -> Void) -> () -> Void = activityTimer,
+) -> () -> Void {
+  var silence: () -> Void = {}
+  let quiet: () -> Void = {
+    silence()
+    silence = after(ROOM_SILENCE_MS) { if let id = store.conversationId { store.applyRoom(roomSilence(id)) } }
+  }
+  let stops: [() -> Void] = [
+    realtime.on("conversation", account: account) { frame in
+      guard let id = store.conversationId, let event = readRealtimeConversation(frame.data), event.conversation.id == id else { return }
+      if event.reload {
+        reread(id)
+        return
+      }
+      store.mergeAppended(event.appended)
+    },
+    realtime.on("message.reaction", account: account) { frame in
+      guard let update = readRealtimeReaction(frame.data), update.conversationId == store.conversationId else { return }
+      store.applyReaction(update.messageId, update.reactions, revision: update.revision)
+    },
+    realtime.on("room", account: account) { frame in
+      guard let event = readRoomEvent(frame.data), event.conversationId == store.conversationId else { return }
+      store.applyRoom(event)
+      quiet()
+    },
+    realtime.onReset { if let id = store.conversationId { reread(id) } },
+  ]
+  return {
+    silence()
+    for stop in stops.reversed() { stop() }
+  }
 }
