@@ -53,6 +53,8 @@ struct LauncherDecoration: View {
   let mode: String
   let readingLimit: Double
   let voice: Bool
+  /// Whoever speaks (`alia`, `user`): on the web the voice light is the button's own (`.aliaVoice`), in that accent.
+  let speaker: String
   let onRead: () -> Void
   /// The width the phrase asks of the button (`max(height, natural + 2 × inset)`), none at rest.
   let onWidth: (Double?) -> Void
@@ -213,6 +215,8 @@ struct LauncherDecoration: View {
 
 /// Nothing more on the web: the aqua light is the button's own (`.aliaVoice` on the Button).
 struct LauncherVoice: View {
+  let speaker: String
+
   var body: some View {
     Group {}
   }

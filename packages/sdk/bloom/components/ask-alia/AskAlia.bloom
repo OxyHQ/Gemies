@@ -20,7 +20,9 @@
 
 import Api
 import ChatKit
+import GemieCall
 import GemieChat
+import Voice
 
 /// How an app's Alia reaches the person.
 public struct AskAliaHost {
@@ -54,10 +56,40 @@ public struct AskAliaHost {
   }
 }
 
+/// The last thing said in Alia's call, as the launcher reads it while the call goes on with her sheet closed (`AliaVoiceCaption`): whose it
+/// is, and its words so far.
+public struct AliaVoiceCaption: Equatable {
+  public let id: String
+  public let role: VoiceRole
+  public let text: String
+  /// The server's final text (`isStreaming` over): a partial one keeps its last word until it is confirmed.
+  public let isFinal: Bool
+}
+
+/// The newest message of the call that says something (`latestAliaVoiceCaption`): the room assembles a transcript's deltas and replaces them
+/// with the server's final text in place. A trailing space confirms the last word of a partial one, so it is kept. None before anything is said.
+public func latestVoiceCaption(_ messages: [VoiceMessage]) -> AliaVoiceCaption? {
+  var i = messages.count - 1
+  while i >= 0 {
+    let message = messages[i]
+    let text = message.isStreaming ? message.content.trimmingStart() : message.content.trimmed()
+    if !text.isEmpty { return AliaVoiceCaption(id: message.id, role: message.role, text: text, isFinal: !message.isStreaming) }
+    i -= 1
+  }
+  return none
+}
+
+/// The caption's line on the launcher (`aliaLauncherHint`): Alia's words as they are, the person's after their name ("You · …").
+public func voiceCaptionLine(_ caption: AliaVoiceCaption, you: String) -> String {
+  caption.role == .user ? "\(you) · \(caption.text)" : caption.text
+}
+
 /// The words of the launcher, in the reader's language.
 public struct AskAliaWords {
   public let ask: String
   public let answering: String
+  /// The person's name in Alia's call ("You"), over their own words.
+  public let you: String
   public let suggestions: [AskAliaSuggestion]
 }
 
@@ -74,6 +106,7 @@ public func askAliaWords(_ locale: String) -> AskAliaWords {
   return AskAliaWords(
     ask: String(localized: "alia.launcher.ask", locale: locale),
     answering: String(localized: "alia.launcher.answering", locale: locale),
+    you: String(localized: "chat.you", locale: locale),
     suggestions: [
       AskAliaSuggestion(
         text: String(localized: "alia.launcher.suggestions.idea.text", locale: locale),
@@ -260,6 +293,11 @@ public final class AskAlia {
     chat.running?.cancel()
     chat.reset()
     gemieDrafts[id] = ""
+  }
+
+  /// Alia's voice in this app: the call open in her conversation (`GemieCalls`, placed from her composer), none while there is none.
+  public var call: VoiceCall? {
+    GemieCalls.shared.open(in: store.conversationId)
   }
 
   /// What the launcher reads while Alia answers with the sheet closed: the end of the reply as it arrives.
