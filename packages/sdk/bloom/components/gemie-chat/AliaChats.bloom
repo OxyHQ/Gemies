@@ -7,13 +7,14 @@ import ChatKit
 /// How many of Alia's conversations Recent offers (`RECENT_CONVERSATIONS_SHOWN`).
 let RECENT_SHOWN = 3
 
-/// One of Alia's own conversations: it belongs to no gemie, and is not one between gemies.
+/// One of Alia's own conversations: its gemie's row is the person's assistant (`isAssistantConversation`), never one that names none.
+@MainActor
 func isAliaConversation(_ conversation: ApiConversationSummary) -> Bool {
-  conversation.agentId == none && conversation.kind != "gemies"
+  GemieRows.shared.isAssistants(conversation)
 }
 
-/// Picks up the person's last conversation with Alia (the one that belongs to no gemie; a conversation between gemies is not
-/// one) into her thread, unless a conversation is already open or a turn is on its way.
+/// Picks up the person's last conversation with Alia (the newest whose gemie is the person's assistant) into her thread, unless a
+/// conversation is already open or a turn is on its way.
 @MainActor
 public func loadAliaConversation() async {
   let host = ChatHost.shared
@@ -25,6 +26,7 @@ public func loadAliaConversation() async {
   }
   do {
     let page = try await host.api().conversations(limit: 20)
+    await GemieRows.shared.resolve(page.conversations.map { $0.agentId }, host.api())
     var found: ApiConversationSummary? = none
     for conversation in page.conversations {
       if found == none && isAliaConversation(conversation) {
@@ -56,13 +58,14 @@ public final class AliaChats {
 
   public init() {}
 
-  /// Reads her latest conversations (hers belong to no gemie; a conversation between gemies is not one). Nothing while it loads or
-  /// when it fails: Recent offers none.
+  /// Reads her latest conversations (those whose gemie is the person's assistant). Nothing while it loads or when it fails: Recent
+  /// offers none.
   public func loadRecent() async {
     let host = ChatHost.shared
     if !host.signedIn { return }
     do {
       let page = try await host.api().conversations(limit: 20)
+      await GemieRows.shared.resolve(page.conversations.map { $0.agentId }, host.api())
       var found: [ApiConversationSummary] = []
       for conversation in page.conversations {
         if isAliaConversation(conversation) { found.append(conversation) }

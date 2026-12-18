@@ -19,6 +19,8 @@ public func loadChatHistory() async {
   }
   let realtime = session.realtime
   await store.read(session.api(), snapshot: { seq in realtime.noteSnapshot(seq) })
+  // Whose each chat is comes from its gemie's row: the ones the app does not hold are read once.
+  await GemieRows.shared.resolve(store.conversations.map { $0.agentId }, session.api())
 }
 
 /// The page after the last one held, for the account.
@@ -26,4 +28,5 @@ public func loadChatHistory() async {
 public func loadMoreChatHistory() async {
   if !Session.shared.signedIn { return }
   await ChatHistoryStore.shared.readMore(Session.shared.api())
+  await GemieRows.shared.resolve(ChatHistoryStore.shared.conversations.map { $0.agentId }, Session.shared.api())
 }

@@ -261,6 +261,8 @@ private struct AppStack: View {
 func gemiesChatAccount() -> ChatAccount {
   let session = Session.shared
   let prefs = Preferences.shared
+  // Whose a conversation is comes from its gemie's row: the catalogue's and the person's own first.
+  GemieRows.hold { id in knownGemie(id) }
   return ChatAccount(
     signedIn: { session.signedIn },
     accountId: { session.accountId },

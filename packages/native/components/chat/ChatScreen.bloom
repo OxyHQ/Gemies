@@ -30,8 +30,11 @@ public struct ChatScreen: View {
   private let session = Session.shared
 
   /// Who and what the conversation is, for the toolbar and the menu.
+  /// Alia's own conversation opens as her chat (the person's assistant, the gemie a turn naming none reaches), told by her gemie's
+  /// row (`isPersonsAssistant`), never by an id; any other names its gemie.
   func adopt(_ conversation: ApiConversation) {
-    agent = conversation.agentId
+    let assistants = conversation.agentId.flatMap { id in GemieRows.shared.row(id) }.map { gemie in isPersonsAssistant(gemie) } ?? false
+    agent = assistants ? none : conversation.agentId
     conversationTitle = (conversation.title ?? "").trimmed()
     exchange = conversation.kind == "gemies"
     members = membersOf(conversation.memberAgentIds ?? [])
@@ -46,6 +49,7 @@ public struct ChatScreen: View {
     if let held = copy { adopt(held) } else { store.show(.loading) }
     do {
       let conversation = try await session.api().conversation(conversationId)
+      await GemieRows.shared.resolve([conversation.agentId], session.api())
       adopt(conversation)
       store.open(conversation)
     } catch {

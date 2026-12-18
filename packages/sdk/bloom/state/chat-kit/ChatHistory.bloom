@@ -43,10 +43,11 @@ func isGroupChat(_ conversation: ApiConversationSummary) -> Bool {
 
 /// The conversations the drawer lists as chats, in its order: the chats of Alia's own that are not in a project or a folder, those the
 /// person pinned first, then their favourites, then the rest, each by recency. `collections` is how the person files them (none until read:
-/// no pins, favourites, projects or folders).
+/// no pins, favourites, projects or folders); `gemie` the row of a gemie by id (`GemieRows.row`), which tells hers.
 public func historyConversations(
   _ conversations: [ApiConversationSummary],
   _ collections: ApiCollections?,
+  gemie: (String) -> ApiAgent?,
 ) -> [ApiConversationSummary] {
   var times: [Double] = []
   var kept: [ApiConversationSummary] = []
@@ -66,9 +67,7 @@ public func historyConversations(
   var rest: [Int] = []
   var index = 0
   for conversation in kept {
-    let ownChat = (conversation.agentId ?? "").isEmpty &&
-      (conversation.spaceId ?? "").isEmpty &&
-      !isGroupChat(conversation)
+    let ownChat = isAssistantConversation(conversation, gemie: gemie)
     if ownChat && !filed.contains(conversation.id) {
       if pinned.contains(conversation.id) {
         pins.append(index)
@@ -144,10 +143,11 @@ public func historyRows(
   _ collections: ApiCollections?,
   query: String,
   now: Date,
+  gemie: (String) -> ApiAgent?,
 ) -> [ChatHistoryRow] {
   let pinned: Set<String> = Set(collections?.pinned ?? [])
   var out: [ChatHistoryRow] = []
-  for conversation in historyConversations(conversations, collections) {
+  for conversation in historyConversations(conversations, collections, gemie: gemie) {
     let title = conversation.title ?? ""
     if !searchMatches(title, query) { continue }
     out
@@ -177,6 +177,7 @@ public struct CollectionRows: Equatable {
 public func collectionSections(
   _ conversations: [ApiConversationSummary],
   _ collections: ApiCollections?,
+  gemie: (String) -> ApiAgent?,
 ) -> [CollectionRows] {
   var chats: [ApiConversationSummary] = []
   var times: [Double] = []
@@ -203,7 +204,8 @@ public func collectionSections(
       for position in ordered {
         let chat = chats[position]
         if !members.contains(chat.id) { continue }
-        if kind == "folder" && (inProjects.contains(chat.id) || !(chat.agentId ?? "").isEmpty) { continue }
+        let gemiesThread = chat.agentId != none && !isAssistantConversation(chat, gemie: gemie)
+        if kind == "folder" && (inProjects.contains(chat.id) || gemiesThread) { continue }
         if favorites.contains(chat.id) { first.append(chat) } else { rest.append(chat) }
       }
       out.append(CollectionRows(collection: collection, conversations: first + rest))
