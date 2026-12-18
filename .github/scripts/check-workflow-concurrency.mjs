@@ -60,8 +60,6 @@ const EXPECTED = {
   'production-dictation-canary.yml': 'serialised',
   // One live Kaana voice session at a time, billed to the QA account.
   'production-voice-canary.yml': 'serialised',
-  // One read-only production report at a time (an ECS one-shot of the live task definition).
-  'production-history-wipe-report.yml': 'serialised',
   // One instance restarted over SSM: two overlapping restarts could leave the
   // unit on the older digest pair.
   'deploy-gemies-os.yml': 'serialised',
