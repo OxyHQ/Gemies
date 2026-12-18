@@ -1,5 +1,16 @@
 # @gemies/sdk
 
+## 10.22.0
+
+### Alia's conversations read the same whichever way the wire names her
+
+The API is moving to name a conversation's real gemie (ADR 0034 §6): Alia's own conversations will
+carry her gemie's id (`ALIA_GEMIE_ID`) instead of `null`, and only a room (a group, a space's room, a
+conversation between gemies) carries `null`. Conversations that enter the SDK (the list, one
+conversation, a new one, the realtime `conversation` event) read her id back as `null`, so an app
+built on this SDK sees no change across the switch. `legacyConversationAgentId` is exported for an
+app reading the wire itself. Update to this version before the API switches.
+
 ## 10.21.0
 
 ### An edit names where the conversation is cut back

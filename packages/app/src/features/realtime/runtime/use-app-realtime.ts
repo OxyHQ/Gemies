@@ -1,6 +1,7 @@
 import { useStore, withStore } from '@oxy.so/bloom-data';
 import { useQueryClient } from '@tanstack/react-query';
 import { useGemieRealtime, useRealtimeEvent, useRealtimeReset } from '@gemies/sdk/runtime';
+import { legacyConversationAgentId } from '@gemies/sdk/model';
 import { useEffect } from 'react';
 import type { RealtimeData } from '@gemies/sdk/realtime';
 import type { CreditsInfo } from '@/features/billing/runtime/use-credits';
@@ -25,8 +26,9 @@ export function useAppRealtime(): void {
   // A gemie's thread moved: its sidebar row shows the newest line and what is unread.
   useRealtimeEvent('conversation', (frame) => {
     const { conversation, thread } = frame.data as RealtimeData['conversation'];
-    if (!conversation.agentId) return;
-    const agentId = conversation.agentId;
+    // Alia's own conversations are no gemie row of the sidebar's, whichever way the wire spells her.
+    const agentId = legacyConversationAgentId(conversation.agentId);
+    if (!agentId) return;
     withStore(store, () =>
       patchAgentRow(agentId, {
         lastMessage: conversation.lastMessage,
@@ -37,11 +39,12 @@ export function useAppRealtime(): void {
   });
   useRealtimeEvent('conversation.deleted', (frame) => {
     const { thread } = frame.data as RealtimeData['conversation.deleted'];
-    if (!thread?.agentId) return;
+    const agentId = legacyConversationAgentId(thread?.agentId);
+    if (!thread || !agentId) return;
     withStore(store, () =>
       updateMyAgents((current) =>
         current.map((agent) =>
-          agent._id === thread.agentId ? { ...agent, unreadCount: thread.unreadCount } : agent,
+          agent._id === agentId ? { ...agent, unreadCount: thread.unreadCount } : agent,
         ),
       ),
     );

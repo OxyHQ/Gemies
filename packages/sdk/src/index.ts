@@ -24,7 +24,7 @@ export {
 } from './components/GemieActivityLine';
 export type { GemieActivityLineProps } from './components/GemieActivityLine';
 export type { GemieParticipantsHeaderProps } from './components/GemieParticipantsHeader';
-export { ALIA_GEMIE_ID } from './lib/alia-gemie';
+export { ALIA_GEMIE_ID, legacyConversationAgentId } from './lib/alia-gemie';
 export { ALIA_LEAD, agentCharacterOf, leadOf } from './lib/participants';
 export type { GemieChatParticipants, GemieLead, GemieParticipant } from './lib/participants';
 export { ANCHORS, leadToProfile } from './lib/flights';
