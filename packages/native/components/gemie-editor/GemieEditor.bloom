@@ -86,6 +86,20 @@ final class GemieEditorSession {
     editIdentity(next, locale)
   }
 
+  /// The context's edit of the instructions (`edit({ systemPrompt })`): the same draft write as any other field of the row.
+  func editPrompt(_ text: String, _ locale: String) {
+    var next = draft
+    next.systemPrompt = text
+    editDraft(next, locale)
+  }
+
+  /// The context's linked skills, replaced whole (`edit({ skills })`).
+  func editSkills(_ linked: [ApiLinkedSkill], _ locale: String) {
+    var next = draft
+    next.skills = linked
+    editDraft(next, locale)
+  }
+
   /// The row's edit: the tagline and the look reach every screen at once; the save, a pause later, only confirms them.
   func editDraft(_ next: AgentDraft, _ locale: String) {
     let before = draft
@@ -210,6 +224,8 @@ public enum EditedGemie {
 /// but may grant their accounts to (Alia) opens locked; one they may do neither with is "not yours".
 public struct GemieEditorLoader: View {
   public let gemie: EditedGemie
+  /// The gemie's context (`?mode=context`) rather than its profile: its instructions, memory and skills (`AgentContext`).
+  public var context: Bool = false
   @State private var agent: ApiEditedAgent? = none
   @State private var failed: Bool = false
   @State private var notFound: Bool = false
@@ -220,7 +236,8 @@ public struct GemieEditorLoader: View {
   func load() async {
     failed = false
     if !session.signedIn {
-      if !session.resolving {
+      // The context says to sign in (`agents.context.signIn`); the editor has nothing to open.
+      if !session.resolving && !context {
         notFound = true
         failed = true
       }
@@ -244,7 +261,16 @@ public struct GemieEditorLoader: View {
   public var body: some View {
     let locale = prefs.locale
     ZStack {
-      if let found = agent {
+      if context && !session.signedIn && !session.resolving {
+        GemieContextPanel(agent: none, editor: none, onClose: { dismiss() })
+      } else if context, let found = agent {
+        // Whoever may not edit it sees its context as text (`mode === 'context' && !mayEdit`); its editor edits it.
+        if mayEdit(found) {
+          GemieContextEditor(agent: found, onClose: { dismiss() }).id(found.id)
+        } else {
+          GemieContextPanel(agent: found, editor: none, onClose: { dismiss() }).id(found.id)
+        }
+      } else if let found = agent {
         if mayEdit(found) {
           GemieEditorView(agent: found, onClose: { dismiss() }).id(found.id)
         } else if mayGrantAccounts(found) {

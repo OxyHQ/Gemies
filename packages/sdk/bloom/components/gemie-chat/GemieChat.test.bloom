@@ -74,3 +74,12 @@ test("a device model is offered and sent while its device is connected, kept whi
   #expect(powerHost(prefs, may: true, devices: none).deviceModels.isEmpty)
   #expect(powerHost(prefs, may: true, devices: []).power(in: none) == "auto")
 }
+
+test("an empty first turn offers the gemie's starters, which send; files waiting offer what to ask of them") {
+  let hints = composerHints([], draft: "", firstTurn: true, starters: ["Plan my week", "Summarise this"], "en")
+  #expect(hints.count == 2)
+  #expect(hints[0].prompt == "Plan my week")
+  #expect(isStarterHint(hints[1]))
+  #expect(composerHints([], draft: "Hi", firstTurn: true, starters: ["Plan my week"], "en").isEmpty)
+  #expect(composerHints([], draft: "", firstTurn: false, starters: ["Plan my week"], "en").isEmpty)
+}

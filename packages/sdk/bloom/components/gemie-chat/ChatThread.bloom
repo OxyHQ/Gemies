@@ -514,6 +514,8 @@ public struct ChatThread: View {
   var onRename: (() -> Void)? = none
   /// Its lines are on their way (a gemie's permanent thread, drawn with its header before they are read): bubbles' worth of grey where they go.
   var loading: Bool = false
+  /// Opens a gemie's context (its instructions, memory and skills) from the menu (`onOpenAgentContext`); none leaves it out.
+  var onAgentContext: ((String) -> Void)? = none
   /// The bubbles chosen (their row ids): with any, the thread is choosing.
   @State private var chosen: [String] = []
 
@@ -595,6 +597,7 @@ public struct ChatThread: View {
           onEditAgent: onEditAgent,
           onRename: onRename,
           title: title,
+          onAgentContext: onAgentContext,
         ),
         // The whole title (portraits, capsule and name) is one button: the gemie's page. Groups and Alia have none: the press does nothing.
         titleLabel: detailLabel,
@@ -901,6 +904,8 @@ struct ChatToolbarButtons: View {
   var onRename: (() -> Void)? = none
   /// The conversation's title, for its shared link and its exported file.
   var title: String = ""
+  /// Opens a gemie's context (its instructions, memory and skills) from the menu (`onOpenAgentContext`); none leaves it out.
+  var onAgentContext: ((String) -> Void)? = none
   private let prefs = ChatHost.shared
 
   var body: some View {
@@ -934,6 +939,7 @@ struct ChatToolbarButtons: View {
           onRename: onRename,
           editAgents: editAgents,
           onEditAgent: onEditAgent,
+          onAgentContext: onAgentContext,
         )
       }
     }

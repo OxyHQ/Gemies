@@ -632,6 +632,8 @@ func inboxReason(_ reason: String, _ when: String, _ locale: String) -> String {
 struct EditorMemorySection: View {
   let agentId: String
   let name: String
+  /// The card's title: "What it remembers", or the context's "Memory".
+  var title: String? = none
   @State private var memories: [ApiAgentMemory]? = none
   @State private var read: Bool = false
   private let prefs = Preferences.shared
@@ -668,7 +670,7 @@ struct EditorMemorySection: View {
 
   var body: some View {
     let locale = prefs.locale
-    AgentCreatorSection(title: editorText("agents.editor.memory.title", locale)) { Group {
+    AgentCreatorSection(title: title ?? editorText("agents.editor.memory.title", locale)) { Group {
       if !read {
         EditorSkeletonRows(rows: 2, control: false)
       } else if (memories ?? []).isEmpty {

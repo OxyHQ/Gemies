@@ -1,8 +1,10 @@
 import GemieEditor
 
-/// A gemie's editor: `/@handle/edit` (main's `[username]/edit.tsx`), found by its handle. Its only toolbar is the editor's own.
+/// A gemie's editor: `/@handle/edit` (main's `[username]/edit.tsx`), found by its handle; `?mode=context` opens its context (its
+/// instructions, memory and skills) in its place. Its only toolbar is the editor's own.
 struct GemieEditScreen: View {
   let handle: String
+  let mode: String?
 
-  var body: some View { GemieEditorLoader(gemie: .handle(handle)) }
+  var body: some View { GemieEditorLoader(gemie: .handle(handle), context: mode == "context") }
 }

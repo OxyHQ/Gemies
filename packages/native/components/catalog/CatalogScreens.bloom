@@ -246,6 +246,8 @@ struct GemieThreadChat: View {
       // The gemie's editor from the conversation's menu (`useOpenAgentEditor`).
       editAgents: [(gemie.id, agentName(gemie), gemie)],
       onEditAgent: { id in push(gemieEditRoute(id)) },
+      // Each gemie's context from the menu, signed in (`contextAvailable`).
+      onAgentContext: session.signedIn ? { id in push(gemieContextRoute(id)) } : none,
     )
   }
 }

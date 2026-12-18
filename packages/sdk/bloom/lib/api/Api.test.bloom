@@ -659,3 +659,24 @@ test("a plan preview frame is the reply's plan, and its Markdown numbers the ste
   state.apply(SSEEvent(id: none, event: "alia.reasoning", data: "{\"content\":\"hmm\"}"))
   #expect(state.reasoned)
 }
+
+test("a gemie's starters are the ones with a prompt, in their order") {
+  let profile = try JSON.decode(
+    ApiAgentProfile.self,
+    from: "{\"id\":\"a1\",\"name\":\"Pepe\",\"starters\":[{\"title\":\"Plan\",\"prompt\":\"Plan my week\"},{\"title\":\"Empty\",\"prompt\":\"\"},{\"prompt\":\"Summarise this\"}],\"features\":[]}",
+  )
+  #expect(starterPrompts(profile) == ["Plan my week", "Summarise this"])
+  #expect(starterPrompts(none) == [])
+}
+
+test("the attach menu offers Alia every attachment and a gemie only what its features list") {
+  let features = [
+    ApiAgentFeature(key: GEMIE_FEATURE_IMAGES, state: "available", remaining: none),
+    ApiAgentFeature(key: GEMIE_FEATURE_DOCUMENTS, state: "locked", remaining: 2),
+  ]
+  #expect(featureOffer(none, GEMIE_FEATURE_IMAGES) == FeatureOffer.available)
+  #expect(featureOffer(features, GEMIE_FEATURE_IMAGES) == FeatureOffer.available)
+  #expect(featureOffer(features, GEMIE_FEATURE_DOCUMENTS) == FeatureOffer.locked)
+  #expect(featureOffer([], GEMIE_FEATURE_IMAGES) == FeatureOffer.absent)
+  #expect(featureOffer([ApiAgentFeature(key: GEMIE_FEATURE_IMAGES, state: "other", remaining: none)], GEMIE_FEATURE_IMAGES) == FeatureOffer.absent)
+}

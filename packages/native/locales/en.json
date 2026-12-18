@@ -978,6 +978,26 @@
     "statusActive": "Active",
     "statusIdle": "Idle",
     "statusOffline": "Offline",
+    "context": {
+      "title": "Context",
+      "close": "Close context",
+      "signIn": "Sign in to see this Gemie’s context.",
+      "external": "This Gemie’s context is managed by the agent running on its connected computer.",
+      "autoSave": "Changes to instructions and skills save automatically.",
+      "instructions": "Instructions",
+      "instructionsPlaceholder": "Describe how this Gemie should work and respond",
+      "privateInstructions": "Only people who manage this Gemie can see its instructions.",
+      "aliaInstructions": "Alia’s built-in instructions are managed by Oxy.",
+      "memory": "Memory",
+      "manageMemory": "Manage Alia’s memory",
+      "skills": {
+        "title": "Skills",
+        "private": "Changing the linked skills requires permission to manage this Gemie.",
+        "empty": "No skills available.",
+        "loadFailed": "Could not load your installed skills.",
+        "manage": "Browse and manage skills"
+      }
+    },
     "editor": {
       "close": "Close",
       "lockedIdentity": "%{name} is Oxy’s: who %{name} is cannot be changed here. What you can do is link your own WhatsApp or Telegram, and %{name} answers there for you.",

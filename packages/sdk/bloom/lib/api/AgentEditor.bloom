@@ -35,7 +35,29 @@ public struct ApiEditedAgent: Codable, Equatable {
   public let computerSource: String?
   public let identity: ApiAgentIdentity?
   public let viewer: ApiAgentViewer?
+  /// Its instructions (`systemPrompt`): only in the answer to whoever may edit it; none in any other.
+  public let systemPrompt: String?
+  /// The skills linked to it (`skills`, replaced whole by id on `PATCH /agents/:id`).
+  public let skills: [ApiLinkedSkill]?
+  /// Whom it acts for: `person` is the person's own assistant (Alia), `grants` an ordinary gemie.
+  public let reach: String?
 }
+
+/// A skill linked to a gemie, as `GET /agents/:id` lists it (`Agent['skills'][number]`).
+public struct ApiLinkedSkill: Codable, Equatable, Identifiable {
+  public let _id: String
+  public let name: String
+  public let displayName: String?
+  public let icon: String?
+  public let color: String?
+
+  public var id: String {
+    _id
+  }
+}
+
+/// Whether the gemie is the person's own assistant (Alia), decided by what she is (`reach` `person`), never by her id.
+public func editsPersonsAssistant(_ agent: ApiEditedAgent) -> Bool { agent.reach == "person" }
 
 struct ApiEditedAgentEnvelope: Codable, Equatable {
   let agent: ApiEditedAgent

@@ -137,6 +137,8 @@ public struct ConversationMenu: View {
   /// and the gemie its portrait is drawn from (none: Alia's likeness). None (or no `onEditAgent`) leaves the section out.
   var editAgents: [(String, String, ApiAgent?)] = []
   var onEditAgent: ((String) -> Void)? = none
+  /// Opens a gemie's context (its instructions, memory and skills) from the menu (`onOpenAgentContext`); none leaves it out.
+  var onAgentContext: ((String) -> Void)? = none
   private let prefs = ChatHost.shared
   private let session = ChatHost.shared
 
@@ -208,6 +210,15 @@ public struct ConversationMenu: View {
               .leadingView { GemieAuthorMark(agent: agent.2, name: agent.1, size: EDIT_ROW_MARK, alia: agent.2 == none) }
               .onPress { edit(agent.0) }
               .id(agent.0)
+          }
+          // Each gemie's context (`chat-top-toolbar-actions.tsx`: in the menu where the toolbar has no room for its book button).
+          if let context = onAgentContext {
+            for agent in editAgents {
+              Item(String(localized: "chat.menu.contextNamed", args: ["name": agent.1], locale: prefs.locale))
+                .leadingView { GemieAuthorMark(agent: agent.2, name: agent.1, size: EDIT_ROW_MARK, alia: agent.2 == none) }
+                .onPress { context(agent.0) }
+                .id("context-\(agent.0)")
+            }
           }
         }
         .title(String(localized: "chat.menu.inThisConversation", locale: prefs.locale))

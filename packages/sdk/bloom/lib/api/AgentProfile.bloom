@@ -1,0 +1,78 @@
+// What a chat reads about the gemie it is opened on, as the original SDK's `runtime/agents.ts` reads it: its profile
+// (`GET /v1/agents/:id/profile`: who it is and the starters its empty chat offers to send) and what of Alia's features it offers the
+// person present (`GET /v1/agents/:id/features`: the attach menu's rows). Alia herself (no gemie named) has neither: she offers every
+// attachment and her own welcome.
+
+/// One line a gemie's empty chat offers to send (`GemieAgentStarter`): its title and the prompt it sends.
+public struct ApiAgentStarter: Codable, Equatable {
+  public let title: String?
+  public let prompt: String?
+}
+
+/// A gemie's profile as the chat reads it (`GemieAgentProfile`): only what the chat draws from it here, its starters.
+public struct ApiAgentProfile: Codable, Equatable {
+  public let id: String
+  public let starters: [ApiAgentStarter]?
+}
+
+/// One of Alia's features for one gemie and the person present (`GemieAgentFeature`): `available` or `locked`, and how many uses are
+/// left when the publishing app counts them.
+public struct ApiAgentFeature: Codable, Equatable {
+  public let key: String
+  public let state: String
+  public let remaining: Int?
+}
+
+struct ApiAgentFeatureList: Codable, Equatable {
+  let features: [ApiAgentFeature]?
+}
+
+/// The feature keys the chat itself reads: the attach menu's two rows (`GEMIE_FEATURES`).
+public let GEMIE_FEATURE_IMAGES = "attachments.images"
+public let GEMIE_FEATURE_DOCUMENTS = "attachments.documents"
+
+/// How an attachment feature is offered (`FeatureOffer`): attached, an upsell, or not at all.
+public enum FeatureOffer: Equatable {
+  case available
+  case locked
+  case absent
+}
+
+/// What the attach menu offers for `key` (`featureOffer`). Alia's own chat (`features` none) offers every attachment; a gemie offers
+/// what its feature answer lists, `locked` still offered (the host's upsell), and nothing it does not list. A state the server names
+/// that is neither is no state.
+public func featureOffer(_ features: [ApiAgentFeature]?, _ key: String) -> FeatureOffer {
+  guard let listed = features else { return .available }
+  for feature in listed {
+    if feature.key == key {
+      if feature.state == "available" { return .available }
+      if feature.state == "locked" { return .locked }
+    }
+  }
+  return .absent
+}
+
+/// The prompts a gemie's empty chat offers (`readAgentProfile`'s starters, as `GemieChatContent` makes them its welcome suggestions):
+/// each starter with a prompt, in its order; one without is no starter.
+public func starterPrompts(_ profile: ApiAgentProfile?) -> [String] {
+  var out: [String] = []
+  for starter in profile?.starters ?? [] {
+    let prompt = starter.prompt ?? ""
+    if !prompt.isEmpty { out.append(prompt) }
+  }
+  return out
+}
+
+extension AuthedAPI {
+  /// A gemie's profile (`GET /v1/agents/:id/profile`); a 404 for one the person may not use.
+  public func agentProfile(_ id: String) async throws -> ApiAgentProfile {
+    try await decode("v1/agents/\(percentEncoded(id))/profile", [:], ApiAgentProfile.self)
+  }
+
+  /// What of Alia's features the gemie offers the person present (`GET /v1/agents/:id/features`): read each time a chat opens, since a
+  /// gate moves with the person's plan in another app. An entry whose state is neither `available` nor `locked` is no state.
+  public func agentFeatures(_ id: String) async throws -> [ApiAgentFeature] {
+    let listed = try await decode("v1/agents/\(percentEncoded(id))/features", [:], ApiAgentFeatureList.self).features ?? []
+    return listed.filter { feature in feature.state == "available" || feature.state == "locked" }
+  }
+}

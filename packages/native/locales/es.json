@@ -979,6 +979,26 @@
     "statusActive": "Activo",
     "statusIdle": "Inactivo",
     "statusOffline": "Desconectado",
+    "context": {
+      "title": "Contexto",
+      "close": "Cerrar contexto",
+      "signIn": "Inicia sesión para ver el contexto de este Gemie.",
+      "external": "El contexto de este Gemie se gestiona desde el agente que se ejecuta en su ordenador conectado.",
+      "autoSave": "Los cambios en las instrucciones y las habilidades se guardan automáticamente.",
+      "instructions": "Instrucciones",
+      "instructionsPlaceholder": "Describe cómo debe trabajar y responder este Gemie",
+      "privateInstructions": "Solo las personas que gestionan este Gemie pueden ver sus instrucciones.",
+      "aliaInstructions": "Oxy gestiona las instrucciones de Alia.",
+      "memory": "Memoria",
+      "manageMemory": "Gestionar la memoria de Alia",
+      "skills": {
+        "title": "Habilidades",
+        "private": "Cambiar las habilidades asignadas requiere permiso para gestionar este Gemie.",
+        "empty": "No hay habilidades disponibles.",
+        "loadFailed": "No se pudieron cargar tus habilidades instaladas.",
+        "manage": "Explorar y gestionar habilidades"
+      }
+    },
     "editor": {
       "close": "Cerrar",
       "lockedIdentity": "%{name} es de Oxy: aquí no se puede cambiar quién es %{name}. Lo que sí puedes es vincular tu propio WhatsApp o Telegram, y %{name} responderá allí por ti.",

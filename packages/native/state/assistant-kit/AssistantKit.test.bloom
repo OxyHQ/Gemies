@@ -106,3 +106,22 @@ test("a disconnected phone leaves the list") {
   #expect(store.device("d2")?.name == "B")
   #expect(store.device("d1") == none)
 }
+
+test("the personality's sample asks Alia for a streamed greeting in its voice, with two of its lines and no tool") {
+  let voice = personalityVoice("witty")
+  #expect(voice.name == "Witty")
+  #expect(personalityVoice("unknown").name == "Alia")
+  let examples = sampleExamples(voice.subtitles, draws: [0.0, 0.0])
+  #expect(examples == ["Plot twist: I'm here to help.", "Another day, another fascinating problem."])
+  #expect(sampleExamples(["a"], draws: [0.99, 0.5]) == ["a"])
+  #expect(sampleExamples(["a", "b", "c"], draws: [1.0]) == ["c"])
+  let body = samplePhraseBody(voice, examples: examples)
+  #expect(body["stream"]?.bool == true)
+  #expect(body["tool_choice"]?.string == "none")
+  #expect(body["model"] == none)
+  #expect(body["conversationId"] == none)
+  #expect(body["messages"]?[0]?["role"]?.string == "system")
+  #expect((body["messages"]?[0]?["content"]?.string ?? "").contains("\"Witty\" personality"))
+  #expect((body["messages"]?[0]?["content"]?.string ?? "").contains("Plot twist"))
+  #expect(body["messages"]?[1]?["role"]?.string == "user")
+}
