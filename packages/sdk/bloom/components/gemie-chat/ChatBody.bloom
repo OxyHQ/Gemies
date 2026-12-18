@@ -167,8 +167,7 @@ struct ChatBody: View {
   /// A direct gemie's call in the toolbar.
   var callLabel: String = ""
   var onCall: (() -> Void)? = none
-  /// The toolbar's first button (the app's menu), and the screen's own actions at its end.
-  var leading: (() -> View)? = none
+  /// The screen's own actions at the end of the toolbar.
   var actions: (() -> View)? = none
   /// The gemies taking part, each opening its editor from the conversation's menu.
   var editAgents: [(String, String, ApiAgent?)] = []
@@ -217,7 +216,6 @@ struct ChatBody: View {
         onDeleted: onDeleted,
         callLabel: callLabel,
         onCall: onCall,
-        leading: leading,
         actions: actions,
         editAgents: editAgents,
         onEditAgent: onEditAgent,

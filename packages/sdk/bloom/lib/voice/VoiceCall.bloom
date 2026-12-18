@@ -224,6 +224,8 @@ public struct VoiceAudioHandlers {
   public let onPlaybackIdle: () -> Void
   /// The device failed during the call (the microphone went away).
   public let onError: (VoiceErrorCode) -> Void
+  /// Another call took the device's audio for good (a phone call answered over it).
+  public let onTakenOver: () -> Void
 }
 
 /// The device's audio for one call: one engine captures the microphone and plays the answer, because echo cancellation only
@@ -494,7 +496,6 @@ public final class VoiceCall {
 
   public func toggleMute() { self.setMuted(!isMuted) }
 
-  /// Silences the answer, or lets it be heard again, where the device's audio can.
   /// The loudspeaker on or off, where the device's audio routes (the call screen's audio control).
   public func setSpeaker(_ enabled: Bool) {
     if finished { return }
@@ -504,6 +505,7 @@ public final class VoiceCall {
     engine.setSpeaker(enabled)
   }
 
+  /// Silences the answer, or lets it be heard again, where the device's audio can.
   public func toggleOutputMuted() {
     if finished { return }
     guard let engine = audio, engine.canMuteOutput else { return }
@@ -519,6 +521,7 @@ public final class VoiceCall {
       onPlaybackStarted: { item in self.playbackStarted(item) },
       onPlaybackIdle: { self.playbackIdle() },
       onError: { code in self.fail(code) },
+      onTakenOver: { self.hangUp() },
     )
   }
 

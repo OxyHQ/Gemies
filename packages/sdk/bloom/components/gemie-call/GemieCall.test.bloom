@@ -60,12 +60,13 @@ test("the gate: a refused call tells the person and the app why, and opens nothi
   #expect(calls.call == none)
 }
 
-test("no conversation made, no call: the screen shows while it is made, then goes with the dock") {
+test("no conversation made, no call: the screen shows while it is made, then goes with the dock; the pill's words are the app's") {
   let calls = GemieCalls()
   var ended = 0
   var shownWhileMaking = false
   var host = GemieCallHost()
   host.onCallEnded = { ended += 1 }
+  host.locale = { "es" }
   calls.configure(host)
   await calls.place(
     CallPeer(name: "Alia"),
@@ -76,6 +77,9 @@ test("no conversation made, no call: the screen shows while it is made, then goe
     },
   )
   #expect(shownWhileMaking)
+  // The pill the shell shows above the bottom toolbar speaks the app's language.
+  #expect(CallDock.shared.pillLabels.endCall == callControlLabels("es").endCall)
+  #expect(CallDock.shared.pillStatusLabels.calling == callStatusLabels("es").calling)
   #expect(!CallDock.shared.screenShows())
   #expect(!calls.active)
   #expect(!CallDock.shared.active)

@@ -13,7 +13,6 @@
 // that failed): they stand above the composer and ride the keyboard with it, in a sheet inside the sheet.
 
 import Api
-import CallUI
 import ChatKit
 import ComposerSuggestions
 import Conversation
@@ -49,8 +48,7 @@ public struct GemieChat: View {
   /// A direct gemie's call in the toolbar.
   var callLabel: String = ""
   var onCall: (() -> Void)? = none
-  /// The toolbar's first button (the app's menu), and the screen's own actions at its end (Alia's recent conversations, her new one).
-  var leading: (() -> View)? = none
+  /// The screen's own actions at the end of the toolbar (Alia's recent conversations, her new one).
   var actions: (() -> View)? = none
   /// The gemies taking part (ids and names), each opening its editor from the conversation's menu (`onEditAgent`, the host's
   /// `useOpenAgentEditor`); none leaves that out.
@@ -260,7 +258,6 @@ public struct GemieChat: View {
       always: always,
       callLabel: callLabel,
       onCall: onCall,
-      leading: leading,
       actions: actions,
       editAgents: editAgents,
       onEditAgent: onEditAgent,
@@ -284,10 +281,6 @@ public struct GemieChat: View {
   /// The composer.
   func composer(_ foot: ChatFootState) -> some View {
     VStack(alignment: .center, spacing: .xs) {
-      // The call the person left with it going on: its pill over the composer brings it back or hangs up (BloomUI's call dock).
-      if CallDock.shared.shows() {
-        CallDockPill(statusLabels: callStatusLabels(host.locale), labels: callControlLabels(host.locale))
-      }
       // Where the person's words are when they are not in the turn being answered yet, and the CLI's question waiting for them.
       if let followUp = store.followUp { ChatFollowUp(state: followUp, agentName: askerName()) }
       if store.pendingApproval != none { ChatApprovalBar(store: store, agentName: askerName()) }

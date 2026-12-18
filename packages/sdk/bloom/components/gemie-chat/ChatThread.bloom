@@ -504,8 +504,6 @@ public struct ChatThread: View {
   /// The call button of a direct gemie's toolbar (its label and what it does); none in Alia's thread and in groups, which have no call.
   var callLabel: String = ""
   var onCall: (() -> Void)? = none
-  /// The toolbar's first button (the app's menu); none leaves the place empty.
-  var leading: (() -> View)? = none
   /// The screen's own actions at the end of the toolbar, before the conversation's menu (Alia's recent conversations and her new one).
   var actions: (() -> View)? = none
   /// The gemies taking part (ids and names), each opening its editor from the conversation's menu; none leaves that out.
@@ -578,7 +576,6 @@ public struct ChatThread: View {
           choosing: picked.count > 0,
           label: words.cancel,
           onClear: { chosen = [] },
-          leading: leading,
         ),
         actions: ChatToolbarButtons(
           actions: actions,
@@ -669,12 +666,12 @@ func selectedLabel(_ count: Int, _ words: ChatActionWords) -> String {
   .replacingOccurrences(of: "%{count}", with: "\(count)")
 }
 
-/// The toolbar's first button: the app's (its menu), or while bubbles are chosen the one that drops the choice.
+/// The toolbar's first button while bubbles are chosen: the one that drops the choice. A root screen's menu button is the shell's
+/// (`.rootToolbarLeading`), not the chat's.
 struct ChatLeading: View {
   let choosing: Bool
   let label: String
   let onClear: () -> Void
-  let leading: (() -> View)?
 
   var body: some View {
     if choosing {
@@ -684,8 +681,6 @@ struct ChatLeading: View {
       .tint(.neutral)
       .label(label)
       .onPress { onClear() }
-    } else if let first = leading {
-      first()
     } else {
       Text("")
     }
