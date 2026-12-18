@@ -512,7 +512,7 @@
         "packages/sdk/src/runtime/thread/agent-activity.ts"
       ],
       "size": "S",
-      "blocker": "session",
+      "blocker": ["bloom:bloom-agent-log-row", "session"],
       "noSession": false,
       "native": [
         "packages/sdk/bloom/components/gemie-chat/ChatWork.bloom#workLine",
@@ -522,7 +522,7 @@
       "verified": "code",
       "impact": 3,
       "wave": 2,
-      "note": "«Worked for 5m 32s» (o «Worked») y, en un turno que razonó sin herramientas, «Reasoning» (el razonamiento del flujo; como en el original, solo la respuesta recibida por este cliente). La app no tiene panel de pensamiento: la línea no se pulsa."
+      "note": "«Worked for 5m 32s» (o «Worked») y, en un turno que razonó sin herramientas, «Reasoning» (el razonamiento del flujo; como en el original, solo la respuesta recibida por este cliente). Falta que la línea abra el panel de pensamiento del turno (chat.thought-panel), cuya pestaña Pasos espera a que Bloom publique la fila del registro del agente (bloom-agent-log-row)."
     },
     {
       "id": "chat.thought-panel",
@@ -538,12 +538,12 @@
         "packages/sdk/src/runtime/use-step-output.ts"
       ],
       "size": "XL",
-      "blocker": ["session"],
+      "blocker": ["bloom:bloom-agent-log-row", "session"],
       "noSession": false,
       "verified": "code",
       "impact": 3,
       "wave": 3,
-      "note": "En RN es un panel lateral o una hoja; el nativo no tiene la ruta de la hoja ni el almacén de selección. Ya no espera a Bloom: el original usa Item, Collapsible, Loading, Chip y CodeBlock, que Bloom dibuja; falta la hoja de pensamiento y su almacén de selección.",
+      "note": "En RN es un panel lateral o una hoja que abre la línea de estado del turno. La pestaña Pasos es el registro del agente de Bloom (AgentLogRow con su guía, AgentLogShimmerText, AgentLogWorkingRow), interno del módulo AgentLog en Bloom: espera a que lo publique (bloom-agent-log-row). Fuentes (FilesAndSources) y Actividad no dependen de ello, pero sin Pasos no hay panel que abrir. El modelo (ChatTool con args y result, citedSources, toolStatus, toolLabel) ya está en ChatKit; falta buildSteps, la hoja y su selección.",
       "slices": [
         "Modelo de pasos desde las llamadas de herramienta (buildSteps, toolLabel)",
         "Hoja de pensamiento con pestaña Pasos (filas plegables)",

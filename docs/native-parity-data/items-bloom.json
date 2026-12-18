@@ -4,6 +4,14 @@
   "items": [],
   "gaps": [
     {
+      "id": "bloom-agent-log-row",
+      "title": "La fila del registro del agente, pública (AgentLogRow, su texto que brilla y su fila de trabajo)",
+      "needs": "El panel de pensamiento dibuja los pasos de un turno como el registro del agente de Bloom: cada paso una fila con su guía de árbol (first/last), la fase activa con el texto que brilla y, mientras el turno trabaja, la fila de trabajo al pie (ThoughtPanel.tsx: AgentLogRow, AgentLogShimmerText, AgentLogWorkingRow, useAgentLogMotion de @oxy.so/bloom/agent-log). En Bloom esas piezas existen pero son internas del módulo AgentLog (AgentLogLine, AgentLogGuide y AgentLogWorking en ui/Sources/AgentLog/AgentLogParts.bloom; el brillo, en AgentTurn): solo TaskList y WebSearch son públicos. Hace falta exportarlas para que el panel las use sin copiarlas.",
+      "origin": "packages/sdk/src/components/thought/ThoughtPanel.tsx",
+      "items": ["chat.turn-status-line", "chat.thought-panel"],
+      "existing": ""
+    },
+    {
       "id": "bloom-fcm",
       "title": "Notificaciones push (FCM) en la std",
       "needs": "Android (FCM, número del icono) y la web (Web Push con service worker propio, Badging API) ya están en Bloom. Falta APNs en iOS.",
