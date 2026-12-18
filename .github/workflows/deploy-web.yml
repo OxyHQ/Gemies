@@ -16,8 +16,8 @@ name: Deploy Web (Bloom)
 # lets through only main's head and only when the web app changed since the last release.
 #
 # What it builds with, as the beta does: the app at the released commit, Bloom at the commit
-# `packages/native/bloom.pin` names (its compiler, built from source and cached by that commit, and `ui/`), and
-# OxyHQ/oxy at the head of its `main`. The job summary records the three SHAs.
+# `packages/native/pins/Bloom.pin` names (its compiler, built from source and cached by that commit, and `ui/`), and
+# OxyHQ/oxy at the commit `packages/native/pins/oxy.pin` names. The job summary records the three SHAs.
 
 on:
   workflow_run:
@@ -107,13 +107,16 @@ jobs:
           ref: ${{ env.RELEASE_SHA }}
           path: Gemies
           persist-credentials: false
-      - name: The Bloom commit the app pins
+      - name: The Bloom and oxy commits the app pins
         id: pin
         run: |
           set -euo pipefail
-          sha="$(tr -d '[:space:]' <Gemies/packages/native/bloom.pin)"
-          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Gemies/packages/native/bloom.pin holds no Bloom commit"; exit 1; }
-          echo "bloom=$sha" >>"$GITHUB_OUTPUT"
+          bloom="$(tr -d '[:space:]' <Gemies/packages/native/pins/Bloom.pin)"
+          oxy="$(tr -d '[:space:]' <Gemies/packages/native/pins/oxy.pin)"
+          [[ "$bloom" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Gemies/packages/native/pins/Bloom.pin holds no Bloom commit"; exit 1; }
+          [[ "$oxy" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Gemies/packages/native/pins/oxy.pin holds no oxy commit"; exit 1; }
+          echo "bloom=$bloom" >>"$GITHUB_OUTPUT"
+          echo "oxy=$oxy" >>"$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: OxyHQ/Bloom
@@ -123,7 +126,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: OxyHQ/oxy
-          ref: main
+          ref: ${{ steps.pin.outputs.oxy }}
           path: oxy
           persist-credentials: false
       - name: Record what is built
@@ -139,8 +142,8 @@ jobs:
             echo "| repository | source | commit |"
             echo "| --- | --- | --- |"
             echo "| OxyHQ/Gemies | main | \`$RELEASE_SHA\` |"
-            echo "| OxyHQ/Bloom | packages/native/bloom.pin | \`$bloom_sha\` |"
-            echo "| OxyHQ/oxy | main | \`$oxy_sha\` |"
+            echo "| OxyHQ/Bloom | packages/native/pins/Bloom.pin | \`$bloom_sha\` |"
+            echo "| OxyHQ/oxy | packages/native/pins/oxy.pin | \`$oxy_sha\` |"
           } >>"$GITHUB_STEP_SUMMARY"
       - name: Expose Gemies' bun pin to setup-bun
         run: ln -s Gemies/package.json package.json

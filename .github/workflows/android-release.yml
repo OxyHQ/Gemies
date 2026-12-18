@@ -1,7 +1,7 @@
 name: Android release
 
 # Releases Gemies for Android: Bloom's Kotlin/Compose host from the `.bloom` of `packages/native` (docs/native-migration.md),
-# built and signed on Oxy's build machine by oxy's android-release.yml (Bloom at the app's pin and oxy at its main beside the
+# built and signed on Oxy's build machine by oxy's android-release.yml (Bloom and oxy at the app's pins beside the
 # checkout at `Gemies`, `bloom build android --store`), as `ai.gemies.app` with the ecosystem key (the Expo app's id and key), on
 # Play's production track, for every user at once, with no APK on the GitHub release. Its tags are `android-native-v<version>`.
 # A dispatch with `halt` builds nothing and halts the newest production release (Play stops offering it; what is installed stays),
@@ -47,9 +47,9 @@ on:
   workflow_dispatch:
     inputs:
       native-track:
-        description: Production (an urgent release, at once, with no daily wait), or `none` to build and archive on seldon only.
+        description: Production (an urgent release, at once, with no daily wait), `internal` (Play's internal testing track), or `none` to build and archive on seldon only.
         type: choice
-        options: [production, none]
+        options: [production, internal, none]
         default: production
       halt:
         description: Build nothing and halt the newest production release (an emergency; a fix is a new version).
@@ -94,16 +94,19 @@ jobs:
           path: .oxy
           sparse-checkout: .github/scripts
           persist-credentials: false
-      # The repositories laid out beside the app: Bloom at the commit the app pins (never Bloom's main; bloom-pin.yml moves it),
-      # oxy at its main (OxyCore, OxyServices).
-      - name: The Bloom commit the app pins
+      # The repositories laid out beside the app, each at the commit the app pins (packages/native/pins/; never a line's head:
+      # the pin bumps move them): Bloom, and oxy (OxyCore, OxyServices).
+      - name: The Bloom and oxy commits the app pins
         id: pin
         run: |
           set -euo pipefail
-          sha="$(tr -d '[:space:]' <packages/native/bloom.pin)"
-          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::packages/native/bloom.pin holds no Bloom commit"; exit 1; }
-          echo "bloom=$sha" >>"$GITHUB_OUTPUT"
-          echo "bloom-refs=Bloom=$sha oxy=main" >>"$GITHUB_OUTPUT"
+          bloom="$(tr -d '[:space:]' <packages/native/pins/Bloom.pin)"
+          oxy="$(tr -d '[:space:]' <packages/native/pins/oxy.pin)"
+          [[ "$bloom" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::packages/native/pins/Bloom.pin holds no Bloom commit"; exit 1; }
+          [[ "$oxy" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::packages/native/pins/oxy.pin holds no oxy commit"; exit 1; }
+          echo "bloom=$bloom" >>"$GITHUB_OUTPUT"
+          echo "oxy=$oxy" >>"$GITHUB_OUTPUT"
+          echo "bloom-refs=Bloom=$bloom oxy=$oxy" >>"$GITHUB_OUTPUT"
       - name: Whether, at which version, with which notes
         id: plan
         env:
@@ -112,10 +115,10 @@ jobs:
           EVENT: ${{ github.event_name }}
           TAG_PREFIX: android-native
           BLOOM_JSON: packages/native/bloom.json
-          # The app's own paths, as the push's: not the web-only files, the docs or the pin (Bloom's move is UPSTREAM's).
+          # The app's own paths, as the push's: not the web-only files, the docs or the pins (their moves are UPSTREAM's).
           APP_PATHS: >-
             packages/native
-            :(exclude)packages/native/bloom.pin
+            :(exclude)packages/native/pins
             :(exclude)packages/native/public
             :(exclude,glob)packages/native/**/*.web.bloom
             :(exclude,glob)packages/native/**/*.md
@@ -123,10 +126,10 @@ jobs:
             :(exclude,glob)packages/sdk/bloom/**/*.web.bloom
             :(exclude,glob)packages/sdk/bloom/**/*.md
             google-services.json
-          # What the app reads beside Gemies (bloom.json's path dependencies): Bloom at the pin, oxy at its line.
+          # What the app reads beside Gemies (bloom.json's path dependencies): Bloom and oxy at their pins.
           UPSTREAM: >-
             Bloom@${{ steps.pin.outputs.bloom }}:compiler,runtime,stdlib,ui,Cargo.toml,Cargo.lock
-            oxy@main:packages/core,packages/services
+            oxy@${{ steps.pin.outputs.oxy }}:packages/core,packages/services
           NOTES_EN: ${{ inputs.notes-en }}
           NOTES_ES: ${{ inputs.notes-es }}
           # The first native release's "What's new" (2.0.0, dispatched by hand at the cutover).
