@@ -8,7 +8,13 @@
  * - `/`, `/agents`, `/skills`, `/subscribe`: the public pages.
  * - `/@<handle>`, `/@<handle>/details`, `/agents/<id>`: a gemie's pages, when its public card shows it
  *   to anybody (`agentCardAccess`, the rule of `GET /agents/:id`), by its Oxy handle (`@alia` is
- *   Alia's own account, migration 0212).
+ *   Alia's own account, migration 0212). A gemie always comes first.
+ * - `/@<handle>` with no public gemie there: a person's page, when Oxy's public profile of the handle
+ *   (`GET /profiles/username/:u`) is an account that is no bot, the page the Bloom app draws for
+ *   anybody (`PersonProfile`). Only what that profile shows anybody: name, handle, bio, avatar.
+ *   Indexable only when Oxy says the account is public (`isPrivateAccount: false`); a private
+ *   account, or a profile that does not say, is `noindex`. A bot that is no public gemie is a 404,
+ *   and so is a person's `/@<handle>/details`.
  * - `/skills/<id or name>`: a public skill (`resolveVisibleSkill` with no caller).
  * - `/shared/<token>`: a live share (`lookUpShare`, the read of `GET /v1/shared/:token`), `noindex`.
  * - The signed-in screens (`/c/<id>`, `/settings…`, `/connectors`, `/notifications`, `/gemies`,
@@ -18,7 +24,8 @@
  *
  * A page is public for a minute at the edge (served stale while it is asked again, and for a day
  * while this API fails); a 404 for a minute; a screen of the app and a shared conversation never
- * (a revoked link stops at once). Oxy failing to say where a gemie opens is an error, never a 404.
+ * (a revoked link stops at once). Oxy failing to say where a gemie opens, or who a handle is, is an
+ * error, never a 404.
  */
 import type { Request, RequestHandler, Response } from 'express';
 import {
@@ -30,19 +37,26 @@ import {
 import { listSkillCatalogue } from '../db/agents/skillRepository.js';
 import { getDb } from '../db/index.js';
 import { agentCardAccess } from '../lib/agent-card-access.js';
-import { attachAgentIdentities, oxyAccountOfHandle } from '../lib/agent-identity.js';
+import {
+  attachAgentIdentities,
+  oxyAccountOfHandle,
+  oxyProfileOfHandle,
+  type OxyPublicProfile,
+} from '../lib/agent-identity.js';
 import { oxy } from '../lib/oxy.js';
 import {
   BLOOM_DOCUMENT_CONTENT_TYPE,
   BLOOM_DOCUMENT_HEADER,
   type EdgeDocument,
   type PublicGemiePage,
+  type PublicPersonPage,
   type PublicSkillPage,
   appDocument,
   catalogueDocument,
   gemieDocument,
   homeDocument,
   notFoundDocument,
+  personDocument,
   sharedDocument,
   skillDocument,
   skillsDocument,
@@ -88,6 +102,8 @@ export interface WebDocumentReads {
   /** The gemie at `/@<handle>`, or null when no gemie there is public. */
   gemieByHandle(handle: string): Promise<PublicGemiePage | null>;
   gemieById(id: string): Promise<PublicGemiePage | null>;
+  /** The person at `/@<handle>`, or null when Oxy knows no such account or it is a bot. */
+  personByHandle(handle: string): Promise<PublicPersonPage | null>;
   catalogue(): Promise<PublicGemiePage[]>;
   skill(idOrName: string): Promise<PublicSkillPage | null>;
   skills(): Promise<PublicSkillPage[]>;
@@ -127,6 +143,11 @@ const defaultReads: WebDocumentReads = {
     const image = account.avatar === null ? null : oxy.assets.publicUrl(account.avatar);
     return publicGemie(await findAgentByOxyAccountId(getDb(), account.id), image);
   },
+  async personByHandle(handle) {
+    // Throws when Oxy fails, as `gemieByHandle` does.
+    const profile = await oxyProfileOfHandle(handle);
+    return profile === null ? null : personPage(profile);
+  },
   async gemieById(id) {
     return publicGemie(await findAgentById(getDb(), id), null);
   },
@@ -160,6 +181,27 @@ const defaultReads: WebDocumentReads = {
     return found.kind;
   },
 };
+
+/**
+ * A person's page from Oxy's public profile, or null for a bot (whose page is its gemie's, or none).
+ * Only Oxy's word that the account is public (`isPrivateAccount: false`) makes it indexable: a
+ * private account, or a profile that does not say, is not.
+ */
+export function personPage(profile: OxyPublicProfile): PublicPersonPage | null {
+  if (profile.kind === 'bot') return null;
+  const handle = typeof profile.username === 'string' ? profile.username : '';
+  if (handle === '') return null;
+  const displayName = profile.name?.displayName;
+  const avatar =
+    typeof profile.avatar === 'string' && profile.avatar !== '' ? profile.avatar : null;
+  return {
+    handle,
+    name: typeof displayName === 'string' && displayName.trim() !== '' ? displayName : handle,
+    description: profile.bio || profile.description || '',
+    image: avatar === null ? null : oxy.assets.publicUrl(avatar),
+    indexable: profile.isPrivateAccount === false,
+  };
+}
 
 function skillPage(skill: {
   _id: string;
@@ -229,8 +271,13 @@ export function createWebDocumentRoutes(reads: WebDocumentReads = defaultReads):
         if (second === 'edit') return app();
         if (second !== undefined && second !== 'details') return missing();
         const gemie = await reads.gemieByHandle(handle);
-        if (gemie === null) return missing();
-        return page(gemieDocument(gemie, second === 'details' ? 'details' : 'chat'));
+        if (gemie !== null) {
+          return page(gemieDocument(gemie, second === 'details' ? 'details' : 'chat'));
+        }
+        // A person's page is `/@<handle>` alone: the details page is a gemie's.
+        if (second !== undefined) return missing();
+        const person = await reads.personByHandle(handle);
+        return person === null ? missing() : page(personDocument(person));
       }
 
       const screen = APP_SCREENS.get(first);

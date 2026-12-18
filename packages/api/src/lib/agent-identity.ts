@@ -181,26 +181,37 @@ export function agentPromptName(agent: AgentIdentity): string {
   return agent.name ?? agent.handle ?? 'Agent';
 }
 
+/** Oxy's public profile of an account, as `GET /profiles/username/:username` answers it. */
+export type OxyPublicProfile = Awaited<ReturnType<typeof oxy.users.byUsername>>;
+
 /**
- * The Oxy account a handle names, with its avatar's file id when it has one: `null` when Oxy knows
- * no such handle (its 404 `Profile not found`, the caller's typo and no fault). Any other failure
- * (Oxy down, auth, a 5xx) is thrown: a caller that must tell "no such account" from "Oxy did not
- * answer" (gemies.ai's pages, `routes/webDocuments.ts`) can, and {@link findAgentByOxyHandle} folds
- * it into its null.
+ * Oxy's public profile of a handle: `null` when Oxy knows no such handle (its 404 `Profile not
+ * found`, the caller's typo and no fault). Any other failure (Oxy down, auth, a 5xx) is thrown: a
+ * caller that must tell "no such account" from "Oxy did not answer" (gemies.ai's pages,
+ * `routes/webDocuments.ts`) can, and {@link findAgentByOxyHandle} folds it into its null. Oxy's
+ * client keeps a profile for minutes, so a second read of the same handle costs no round trip.
  */
-export async function oxyAccountOfHandle(
-  username: string,
-): Promise<{ id: string; avatar: string | null } | null> {
+export async function oxyProfileOfHandle(username: string): Promise<OxyPublicProfile | null> {
   try {
-    const profile = await oxy.users.byUsername(username);
-    if (typeof profile.id !== 'string' || profile.id === '') return null;
-    const avatar =
-      typeof profile.avatar === 'string' && profile.avatar !== '' ? profile.avatar : null;
-    return { id: profile.id, avatar };
+    return await oxy.users.byUsername(username);
   } catch (error: unknown) {
     if (getErrorStatus(error) === 404) return null;
     throw error;
   }
+}
+
+/**
+ * The Oxy account a handle names, with its avatar's file id when it has one: `null` when Oxy knows
+ * no such handle. Throws as {@link oxyProfileOfHandle} does.
+ */
+export async function oxyAccountOfHandle(
+  username: string,
+): Promise<{ id: string; avatar: string | null } | null> {
+  const profile = await oxyProfileOfHandle(username);
+  if (profile === null || typeof profile.id !== 'string' || profile.id === '') return null;
+  const avatar =
+    typeof profile.avatar === 'string' && profile.avatar !== '' ? profile.avatar : null;
+  return { id: profile.id, avatar };
 }
 
 /**
