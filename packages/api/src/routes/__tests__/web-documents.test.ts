@@ -10,7 +10,8 @@ import express from 'express';
 import type { Server } from 'node:http';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { PublicGemiePage, PublicSkillPage } from '../../lib/web-documents.js';
-import { createWebDocumentRoutes, type WebDocumentReads } from '../webDocuments.js';
+import type { OxyPublicProfile } from '../../lib/agent-identity.js';
+import { createWebDocumentRoutes, personPage, type WebDocumentReads } from '../webDocuments.js';
 
 const pepe: PublicGemiePage = {
   id: '01a1cf00-0000-7000-8000-000000000001',
@@ -39,6 +40,43 @@ const pdf: PublicSkillPage = {
   description: 'Read and write PDF files.',
 };
 
+/** Oxy's public profiles by handle, as `GET /profiles/username/:u` answers them. */
+const profiles: Record<string, OxyPublicProfile> = {
+  // Oxy says the account is public: an indexable page.
+  nate: {
+    id: 'acct-nate',
+    username: 'nate',
+    name: { displayName: 'Nate <b>I</b>' },
+    bio: 'Builds </script><script>alert(1)</script> things.',
+    avatar: 'file_nate',
+    kind: 'personal',
+    isPrivateAccount: false,
+  } as unknown as OxyPublicProfile,
+  // A private account: a page, never indexed.
+  locked: {
+    id: 'acct-locked',
+    username: 'locked',
+    name: {},
+    kind: 'personal',
+    isPrivateAccount: true,
+  } as unknown as OxyPublicProfile,
+  // An Oxy that does not say: not indexed either.
+  quiet: {
+    id: 'acct-quiet',
+    username: 'quiet',
+    name: { displayName: 'Quiet' },
+    description: 'The longer text.',
+  } as unknown as OxyPublicProfile,
+  // A bot whose gemie is not public (or that has none).
+  hiddenbot: {
+    id: 'acct-bot',
+    username: 'hiddenbot',
+    name: { displayName: 'Hidden' },
+    kind: 'bot',
+    isPrivateAccount: false,
+  } as unknown as OxyPublicProfile,
+};
+
 const LIVE_TOKEN = 'a'.repeat(43);
 const LIMITED_TOKEN = 'b'.repeat(43);
 
@@ -48,6 +86,11 @@ const reads: WebDocumentReads = {
     if (handle === 'alia') return alia;
     if (handle === 'broken') throw new Error('oxy down');
     return null;
+  },
+  async personByHandle(handle) {
+    if (handle === 'oxydown') throw new Error('oxy down');
+    const profile = profiles[handle.toLowerCase()];
+    return profile === undefined ? null : personPage(profile);
   },
   async gemieById(id) {
     return id === local.id ? local : null;
@@ -149,6 +192,54 @@ describe('gemies.ai document origin', () => {
     expect(body.head).toContain('\\u003c/script>');
     expect(body.body).toContain('Plans your week. &lt;/script&gt;');
     expect(body.head).not.toContain('noindex');
+  });
+
+  it('a person Oxy says is public is an indexable page of their own: name, handle, avatar, escaped', async () => {
+    const { res, body } = await doc('/@Nate');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toContain('s-maxage=60');
+    expect(res.headers.get('x-robots-tag')).toBeNull();
+    expect(body.document).toBe('page');
+    expect(body.head).toContain(
+      '<title data-bloom-head="server">Nate &lt;b&gt;I&lt;/b&gt; (@nate) | Gemies</title>',
+    );
+    expect(body.head).toContain(
+      '<link rel="canonical" href="https://gemies.ai/@nate" data-bloom-head="server">',
+    );
+    expect(body.head).toMatch(/property="og:image" content="[^"]*file_nate/);
+    expect(body.head).toContain('"@type":"ProfilePage"');
+    expect(body.head).not.toContain('</script><script>alert(1)');
+    expect(body.body).toContain('Builds &lt;/script&gt;');
+    expect(body.head).not.toContain('noindex');
+  });
+
+  it('a private person, or one Oxy does not say is public, is a page that is never indexed', async () => {
+    const locked = await doc('/@locked');
+    expect(locked.res.status).toBe(200);
+    expect(locked.body.head).toContain(
+      '<title data-bloom-head="server">locked (@locked) | Gemies</title>',
+    );
+    expect(locked.body.head).toContain('href="https://gemies.ai/@locked"');
+    expect(locked.body.head).toContain('name="robots" content="noindex"');
+    expect(locked.body.head).toContain(
+      'property="og:image" content="https://gemies.ai/og-image.jpg"',
+    );
+    const quiet = await doc('/@quiet');
+    expect(quiet.res.status).toBe(200);
+    expect(quiet.body.head).toContain('name="description" content="The longer text."');
+    expect(quiet.body.head).toContain('name="robots" content="noindex"');
+  });
+
+  it('a bot that is no public gemie, an unknown handle and a person’s details are 404s', async () => {
+    for (const path of ['/@hiddenbot', '/@nobody', '/@nate/details']) {
+      const res = await parts(path);
+      expect(res.status, path).toBe(404);
+      expect(res.headers.get('x-robots-tag'), path).toBe('noindex');
+    }
+  });
+
+  it('Oxy failing to say who a handle is, is an error the Worker retries, never a 404', async () => {
+    expect((await parts('/@oxydown')).status).toBe(500);
   });
 
   it('a percent-encoded @ and a trailing slash are the same address', async () => {

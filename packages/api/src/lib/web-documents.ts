@@ -37,6 +37,23 @@ export interface PublicGemiePage {
   image: string | null;
 }
 
+/**
+ * A person's Oxy account as its public profile shows it to anybody (`GET /profiles/username/:u`),
+ * the page the Bloom app draws at `/@<handle>` when no gemie is there.
+ */
+export interface PublicPersonPage {
+  /** Its Oxy username, as Oxy spells it. */
+  handle: string;
+  /** `name.displayName`, or the handle when the profile has none. */
+  name: string;
+  /** The profile's bio, or its longer description; empty when it has neither. */
+  description: string;
+  /** Its avatar, when it has a picture; else the site's card. */
+  image: string | null;
+  /** Whether a search engine may index the page: only when Oxy says the account is public. */
+  indexable: boolean;
+}
+
 /** A public skill of the catalogue. */
 export interface PublicSkillPage {
   id: string;
@@ -174,6 +191,49 @@ ${gemie.description ? `<p>${html(gemie.description)}</p>` : ''}
           applicationCategory: 'BusinessApplication',
           operatingSystem: 'Web, Android',
           publisher: { '@id': GEMIES_ID },
+        },
+      },
+    },
+    content,
+  );
+}
+
+/**
+ * A person's page, `/@handle`: only what Oxy's public profile shows (name, handle, bio, avatar).
+ * `noindex` unless Oxy says the account is public (`indexable`); the Expo app's Worker indexed every
+ * `/@handle`, and Oxy's privacy wins over that.
+ */
+export function personDocument(person: PublicPersonPage): EdgeDocument {
+  const url = `${GEMIES_WEB}/@${encodeURIComponent(person.handle)}`;
+  const title = `${person.name} (@${person.handle}) | Gemies`;
+  const description =
+    excerpt(person.description) || `${person.name} (@${person.handle}) on Gemies.`;
+  const content = `<h1>${html(person.name)}</h1>
+<p>@${html(person.handle)}</p>
+${person.description ? `<p>${html(person.description)}</p>` : ''}
+<p><a href="${GEMIES_WEB}/agents">Discover Gemies</a></p>`;
+  return page(
+    {
+      title,
+      description,
+      canonical: url,
+      type: 'profile',
+      image: person.image,
+      robots: person.indexable ? undefined : 'noindex',
+      structured: {
+        '@context': 'https://schema.org',
+        '@type': 'ProfilePage',
+        url,
+        name: title,
+        description,
+        isPartOf: { '@id': WEBSITE_ID },
+        mainEntity: {
+          '@type': 'Person',
+          name: person.name,
+          alternateName: `@${person.handle}`,
+          description: person.description || undefined,
+          image: person.image || undefined,
+          url,
         },
       },
     },
