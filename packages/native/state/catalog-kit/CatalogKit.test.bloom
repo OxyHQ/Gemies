@@ -416,3 +416,23 @@ test("the default chosen on the account is a non-empty id, held only for the acc
   store.clearAccount()
   #expect(savedDefaultGemie("acct-1") == none)
 }
+
+test("a gemie's activity draws the weeks that fit its column, ending today, and counts only those") {
+  #expect(activityWeeksThatFit(0.0) == 8)
+  #expect(activityWeeksThatFit(400.0) == 25)
+  #expect(activityWeeksThatFit(5000.0) == 52)
+  #expect(activityWindowStart("2026-12-18", weeks: 1) == "2026-12-12")
+  #expect(activityWindowStart("2026-03-01", weeks: 1) == "2026-02-23")
+  let grid = [
+    ApiActivityDay(date: "2026-12-01", count: 4),
+    ApiActivityDay(date: "2026-12-12", count: 2),
+    ApiActivityDay(date: "2026-12-18", count: 3),
+  ]
+  #expect(activityInteractions(grid, endDate: "2026-12-18", weeks: 1) == 5)
+  #expect(activityInteractions(grid, endDate: "2026-12-18", weeks: 8) == 9)
+  #expect(activityCountOn(grid, "2026-12-12") == 2)
+  #expect(activityCountOn(grid, "2026-12-13") == 0)
+  #expect(activityLevels(3) == [3.0, 6.0, 10.0])
+  #expect(activityLevels(4) == [2.0, 3.0, 4.0])
+  #expect(activityLevels(20) == [6.0, 11.0, 16.0])
+}

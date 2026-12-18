@@ -203,9 +203,3 @@ public func admonitionKind(_ tone: String) -> String {
 
 /// How far a source can be trusted, on the five-point scale: 0 to 5, whatever the model wrote.
 public func credibilityLevel(_ level: Int) -> Int { max(0, min(5, level)) }
-
-/// A credibility as five stars, the filled ones first (Bloom's `Rating` at 0 to 5).
-public func credibilityStars(_ level: Int) -> String {
-  let filled = credibilityLevel(level)
-  return String.repeating("★", count: filled) + String.repeating("☆", count: 5 - filled)
-}

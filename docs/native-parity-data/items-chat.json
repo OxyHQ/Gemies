@@ -124,7 +124,7 @@
       "verified": "code",
       "impact": 5,
       "wave": 2,
-      "note": "ReplyBody corta la respuesta como ReplyMarkdown (texto + bloques) y pinta el texto con Markdown de Bloom: tamaño lg en Alia y md en burbujas, en curso con streaming. Los enlaces se abren fuera de la app (Bloom no tiene navegador interno). Faltan tablas y resaltado (MarkdownParser.kt) y citas."
+      "note": "ReplyBody corta la respuesta como ReplyMarkdown (texto + bloques) y pinta el texto con Markdown de Bloom: tamaño lg en Alia y md en burbujas, en curso con streaming. Los enlaces se abren fuera de la app (Bloom no tiene navegador interno). Las tablas GFM se dibujan como tablas en la web y en Android (Bloom #2250). Faltan resaltado y citas."
     },
     {
       "id": "chat.markdown-streaming",
@@ -177,7 +177,7 @@
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "Lista compacta, aviso, comparación, línea de tiempo, imagen y credibilidad se leen con las expresiones del original y se dibujan con Card, Admonition y filas; la credibilidad son cinco estrellas de texto porque Rating no es un nodo de Kotlin. No visto en dispositivo.",
+      "note": "Lista compacta, aviso, comparación, línea de tiempo, imagen y credibilidad se leen con las expresiones del original y se dibujan con Card, Admonition y filas; la credibilidad es el Rating de Bloom (sm) con su fuente, como Credibility. Cada bloque va en su ErrorBoundary (MessageBlockBoundary): uno que falla dice «no se ha podido mostrar» y el resto sigue (en Android, solo lo que falla en un efecto; un fallo al componer cierra la app). No visto en dispositivo.",
       "native": [
         "packages/sdk/bloom/state/chat-kit/RichBlocks.bloom#replyParts",
         "packages/sdk/bloom/components/gemie-chat/ChatRichBlocks.bloom#ReplyPartView"
@@ -1224,7 +1224,7 @@
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "Me gusta y No me gusta en el menú: PATCH /v1/conversations/:id/messages/:id/vote, el mismo voto lo retira, un segundo toque mientras va no manda otro. «¡Gracias por tu opinión!» o «No se pudo guardar tu opinión» (y vuelve atrás) en un toast que aloja la pantalla del hilo (.toastHost(), Bloom #2177): sobre el compositor, con el teclado; en la hoja de Alia, dentro de la hoja. Un mensaje sin conversación avisa del fallo. Sin iconos de pulgar (chat-icons-rating).",
+      "note": "Me gusta y No me gusta en el menú: PATCH /v1/conversations/:id/messages/:id/vote, el mismo voto lo retira, un segundo toque mientras va no manda otro. «¡Gracias por tu opinión!» o «No se pudo guardar tu opinión» (y vuelve atrás) en un toast que aloja la pantalla del hilo (.toastHost(), Bloom #2177): sobre el compositor, con el teclado; en la hoja de Alia, dentro de la hoja. Un mensaje sin conversación avisa del fallo.",
       "native": [
         "packages/sdk/bloom/components/gemie-chat/ChatSending.bloom#voteOn",
         "packages/sdk/bloom/components/gemie-chat/GemieChat.bloom#GemieChat",
@@ -2315,27 +2315,29 @@
       "id": "chat.drop-zone",
       "item": "Soltar archivos sobre el compositor (arrastrar y soltar en web) con aviso de zona",
       "ref": "packages/sdk/src/components/ComposerDropZone.tsx#useComposerDropTarget",
-      "status": "missing",
+      "status": "partial",
       "size": "S",
       "blocker": "bloom:chat-drop-paste",
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "wave": 4,
-      "note": "Solo web/escritorio; sin soltar el navegador abre el archivo y pierde el borrador."
+      "native": ["packages/sdk/bloom/components/gemie-chat/GemieComposer.bloom#receive"],
+      "note": "FileDrop de Bloom alrededor del compositor: una imagen soltada se adjunta como las de Fotos, otro archivo dice que Archivos aún no está, y con el compositor cerrado se descarta sin que el navegador lo abra. Falta el aviso de zona mientras se arrastra: FileDrop no dice cuándo hay un arrastre encima (chat-drop-paste)."
     },
     {
       "id": "chat.paste-files",
       "item": "Pegar imágenes y archivos desde el portapapeles en el compositor (web)",
       "ref": "packages/sdk/src/components/ComposerDropZone.tsx#useComposerPasteTarget",
-      "status": "missing",
+      "status": "done",
       "size": "S",
-      "blocker": "bloom:chat-drop-paste",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "wave": 4,
-      "note": "Solo web/escritorio; el Composer de Bloom no expone el evento de pegado."
+      "native": ["packages/sdk/bloom/components/gemie-chat/GemieComposer.bloom#receive"],
+      "note": "FileDrop(onPaste:) de Bloom (#2255): pegar imágenes con el campo enfocado las adjunta como las de Fotos y el navegador no escribe nada en el borrador; pegar texto sigue siendo del campo. Un archivo que no es imagen dice que Archivos aún no está, como el menú «+» (chat.attach-files). Solo web, como el original."
     },
     {
       "id": "chat.reply-banner",
@@ -2647,7 +2649,7 @@
     {
       "id": "chat-table-node",
       "title": "Sin tabla en Kotlin",
-      "needs": "Nodo Table/DataTable con cabecera y scroll horizontal; y tablas en MarkdownParser.kt",
+      "needs": "Nodo Table/DataTable con cabecera y scroll horizontal",
       "origin": "packages/sdk/src/components/canvas/TableRenderer.tsx#TableRenderer",
       "items": ["chat.canvas-table"],
       "existing": ""
@@ -2663,7 +2665,7 @@
     {
       "id": "chat-markdown-extend",
       "title": "Markdown de Bloom sin extensiones",
-      "needs": "Un gancho para bloques con valla propia (```compactlist), enlazar [n] de citas, tablas, resaltado y botón de copiar en el bloque de código de Markdown(...)",
+      "needs": "Un gancho para bloques con valla propia (```compactlist), enlazar [n] de citas, resaltado y botón de copiar en el bloque de código de Markdown(...) (las tablas GFM ya las dibuja, Bloom #2250)",
       "origin": "packages/sdk/src/components/ReplyMarkdown.tsx#ReplyMarkdown",
       "items": ["chat.markdown", "chat.code-blocks", "chat.citations", "chat.rich-blocks"],
       "existing": ""
@@ -2702,11 +2704,11 @@
     },
     {
       "id": "chat-drop-paste",
-      "title": "El Composer de Bloom no recibe archivos soltados ni pegados",
-      "needs": "Eventos onDrop/onPaste del Composer en el DOM con la lista de archivos (y el aviso de zona de soltar)",
+      "title": "FileDrop no dice cuándo hay un arrastre encima",
+      "needs": "Un estado de FileDrop mientras un arrastre de archivos está sobre su contenido (como isTargeted de SwiftUI), para el aviso de zona de soltar del compositor (ComposerDropOverlay)",
       "origin": "packages/sdk/src/components/ComposerDropZone.tsx#useComposerDropTarget",
-      "items": ["chat.drop-zone", "chat.paste-files"],
-      "existing": ""
+      "items": ["chat.drop-zone"],
+      "existing": "FileDrop(onDrop:onPaste:) (Bloom #2255): la app ya toma lo soltado y lo pegado"
     },
     {
       "id": "chat-webview",
@@ -2730,14 +2732,6 @@
       "needs": "Un evento .onStartReached en VirtualList que conserve la posición al anteponer filas, para paginar el historial hacia atrás sin botón",
       "origin": "packages/sdk/src/runtime/use-thread-history.ts#useThreadHistory",
       "items": ["chat.history-pagination", "agents.thread-by-handle"],
-      "existing": ""
-    },
-    {
-      "id": "chat-icons-rating",
-      "title": "Falta Rating en Kotlin",
-      "needs": "El nodo Rating (la credibilidad de un bloque); los glifos thumbDown, thumbUp y refresh ya están en Icons.kt y el menú del turno los usa",
-      "origin": "packages/sdk/src/components/thread/ThreadRow.tsx#ReplyTurn",
-      "items": ["chat.rich-blocks"],
       "existing": ""
     },
     {

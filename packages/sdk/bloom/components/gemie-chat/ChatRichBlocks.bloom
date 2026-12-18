@@ -23,12 +23,16 @@ struct ReplyBody: View {
   let text: String
   var size: MarkdownSize = .md
   var streaming: Bool = false
+  private let prefs = ChatHost.shared
 
   var body: some View {
     let parts = replyParts(text)
     VStack(alignment: .leading, spacing: .none) {
       for i in 0..<parts.count {
-        ReplyPartView(part: parts[i], size: size, streaming: streaming && i == parts.count - 1)
+        // `MessageBlockBoundary`: a block whose data does not draw says so in its place, and the rest of the answer stays. No retry: the
+        // same data would fail the same way.
+        ErrorBoundary { ReplyPartView(part: parts[i], size: size, streaming: streaming && i == parts.count - 1) }
+        .fallback(EmptyState().icon(.errorWarning).description(String(localized: "chat.blockFailed", locale: prefs.locale)).style(.compact))
       }
     }
   }
@@ -70,9 +74,9 @@ struct ReplyPartView: View {
       }
       .padding(.vertical, .sm)
     } else if part.kind == "credibility" {
-      // `Rating` is not a node of the Android backend: the five points are its stars as text.
+      // `Credibility` of the original: Bloom's `Rating` at the level (0 to 5) and the source beside it.
       HStack(alignment: .center, spacing: .sm) {
-        Text(credibilityStars(part.level)).foregroundStyle(.warningText)
+        Rating(Double(credibilityLevel(part.level))).size(.sm)
         Text(richBlockSource(prefs.locale).replacingOccurrences(of: "%{source}", with: part.source))
         .font(.sm)
         .foregroundStyle(.muted)

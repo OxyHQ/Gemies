@@ -44,6 +44,11 @@ public struct GemiesAPI {
     try await client().get("agents/\(id)/reviews", as: ApiAgentReviewPage.self, query: ["limit": "20"])
   }
 
+  /// A public gemie's interactions per day over the last `weeks` weeks (`GET /agents/:id/activity-grid`, readable signed out).
+  public func agentActivity(id: String, weeks: Int) async throws -> ApiActivityGrid {
+    try await client().get("agents/\(id)/activity-grid", as: ApiActivityGrid.self, query: ["weeks": "\(weeks)"])
+  }
+
   /// A page of the public skills (`GET /skills?limit=&offset=`), only those whose name, display name or description holds `query` when it
   /// names one. The API answers no total: a page shorter than `limit` is the last.
   public func skills(limit: Int, offset: Int = 0, query: String = "") async throws -> ApiSkillPage {
@@ -166,6 +171,11 @@ public struct AuthedAPI {
   /// The person's threads with one gemie (`GET /agents/:id/threads`), the most recent first.
   public func agentThreads(id: String) async throws -> ApiAgentThreadPage {
     try await decode("agents/\(id)/threads", [:], ApiAgentThreadPage.self)
+  }
+
+  /// A gemie's interactions per day as the person sees it (`GET /agents/:id/activity-grid` with their bearer): their own drafts too.
+  public func agentActivity(id: String, weeks: Int) async throws -> ApiActivityGrid {
+    try await decode("agents/\(id)/activity-grid", ["weeks": "\(weeks)"], ApiActivityGrid.self)
   }
 
   /// One gemie as the person sees it (`GET /agents/:id` with their bearer): their own private ones too.

@@ -14,5 +14,8 @@
         }
       }
     }
+  },
+  "chat": {
+    "blockFailed": "Cette partie de la réponse n'a pas pu être affichée."
   }
 }

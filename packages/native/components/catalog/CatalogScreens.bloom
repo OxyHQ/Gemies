@@ -29,6 +29,8 @@ let CAT_AVATAR = 36.0
 let DETAIL_COLUMN = 560.0
 let DETAIL_ACTION_WIDTH = 72.0
 let DETAIL_ROW_MARK = 36.0
+/// The activity's shape while its days are read: the height of the original's skeleton.
+let ACTIVITY_SKELETON_HEIGHT = 96.0
 
 /// The first page of the public catalogue into the store.
 func loadCatalogue() async {
@@ -384,6 +386,8 @@ public struct AgentDetailScreen: View {
   /// The person's threads with the gemie, listed under its name.
   @State private var threads: [ApiAgentThread] = []
   @State private var reviews: [ApiAgentReview] = []
+  /// The gemie's interactions per day; none while they are read.
+  @State private var activity: ApiActivityGrid? = none
   private let prefs = Preferences.shared
   private let session = Session.shared
   private let store = CatalogStore.shared
@@ -400,6 +404,17 @@ public struct AgentDetailScreen: View {
   /// The gemie's reviews (`GET /agents/:id/reviews`, public).
   func loadReviews() async {
     do { reviews = try await publicGemiesAPI().agentReviews(id: id).reviews } catch { reviews = [] }
+  }
+
+  /// The gemie's interactions per day over a year (`GET /agents/:id/activity-grid`, `useActivityGrid`): with the person's bearer when
+  /// there is one (a draft's activity is its editors'), else public. One that cannot be read is a grid with no days, as the original draws it.
+  func loadActivity() async {
+    activity = none
+    do {
+      activity = session.signedIn
+        ? try await session.api().agentActivity(id: id, weeks: ACTIVITY_MAX_WEEKS)
+        : try await publicGemiesAPI().agentActivity(id: id, weeks: ACTIVITY_MAX_WEEKS)
+    } catch { activity = ApiActivityGrid(grid: [], totalSessions: 0, maxCount: 0) }
   }
 
   /// The pinned gemies of the sidebar: the person's.
@@ -513,6 +528,7 @@ public struct AgentDetailScreen: View {
           pinLabel: isPinned() ? text.unpinShort : text.pinShort,
           threads: threads,
           reviews: reviews,
+          activity: activity,
           onChat: { onChat?.(gemie.id) },
           onCall: { callGemie(gemie, conversation: none) },
           onPin: { togglePin() },
@@ -568,6 +584,7 @@ public struct AgentDetailScreen: View {
     .underlay(AppBackground())
     .task(id: "\(store.agents.count)-\(store.mine.count)") { await load() }
     .task(id: id) { await loadReviews() }
+    .task(id: "\(id)-\(session.accountId ?? "")") { await loadActivity() }
     .task(id: session.accountId ?? "") {
       await loadThread()
       await loadThreads()
@@ -612,6 +629,8 @@ struct AgentDetail: View {
   let threads: [ApiAgentThread]
   /// What people said about it (`AgentReviewsSection`), newest first.
   var reviews: [ApiAgentReview] = []
+  /// Its interactions per day (`ActivityGrid`); none while they are read.
+  var activity: ApiActivityGrid? = none
   let onChat: () -> Void
   let onCall: () -> Void
   let onPin: () -> Void
@@ -647,9 +666,8 @@ struct AgentDetail: View {
         if agent.handle != none && !(agent.tagline ?? "").trimmed().isEmpty {
           Text((agent.tagline ?? "").trimmed()).font(.body).textAlign(.center).lines(3)
         }
-        // How it has been received (`agent-identity-summary.tsx`'s `Rating`): the mean of its reviews and how many. Bloom's `Rating` is not
-        // drawn by the DOM and Compose runtimes yet, so it is the star and the figures.
-        GemieRatingLine(value: agent.rating ?? 0.0, count: agent.reviewCount ?? 0)
+        // How it has been received (`agent-identity-summary.tsx`'s `Rating`): the mean of its reviews and how many; "New" before any.
+        Rating(agent.rating).count(agent.reviewCount).size(.sm)
         // The four actions of the profile: round glass buttons, each with its name under it.
         HStack(alignment: .top, spacing: .lg) {
           DetailAction(kind: "chat", label: text.chatAction, onPress: onChat)
@@ -696,6 +714,8 @@ struct AgentDetail: View {
               .separator(.line)
             }
           }
+          // How busy it has been (`ActivityGrid`): its interactions per day, the weeks that fit the column.
+          SettingsSection(text.sectionActivity) { GemieActivity(activity: activity) }
           SettingsSection(text.sectionInfo) {
             GroupedSection {
               if let handle = agent.handle {
@@ -740,7 +760,7 @@ struct AgentDetail: View {
                   GroupedSectionItem(review.userId?.username ?? "User")
                   .description(review.comment ?? "")
                   .descriptionLines(0)
-                  .trailing(GemieRatingLine(value: review.rating ?? 0.0))
+                  .trailing(Rating(review.rating).size(.sm))
                   .id(review.id)
                 }
               }
@@ -827,19 +847,62 @@ func exampleOfficialAlia() -> ApiAgent? {
   do { return try JSON.decode(ApiAgent.self, from: json) } catch { return none }
 }
 
-/// A rating as the star and its figures ("★ 4.5 · 12"), in place of Bloom's `Rating`, which the DOM and Compose runtimes do not draw yet.
-struct GemieRatingLine: View {
-  let value: Double
-  var count: Int? = none
+/// A gemie's interactions per day (`activity-grid.tsx`), as Bloom's `ActivityHeatmap`: as many recent weeks as fit the width the section has,
+/// ending today (`ActivityWindow`), under the sentence that says what they add up to; Bloom's skeleton until the days and the width are known.
+/// Pressing a day says its count.
+struct GemieActivity: View {
+  /// None while the days are read.
+  let activity: ApiActivityGrid?
+  /// The section's width, which says how many weeks fit (`onLayout` of the original).
+  @State private var width: Double = 0.0
+  private let prefs = Preferences.shared
 
   var body: some View {
-    HStack(alignment: .center, spacing: .xs) {
-      Icon(.starFill).size(.sm).foregroundStyle(.warning)
-      Text(count.map { n in "\(value.formatted(fractionDigits: 0...1)) · \(n)" } ?? value.formatted(fractionDigits: 0...1))
-      .font(.sm)
-      .foregroundStyle(.muted)
-      .lines(1)
+    let today = activityDay(Date())
+    let weeks = activityWeeksThatFit(width)
+    VStack(alignment: .leading, spacing: .xs) {
+      if let read = activity, width > 0.0 {
+        Text(
+          String(
+            localized: "gemies.detail.activitySummary",
+            args: [
+              "interactions": activityCount(activityInteractions(read.grid, endDate: today, weeks: weeks)),
+              "weeks": "\(weeks)",
+            ],
+            locale: prefs.locale,
+          ),
+        )
+        .foregroundStyle(.muted)
+        ActivityHeatmap(read.grid)
+        .days(weeks * 7)
+        .endDate(today)
+        .weekStart(1)
+        .levels(activityLevels(read.maxCount ?? 0))
+        // The pressed day is the runtime's own (no type the language declares), so its count is read from the gemie's days by its date.
+        .onPressDay { day in toast.info(activityDayLine(day.date, activityCountOn(read.grid, day.date))) }
+      } else {
+        Skeleton("rect").frame(width: .full, height: ACTIVITY_SKELETON_HEIGHT).corner(.md)
+      }
     }
+    .frame(width: .full)
+    .onLayout { e in width = e.nativeEvent.layout.width }
+  }
+
+  /// "12 interactions", in the reader's language.
+  func activityCount(_ count: Int) -> String {
+    String(localized: "gemies.detail.activityInteractions", count: count, locale: prefs.locale)
+  }
+
+  /// "3 interactions on Dec 18, 2026": the day's date as the reader writes it (read in UTC, as the grid reads it).
+  func activityDayLine(_ date: String, _ count: Int) -> String {
+    let written = Date.parse(iso8601: "\(date)T00:00:00Z").map { d in
+      d.formatted(.dateTime.month().day().year(), locale: prefs.locale, timeZone: "UTC")
+    } ?? date
+    return String(
+      localized: "gemies.detail.activityDay",
+      args: ["interactions": activityCount(count), "date": written],
+      locale: prefs.locale,
+    )
   }
 }
 

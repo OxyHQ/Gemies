@@ -925,14 +925,15 @@
       "id": "platform.error-boundary",
       "item": "Límite de errores global con pantalla de recuperación y «Reintentar»",
       "ref": "packages/app/src/shell/error-boundary.tsx#AppErrorBoundary",
-      "status": "missing",
+      "status": "done",
       "size": "M",
-      "blocker": "bloom:platform-error-boundary",
+      "blocker": "none",
       "noSession": true,
       "verified": "code",
       "impact": 3,
       "wave": 2,
-      "note": "En Android un fallo no capturado cierra la app (se vio con .bottomToolbar sin leading). Bloom no ofrece un ErrorBoundary declarativo."
+      "native": ["packages/native/app/_layout.bloom#AppErrorScreen"],
+      "note": "ErrorBoundary de Bloom (#2269) en la raíz, dentro del tema: una vista que falla muestra el estado vacío de la app (SadGemie), «This screen didn't load» y «Try Again», nunca una app en blanco; cada bloque de una respuesta tiene el suyo (chat.rich-blocks). En Android atrapa lo que falla en un efecto (.task, .onAppear, .onChange); un fallo mientras Compose compone sigue cerrando la app, que Compose no puede atrapar. No visto en dispositivo."
     },
     {
       "id": "platform.error-reporting",
@@ -1553,14 +1554,6 @@
       "needs": "Que el build DOM registre un service worker propio (shell sin conexión). El manifiesto, los iconos, robots.txt, sitemap.xml y el <head> ya los da la build (bloom.json y public/).",
       "origin": "packages/app/worker/index.js#withShellHead",
       "items": ["platform.service-worker"],
-      "existing": ""
-    },
-    {
-      "id": "platform-error-boundary",
-      "title": "Límite de errores declarativo",
-      "needs": "Un nodo o modificador de Bloom que capture el fallo de una vista en Compose y en DOM y muestre una vista de recuperación con reintento.",
-      "origin": "packages/app/src/shell/error-boundary.tsx#AppErrorBoundary",
-      "items": ["platform.error-boundary"],
       "existing": ""
     },
     {

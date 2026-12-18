@@ -53,46 +53,50 @@ struct RootLayout: View {
   var body: some View {
     // Oxy's sign-in dialog, once for the whole app: every "Sign in" opens it (`Session.signIn()`).
     OxyAccountSheet(account: Session.shared.account) {
-      ZStack {
-        // The sidebar in the form each width needs: docked from 768 (folding to its rail), the reveal drawer's below it. The room around it is the shell's.
-        AiChatShell(
-          // A call's screen over the app while it is in front, the call going on under the pill once it is minimised (the SDK's). Every
-          // root screen's top toolbar leads with the shell's menu button, which opens the reveal drawer below 768 (Bloom's `.rootToolbarLeading`);
-          // a pushed screen has Back there instead.
-          GemieCallPresentation(
-            content: AppStack().rootToolbarLeading {
-              SidebarMenuButton(label: shellText(prefs.locale).openMenu, onPress: { MenuState.shared.show() })
+      // `AppErrorBoundary` of the original: a view that fails shows the recovery screen in the app's theme, never a blank app.
+      ErrorBoundary {
+        ZStack {
+          // The sidebar in the form each width needs: docked from 768 (folding to its rail), the reveal drawer's below it. The room around it is the shell's.
+          AiChatShell(
+            // A call's screen over the app while it is in front, the call going on under the pill once it is minimised (the SDK's). Every
+            // root screen's top toolbar leads with the shell's menu button, which opens the reveal drawer below 768 (Bloom's `.rootToolbarLeading`);
+            // a pushed screen has Back there instead.
+            GemieCallPresentation(
+              content: AppStack().rootToolbarLeading {
+                SidebarMenuButton(label: shellText(prefs.locale).openMenu, onPress: { MenuState.shared.show() })
+              },
+            ),
+            {
+              sidebar: GemiesSidebar(form: .docked),
+              mobileSidebar: GemiesSidebar(form: .drawer),
+              sidebarCollapsed: sidebarState.collapsed,
+              collapsedSidebarWidth: gemiesSidebarWidth(true),
+              labels: { closeNavigation: shellText(prefs.locale).closeMenu },
             },
-          ),
-          {
-            sidebar: GemiesSidebar(form: .docked),
-            mobileSidebar: GemiesSidebar(form: .drawer),
-            sidebarCollapsed: sidebarState.collapsed,
-            collapsedSidebarWidth: gemiesSidebarWidth(true),
-            labels: { closeNavigation: shellText(prefs.locale).closeMenu },
-          },
-        )
-        .navOpen(Binding(get: menu.open, set: { on in if on { menu.show() } else { menu.hide() } }))
-        // The settings: a dialog over the page on the web, opened by `gemiesSettings`; nothing on Android, where they are the stack's screens.
-        SettingsDialog(
-          state: gemiesSettings,
-          title: settingsTitle(prefs.locale),
-          groups: settingsDialogGroups(Session.shared.signedIn, prefs.locale),
-          page: { id in SettingsPageContent(id: id) },
-          pageTitle: { id in settingsExtraTitle(id) },
-          pageActions: { id in SettingsPageActions(id: id) },
-          labels: settingsDialogLabels(prefs.locale),
-        )
-        // The new group's dialog, opened from the drawer's "+" (the original's `GroupPickerDialog`).
-        GroupPicker()
-        // The drawer's dialogs: a chat's new name (its menu and the conversation's), the invitation (the account menu's "Invite friends"), and a
-        // project's and a folder's (the tree's "+" and their menus), and a space's (the "+"'s "Build your team" and its menu).
-        RenameChatDialog()
-        InviteDialog()
-        ProjectDialog()
-        FolderDialog()
-        SpaceDialog()
+          )
+          .navOpen(Binding(get: menu.open, set: { on in if on { menu.show() } else { menu.hide() } }))
+          // The settings: a dialog over the page on the web, opened by `gemiesSettings`; nothing on Android, where they are the stack's screens.
+          SettingsDialog(
+            state: gemiesSettings,
+            title: settingsTitle(prefs.locale),
+            groups: settingsDialogGroups(Session.shared.signedIn, prefs.locale),
+            page: { id in SettingsPageContent(id: id) },
+            pageTitle: { id in settingsExtraTitle(id) },
+            pageActions: { id in SettingsPageActions(id: id) },
+            labels: settingsDialogLabels(prefs.locale),
+          )
+          // The new group's dialog, opened from the drawer's "+" (the original's `GroupPickerDialog`).
+          GroupPicker()
+          // The drawer's dialogs: a chat's new name (its menu and the conversation's), the invitation (the account menu's "Invite friends"), and a
+          // project's and a folder's (the tree's "+" and their menus), and a space's (the "+"'s "Build your team" and its menu).
+          RenameChatDialog()
+          InviteDialog()
+          ProjectDialog()
+          FolderDialog()
+          SpaceDialog()
+        }
       }
+      .fallback { context in AppErrorScreen(onRetry: context.retry) }
     }
     // The cold boot of the Oxy session: the app's own credential, else the device's. It never signs in. The SDK's conversations
     // reach the person through it first.
@@ -199,6 +203,27 @@ struct RootLayout: View {
     .colorScope(prefs.colorScope)
     // Whether presses vibrate is the person's setting, declared for the whole app.
     .haptics(prefs.haptics)
+  }
+}
+
+/// What the app shows in place of a view that failed (`ErrorFallback` of the original): the app's empty state (the downcast gemie) centred in the
+/// page, saying the screen did not load, with "Try again". The error itself is not shown: it is written for us and cannot be acted on.
+private struct AppErrorScreen: View {
+  let onRetry: () -> Void
+
+  var body: some View {
+    ScrollView {
+      VStack(alignment: .center, spacing: .none) {
+        EmptyState(String(localized: "dialogs.errorBoundary.title"))
+        .illustration(SadGemie())
+        .description(String(localized: "dialogs.errorBoundary.message"))
+        .action(Button(String(localized: "common.tryAgain")).onPress { onRetry() })
+      }
+      .justify(.center)
+      .padding("2xl")
+      .frame(width: .full, height: .full)
+    }
+    .underlay(AppBackground())
   }
 }
 

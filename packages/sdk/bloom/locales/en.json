@@ -211,7 +211,8 @@
       "thinkingBare": "Thinking…",
       "writingBare": "Typing…",
       "toolBare": "Working…"
-    }
+    },
+    "blockFailed": "This part of the answer couldn't be shown."
   },
   "power": {
     "title": "Power",
