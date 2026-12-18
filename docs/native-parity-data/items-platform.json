@@ -1194,7 +1194,7 @@
       "ref": "packages/app/app/_layout.tsx#defaultColorPreset",
       "status": "done",
       "native": [
-        "packages/native/components/settings/Preferences.bloom#accentPresets",
+        "packages/native/components/settings/Preferences.bloom#Preferences",
         "packages/native/app/_layout.bloom#colorPreset"
       ],
       "size": "S",

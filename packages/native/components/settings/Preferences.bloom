@@ -4,9 +4,8 @@
 // draws everywhere at once. The language is not a setting of Gemies: it is the one Oxy resolves for
 // the person (`followLanguage`), as main's `OxyProvider language` made the app's i18n follow it.
 //
-// The same keys the React Native app's Bloom preferences write for appearance, colour and
-// haptics are not shared yet: this app has its own namespace until the session (and with it the
-// account's saved colour) lands (docs/native-migration.md, slice 3).
+// The colour is any of Bloom's presets (`colorPresets()`): the account's, which every Oxy app wears and Settings → General
+// saves to the account, or the one chosen on this device while signed out.
 
 import ChatKit
 
@@ -17,47 +16,6 @@ public enum AppearanceMode: String {
   case dark
 }
 
-/// The colour presets the app offers, Bloom's `AppColorName`s. `gemies` is the app's own.
-let accentPresets: [String] = [
-  "gemies",
-  "oxy",
-  "blue",
-  "teal",
-  "green",
-  "purple",
-  "pink",
-  "orange",
-  "red",
-  "mono",
-]
-
-/// A preset's name as Bloom's `ColorPreset`. A preset cannot be made from a string, so each name
-/// the app offers is mapped here; the names of `accentPresets` are the only ones that reach it.
-func presetOf(_ name: String) -> ColorPreset {
-  switch name {
-  case "oxy":
-    .oxy
-  case "blue":
-    .blue
-  case "teal":
-    .teal
-  case "green":
-    .green
-  case "purple":
-    .purple
-  case "pink":
-    .pink
-  case "orange":
-    .orange
-  case "red":
-    .red
-  case "mono":
-    .mono
-  default:
-    .gemies
-  }
-}
-
 @Observable
 public final class Preferences {
   /// The app's one store.
@@ -65,7 +23,7 @@ public final class Preferences {
 
   /// `system`, `light` or `dark`.
   public private(set) var appearance: String = "system"
-  /// A name of `accentPresets`.
+  /// A preset's name (`colorPresets()`); `gemies` is the app's own.
   public private(set) var accent: String = "gemies"
   /// Whether presses give haptic feedback.
   public private(set) var haptics: Bool = true
@@ -84,7 +42,7 @@ public final class Preferences {
     let savedAppearance = readPreference("appearance")
     if let value = savedAppearance, AppearanceMode(rawValue: value) != none { appearance = value }
     let savedAccent = readPreference("accent")
-    if let value = savedAccent, accentPresets.contains(value) { accent = value }
+    if let value = savedAccent, namedColorPreset(value) != none { accent = value }
     haptics = readBoolPreference("haptics") ?? true
     let savedPower = readPreference("power")
     if let value = savedPower, isPowerChoice(value) { power = value }
@@ -92,7 +50,7 @@ public final class Preferences {
 
   /// The app's colour recipe, what `.colorPreset` takes at the root of the app.
   public var colorPreset: ColorPreset {
-    presetOf(accent)
+    namedColorPreset(accent) ?? .gemies
   }
 
   /// The scheme the person pinned, or `none` to follow the device: what `.colorScope` takes at the
@@ -115,7 +73,7 @@ public final class Preferences {
   }
 
   public func setAccent(_ value: String) {
-    if !accentPresets.contains(value) { return }
+    if namedColorPreset(value) == none { return }
     accent = value
     writePreference("accent", value)
   }

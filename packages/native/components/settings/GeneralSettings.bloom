@@ -1,5 +1,6 @@
 // Settings → General's own preferences, the «App» section of main's `GeneralSection` (`general-section.tsx`): the app's language,
-// which is Oxy's and opens Oxy's Language screen, the appearance, the colour and the haptics row (the kit's `useHapticsSettingRow`).
+// which is Oxy's and opens Oxy's Language screen, the appearance, the colour (the account's, which the page saves) and the haptics
+// row (the kit's `useHapticsSettingRow`).
 // The plan above it and the log-out row below it need the session and are drawn by the page around it (`SettingsPages`).
 //
 // The strings are looked up outside the view, in `generalText(locale)`, and the view passes it the
@@ -42,34 +43,6 @@ func generalText(_ locale: String) -> GeneralText {
   )
 }
 
-/// A name of a colour preset as the person reads it. Gemies and Oxy are brands, not translated.
-func accentLabel(_ name: String, _ locale: String) -> String {
-  switch name {
-  case "gemies":
-    "Gemies"
-  case "oxy":
-    "Oxy"
-  case "blue":
-    String(localized: "settings.accent.blue", locale: locale)
-  case "teal":
-    String(localized: "settings.accent.teal", locale: locale)
-  case "green":
-    String(localized: "settings.accent.green", locale: locale)
-  case "purple":
-    String(localized: "settings.accent.purple", locale: locale)
-  case "pink":
-    String(localized: "settings.accent.pink", locale: locale)
-  case "orange":
-    String(localized: "settings.accent.orange", locale: locale)
-  case "red":
-    String(localized: "settings.accent.red", locale: locale)
-  case "mono":
-    String(localized: "settings.accent.mono", locale: locale)
-  default:
-    name
-  }
-}
-
 func appearanceChoices(_ text: GeneralText) -> [GeneralSettingChoice] {
   [
     GeneralSettingChoice(value: "system", label: text.appearanceSystem),
@@ -78,15 +51,19 @@ func appearanceChoices(_ text: GeneralText) -> [GeneralSettingChoice] {
   ]
 }
 
-func accentChoices(_ locale: String) -> [GeneralSettingChoice] {
-  accentPresets.map { name in GeneralSettingChoice(value: name, label: accentLabel(name, locale)) }
+/// The colours offered (`colorItems` of main's `GeneralSection`), each by its registry name (`COLOR_PRESET_REGISTRY`'s `displayName`).
+func accentChoices(_ names: [String]) -> [GeneralSettingChoice] {
+  names.map { name in GeneralSettingChoice(value: name, label: colorPresetLabel(name)) }
 }
 
 /// The «App» section of Settings → General. `languages` names the languages Oxy shows the person in (primary first, each in
-/// itself), and `onLanguage` opens Oxy's Language screen, where they are chosen.
+/// itself), and `onLanguage` opens Oxy's Language screen, where they are chosen. `accents` are the colours the account may wear
+/// (the one worn among them), and `onAccent` chooses one.
 public struct GeneralSettingsSections: View {
   let languages: String
   let onLanguage: () -> Void
+  let accents: [String]
+  let onAccent: (String) -> Void
   private let prefs = Preferences.shared
 
   func preference(
@@ -117,8 +94,8 @@ public struct GeneralSettingsSections: View {
         preference(
           text.accentTitle,
           prefs.accent,
-          accentChoices(prefs.locale),
-          { value in prefs.setAccent(value) },
+          accentChoices(accents),
+          { value in onAccent(value) },
         )
         // Presses vibrate on the phone only: on the web the row says where it works, its switch off (`useHapticsSettingRow`).
         GroupedSectionItem(text.hapticsTitle)
