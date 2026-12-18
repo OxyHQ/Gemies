@@ -31,7 +31,10 @@ bun run --filter @alia/api test:pg                    # Postgres real; necesita 
 bun run --filter @alia/integrations test              # también Postgres real (TEST_DATABASE_URL)
 bun run dev:api                                       # también dev:integrations
 cd packages/native && bloom check && bloom test       # la app Bloom (fuera de check); `bloom dev web` la sirve
+scripts/link-bloom-pins.sh                            # .worktrees/{Bloom,oxy} a los pins de este worktree (lo hacen los hooks)
 ```
+
+`bloom check` y `bloom test` funcionan en cualquier worktree `.worktrees/<nombre>`: las rutas de `bloom.json` (`../../../Bloom`, `../../../oxy`) caen en `.worktrees/Bloom` y `.worktrees/oxy`, worktrees separados de los checkouts de al lado en los commits de `packages/native/pins/`. Los mueven los hooks `post-checkout`, `post-merge` y `post-rewrite` (`scripts/link-bloom-pins.sh`): el par es uno para todos los worktrees y tiene los pins del último que lo movió; si otro worktree fija otros commits, el script lo nombra y en ese worktree se vuelve a correr. Nadie edita ahí. El compilador del pin es `.android-build/bloom-origin-check/bin/<Bloom.pin>/bloom` (lo construye `check-bloom-against-origin.sh`).
 
 ## Mapa
 

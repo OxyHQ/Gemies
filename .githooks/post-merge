@@ -1,0 +1,7 @@
+#!/bin/sh
+# Keeps <Gemies>/.worktrees/{Bloom,oxy} at this worktree's pins, so a plain `bloom check` works here (scripts/link-bloom-pins.sh).
+# It never fails the git command: it only warns.
+top="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
+[ -f "$top/scripts/link-bloom-pins.sh" ] || exit 0
+bash "$top/scripts/link-bloom-pins.sh" --hook </dev/null
+exit 0
