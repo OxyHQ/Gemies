@@ -18,14 +18,7 @@
     },
     "accent": {
       "title": "App Color",
-      "blue": "Blue",
-      "teal": "Teal",
-      "green": "Green",
-      "purple": "Purple",
-      "pink": "Pink",
-      "orange": "Orange",
-      "red": "Red",
-      "mono": "Monochrome"
+      "saveFailed": "Could not save your color. Try again."
     },
     "haptics": {
       "title": "Haptic feedback",
@@ -260,16 +253,27 @@
       "openFile": "Open file",
       "copyLink": "Copy link",
       "linkCopied": "Link copied",
-      "noFiles": "No files yet",
       "documents": "Documents",
       "images": "Images",
       "other": "Other",
-      "all": "All",
       "searchFiles": "Search files",
-      "noFilesFound": "No files found",
       "deleteFile": "Delete file",
       "fileDeleted": "File deleted successfully",
-      "failedDeleteFile": "Failed to delete file"
+      "failedDeleteFile": "Failed to delete file",
+      "storedIn": "Stored in",
+      "filterByType": "Filter by file type",
+      "fileType": "File type",
+      "orderBy": "Order by",
+      "modified": "Modified",
+      "oldestFirst": "Oldest first",
+      "fileName": "File name",
+      "uploadedOn": "Uploaded on",
+      "fileSize": "File size",
+      "actions": "Actions",
+      "deleteNamed": "Delete {{name}}",
+      "noMatches": "No files match your filters.",
+      "fileCount_one": "{{count}} file",
+      "fileCount_other": "{{count}} files"
     },
     "connections": {
       "externalAgents": {

@@ -130,7 +130,7 @@
       "id": "settings.general",
       "item": "Página General: plan, límites, idioma, apariencia, color, hápticos y cerrar sesión",
       "ref": "packages/app/src/features/settings/ui/general-section.tsx#GeneralSection",
-      "status": "partial",
+      "status": "done",
       "covers": [
         "packages/app/src/features/settings/ui/GeneralSettings.bloom",
         "packages/app/src/features/settings/ui/GeneralSettings.d.bloom.ts",
@@ -147,15 +147,16 @@
       "native": [
         "packages/native/components/settings-pages/SettingsPageBody.bloom#GeneralPage",
         "packages/native/components/billing/GeneralPlan.bloom#GeneralPlanSection",
-        "packages/native/components/settings/GeneralSettings.bloom#GeneralSettingsSections"
+        "packages/native/components/settings/GeneralSettings.bloom#GeneralSettingsSections",
+        "packages/native/components/account/LogoutSection.bloom#LogoutSection"
       ],
       "size": "M",
       "blocker": "none",
       "noSession": true,
-      "verified": "preview",
+      "verified": "code",
       "impact": 4,
       "wave": 2,
-      "note": "Plan, límites, apariencia, color y hápticos van. Falta el idioma de la cuenta de Oxy (solo en/es), el color guardado en la cuenta y cerrar sesión con confirmación (sesión)."
+      "note": "Plan, límites, idioma (la pantalla de idiomas de Oxy), apariencia, color de la cuenta, hápticos y cerrar sesión con confirmación, como el original."
     },
     {
       "id": "settings.general-plan-card",
@@ -192,18 +193,18 @@
       "id": "settings.general-language",
       "item": "Idioma de la app: selector de la cuenta de Oxy (LanguageSelector) con la lista completa",
       "ref": "packages/app/src/features/settings/ui/general-section.tsx#getNativeLanguageName",
-      "status": "partial",
+      "status": "done",
       "native": [
         "packages/native/components/settings-pages/SettingsPageBody.bloom#languageNames",
         "packages/native/components/settings-pages/SettingsPageBody.bloom#openOxyLanguage"
       ],
       "size": "M",
-      "blocker": "session",
+      "blocker": "none",
       "noSession": true,
-      "verified": "web",
+      "verified": "code",
       "impact": 3,
       "wave": 2,
-      "note": "Nativo: selector local Sistema/English/Español guardado en el dispositivo; el original usa el idioma de la cuenta de Oxy y la hoja de idiomas. Catálogos solo en/es."
+      "note": "Como el original: el botón nombra los idiomas de Oxy (cada uno en sí mismo) y abre la pantalla de idiomas de Oxy tras cerrar Ajustes; la app sigue el idioma que Oxy resuelve. Los catálogos de la app son en y es."
     },
     {
       "id": "settings.general-appearance",
@@ -226,18 +227,20 @@
       "id": "settings.general-accent",
       "item": "Color de acento: presets de Bloom y el color de la cuenta de Oxy (se guarda en la cuenta)",
       "ref": "packages/app/src/features/settings/ui/general-section.tsx#useAccountColorSave",
-      "status": "partial",
+      "status": "done",
       "native": [
+        "packages/native/components/settings-pages/SettingsPageBody.bloom#accentNames",
+        "packages/native/components/settings-pages/SettingsPageBody.bloom#saveAccent",
         "packages/native/components/settings/GeneralSettings.bloom#accentChoices",
         "packages/native/components/settings/Preferences.bloom#setAccent"
       ],
       "size": "M",
-      "blocker": "session",
+      "blocker": "none",
       "noSession": true,
-      "verified": "web",
+      "verified": "code",
       "impact": 3,
       "wave": 2,
-      "note": "Diez presets como en el original, pero solo locales; no se guarda en la cuenta ni se toma el color de la cuenta que llevan las demás apps de Oxy."
+      "note": "Los presets que la cuenta puede llevar (entitledAccountColors de oxy, el actual delante si no está), con su nombre del registro; elegir uno lo lleva al momento y lo guarda en la cuenta (saveAccountColor, PUT /users/me), y si Oxy lo rechaza vuelve el anterior con un toast. Sin sesión se queda en el dispositivo (el original fallaba al guardar)."
     },
     {
       "id": "settings.general-haptics",
@@ -260,7 +263,7 @@
       "id": "settings.general-logout",
       "item": "Cerrar sesión de este dispositivo tras confirmar (el resto de dispositivos sigue abierto)",
       "ref": "packages/app/src/features/settings/ui/logout-section.tsx#LogoutButton",
-      "status": "partial",
+      "status": "done",
       "native": [
         "packages/native/components/account/LogoutSection.bloom#LogoutSection",
         "packages/native/lib/session/Session.bloom#signOut"
@@ -268,10 +271,10 @@
       "size": "S",
       "blocker": "none",
       "noSession": false,
-      "verified": "preview",
+      "verified": "code",
       "impact": 2,
       "wave": 2,
-      "note": "Fila «Sign Out» en la sección Cuenta de General, sin diálogo de confirmación destructivo. Con la vista previa solo apaga el interruptor."
+      "note": "Fila «Cerrar sesión» al final de General con sesión: confirmación destructiva, cierra Ajustes y cierra solo este dispositivo."
     },
     {
       "id": "settings.usage",
@@ -657,15 +660,17 @@
       "id": "settings.subscribe-footer-help",
       "item": "Pie con «¿Problemas? Ve al Centro de ayuda» (enlace)",
       "ref": "packages/app/src/features/billing/ui/subscribe-shared.tsx#SubscribeFooter",
-      "status": "partial",
-      "native": ["packages/native/components/billing/BillingScreens.bloom#SubscribePlans"],
+      "status": "done",
+      "native": [
+        "packages/native/components/billing/BillingScreens.bloom#SubscribePlans"
+      ],
       "size": "S",
       "blocker": "none",
       "noSession": true,
       "verified": "code",
       "impact": 1,
       "wave": 4,
-      "note": "«Editar facturación ›» lleva a Facturación; el texto de ayuda va sin enlace (el original tampoco lo enlaza)."
+      "note": "«¿Problemas? Ve al Centro de ayuda.» en texto (el original tampoco lo enlaza) y «Editar facturación ›» siempre, plano y compacto, a Facturación."
     },
     {
       "id": "settings.subscribe-load-error",
@@ -867,9 +872,12 @@
       "ref": "packages/app/src/features/settings/ui/storage-section.tsx#StorageSection",
       "status": "partial",
       "covers": ["packages/app/app/(app)/settings/storage.tsx"],
-      "native": ["packages/native/components/assistant/StoragePage.bloom#StoragePage"],
+      "native": [
+        "packages/native/components/assistant/StoragePage.bloom#StoragePage",
+        "packages/native/components/assistant/StoragePage.bloom#libraryShown"
+      ],
       "size": "L",
-      "blocker": "none",
+      "blocker": ["bloom:settings-window-width"],
       "noSession": false,
       "verified": "code",
       "impact": 2,
@@ -879,22 +887,24 @@
         "Filtro por tipo y orden",
         "Menú por archivo: abrir, copiar enlace, borrar"
       ],
-      "note": "StoragePage: la biblioteca filtrada por tipo y por la búsqueda del nombre, más nuevos primero, abrir, copiar enlace y borrar. Falta lo de la tabla de Bloom: ordenar por columna (nombre, fecha, tamaño), «más antiguos primero», páginas y selección múltiple; y verlo con sesión."
+      "note": "DataTable de Bloom como SettingsStoragePage: «Guardado en» y el recuento, tipo, orden y búsqueda; casillas, columnas que ordenan (nombre, fecha, tamaño), 6 por página, borrar y menú. En ventana estrecha se desplaza de lado en vez de quitar fecha y tamaño (falta el ancho); sin la animación de filas."
     },
     {
       "id": "settings.storage-file-actions",
       "item": "Acciones por archivo: abrir, copiar enlace y borrar",
       "ref": "packages/app/src/features/settings/ui/storage-section.tsx#toStoredFile",
-      "status": "partial",
+      "status": "done",
       "covers": ["packages/app/src/features/library/runtime/library-store.ts"],
-      "native": ["packages/native/components/assistant/StoragePage.bloom#StoragePage"],
+      "native": [
+        "packages/native/components/assistant/StoragePage.bloom#StoragePage"
+      ],
       "size": "S",
-      "blocker": "session",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "Portado: abrir, copiar el enlace (toast «Link copied») y borrar (DELETE /library/:id, sin pregunta, toast de éxito o fallo). Solo falta probarlo con sesión."
+      "note": "Abrir, copiar el enlace (toast) y borrar (DELETE /library/:id, sin pregunta, toast de éxito o fallo) desde las acciones de cada fila (RowActions)."
     },
     {
       "id": "settings.storage-signed-out",
@@ -914,29 +924,34 @@
       "id": "settings.security",
       "item": "Seguridad (/settings/security): registro de amenazas y exportación de auditoría",
       "ref": "packages/app/src/features/settings/ui/security-section.tsx#SecuritySection",
-      "status": "partial",
+      "status": "done",
       "covers": ["packages/app/app/(app)/settings/security.tsx"],
-      "native": ["packages/native/components/assistant/SecurityPage.bloom#SecurityPage"],
+      "native": [
+        "packages/native/components/assistant/SecurityPage.bloom#SecurityPage"
+      ],
       "size": "M",
       "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "La página nativa existe (SecurityPage): registro de amenazas y resumen de auditoría. Exportar la auditoría sigue en la web."
+      "note": "Registro de amenazas y resumen de auditoría. La exportación es su propio ítem (settings.security-audit-export, bloqueado)."
     },
     {
       "id": "settings.security-threat-log",
       "item": "Registro de amenazas (agente, gravedad, descripción, fecha), 10 últimas",
       "ref": "packages/app/src/features/settings/ui/security-section.tsx#threatRows",
-      "status": "missing",
+      "status": "done",
       "size": "S",
       "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "Con esqueleto de dos filas al leer y «sin amenazas» vacío."
+      "note": "GET /audit/threats (20), las 10 últimas con gemie, gravedad, descripción y fecha; esqueleto al leer y «sin amenazas» vacío.",
+      "native": [
+        "packages/native/components/assistant/SecurityPage.bloom#SecurityPage"
+      ]
     },
     {
       "id": "settings.security-audit-export",
@@ -955,7 +970,7 @@
       "id": "settings.personalization",
       "item": "Personalización: idioma de respuesta, longitud, voz y personalidad, con Guardar/Cancelar",
       "ref": "packages/app/src/features/settings/ui/personalization-section.tsx#PersonalizationSection",
-      "status": "partial",
+      "status": "done",
       "covers": [
         "packages/app/src/features/settings/ui/PersonalizationSettings.bloom",
         "packages/app/src/features/settings/ui/PersonalizationSettings.d.bloom.ts",
@@ -975,10 +990,10 @@
       "size": "S",
       "blocker": "none",
       "noSession": false,
-      "verified": "preview",
+      "verified": "code",
       "impact": 3,
       "wave": 2,
-      "note": "Idioma, longitud y personalidad guardan con PUT /memory/preferences. Falta la frase de muestra en streaming (hay el saludo fijo). La voz es n/a (ver ítem)."
+      "note": "Idioma, longitud y personalidad con su frase de muestra en streaming; Guardar/Cancelar en la barra (PUT /memory/preferences). La voz es n/a (su ítem)."
     },
     {
       "id": "settings.personalization-language",
@@ -1015,18 +1030,18 @@
       "id": "settings.personalization-personality",
       "item": "Personalidad de Alia (7 estilos) con frase de muestra en streaming",
       "ref": "packages/app/src/features/settings/ui/personality-style-picker.tsx#usePersonalityStyleRow",
-      "status": "partial",
+      "status": "done",
       "native": [
         "packages/native/state/assistant-kit/AssistantModel.bloom#PERSONALITY_STYLES",
-        "packages/native/components/assistant/AssistantScreens.bloom#styleRows"
+        "packages/native/components/assistant/AssistantScreens.bloom#PersonalizationPage"
       ],
       "size": "M",
       "blocker": "none",
       "noSession": false,
-      "verified": "preview",
+      "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "Los 7 estilos se eligen; la descripción es el saludo fijo del catálogo y no la frase generada en streaming por la API."
+      "note": "Los 7 estilos; la frase de muestra se pide a /alia/chat en streaming tras una pausa, con el saludo fijo mientras y si falla, y se guarda por estilo."
     },
     {
       "id": "settings.personalization-voice",
@@ -1190,32 +1205,35 @@
       "id": "settings.email-alerts-agent-mailbox",
       "item": "Interruptor de buzón proactivo por gemie en su editor (setEnabled(agentId))",
       "ref": "packages/app/src/features/notifications/runtime/use-email-alerts.ts#useEmailAlerts",
-      "status": "missing",
+      "status": "done",
       "size": "S",
       "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "Nativo solo cambia el de Alia; no hay editor de gemies donde ponerlo."
+      "note": "En el editor de cada gemie (Qué oye): el interruptor «importante» de su buzón con setEmailAlert(agent:), como agent-hears-section.",
+      "native": [
+        "packages/native/components/gemie-editor/EditorSections.bloom#EditorHearsSection"
+      ]
     },
     {
       "id": "settings.skills",
       "item": "Skills (/settings/skills): catálogo, detalle, importar y crear",
       "ref": "packages/app/src/features/settings/ui/skills-section.tsx#SkillsSection",
-      "status": "partial",
+      "status": "done",
       "covers": ["packages/app/app/(app)/settings/skills.tsx"],
       "native": [
-        "packages/native/components/skills/SkillsScreens.bloom#SkillsCatalogue",
-        "packages/native/components/skills/SkillsScreens.bloom#SkillImportScreen"
+        "packages/native/components/skills/SkillsScreens.bloom#SkillsPage",
+        "packages/native/components/skills/SkillsScreens.bloom#SkillsActions"
       ],
       "size": "M",
       "blocker": "none",
       "noSession": false,
-      "verified": "preview",
+      "verified": "code",
       "impact": 3,
       "wave": 2,
-      "note": "Catálogo, ficha e importar existen; faltan crear y editar (/skills/create, /skills/edit/:id). Detalle: otro agente. En preview local salió «Could not load the catalogue»."
+      "note": "El catálogo de skills en Ajustes; su ficha, importar y crear abren sus páginas tras cerrar Ajustes (#430)."
     },
     {
       "id": "settings.writing-style",
@@ -1686,12 +1704,12 @@
       "status": "partial",
       "native": ["packages/native/app/_layout.bloom#TabBadge"],
       "size": "M",
-      "blocker": "none",
+      "blocker": ["bloom:notification-bell"],
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "Nativo: pestaña Activity con punto de no leídas. Sin campana ni desplegable (acción «open», marcar todas) en escritorio."
+      "note": "Nativo: pestaña Activity con punto de no leídas. La campana con contador y el centro desplegable (abrir, marcar todas) necesitan el NotificationBell de Bloom, que no existe."
     },
     {
       "id": "settings.notifications-realtime",
@@ -1846,7 +1864,11 @@
       "title": "Leer el ancho de la ventana",
       "needs": "Un modificador o entorno de Bloom con el ancho/clase de tamaño de la ventana (breakpoints) para elegir rejilla de dos columnas o el carril lateral de Ajustes.",
       "origin": "packages/app/src/features/settings/ui/settings-dialog.tsx#SettingsModal",
-      "items": ["settings.modal-presentation", "settings.subscribe-wide-grid"],
+      "items": [
+        "settings.modal-presentation",
+        "settings.subscribe-wide-grid",
+        "settings.storage"
+      ],
       "existing": ""
     },
     {
@@ -1871,6 +1893,14 @@
       "needs": "El selector USD/EUR/FAIR de Oxy (DisplayCurrencySelector, useDisplayPrice) como nodo o módulo de Bloom.",
       "origin": "packages/app/src/features/billing/ui/subscribe-shared.tsx#BillingToggle",
       "items": ["route:/subscribe"],
+      "existing": ""
+    },
+    {
+      "id": "notification-bell",
+      "title": "Campana de notificaciones con su centro desplegable",
+      "needs": "El NotificationBell de Bloom (React kit): botón de campana con el número de no leídas y un popover con el centro de notificaciones (pestañas, filas con icono, acciones por aviso como «open», «Marcar todas como leídas»), en Kotlin y DOM.",
+      "origin": "packages/app/src/features/notifications/ui/notifications-bell.tsx#NotificationsBell",
+      "items": ["settings.notifications-bell"],
       "existing": ""
     }
   ]

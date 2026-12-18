@@ -1,10 +1,11 @@
 // Settings → Storage (main's `StorageSection` over the Library's store, `library-store.ts`, drawn as Bloom's `SettingsStoragePage`): the
-// person's Library, what was attached in their chats and what their gemies made, newest first, filtered by kind (documents, images, other)
-// and by the name typed in its search, each file with its kind's icon, its name, when it was added and its size, a menu to open it or copy
-// its link, and its delete (`DELETE /library/:id`, as the page's trash button: no question first, the toast says how it went). Nothing is
-// uploaded from here (`upload={false}`): the Library holds only what the chats and the gemies put there.
-
+// person's Library, what was attached in their chats and what their gemies made, as Bloom's DataTable: "Stored in" over the count, the
+// kind, the order (newest or oldest first) and the search in its toolbar, then six files a page, each checked from its box, with its
+// kind's icon and name, when it was added and its size (each column sorts when pressed), its delete (`DELETE /library/:id`: no question
+// first, the toast says how it went) and a menu to open it or copy its link. Nothing is uploaded from here (`upload={false}`): the
+// Library holds only what the chats and the gemies put there.
 import Api
+import DataTable
 import Session
 import Settings
 
@@ -28,13 +29,16 @@ public func libraryGlyph(_ file: ApiLibraryFile) -> Glyph {
 }
 
 /// The files the page lists (`SettingsStoragePage`'s `filtered`): of the kind chosen (`all` is every kind) whose name holds the search,
-/// any case, the newest first.
-public func libraryShown(_ files: [ApiLibraryFile], kind: String, query: String) -> [ApiLibraryFile] {
+/// any case, the newest first or, with `newest` false, the oldest first (its "Order by"); a pressed column sorts them over that.
+public func libraryShown(_ files: [ApiLibraryFile], kind: String, query: String, newest: Bool = true) -> [ApiLibraryFile] {
   let q = query.trimmed().lowercased()
   return files
   .filter { file in (kind == "all" || file.category == kind) && (q.isEmpty || file.name.lowercased().contains(q)) }
-  .sorted { a, b in (a.createdAt ?? "") > (b.createdAt ?? "") }
+  .sorted { a, b in newest ? (a.createdAt ?? "") > (b.createdAt ?? "") : (a.createdAt ?? "") < (b.createdAt ?? "") }
 }
+
+/// The table's rows per page (`SettingsStoragePage`'s `pageSize`).
+let STORAGE_PAGE_SIZE: Int = 6
 
 public struct StoragePage: View {
   private let prefs = Preferences.shared
@@ -44,8 +48,13 @@ public struct StoragePage: View {
   @State private var reading: Bool = true
   /// The kind shown: `all`, `documents`, `images` or `other`.
   @State private var kind: String = "all"
+  /// The order with no column pressed: `newest` or `oldest`.
+  @State private var order: String = "newest"
   /// The name searched for.
   @State private var query: String = ""
+  /// The rows checked, kept across pages.
+  @State private var selected: [String] = []
+  @State private var page: Int = 1
 
   func t(_ key: String) -> String { String.localized("settings.storage.\(key)", locale: prefs.locale) }
 
@@ -66,9 +75,71 @@ public struct StoragePage: View {
       do {
         try await session.api().deleteLibraryFile(file.id)
         files = files.filter { $0.id != file.id }
+        selected = selected.filter { $0 != file.id }
         toast.success(t("fileDeleted"))
       } catch { toast.error(t("failedDeleteFile")) }
     }
+  }
+
+  func copyLink(_ file: ApiLibraryFile) {
+    Task {
+      await Pasteboard.general.setString(file.url ?? "")
+      toast.success(t("linkCopied"))
+    }
+  }
+
+  /// The file's icon and name, after its checkbox.
+  func nameCell(_ file: ApiLibraryFile) -> some View {
+    HStack(alignment: .center, spacing: .sm) {
+      Icon(libraryGlyph(file)).size(.md).foregroundStyle(.muted)
+      Text(file.name).lines(1).shrink(.normal)
+    }
+  }
+
+  func columns() -> [DataColumn<ApiLibraryFile>] {
+    let locale = prefs.locale
+    return [
+      DataColumn(id: "name", header: t("fileName"), value: { .text($0.name) }, cell: { file in nameCell(file) }, minWidth: 160.0),
+      DataColumn(
+        id: "uploadedAt",
+        header: t("uploadedOn"),
+        value: { file in Date.parse(iso8601: file.createdAt ?? "").map { DataValue.instant($0) } ?? DataValue.empty },
+        cell: { file in Text(Date.parse(iso8601: file.createdAt ?? "")?.formatted(date: .abbreviated, locale: locale) ?? "").lines(1) },
+        width: 150.0,
+      ),
+      DataColumn(
+        id: "size",
+        header: t("fileSize"),
+        value: { file in file.size.map { DataValue.number(Double($0)) } ?? DataValue.empty },
+        cell: { file in Chip(librarySize(file.size, locale)) },
+        width: 104.0,
+      ),
+      DataColumn(
+        id: "actions",
+        header: "",
+        headerLabel: t("actions"),
+        cell: { file in
+          RowActions(
+            name: file.name,
+            actions: [
+              RowActionItem(
+                icon: .deleteBin,
+                label: t("deleteFile"),
+                accessibilityLabel: String(localized: "settings.storage.deleteNamed", args: ["name": file.name], locale: locale),
+                onPress: { delete(file) },
+              ),
+            ],
+            menu: [
+              RowActionItem(icon: .externalLink, label: t("openFile"), onPress: { if let url = URL(string: file.url ?? "") { openURL(url) } }),
+              RowActionItem(icon: .fileCopy, label: t("copyLink"), onPress: { copyLink(file) }),
+            ],
+            menuWidth: 200.0,
+          )
+        },
+        width: 116.0,
+        align: .end,
+      ),
+    ]
   }
 
   public var body: some View {
@@ -77,50 +148,57 @@ public struct StoragePage: View {
         EmptyState(t("signedOut")).icon(.lock).description(t("signedOutDescription")).action(Button(assistantText(prefs.locale).signIn).onPress { session.signIn() })
       } else if reading {
         AssistantRowsSkeleton()
-      } else if files.isEmpty {
-        EmptyState(t("noFiles")).icon(.folder)
       } else {
-        Segmented(
-          $kind,
-          Option("all", t("all")),
-          Option("documents", t("documents")),
-          Option("images", t("images")),
-          Option("other", t("other")),
+        let shown = libraryShown(files, kind: kind, query: query, newest: order == "newest")
+        DataTable(
+          rows: shown,
+          columns: columns(),
+          id: { $0.id },
+          label: t("title"),
+          title: t("storedIn"),
+          summary: String(localized: "settings.storage.fileCount", count: shown.count, locale: prefs.locale),
+          toolbar: HStack(alignment: .center, spacing: .smPlus) {
+            DataTableFilter(
+              value: Binding(get: kind, set: { value in
+                kind = value
+                page = 1
+              }),
+              label: t("filterByType"),
+              options: [
+                DataTableOption(value: "all", label: t("fileType")),
+                DataTableOption(value: "documents", label: t("documents")),
+                DataTableOption(value: "images", label: t("images")),
+                DataTableOption(value: "other", label: t("other")),
+              ],
+            )
+            DataTableFilter(
+              value: Binding(get: order, set: { value in
+                order = value
+                page = 1
+              }),
+              label: t("orderBy"),
+              options: [DataTableOption(value: "newest", label: t("modified")), DataTableOption(value: "oldest", label: t("oldestFirst"))],
+            )
+            DataTableSearch(
+              text: Binding(get: query, set: { value in
+                query = value
+                page = 1
+              }),
+              label: t("searchFiles"),
+            )
+          },
+          selectable: true,
+          selectedRowIds: selected,
+          onSelectionChange: { ids in selected = ids },
+          pageSize: STORAGE_PAGE_SIZE,
+          page: page,
+          onPageChange: { next in page = next },
+          emptyState: Text(t("noMatches")).foregroundStyle(.muted),
+          minWidth: 530.0,
+          layout: DataTableLayout.inset,
         )
-        .label(t("title"))
-        Search($query).placeholder(t("searchFiles"))
-        if libraryShown(files, kind: kind, query: query).isEmpty {
-          EmptyState(t("noFilesFound")).icon(.search)
-        } else {
-          GroupedSection {
-            for file in libraryShown(files, kind: kind, query: query) {
-              GroupedSectionItem(file.name)
-              .leadingView(Icon(libraryGlyph(file)).size(.md).foregroundStyle(.muted))
-              .description(
-                [Date.parse(iso8601: file.createdAt ?? "")?.formatted(date: .abbreviated, locale: prefs.locale) ?? "", librarySize(file.size, prefs.locale)]
-                .filter { !$0.isEmpty }
-                .joined(separator: " · "),
-              )
-              .trailing(
-                HStack(alignment: .center, spacing: .sm) {
-                  Button(Icon(.deleteBin)).iconOnly().style(.plain).shape(.circle).size(.compact).label(t("deleteFile")).onPress { delete(file) }
-                  Menu(Button(Icon(.more)).iconOnly().style(.plain).shape(.circle).size(.compact).label(t("openFile"))) {
-                    Item(t("openFile")).icon(.externalLink).onPress { if let url = URL(string: file.url ?? "") { openURL(url) } }
-                    Item(t("copyLink")).icon(.fileCopy).onPress {
-                      Task {
-                        await Pasteboard.general.setString(file.url ?? "")
-                        toast.success(t("linkCopied"))
-                      }
-                    }
-                  }
-                },
-              )
-              .lines(1)
-              .id(file.id)
-            }
-          }
-          .separator(.line)
-        }
+        // Choosing the order drops a pressed column's sort (`setSort(null)`).
+        .id(order)
       }
     }
     .task(id: session.accountId ?? "") { await load() }

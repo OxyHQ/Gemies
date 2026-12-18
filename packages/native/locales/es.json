@@ -18,14 +18,7 @@
     },
     "accent": {
       "title": "Color de la app",
-      "blue": "Azul",
-      "teal": "Turquesa",
-      "green": "Verde",
-      "purple": "Morado",
-      "pink": "Rosa",
-      "orange": "Naranja",
-      "red": "Rojo",
-      "mono": "Monocromo"
+      "saveFailed": "No se pudo guardar tu color. Inténtalo de nuevo."
     },
     "haptics": {
       "title": "Respuesta háptica",
@@ -260,16 +253,27 @@
       "openFile": "Abrir archivo",
       "copyLink": "Copiar enlace",
       "linkCopied": "Enlace copiado",
-      "noFiles": "Aún no hay archivos",
       "documents": "Documentos",
       "images": "Imágenes",
       "other": "Otros",
-      "all": "Todos",
       "searchFiles": "Buscar archivos",
-      "noFilesFound": "No se encontraron archivos",
       "deleteFile": "Eliminar archivo",
       "fileDeleted": "Archivo eliminado exitosamente",
-      "failedDeleteFile": "Error al eliminar archivo"
+      "failedDeleteFile": "Error al eliminar archivo",
+      "storedIn": "Guardado en",
+      "filterByType": "Filtrar por tipo de archivo",
+      "fileType": "Tipo de archivo",
+      "orderBy": "Ordenar por",
+      "modified": "Modificado",
+      "oldestFirst": "Más antiguos primero",
+      "fileName": "Nombre del archivo",
+      "uploadedOn": "Subido el",
+      "fileSize": "Tamaño",
+      "actions": "Acciones",
+      "deleteNamed": "Eliminar {{name}}",
+      "noMatches": "Ningún archivo coincide con tus filtros.",
+      "fileCount_one": "{{count}} archivo",
+      "fileCount_other": "{{count}} archivos"
     },
     "connections": {
       "externalAgents": {

@@ -8,6 +8,7 @@ import Billing
 import Connectors
 import LocalModels
 import Navigation
+import OxyClient
 import OxyCore
 import OxyHost
 import Routes
@@ -96,8 +97,37 @@ struct GeneralPage: View {
       GeneralSettingsSections(
         languages: languageNames(prefs.locale),
         onLanguage: { openOxyLanguage() },
+        accents: accentNames(prefs.accent),
+        onAccent: { name in saveAccent(name) },
       )
       LogoutSection()
+    }
+  }
+}
+
+/// The colours the person may choose (`useAccountColorSave().colors`): the presets the account may wear (`entitledAccountColors`;
+/// signed out, the free ones), the one worn first when it is not among them (the Gemies brand preset is @gemies' own).
+@MainActor
+func accentNames(_ worn: String) -> [String] {
+  let offered = entitledAccountColors(Session.shared.account.user)
+  return offered.contains(worn) ? offered : [worn] + offered
+}
+
+/// Chooses the app's colour (`saveColor`): worn at once and, signed in, saved to the account (`PUT /users/me`), the colour every Oxy
+/// app wears; Oxy refusing it puts the previous one back and says so. Signed out it is kept on this device.
+@MainActor
+func saveAccent(_ name: String) {
+  let prefs = Preferences.shared
+  let previous = prefs.accent
+  if name == previous { return }
+  prefs.setAccent(name)
+  if !Session.shared.signedIn { return }
+  Task {
+    var saved = false
+    do { saved = try await Session.shared.account.saveAccountColor(name, mode: prefs.appearance) } catch { saved = false }
+    if !saved {
+      prefs.setAccent(previous)
+      toast.error(String(localized: "settings.accent.saveFailed", locale: prefs.locale))
     }
   }
 }

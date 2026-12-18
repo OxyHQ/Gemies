@@ -336,9 +336,7 @@ public struct SubscribePlans: View {
             action: text.learnMore,
           )
           Text("\(text.helpText) \(text.helpCenter).").font(.sm).foregroundStyle(.muted)
-          if session.signedIn {
-            Button("\(text.editBilling) ›").style(.plain).tint(.neutral).onPress { onEditBilling() }
-          }
+          Button("\(text.editBilling) ›").style(.plain).tint(.neutral).size(.compact).onPress { onEditBilling() }
         }
         .frame(maxWidth: BILLING_COLUMN)
         .padding(.horizontal, .md)
