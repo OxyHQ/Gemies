@@ -16,8 +16,9 @@
  * `verify:fast` package script when it defines one (put the repo's fast guards
  * there), then the secret scan when the repo has `scripts/check-secret-scan.mjs`.
  *
- * It FAILS CLOSED only when a check fails. A missing tool, an unreachable base or
- * an unexpected error lets the push through with a warning.
+ * It FAILS CLOSED only when a check fails. A missing tool (only for a check that
+ * names how its tool's absence reads, `missingTool`), an unreachable base or an
+ * unexpected error lets the push through with a warning.
  */
 
 import { spawnSync } from 'node:child_process';
@@ -42,6 +43,8 @@ export function buildChecks(scripts, hasFile = existsSync) {
   const checks = [
     {
       name: 'Biome (changed files)',
+      // `bunx --no-install` where node_modules has no Biome (a worktree that never ran `bun install`).
+      missingTool: /could not determine executable|not found|ENOENT/i,
       when: (files) => files.some((f) => BIOME_FILES.test(f)),
       command: (files) => [
         'bunx',
@@ -73,10 +76,16 @@ export function buildChecks(scripts, hasFile = existsSync) {
   // The Bloom app against the Bloom and oxy commits it pins (packages/native/pins/), as the beta deploy builds it
   // (deploy-web-beta.yml), never against the shared checkouts beside this one or node_modules. When
   // the push changes what the Android app is built from, its Kotlin is compiled too (`--android`,
-  // where the Android toolchain is installed), as android-kotlin-bloom.yml does.
+  // where the Android toolchain is installed), as android-kotlin-bloom.yml does, and the line it
+  // prints says so. It has no `missingTool`: the script never skips (a missing toolchain fails it),
+  // and a compile error of `bloom` exits 2 with text like "not found", which once read as a missing tool.
   if (hasFile('scripts/check-bloom-against-origin.sh') && hasFile('packages/native/bloom.json')) {
     checks.push({
       name: 'Bloom app against its Bloom pin and origin',
+      title: (files) =>
+        files.some(reachesAndroid)
+          ? 'Bloom app and its Android Kotlin against its Bloom pin and origin'
+          : 'Bloom app against its Bloom pin and origin (web only: no Android source changed)',
       when: (files) =>
         files.some((f) => f.startsWith('packages/native/') || f.startsWith('packages/sdk/bloom/')),
       command: (files) => [
@@ -188,23 +197,21 @@ function main() {
   for (const check of buildChecks(packageScripts())) {
     if (!check.when(list)) continue;
     const [cmd, cmdArgs] = check.command(list);
+    const name = check.title?.(list) ?? check.name;
     const started = Date.now();
     const result = run(cmd, cmdArgs);
     const seconds = ((Date.now() - started) / 1000).toFixed(1);
     if (result.error) {
-      console.warn(`pre-push: ${check.name}: cannot run ${cmd} (${result.error.code}); skipped.`);
+      console.warn(`pre-push: ${name}: cannot run ${cmd} (${result.error.code}); skipped.`);
       continue;
     }
     if (result.status === 0) {
-      console.log(`  ok   ${check.name} (${seconds}s)`);
-    } else if (
-      /could not determine executable|not found|ENOENT/i.test(result.stderr) &&
-      result.status !== 1
-    ) {
-      console.warn(`pre-push: ${check.name}: tool not installed here; skipped (run bun install).`);
+      console.log(`  ok   ${name} (${seconds}s)`);
+    } else if (check.missingTool?.test(result.stderr) && result.status !== 1) {
+      console.warn(`pre-push: ${name}: tool not installed here; skipped (run bun install).`);
     } else {
-      failed.push(check.name);
-      console.error(`  FAIL ${check.name} (${seconds}s)`);
+      failed.push(name);
+      console.error(`  FAIL ${name} (${seconds}s)`);
       console.error(`${result.stdout}${result.stderr}`.trim().split('\n').slice(-25).join('\n'));
     }
   }

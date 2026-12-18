@@ -57,6 +57,17 @@ assert.deepEqual(bloomApp.command(['packages/native/lib/x/X.web.bloom'])[1], [
   'scripts/check-bloom-against-origin.sh',
   '--hook',
 ]);
+// Its line says whether the Android Kotlin was compiled, so an `ok` never hides which.
+assert.equal(
+  bloomApp.title(['packages/native/app/index.bloom']),
+  'Bloom app and its Android Kotlin against its Bloom pin and origin',
+);
+assert.match(
+  bloomApp.title(['packages/native/lib/x/X.web.bloom']),
+  /\(web only: no Android source changed\)/,
+);
+// It never reads as a missing tool: `bloom` exits 2 on a compile error whose text can say "not found".
+assert.equal(bloomApp.missingTool, undefined);
 // The parity matrix is checked where its script exists, when the push reaches the app, the SDK's Bloom package or the matrix.
 const PARITY = ['scripts/native-parity/check.sh'];
 assert.deepEqual(names({}, PARITY), ['Biome (changed files)', 'Native parity matrix']);
@@ -78,5 +89,7 @@ assert.ok(biome.when(['a.ts']));
 assert.ok(!biome.when(['README.md']));
 const [, args] = biome.command(['a.ts', 'b.md', 'c.json', 'd.png']);
 assert.deepEqual(args.slice(-2), ['a.ts', 'c.json']);
+// Only Biome (bunx --no-install, no node_modules) may read as a tool not installed here.
+assert.ok(biome.missingTool.test('could not determine executable to run'));
 
 console.log('pre-push: all fixture tests passed');
