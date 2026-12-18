@@ -14,6 +14,7 @@
  * messages.
  */
 import { action, currentStore, entity, list, source } from '@oxy.so/bloom-data';
+import { legacyConversationAgentId } from '../../lib/alia-gemie';
 import type { RealtimeConnection } from '../../realtime/connection';
 import type { GemieApi } from '../api';
 import type { OfflineConversationStore } from '../config';
@@ -132,8 +133,9 @@ export interface ConversationsClient {
 type ApiConversation = Conversation & { realtimeSeq?: number };
 
 /** A list row: the conversation without messages, so it never empties a held conversation. */
+/** A conversation as the API sends it, read as this SDK keeps it (Alia's as `null`). */
 function rowOf({ messages: _messages, realtimeSeq: _seq, ...row }: ApiConversation): Conversation {
-  return row;
+  return { ...row, agentId: legacyConversationAgentId(row.agentId) };
 }
 
 /** Message content is a string or parts; a preview needs the text either way. */
@@ -277,8 +279,7 @@ export async function fetchConversation(
       signal,
     });
     if (typeof data.realtimeSeq === 'number') client.realtime?.noteSnapshot(data.realtimeSeq);
-    const { realtimeSeq: _seq, ...conversation } = data;
-    return { ...conversation, messages: normalizeConversationMessages(data.messages ?? []) };
+    return { ...rowOf(data), messages: normalizeConversationMessages(data.messages ?? []) };
   } catch (error: unknown) {
     const status = errorStatus(error);
     // A server-side 404 is authoritative for an authenticated request. Keeping an older offline
