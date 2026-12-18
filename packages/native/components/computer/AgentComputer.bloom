@@ -1,0 +1,276 @@
+// A gemie's computer, as the person it works for sees it (main's `features/agents/ui/computer/agent-computer.tsx`): its state, the
+// notice when the gemie may not use it, its `/workspace` read-only (`workspace-files.tsx`), and what it recently ran
+// (`computer-activity.tsx`). Only ever the person's own computer with this gemie (`GET /agents/:id/computer`).
+//
+// Read again every few seconds only while the screen is in front and the app is (`useAgentComputer`'s `live`: the screen on show and
+// the app active): a view left open behind another screen, or in the background, must not keep the gemie's computer awake.
+//
+// The live browser (`browser-live-view.tsx`: its screenshot polled and pressed at a point of the page) is not here: Bloom draws no image
+// from the API's base64 bytes and gives no press position yet (the parity matrix's `agents.computer-browser`, `bloom:ag-browser-view`).
+
+import Api
+import ComputerKit
+import Session
+import Settings
+
+/// How often the computer's state is read while the screen is in front (`STATUS_POLL_MS`).
+let COMPUTER_STATUS_POLL = Duration.seconds(5)
+/// How often its receipts are read while the screen is in front.
+let COMPUTER_RECEIPTS_POLL = Duration.seconds(10)
+/// The page's column on a wide screen (`widePage`).
+let COMPUTER_COLUMN = 960.0
+let COMPUTER_SKELETON_MARK = 20.0
+
+/// A string of the computer's screen.
+func computerText(_ key: String, _ locale: String) -> String {
+  String(localized: "agents.computer.\(key)", locale: locale)
+}
+
+/// The screen's title: the gemie's name when it is known (`agents.computer.title`), else the button's word.
+public func computerTitle(_ name: String?, _ locale: String) -> String {
+  guard let known = name, !known.isEmpty else { return computerText("open", locale) }
+  return computerText("title", locale).replacingOccurrences(of: "%{name}", with: known)
+}
+
+public struct AgentComputer: View {
+  let agentId: String
+  /// The toolbar's title (`computerTitle`).
+  let title: String
+  /// The screen is in front and the app is: only then are the reads repeated.
+  @State private var live: Bool = true
+  @State private var path: String = WORKSPACE_ROOT
+  @State private var starting: Bool = false
+  private let prefs = Preferences.shared
+  private let session = Session.shared
+
+  @Query(
+    key: ["agent-computer", agentId],
+    enabled: Session.shared.signedIn && !agentId.isEmpty,
+    refetchInterval: live ? COMPUTER_STATUS_POLL : none,
+    retry: .never,
+  ) private var computer: ApiAgentComputer = {
+    try await Session.shared.api().agentComputer(id: agentId)
+  }
+
+  @Query(
+    key: ["agent-computer", agentId, "receipts"],
+    enabled: Session.shared.signedIn && !agentId.isEmpty,
+    refetchInterval: live ? COMPUTER_RECEIPTS_POLL : none,
+    retry: .never,
+  ) private var receipts: ApiComputerReceipts = {
+    try await Session.shared.api().agentComputerReceipts(id: agentId)
+  }
+
+  /// A folder of its workspace, only asked while the computer runs.
+  @Query(
+    key: ["agent-computer", agentId, "files", path],
+    enabled: computer.value?.computer.state == "running",
+    retry: .never,
+  ) private var files: ApiWorkspaceListing = {
+    try await Session.shared.api().agentComputerFiles(id: agentId, path: path)
+  }
+
+  /// Turns the computer on, then reads it again.
+  func start() {
+    starting = true
+    Task {
+      do { try await session.api().startAgentComputer(id: agentId) } catch {}
+      starting = false
+      QueryCache.shared.invalidate(["agent-computer", agentId])
+    }
+  }
+
+  public var body: some View {
+    let locale = prefs.locale
+    ScrollView {
+      VStack(alignment: .center, spacing: .none) {
+        if let found = computer.value {
+          VStack(alignment: .leading, spacing: .xl) {
+            VStack(alignment: .leading, spacing: .sm) {
+              Text(computerText("subtitle", locale)).foregroundStyle(.muted)
+              Chip(computerText("state.\(found.computer.state)", locale)).size(.lg)
+              if !found.granted { Text(computerText("notGranted", locale)).foregroundStyle(.muted) }
+            }
+            SettingsSection(computerText("files.title", locale)) {
+              WorkspaceFiles(
+                running: found.computer.state == "running",
+                path: path,
+                listing: files.value,
+                loading: files.isFetching,
+                starting: starting,
+                onOpenDirectory: { next in path = next },
+                onStart: { start() },
+              )
+            }
+            SettingsSection(computerText("activity.title", locale)) {
+              ComputerActivity(receipts: receipts.value)
+            }
+          }
+          .frame(width: .full, maxWidth: COMPUTER_COLUMN)
+          .padding(.md)
+        } else if computer.error != none {
+          // A 404 is a gemie out of reach or a deployment with no computers; anything else, a read that failed.
+          EmptyState(
+            computer.error?.httpStatus == 404 ? computerText("unavailable", locale) : computerText(
+              "loadFailed",
+              locale,
+            ),
+          )
+        } else {
+          ComputerSkeleton()
+        }
+      }
+      .frame(width: .full)
+    }
+    .title(title)
+    .scrollEdge(.soft)
+    .onScreenFocus { live = true }
+    .onScreenBlur { live = false }
+  }
+}
+
+/// The page while its first read is on its way: the shape of its rows, no spinner.
+struct ComputerSkeleton: View {
+  var body: some View {
+    VStack(alignment: .leading, spacing: .md) {
+      for _ in [0, 1, 2] {
+        HStack(alignment: .center, spacing: .md) {
+          Skeleton("rect")
+          .frame(width: COMPUTER_SKELETON_MARK, height: COMPUTER_SKELETON_MARK)
+          .corner(.sm)
+          Skeleton("text").frame(width: "2xl")
+        }
+      }
+    }
+    .frame(width: .full, maxWidth: COMPUTER_COLUMN)
+    .padding(.md)
+    .label("Loading")
+  }
+}
+
+/// The gemie's `/workspace`, read-only (`WorkspaceFiles`): folders open in place, files show their size. Nothing here writes, deletes or
+/// runs anything: the person reads what the gemie left (its downloads land in `/workspace/downloads`).
+struct WorkspaceFiles: View {
+  let running: Bool
+  let path: String
+  let listing: ApiWorkspaceListing?
+  let loading: Bool
+  let starting: Bool
+  let onOpenDirectory: (String) -> Void
+  let onStart: () -> Void
+  private let prefs = Preferences.shared
+
+  var body: some View {
+    let locale = prefs.locale
+    if !running {
+      VStack(alignment: .leading, spacing: .sm) {
+        Text(computerText("files.off", locale)).foregroundStyle(.muted)
+        Button(computerText("files.turnOn", locale))
+        .style(.outline)
+        .tint(.neutral)
+        .disabled(starting)
+        .onPress { onStart() }
+      }
+    } else {
+      VStack(alignment: .leading, spacing: .sm) {
+        HStack(alignment: .center, spacing: .sm) {
+          Text(path).font(.body).weight(.medium).lines(1).grow()
+          if let parent = parentPath(path) {
+            Button(Icon(.arrowUp), Text(computerText("files.up", locale)))
+            .size(.sm)
+            .style(.plain)
+            .tint(.neutral)
+            .onPress { onOpenDirectory(parent) }
+          }
+        }
+        if loading && listing == none { ComputerSkeleton() }
+        if let shown = listing {
+          if shown.entries.isEmpty {
+            Text(computerText("files.empty", locale)).foregroundStyle(.muted)
+          }
+          if !shown.entries.isEmpty {
+            GroupedSection {
+              for entry in shown.entries {
+                if entry.type == "directory" {
+                  GroupedSectionItem(entry.name)
+                  .leadingView(Icon(.folder).size(.sm))
+                  .lines(1)
+                  .id(entry.path)
+                  .onPress { onOpenDirectory(entry.path) }
+                } else {
+                  GroupedSectionItem(entry.name)
+                  .leadingView(Icon(.fileText).size(.sm))
+                  .value(entry.type == "file" ? formatBytes(entry.size) : "")
+                  .lines(1)
+                  .id(entry.path)
+                }
+              }
+            }
+            .separator(.line)
+          }
+          if shown.truncated {
+            Text(computerText("files.truncated", locale)).foregroundStyle(.muted)
+          }
+        }
+        Text(computerText("files.readOnly", locale)).foregroundStyle(.muted)
+      }
+    }
+  }
+}
+
+/// What the gemie recently ran and did in its browser, the host's receipts, read-only (`ComputerActivity`): commands show what ran and how
+/// it ended, never their output; browser actions who acted and on which site, never what was typed.
+struct ComputerActivity: View {
+  let receipts: ApiComputerReceipts?
+  private let prefs = Preferences.shared
+
+  func time(_ iso: String) -> String {
+    Date.parse(iso8601: iso)?.formatted(date: .numeric, time: .standard, locale: prefs.locale) ?? ""
+  }
+
+  var body: some View {
+    let locale = prefs.locale
+    let commands = receipts?.commands ?? []
+    let browser = receipts?.browser ?? []
+    VStack(alignment: .leading, spacing: .lg) {
+      VStack(alignment: .leading, spacing: .sm) {
+        Text(computerText("activity.commands", locale)).font(.body).weight(.medium)
+        if commands.isEmpty { Text(computerText("activity.none", locale)).foregroundStyle(.muted) }
+        for command in commands {
+          VStack(alignment: .leading, spacing: .xs) {
+            Text(command.command).font(.mono).lines(2)
+            Text(
+              computerText("activity.status.\(command.status)", locale) +
+                (command.exitCode.map { code in " · exit \(code)" } ?? "") +
+                " · \(time(command.startedAt))",
+            )
+            .foregroundStyle(.muted)
+          }
+          .padding(.vertical, .xs)
+          .id(command.operationId)
+        }
+      }
+      VStack(alignment: .leading, spacing: .sm) {
+        Text(computerText("activity.browser", locale)).font(.body).weight(.medium)
+        if browser.isEmpty { Text(computerText("activity.none", locale)).foregroundStyle(.muted) }
+        for action in browser {
+          VStack(alignment: .leading, spacing: .xs) {
+            Text(
+              computerText("activity.action.\(action.action)", locale) +
+                ((action.origin ?? "").isEmpty ? "" : " · \(action.origin ?? "")"),
+            )
+            .lines(1)
+            Text(
+              computerText("activity.by.\(action.by)", locale) +
+                " · \(computerText("activity.status.\(action.status)", locale))" +
+                ((action.detail ?? "").isEmpty ? "" : " · \(action.detail ?? "")") +
+                " · \(time(action.at))",
+            )
+            .foregroundStyle(.muted)
+          }
+          .padding(.vertical, .xs)
+        }
+      }
+    }
+  }
+}

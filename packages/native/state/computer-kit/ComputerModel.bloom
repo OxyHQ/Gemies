@@ -1,0 +1,31 @@
+// The pure rules of a gemie's computer screen (main's `features/agents/model/computer.ts`): where its workspace starts, the folder above
+// one, a file's size in words, and whether the gemie's page offers the computer at all (`agent-detail.tsx`'s `hasComputer`).
+
+import Api
+
+/// The root of the gemie's workspace: the files screen opens here and never walks above it.
+public let WORKSPACE_ROOT = "/workspace"
+
+/// The parent of a workspace path, or none at `/workspace` itself (and for a path outside it).
+public func parentPath(_ path: String) -> String? {
+  var trimmed = path
+  while trimmed.hasSuffix("/") { trimmed = String(trimmed.dropLast()) }
+  if trimmed == WORKSPACE_ROOT || !trimmed.hasPrefix("\(WORKSPACE_ROOT)/") { return none }
+  guard let cut = trimmed.lastIndex(of: "/") else { return WORKSPACE_ROOT }
+  let parent = String(trimmed[..<cut])
+  return parent.isEmpty ? WORKSPACE_ROOT : parent
+}
+
+/// `12.3 KB`, for a file row: bytes below a KB, else one decimal of KB or MB.
+public func formatBytes(_ bytes: Int) -> String {
+  if bytes < 1024 { return "\(bytes) B" }
+  let unit = bytes < 1024 * 1024 ? 1024.0 : 1024.0 * 1024.0
+  let tenths = Int((Double(bytes) * 10.0 / unit).rounded())
+  return "\(tenths / 10).\(tenths % 10) \(bytes < 1024 * 1024 ? "KB" : "MB")"
+}
+
+/// Whether the gemie's page offers its computer: it holds the `computer` grant and this person may use it (a public gemie, or their
+/// own). The view only ever shows the person's own computer with the gemie.
+public func offersComputer(_ agent: ApiAgent, mine: Bool) -> Bool {
+  (agent.access == "public" || mine) && (agent.capabilityGrants ?? []).contains("computer")
+}

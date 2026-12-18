@@ -1,0 +1,20 @@
+import Api
+import Computer
+import Navigation
+import Settings
+
+/// A gemie's computer (`/agents/computer/<id>`, main's `agents/computer/[id].tsx`): its files and what it ran, as the signed-in person's
+/// own computer with that gemie. Reached from the gemie's page; titled with its name once the gemie is known.
+struct AgentComputerScreen: View {
+  let id: String
+  private let prefs = Preferences.shared
+
+  func name() -> String? {
+    for agent in knownGemies() { if agent.id == id { return agentName(agent) } }
+    return none
+  }
+
+  var body: some View {
+    AgentComputer(agentId: id, title: computerTitle(name(), prefs.locale))
+  }
+}

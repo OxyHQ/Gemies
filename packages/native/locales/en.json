@@ -1208,7 +1208,57 @@
     "linkCopied": "Link copied",
     "shareFailed": "Could not share the Gemie",
     "options": "Options for {{name}}",
-    "chatUnavailable": "This Gemie can't be opened yet"
+    "chatUnavailable": "This Gemie can't be opened yet",
+    "computer": {
+      "open": "Computer",
+      "title": "%{name}'s computer",
+      "subtitle": "Your own computer with this Gemie: only you can see it.",
+      "unavailable": "Gemie computers are not available here.",
+      "loadFailed": "The computer could not be loaded.",
+      "notGranted": "This Gemie is not allowed to use its computer. You can still look at what it left there.",
+      "state": {
+        "running": "On",
+        "stopped": "Off",
+        "asleep": "Asleep — it wakes on the next use"
+      },
+      "files": {
+        "title": "Files",
+        "off": "The computer is off. Turn it on to see its files.",
+        "turnOn": "Turn on",
+        "empty": "This folder is empty.",
+        "up": "Up",
+        "truncated": "Only the first 1000 entries are shown.",
+        "readOnly": "Read-only view of /workspace."
+      },
+      "activity": {
+        "title": "Recent activity",
+        "commands": "Commands",
+        "browser": "Browser",
+        "none": "Nothing yet.",
+        "by": {
+          "agent": "Gemie",
+          "owner": "You"
+        },
+        "status": {
+          "running": "Running",
+          "started": "In background",
+          "succeeded": "Done",
+          "failed": "Failed",
+          "timed_out": "Timed out",
+          "interrupted": "Interrupted",
+          "ok": "Done",
+          "refused": "Refused"
+        },
+        "action": {
+          "open": "Opened the browser",
+          "navigate": "Went to a page",
+          "input": "Acted on the page",
+          "control": "Control changed",
+          "close": "Closed the browser",
+          "download": "Downloaded a file"
+        }
+      }
+    }
   },
   "models": {
     "localInvite": {

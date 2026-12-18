@@ -11,6 +11,7 @@ import Alia
 import Api
 import CatalogKit
 import ChatKit
+import ComputerKit
 import ChatRows
 import GemieCall
 import GemieChat
@@ -512,6 +513,8 @@ public struct AgentDetailScreen: View {
           onStatus: { on in setStatus(gemie.id, on, text) },
           // One of the person's threads with it: that stretch, at the gemie's own address (`openThread` of `useAgentDetailActions`).
           onOpen: { thread in push(gemieChatRoute(gemie.id, threadId: thread)) },
+          // Its computer (`agent-header-actions.tsx`), offered when it holds the grant and the person may use it.
+          onComputer: offersComputer(gemie, mine: ownsAgent(store.mine, gemie.id)) ? { push(Route.agentComputer(id: gemie.id)) } : none,
           more: {
             ConversationMenu(
               conversationId: threadId ?? "",
@@ -609,6 +612,8 @@ struct AgentDetail: View {
   let onEdit: () -> Void
   let onStatus: (Bool) -> Void
   let onOpen: (String) -> Void
+  /// Opens the gemie's computer; none when the page does not offer it.
+  var onComputer: (() -> Void)? = none
   let more: () -> View
   let hasThread: Bool
   let onClear: () -> Void
@@ -643,6 +648,7 @@ struct AgentDetail: View {
           if agent.handle != none {
             DetailAction(kind: "share", label: String(localized: "agents.share", locale: prefs.locale), onPress: onShare)
           }
+          if let computer = onComputer { DetailAction(kind: "computer", label: text.computerAction, onPress: computer) }
           if hasThread {
             VStack(alignment: .center, spacing: .xs) {
               more()
@@ -765,7 +771,7 @@ struct DetailAction: View {
 
   var body: some View {
     VStack(alignment: .center, spacing: .xs) {
-      Button(Icon(kind == "chat" ? .chat3 : kind == "call" ? .phone : kind == "share" ? .share : .pushpin))
+      Button(Icon(kind == "chat" ? .chat3 : kind == "call" ? .phone : kind == "share" ? .share : kind == "computer" ? .computer : .pushpin))
       .shape(.circle)
       .style(.glass)
       .tint(.neutral)

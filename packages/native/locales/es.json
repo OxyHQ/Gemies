@@ -1209,7 +1209,57 @@
     "linkCopied": "Enlace copiado",
     "shareFailed": "No se ha podido compartir el Gemie",
     "options": "Opciones de {{name}}",
-    "chatUnavailable": "Este Gemie todavía no se puede abrir"
+    "chatUnavailable": "Este Gemie todavía no se puede abrir",
+    "computer": {
+      "open": "Ordenador",
+      "title": "El ordenador de %{name}",
+      "subtitle": "Tu ordenador con este Gemie: solo tú puedes verlo.",
+      "unavailable": "Los ordenadores de Gemies no están disponibles aquí.",
+      "loadFailed": "No se pudo cargar el ordenador.",
+      "notGranted": "Este Gemie no tiene permiso para usar su ordenador. Aun así puedes ver lo que dejó allí.",
+      "state": {
+        "running": "Encendido",
+        "stopped": "Apagado",
+        "asleep": "En reposo — se despierta con el próximo uso"
+      },
+      "files": {
+        "title": "Archivos",
+        "off": "El ordenador está apagado. Enciéndelo para ver sus archivos.",
+        "turnOn": "Encender",
+        "empty": "Esta carpeta está vacía.",
+        "up": "Subir",
+        "truncated": "Solo se muestran las primeras 1000 entradas.",
+        "readOnly": "Vista de solo lectura de /workspace."
+      },
+      "activity": {
+        "title": "Actividad reciente",
+        "commands": "Comandos",
+        "browser": "Navegador",
+        "none": "Nada todavía.",
+        "by": {
+          "agent": "Gemie",
+          "owner": "Tú"
+        },
+        "status": {
+          "running": "En curso",
+          "started": "En segundo plano",
+          "succeeded": "Hecho",
+          "failed": "Falló",
+          "timed_out": "Tiempo agotado",
+          "interrupted": "Interrumpido",
+          "ok": "Hecho",
+          "refused": "Rechazado"
+        },
+        "action": {
+          "open": "Abrió el navegador",
+          "navigate": "Fue a una página",
+          "input": "Actuó en la página",
+          "control": "Cambió el control",
+          "close": "Cerró el navegador",
+          "download": "Descargó un archivo"
+        }
+      }
+    }
   },
   "agentCreator": {
     "editor": "Editor del agente",
