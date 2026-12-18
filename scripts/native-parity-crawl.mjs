@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Opens the original app's routes (enumerated from packages/app/app) on one or more deployments, signed out, and
-// records what each one serves. It is the "opened in a browser" half of docs/native-parity.md.
+// records what each one serves. It is the "opened in a browser" half of the parity report (scripts/native-parity.mjs).
 //
 //   node scripts/native-parity-crawl.mjs                     HTTP mode (default): plain fetches of the served HTML and of
 //                                                            the web files; writes docs/native-parity-data/crawl-http.json.

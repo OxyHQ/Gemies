@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 // Generates the parity matrix between the ORIGINAL Gemies app (Expo / React Native: packages/app + packages/sdk)
-// and the NEW one (Bloom: packages/native) into docs/native-parity.md, between the two markers
-//   <!-- parity:begin --> ... <!-- parity:end -->
-// Everything outside the markers is prose and is never touched.
+// and the NEW one (Bloom: packages/native) into docs/native-parity-report.md. The report is derived data and is not
+// committed (.gitignore): every pull request that moved a verdict rewrote its totals, so any two open pull requests
+// conflicted in it. The data in docs/native-parity-data/ is the source of truth; CI renders the report on every pull
+// request and push to `bloom` as the job summary and the `native-parity-report` artifact (native-parity.yml).
+// docs/native-parity.md is the prose around it (how to read it, its limits).
 //
-//   node scripts/native-parity.mjs            rewrite the generated section
-//   node scripts/native-parity.mjs --check    exit 1 when the data is invalid or the section is stale
-//   node scripts/native-parity.mjs --stdout   print the section instead of writing it
+//   node scripts/native-parity.mjs            write docs/native-parity-report.md
+//   node scripts/native-parity.mjs --check    exit 1 when the data is invalid
+//   node scripts/native-parity.mjs --stdout   print the report instead of writing it
 //
 // Pure Node, no network, no dependencies, no absolute paths (the repository root is two folders above
 // scripts/native-parity/). The enumeration is automatic (scripts/native-parity/enumerate.mjs); the verdicts are
@@ -60,10 +62,8 @@ import {
   webFiles,
 } from './native-parity/enumerate.mjs';
 
-const DOC = 'docs/native-parity.md';
+const REPORT = 'docs/native-parity-report.md';
 const DATA = 'docs/native-parity-data';
-const BEGIN = '<!-- parity:begin -->';
-const END = '<!-- parity:end -->';
 const STATUSES = ['done', 'partial', 'stub', 'missing', 'na'];
 const SIZES = ['S', 'M', 'L', 'XL'];
 const VERIFIED = ['web', 'crawl', 'preview', 'code', 'device', 'none'];
@@ -647,9 +647,10 @@ function unassignedSection() {
   }
 }
 
-w(BEGIN);
+w('# Matriz de paridad: la app original (Expo) frente a la app nueva (Bloom)');
+w();
 w(
-  '<!-- Generado por scripts/native-parity.mjs. No editar a mano: edita docs/native-parity-data/ y ejecuta el script. -->',
+  '<!-- Generado por scripts/native-parity.mjs desde docs/native-parity-data/; no se versiona. Cómo leerlo: docs/native-parity.md. -->',
 );
 w();
 summary();
@@ -661,16 +662,7 @@ backlog();
 gapsSection();
 crawlSection();
 unassignedSection();
-w(END);
-
-const generated = out.join('\n');
-const doc = read(DOC);
-const b = doc.indexOf(BEGIN);
-const e = doc.indexOf(END);
-const next =
-  b >= 0 && e > b
-    ? doc.slice(0, b) + generated + doc.slice(e + END.length)
-    : `${doc}${doc.endsWith('\n') ? '' : '\n'}\n${generated}\n`;
+const report = `${out.join('\n')}\n`;
 
 const mode = process.argv[2];
 if (problems.length) {
@@ -679,18 +671,16 @@ if (problems.length) {
   if (problems.length > 80) console.error(`  ... and ${problems.length - 80} more`);
 }
 if (mode === '--stdout') {
-  console.log(generated);
+  process.stdout.write(report);
 } else if (mode === '--check') {
-  if (problems.length || next !== doc) {
-    console.error(
-      problems.length ? 'data invalid' : `${DOC} is stale: run node scripts/native-parity.mjs`,
-    );
+  if (problems.length) {
+    console.error('data invalid');
     process.exit(1);
   }
 } else if (!problems.length) {
-  writeFileSync(abs(DOC), next);
+  writeFileSync(abs(REPORT), report);
   console.log(
-    `${DOC}: ${items.length} items, ${routes.length} routes, ${unassigned.length}/${universe.length} files unassigned, ${warn.length} without verdict`,
+    `${REPORT}: ${items.length} items, ${routes.length} routes, ${unassigned.length}/${universe.length} files unassigned, ${warn.length} without verdict`,
   );
 } else {
   process.exit(1);
