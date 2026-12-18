@@ -16,10 +16,12 @@
 import type { ToolSet } from 'ai';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { aliaGemie, personaGemie } from '../../__tests__/support/gemies.js';
+import { readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { codeOfFile } from '../../__tests__/support/source-code.js';
-import { ALIA_GEMIE_ID, ROOM_GEMIE_ID, publicAgentId } from '../../domain/alia-gemie.js';
+import { ALIA_GEMIE_ID, ROOM_GEMIE_ID } from '../../domain/alia-gemie.js';
+import { wireGemieId } from '../chat/conversation-summary.js';
 
 const seen = vi.hoisted(() => ({
   oxy: [] as Array<{ actor?: unknown; agentIdentity?: unknown; requesterAccountId?: string }>,
@@ -221,10 +223,18 @@ describe('a chat with Alia runs as it did', () => {
 });
 
 describe('the public wire', () => {
-  it('spells Alia’s gemie, and so a room’s, as no agentId; any other gemie by its id', () => {
-    expect(publicAgentId(ALIA_GEMIE_ID)).toBeNull();
-    expect(publicAgentId(ROOM_GEMIE_ID)).toBeNull();
-    expect(publicAgentId('gemie-1')).toBe('gemie-1');
+  it('names Alia’s gemie by its id like any other; a room, whose row borrows hers, names none', () => {
+    expect(wireGemieId(ALIA_GEMIE_ID, false)).toBe(ALIA_GEMIE_ID);
+    expect(wireGemieId('gemie-1', false)).toBe('gemie-1');
+    expect(wireGemieId(ROOM_GEMIE_ID, true)).toBeNull();
+  });
+
+  it('never turns her id into none: no source maps ALIA_GEMIE_ID to null', () => {
+    const mapsHerToNull = /ALIA_GEMIE_ID\s*\?\s*null\b/;
+    const offenders = readdirSync(API_SRC, { recursive: true, encoding: 'utf8' })
+      .filter((file) => file.endsWith('.ts') && !file.includes('__tests__'))
+      .filter((file) => mapsHerToNull.test(codeOfFile(path.join(API_SRC, file))));
+    expect(offenders).toEqual([]);
   });
 });
 

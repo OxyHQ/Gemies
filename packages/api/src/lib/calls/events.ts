@@ -10,7 +10,6 @@ import {
   hasActivePushToken,
   hasActiveWebPushSubscription,
 } from '../../db/notifications/notificationRepository.js';
-import { publicAgentId } from '../../domain/alia-gemie.js';
 import { CALL_EVENT_OF_STATUS, isPhoneChannel, type CallWire } from '../../domain/call.js';
 import { log } from '../logger.js';
 import { sendNotification } from '../notification-service.js';
@@ -24,7 +23,7 @@ export function callToWire(row: CallRow): CallWire {
     status: row.status,
     endReason: row.endReason,
     provider: row.provider,
-    agentId: publicAgentId(row.agentId),
+    agentId: row.agentId,
     agentName: row.agentName,
     conversationId: row.conversationId,
     purpose: row.purpose,

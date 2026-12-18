@@ -10,7 +10,6 @@ import type { ConversationRow } from '../../db/chat/conversationRepository.js';
 import { listGroupMembersFor } from '../../db/chat/conversationMemberRepository.js';
 import { gemieConversationIdsFor } from '../../db/chat/gemieConversationRepository.js';
 import { spaceIdsForConversations } from '../../db/spaces/spaceRepository.js';
-import { publicAgentId } from '../../domain/alia-gemie.js';
 import type { AgentInfo } from '../../domain/conversation.js';
 import { agentPromptName, attachAgentIdentities } from '../agent-identity.js';
 
@@ -19,7 +18,7 @@ export interface ConversationSummary {
   readonly title: string;
   readonly lastMessage: string | null;
   readonly source: string;
-  /** The gemie it belongs to, by its public id (`null` is Alia). */
+  /** The gemie it belongs to, by its id (Alia's included); `null` for a room ({@link wireGemieId}). */
   readonly agentId: string | null;
   /** The thread this is a stretch of, so a client files it there (`lib/gemie-thread.ts`). */
   readonly threadId: string | null;
@@ -42,6 +41,35 @@ export interface ConversationSummary {
   readonly unreadCount: number;
   readonly createdAt: Date;
   readonly updatedAt: Date;
+}
+
+/**
+ * The gemie a conversation names on the wire (ADR 0034 §1, §6): the one it belongs to, by its stored
+ * id, Alia's like any other; `null` for a room (a group, a space's room, a conversation between
+ * gemies). A room has no lead, its speakers are its members, and its row carries `ROOM_GEMIE_ID` only
+ * because the column is NOT NULL: the wire never passes that on, so a client that resolves the id to
+ * a gemie's row never mistakes a room for that gemie's conversation.
+ */
+export function wireGemieId(agentId: string, isRoom: boolean): string | null {
+  return isRoom ? null : agentId;
+}
+
+/** Which of these conversations are rooms: a group, a space's room or a conversation between gemies. */
+export async function roomConversationIdsFor(
+  db: Executor,
+  oxyUserId: string,
+  conversationIds: readonly string[],
+): Promise<Set<string>> {
+  const [groupMembers, spaceIds, betweenGemies] = await Promise.all([
+    listGroupMembersFor(db, oxyUserId, conversationIds),
+    spaceIdsForConversations(db, oxyUserId, conversationIds),
+    gemieConversationIdsFor(db, oxyUserId, conversationIds),
+  ]);
+  return new Set(
+    conversationIds.filter(
+      (id) => (groupMembers.get(id)?.length ?? 0) > 0 || spaceIds.has(id) || betweenGemies.has(id),
+    ),
+  );
 }
 
 /** The identities of the gemies these conversations' members name, in one query. */
@@ -83,15 +111,17 @@ export async function summarizeConversations(
   return rows.map((row) => {
     const memberAgentIds = groupMembers.get(row.conversationId) ?? [];
     const isBetweenGemies = betweenGemies.has(row.conversationId);
+    const spaceId = spaceIds.get(row.conversationId) ?? null;
+    const isRoom = memberAgentIds.length > 0 || spaceId !== null || isBetweenGemies;
     return {
       id: row.conversationId,
       title: row.title,
       lastMessage: row.lastMessage,
       source: row.source,
-      agentId: publicAgentId(row.agentId),
+      agentId: wireGemieId(row.agentId, isRoom),
       threadId: row.agentThreadId,
       memberAgentIds,
-      spaceId: spaceIds.get(row.conversationId) ?? null,
+      spaceId,
       kind: isBetweenGemies ? 'gemies' : 'person',
       ...(isBetweenGemies
         ? {
