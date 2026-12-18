@@ -1,0 +1,84 @@
+// The account's offline copy of its conversations (the original's `offlineConversations`, an `AccountScopedKey`): the drawer's first page
+// and how the person files it, and the conversations opened most recently with their messages. It is kept on the device under the
+// account (Bloom's `accountStore`), so a person without network reads what they last saw, and another account on the same device never
+// does; nobody signed in reads nothing and writes nothing.
+//
+// The copy is only drawn: what the server answers replaces it, and a conversation the server says is gone (404) leaves it. A thread
+// drawn from it reads the server's history before its next turn (`ChatStore.openCopy`), so a turn never carries less than is stored.
+
+import Api
+
+/// How many conversations the copy keeps with their messages: the ones opened most recently.
+public let OFFLINE_CONVERSATIONS = 20
+
+/// One account's copy, read and written as the reads and writes happen (`ChatHistoryStore.load`, `ChatStore.open`).
+public final class OfflineConversations {
+  static let copies = AccountScoped { account in OfflineConversations(account: account) }
+
+  /// `account`'s copy.
+  public static func of(_ account: String) -> OfflineConversations {
+    OfflineConversations.copies.of(account)
+  }
+
+  /// None while nobody is signed in: then nothing is kept.
+  let store: KeyValueStore?
+
+  public init(account: String) {
+    store = account.isEmpty ? none : accountStore("gemies.offline", account)
+  }
+
+  /// The drawer's first page as it was last read.
+  public var list: [ApiConversationSummary] {
+    store?.value(Array.codec(ApiConversationSummary.self), for: "list") ?? []
+  }
+
+  /// How the person filed their conversations when the list was last read.
+  public var collections: ApiCollections? {
+    store?.value(ApiCollections.self, for: "collections")
+  }
+
+  /// The first page as the server answered it, and the filing when it was read with it.
+  public func keepList(_ rows: [ApiConversationSummary], collections filed: ApiCollections?) {
+    guard let kept = store else { return }
+    kept.setValue(Array.codec(ApiConversationSummary.self), Array(rows.prefix(HISTORY_PAGE)), for: "list")
+    if let filing = filed { kept.setValue(ApiCollections.self, filing, for: "collections") }
+  }
+
+  /// The ids of the conversations kept with their messages, the most recently opened first.
+  var recent: [String] {
+    store?.value(Array.codec(String.self), for: "recent") ?? []
+  }
+
+  /// A conversation as it was last read, with its messages; none when it was not kept.
+  public func conversation(_ id: String) -> ApiConversation? {
+    store?.value(ApiConversation.self, for: "c:\(id)")
+  }
+
+  /// A conversation as the server answered it: kept, the most recent; the oldest beyond `OFFLINE_CONVERSATIONS` leaves.
+  public func keep(_ conversation: ApiConversation) {
+    guard let kept = store else { return }
+    kept.setValue(ApiConversation.self, conversation, for: "c:\(conversation.id)")
+    let order = [conversation.id] + recent.filter { $0 != conversation.id }
+    for gone in order.dropFirst(OFFLINE_CONVERSATIONS) { kept.remove("c:\(gone)") }
+    kept.setValue(Array.codec(String.self), Array(order.prefix(OFFLINE_CONVERSATIONS)), for: "recent")
+  }
+
+  /// The conversation a gemie's thread was last open on (`GET /agents/thread`'s answer), to draw it before the thread is opened again.
+  public func thread(_ gemieId: String) -> String? { store?.string("thread:\(gemieId)") }
+
+  public func keepThread(_ gemieId: String, _ conversationId: String) { store?.set(conversationId, for: "thread:\(gemieId)") }
+
+  /// A conversation that no longer exists leaves the copy, its row and its messages.
+  public func forget(_ id: String) {
+    guard let kept = store else { return }
+    kept.remove("c:\(id)")
+    kept.setValue(Array.codec(String.self), recent.filter { $0 != id }, for: "recent")
+    let rows = list
+    if rows.contains(where: { $0.id == id }) {
+      kept.setValue(Array.codec(ApiConversationSummary.self), rows.filter { $0.id != id }, for: "list")
+    }
+  }
+
+  /// The account left the device: nothing of it stays.
+  public func clear() { store?.clear() }
+}

@@ -1,23 +1,30 @@
 import GemieSidebar
 
-let sidebarStore = KeyValueStore(name: "gemies.sidebar")
+/// Where an account's pins are kept on the device (`accountStore`: the device-wide copy of before goes to the first account that opens it).
+func pinsStore(_ account: String) -> KeyValueStore { accountStore("gemies.sidebar", account) }
 
 /// The sidebar's rows that are chosen and the gemies pinned (the web's `sidebar-selection` and `pinned-gemies-store`): a long press chooses a row,
-/// a press then chooses or drops it, and the bar asks what the chosen can be given. The pins are kept on this device (the web keeps them with
-/// the account), in the person's order; none stored yet is `none`, and the screen shows its own default.
+/// a press then chooses or drops it, and the bar asks what the chosen can be given. The pins are the account's in front, kept on this device
+/// under it (the web's `AccountScopedKey('alia-pinned-gemies')`: another account on the device never sees them), in the person's order; none
+/// stored yet is `none`, and the screen shows its own default. Nobody signed in has none and keeps none.
 @Observable
 public final class SidebarSelection {
   public static let shared = SidebarSelection()
 
   /// The keys of the rows chosen, in the order they were chosen.
   public private(set) var chosen: [String] = []
-  /// The pinned gemies' ids; none until the person pins or unpins one.
-  public private(set) var pins: [String]? = none
+  /// Each account's pins as pressed here, over what its store kept.
+  var pinned: [String: [String]] = [:]
 
-  public init() {
-    if let text = sidebarStore.string("pins") {
-      pins = restoredGemiePins(text.isEmpty ? [] : text.components(separatedBy: ","))
-    }
+  public init() {}
+
+  /// The pinned gemies' ids of the account in front; none until the person pins or unpins one.
+  public var pins: [String]? {
+    let account = AccountScope.shared.key
+    if account.isEmpty { return none }
+    if let held = pinned[account] { return held }
+    guard let text = pinsStore(account).string("pins") else { return none }
+    return restoredGemiePins(text.isEmpty ? [] : text.components(separatedBy: ","))
   }
 
   /// A batch (deleting or pinning the chosen) is on its way: the bar's actions wait for it.
@@ -42,8 +49,11 @@ public final class SidebarSelection {
   public func setPinned(_ ids: [String], _ pinned: Bool, from current: [String]) {
     var next = current
     for id in ids { next = updatedGemiePins(next, id, pinned) ?? next }
-    pins = next
-    sidebarStore.set(next.joined(separator: ","), for: "pins")
+    let account = AccountScope.shared.key
+    if !account.isEmpty {
+      self.pinned[account] = next
+      pinsStore(account).set(next.joined(separator: ","), for: "pins")
+    }
     chosen = []
   }
 }

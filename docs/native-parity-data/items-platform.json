@@ -149,7 +149,7 @@
       "id": "platform.account-scoped-storage",
       "item": "Borradores, copia sin conexión y listas guardadas ligados a la cuenta (AccountScopedKey)",
       "ref": "packages/app/src/shared/state/account-scope.ts#AccountScopedKey",
-      "status": "missing",
+      "status": "done",
       "covers": [
         "packages/app/src/shared/api/persisted-data-version.ts",
         "packages/app/src/shared/api/account-data.ts"
@@ -160,7 +160,13 @@
       "verified": "code",
       "impact": 3,
       "wave": 2,
-      "note": "Nativo solo persiste preferencias, el cajón y el gemie por defecto (KeyValueStore); nada por cuenta (agentes, conversaciones, borradores)."
+      "note": "Lo guardado en el dispositivo va bajo la cuenta (accountStore de Bloom, que da la copia de antes a la primera cuenta que la abre): la copia sin conexión de conversaciones y gemies, los gemies fijados, el gemie por defecto y las carpetas cerradas de los espacios. Sin sesión no se guarda nada. Los borradores son de la cuenta en memoria (AccountScoped), sin persistir, como en el original. Con pruebas.",
+      "native": [
+        "packages/sdk/bloom/state/chat-kit/OfflineCopy.bloom#OfflineConversations",
+        "packages/native/components/catalog/SidebarSelection.bloom#SidebarSelection",
+        "packages/native/components/catalog/CatalogScreens.bloom#myGemiesCopy",
+        "packages/sdk/bloom/state/chat-kit/ChatDraft.bloom#ChatDraft"
+      ]
     },
     {
       "id": "platform.auth-redirect-uri",
@@ -961,7 +967,7 @@
       "id": "platform.offline-conversations",
       "item": "Copia sin conexión de las conversaciones por cuenta y lista del cajón que sale antes de leerla",
       "ref": "packages/app/src/features/chat/runtime/offline-conversations.ts#offlineConversations",
-      "status": "missing",
+      "status": "partial",
       "covers": [
         "packages/app/src/shared/api/query-client.ts",
         "packages/app/src/shared/api/create-query.ts"
@@ -973,11 +979,16 @@
       "impact": 4,
       "wave": 2,
       "slices": [
-        "Persistir conversaciones y mensajes recientes por cuenta en KeyValueStore o FileStore",
-        "Dibujar la copia antes de la lectura y refrescar encima",
+        "Persistir conversaciones y mensajes recientes por cuenta en KeyValueStore o FileStore (hecho)",
+        "Dibujar la copia antes de la lectura y refrescar encima (hecho; faltan los espacios)",
         "Cola de lecturas y escrituras que esperan red (networkMode offlineFirst)"
       ],
-      "note": "Sin red el nativo muestra error o vacío. Original: bloom-data persistente (agentes y espacios) y copia de conversaciones; consultas sin persistir."
+      "note": "Hecho: la copia por cuenta de las conversaciones (chat.offline-conversations), la primera página del cajón y su archivado, y los gemies propios, que se dibujan antes de leerlos y se quedan sin red. Falta: los espacios no se guardan, y no hay cola de lecturas y escrituras que esperen a la red (networkMode offlineFirst).",
+      "native": [
+        "packages/sdk/bloom/state/chat-kit/OfflineCopy.bloom#OfflineConversations",
+        "packages/sdk/bloom/state/chat-kit/ChatHistoryStore.bloom#ChatHistoryStore",
+        "packages/native/components/catalog/CatalogScreens.bloom#loadMyGemies"
+      ]
     },
     {
       "id": "platform.outbox-pending-turns",

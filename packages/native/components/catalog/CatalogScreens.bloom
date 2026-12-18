@@ -57,11 +57,19 @@ func reloadCatalogue() async {
 @MainActor
 public func loadMyGemies() async {
   let store = CatalogStore.shared
-  if Session.shared.signedIn {
-    if store.mine.isEmpty { store.showMine(.loading) }
-    do { store.loadMine(try await Session.shared.api().myAgents().agents) } catch {
-      store.showMine(.failed)
+  if let account = Session.shared.accountId {
+    // The drawer's gemies as the account's offline copy kept them, drawn before they are read (`PERSISTED_DATA_VERSION`'s persisted
+    // agents): without network they are what the person sees.
+    let copy = myGemiesCopy(account)
+    if store.mine.isEmpty {
+      let kept = copy.value(Array.codec(ApiAgent.self), for: "mine") ?? []
+      if kept.isEmpty { store.showMine(.loading) } else { store.loadMine(kept) }
     }
+    do {
+      let agents = try await Session.shared.api().myAgents().agents
+      store.loadMine(agents)
+      copy.setValue(Array.codec(ApiAgent.self), agents, for: "mine")
+    } catch { if store.mine.isEmpty { store.showMine(.failed) } }
   } else {
     store.loadMine([])
   }
@@ -80,6 +88,9 @@ public func loadDefaultGemieChoice() async {
   if session.accountId == account { CatalogStore.shared.holdDefaultChoice(choice, account: account) }
 }
 
+/// The account's offline copy of its own gemies (Bloom's `accountStore`: never another account's).
+func myGemiesCopy(_ account: String) -> KeyValueStore { accountStore("gemies.offline-gemies", account) }
+
 /// The person's own gemies, the default among them and its conversation, into the stores. The choice is read first when it is not held for
 /// the account yet, so the tab never opens another gemie's conversation on the way.
 @MainActor
@@ -88,9 +99,18 @@ func loadDefaultGemie() async {
   guard let account = session.accountId else { return }
   let store = CatalogStore.shared
   if store.defaultChoiceAccount != account { await loadDefaultGemieChoice() }
+  // The default gemie's last conversation as the account's offline copy kept it, drawn while it is read (and without network): the
+  // default among the gemies held, or those the copy kept.
+  let held = store.mine.isEmpty ? (myGemiesCopy(account).value(Array.codec(ApiAgent.self), for: "mine") ?? []) : store.mine
+  if ChatStore.gemie.conversationId == none,
+    let gemie = defaultGemie(held, savedDefaultGemie(account)),
+    let kept = OfflineConversations.of(account).list.first(where: { $0.agentId == gemie.id }) {
+    let _ = ChatStore.gemie.openCopy(kept.id)
+  }
   do {
     let page = try await session.api().myAgents()
     store.loadMine(page.agents)
+    myGemiesCopy(account).setValue(Array.codec(ApiAgent.self), page.agents, for: "mine")
     guard let gemie = defaultGemie(page.agents, savedDefaultGemie(account)) else { return }
     let list = try await session.api().conversations(agent: gemie.id, limit: 1)
     if ChatStore.gemie.busy { return }
@@ -101,7 +121,7 @@ func loadDefaultGemie() async {
       ChatStore.gemie.setConversation(none)
       ChatStore.gemie.load([])
     }
-  } catch { ChatStore.gemie.show(.failed) }
+  } catch { if ChatStore.gemie.messages.isEmpty { ChatStore.gemie.show(.failed) } }
 }
 
 /// The middle tab: its content, and the reads that fill it when a session appears.
@@ -172,6 +192,7 @@ public struct GemieChatScreen: View {
     gemie = known
     if !session.signedIn { return }
     store.show(.loading)
+    var copied = false
     do {
       // One stretch named by the link (`threadStretch`): its conversation alone. A row that holds none any more is not there, as a 404 is.
       if let stretch = threadId {
@@ -184,16 +205,22 @@ public struct GemieChatScreen: View {
         return
       }
       // `/@handle` is the thread, not a link to a conversation: one per person and gemie, opened (created the first time) by its address.
+      // The conversation it was last open on is drawn from the account's offline copy while it is opened.
+      let offline = OfflineConversations.of(store.account)
+      if let last = offline.thread(id), store.openCopy(last) != none { copied = true }
       let address = ThreadAddress(handle: known?.handle, gemieId: id)
       let thread = try await session.api().openThread(address)
+      offline.keepThread(id, thread.conversationId)
       let conversation = try await session.api().conversation(thread.conversationId)
       store.open(conversation)
       // What was said before this stretch, a page at a time: the newest page now, the rest when asked.
       await store.readEarlier(session.api(), address, active: thread.conversationId)
     } catch {
       // A gemie that does not exist and one the person cannot reach answer alike (404): one state.
-      if error.httpStatus == 404 { missing = true }
-      store.show(.failed)
+      let gone = error.httpStatus == 404
+      if gone { missing = true }
+      // Without network the copy stays what the person reads.
+      if !copied || gone { store.show(.failed) }
     }
   }
 

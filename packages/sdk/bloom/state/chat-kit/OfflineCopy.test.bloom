@@ -1,0 +1,61 @@
+import Api
+import ChatKit
+
+func copyConversation(_ id: String, _ words: String = "Hi") -> ApiConversation {
+  try! JSON.decode(
+    ApiConversation.self,
+    from: "{\"id\":\"\(id)\",\"title\":\"T\",\"messages\":[{\"id\":\"m-\(id)\",\"role\":\"user\",\"content\":\"\(words)\"}]}",
+  )
+}
+
+func copyPage(_ ids: [String]) -> ApiConversationPage {
+  let rows = ids.map { "{\"id\":\"\($0)\",\"title\":\"T\",\"updatedAt\":\"2026-12-19T10:00:00Z\"}" }.joined(separator: ",")
+  return try! JSON.decode(ApiConversationPage.self, from: "{\"conversations\":[\(rows)],\"nextCursor\":null,\"hasMore\":false}")
+}
+
+test("a conversation opened is kept for its account only, and the oldest beyond the limit leaves") {
+  let mine = OfflineConversations(account: "copy-a")
+  mine.clear()
+  mine.keep(copyConversation("c0"))
+  #expect(mine.conversation("c0")?.id == "c0")
+  #expect(OfflineConversations(account: "copy-b").conversation("c0") == none)
+  var index = 1
+  while index <= OFFLINE_CONVERSATIONS {
+    mine.keep(copyConversation("c\(index)"))
+    index += 1
+  }
+  #expect(mine.conversation("c0") == none)
+  #expect(mine.conversation("c\(OFFLINE_CONVERSATIONS)") != none)
+  mine.clear()
+}
+
+test("nobody signed in keeps nothing") {
+  let nobody = OfflineConversations(account: "")
+  nobody.keep(copyConversation("c1"))
+  nobody.keepList(copyPage(["c1"]).conversations, collections: none)
+  #expect(nobody.conversation("c1") == none)
+  #expect(nobody.list.isEmpty)
+}
+
+test("the drawer's list is drawn from the copy before it is read, and a conversation that is gone leaves it") {
+  let first = ChatHistoryStore(account: "copy-list")
+  first.load(copyPage(["a", "b"]), collections: none)
+  let next = ChatHistoryStore(account: "copy-list")
+  #expect(next.state == HistoryState.ready)
+  #expect(next.conversations.map { $0.id } == ["a", "b"])
+  next.forget("a")
+  #expect(OfflineConversations(account: "copy-list").list.map { $0.id } == ["b"])
+  OfflineConversations(account: "copy-list").clear()
+}
+
+test("a thread drawn from the copy reads the stored conversation before its next turn") {
+  let store = ChatStore(account: "copy-thread")
+  store.open(copyConversation("t1", "Hello"))
+  let again = ChatStore(account: "copy-thread")
+  #expect(again.openCopy("t1")?.id == "t1")
+  #expect(again.messages.count == 1)
+  #expect(again.messages[0].text == "Hello")
+  #expect(!again.historyRead)
+  #expect(again.openCopy("missing") == none)
+  OfflineConversations(account: "copy-thread").clear()
+}

@@ -19,7 +19,7 @@ public let HISTORY_PAGE = 20
 /// account-wide conversation list, kept as it was while another account is in front.
 @Observable
 public final class ChatHistoryStore {
-  static let copies = AccountScoped { _ in ChatHistoryStore() }
+  static let copies = AccountScoped { account in ChatHistoryStore(account: account) }
   /// The list of the account in front.
   public static var shared: ChatHistoryStore {
     ChatHistoryStore.copies.current
@@ -40,7 +40,18 @@ public final class ChatHistoryStore {
   /// The account's realtime head the first page was read at (`realtimeSeq`), none before one was read.
   public private(set) var realtimeSeq: Int? = none
 
-  public init() {}
+  /// The account's offline copy: the list drawn before it is read (none with no account, a test's store).
+  let offline: OfflineConversations?
+
+  /// `account`'s list, drawn at once from what its offline copy kept (`OfflineConversations`) and replaced by the first read.
+  public init(account: String = "") {
+    offline = account.isEmpty ? none : OfflineConversations.of(account)
+    if let copy = offline {
+      conversations = copy.list
+      collections = copy.collections
+      if !conversations.isEmpty { state = .ready }
+    }
+  }
 
   public func show(_ next: HistoryState) { state = next }
 
@@ -51,6 +62,7 @@ public final class ChatHistoryStore {
     if let kept = filed { collections = kept }
     realtimeSeq = page.realtimeSeq
     state = .ready
+    offline?.keepList(conversations, collections: collections)
   }
 
   /// A later page joins the list (a conversation already there is not listed twice).
@@ -90,6 +102,7 @@ public final class ChatHistoryStore {
   /// deletion publishes.
   public func forget(_ id: String) {
     conversations = conversations.filter { held in held.id != id }
+    offline?.forget(id)
   }
 
   /// A conversation renamed by the person: its row says the new title at once (`renameConversation`'s optimistic merge); the server's

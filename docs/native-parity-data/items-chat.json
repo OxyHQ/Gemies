@@ -2416,7 +2416,7 @@
       "id": "chat.offline-conversations",
       "item": "Copia sin conexión de las conversaciones por cuenta, para leer sin red",
       "ref": "packages/app/src/features/chat/runtime/offline-conversations.ts#offlineConversations",
-      "status": "missing",
+      "status": "done",
       "covers": [
         "packages/sdk/src/runtime/conversations.ts",
         "packages/sdk/src/runtime/data/conversations.ts",
@@ -2436,7 +2436,13 @@
       "verified": "code",
       "impact": 3,
       "wave": 3,
-      "note": "Sin caché: sin red el hilo cae a «no se pudo cargar». KeyValueStore está por cuenta en el nativo para ajustes, no para conversaciones."
+      "note": "Copia por cuenta en el dispositivo (accountStore): las 20 conversaciones abiertas más recientes con sus mensajes. /c/:id, el hilo de un gemie, la pestaña del gemie por defecto y la de Alia la dibujan antes de leer y, sin red, en lugar del error; un 404 la quita. Un hilo dibujado de la copia lee la conversación guardada antes de su siguiente turno. Con pruebas.",
+      "native": [
+        "packages/sdk/bloom/state/chat-kit/OfflineCopy.bloom#OfflineConversations",
+        "packages/sdk/bloom/state/chat-kit/ChatStore.bloom#openCopy",
+        "packages/native/components/chat/ChatScreen.bloom#ChatScreen",
+        "packages/native/components/catalog/CatalogScreens.bloom#GemieChatScreen"
+      ]
     },
     {
       "id": "chat.outbox",

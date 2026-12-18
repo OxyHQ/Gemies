@@ -7,6 +7,11 @@ import ChatKit
 /// How many of Alia's conversations Recent offers (`RECENT_CONVERSATIONS_SHOWN`).
 let RECENT_SHOWN = 3
 
+/// One of Alia's own conversations: it belongs to no gemie, and is not one between gemies.
+func isAliaConversation(_ conversation: ApiConversationSummary) -> Bool {
+  conversation.agentId == none && conversation.kind != "gemies"
+}
+
 /// Picks up the person's last conversation with Alia (the one that belongs to no gemie; a conversation between gemies is not
 /// one) into her thread, unless a conversation is already open or a turn is on its way.
 @MainActor
@@ -14,11 +19,15 @@ public func loadAliaConversation() async {
   let host = ChatHost.shared
   let store = ChatStore.alia
   if !host.signedIn || store.busy { return }
+  // Her last conversation as the account's offline copy kept it, drawn while the list is read (and without network, instead of it).
+  if store.conversationId == none, let kept = OfflineConversations.of(store.account).list.first(where: { isAliaConversation($0) }) {
+    let _ = store.openCopy(kept.id)
+  }
   do {
     let page = try await host.api().conversations(limit: 20)
     var found: ApiConversationSummary? = none
     for conversation in page.conversations {
-      if found == none && conversation.agentId == none && conversation.kind != "gemies" {
+      if found == none && isAliaConversation(conversation) {
         found = conversation
       }
     }
@@ -56,7 +65,7 @@ public final class AliaChats {
       let page = try await host.api().conversations(limit: 20)
       var found: [ApiConversationSummary] = []
       for conversation in page.conversations {
-        if conversation.agentId == none && conversation.kind != "gemies" { found.append(conversation) }
+        if isAliaConversation(conversation) { found.append(conversation) }
       }
       recent = found
     } catch { recent = [] }
