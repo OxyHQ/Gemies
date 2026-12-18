@@ -51,6 +51,9 @@ public struct ChatTail {
   /// A coding CLI's questions in the conversation (`ChatApprovalCards`), after the last line; none with none. `approvalCount` follows them.
   public var approvals: (() -> View)? = none
   public var approvalCount: Int = 0
+  /// What the person sent while the reply arrives (`ChatStore.outbox`): their bubbles after it, at the end of the thread, until each one's
+  /// turn comes.
+  public var waiting: [ChatMessage] = []
   public var onRetry: () -> Void = {}
   public var onDismiss: () -> Void = {}
 }
@@ -633,7 +636,26 @@ struct ChatLines: View {
   let handlers: ChatHandlers
   var loading: Bool = false
 
+  /// The handlers of a bubble still waiting for its turn: it can be copied and replied to; nothing is stored under it yet to react to,
+  /// vote on or choose.
+  func waitingHandlers() -> ChatHandlers {
+    ChatHandlers(
+      selecting: false,
+      chosen: [],
+      onToggle: { _ in },
+      onSelect: { _ in },
+      onReply: handlers.onReply,
+      onCopy: handlers.onCopy,
+      onReact: { _, _ in },
+      canVote: false,
+      onVote: { _, _ in },
+      regenerateId: "",
+      onRegenerate: { _ in },
+    )
+  }
+
   var body: some View {
+    let waiting = chatRows(tail.waiting, ChatHost.shared.locale, !plain)
     ConversationLines(
       ids: rows.map { $0.id },
       line: {
@@ -657,10 +679,24 @@ struct ChatLines: View {
           ChatTailView(tail: tail, leadName: leadName, leadAgent: leadAgent, plain: plain)
           if let activity = tail.agent { ChatAgentRunLine(activity: activity, turnFailed: tail.phase == "failed") }
           if let questions = tail.approvals { questions() }
+          // What waits for its turn, after the reply (`useOutgoingTimeline`: the screen in the order things were said).
+          for index in 0..<waiting.count {
+            ChatLine(
+              row: waiting[index],
+              leadName: leadName,
+              leadAgent: leadAgent,
+              onOpen: onOpen,
+              members: members,
+              handlers: waitingHandlers(),
+              plain: plain,
+              endsRun: endsRunAt(waiting, index),
+              afterSeparator: afterSeparatorAt(waiting, index),
+            )
+          }
         }
         .frame(width: .full)
       },
-      follow: "\(tail.phase)-\(tail.text.count)-\(tail.tools.count)-\(tail.agent?.eventCount ?? 0)-\(tail.plan.count)-\(tail.approvalCount)",
+      follow: "\(tail.phase)-\(tail.text.count)-\(tail.tools.count)-\(tail.agent?.eventCount ?? 0)-\(tail.plan.count)-\(tail.approvalCount)-\(waiting.count)",
       history: history,
       // Gemies' own look: the animated colour field behind the lines (Allo's and Mention's chats keep the theme's background).
       ambient: true,

@@ -996,15 +996,15 @@
       "id": "platform.outbox-pending-turns",
       "item": "Cola de envío: el mensaje queda «esperando/enviando/fallido» y se reintenta sin duplicar",
       "ref": "packages/sdk/src/runtime/gemie-outbox.ts#useGemieOutbox",
-      "status": "partial",
-      "native": ["packages/sdk/bloom/state/chat-kit/ChatStore.bloom#ChatStore"],
+      "status": "done",
+      "native": ["packages/sdk/bloom/state/chat-kit/ChatStore.bloom#takeWaiting", "packages/sdk/bloom/components/gemie-chat/ChatSending.bloom#sendWaiting"],
       "size": "M",
       "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 3,
       "wave": 2,
-      "note": "Hay reintento del último turno con el mismo id (el API lo ejecuta una vez); no hay cola por conversación ni sobrevive a cerrar la app."
+      "note": "Cola por conversación en su ChatStore (de la cuenta): esperan tras el turno en curso y salen en orden con su propio id de mensaje y de turno; Reintentar repite el turno fallido con un id nuevo (el API guarda el recibo del anterior) y luego sigue la cola. Cambiar de conversación vacía la cola; el primer turno de una conversación nueva conserva lo que espera detrás. Como en el original (zustand en memoria), no sobrevive a cerrar la app."
     },
     {
       "id": "platform.connection-banner",

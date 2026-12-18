@@ -1402,3 +1402,49 @@ test("a cut stands until a turn is stored: a stopped one keeps it owed, and an e
   store.finish(messageId: store.replyId, text: "A", stored: "A")
   #expect(store.cutFrom == none)
 }
+
+test("what is sent while a reply arrives waits after it, and goes one at a time, in order, once the turn has ended") {
+  let store = ChatStore()
+  store.setConversation("c1", fresh: true)
+  store.begin(text: "First", messageId: "u1", turnId: "t1")
+  store.stream("Ans")
+  store.enqueue(WaitingTurn(id: "u2", text: "Second"))
+  store.enqueue(WaitingTurn(id: "u3", text: "Third"))
+  // Not part of the turn on its way: drawn after the reply, and it waits.
+  #expect(store.messages.count == 1)
+  #expect(store.waitingMessages.map { $0.id } == ["u2", "u3"])
+  #expect(store.takeWaiting() == none)
+  store.finish(messageId: "a1", text: "Answer", stored: "Answer")
+  let next = store.takeWaiting()
+  #expect(next?.id == "u2")
+  #expect(store.waitingMessages.map { $0.id } == ["u3"])
+  store.begin(text: next?.text ?? "", messageId: "u2", turnId: "t2")
+  // The next turn only adds its question to what the conversation holds: nothing resent, nothing cut.
+  #expect(store.turnHistory.count == 2)
+  #expect(historyId(store.turnHistory[1]) == "a1")
+  #expect(store.cutFrom == none)
+  #expect(store.messages.map { $0.id } == ["u1", "a1", "u2"])
+  #expect(store.takeWaiting() == none)
+}
+
+test("what waits stays behind a failed turn until it is tried again or put away, and leaves with its conversation") {
+  let store = ChatStore()
+  store.setConversation("c1", fresh: true)
+  store.begin(text: "First", messageId: "u1", turnId: "t1")
+  store.enqueue(WaitingTurn(id: "u2", text: "Second"))
+  store.fail("network")
+  #expect(store.takeWaiting() == none)
+  store.dismiss()
+  #expect(store.takeWaiting()?.id == "u2")
+  store.enqueue(WaitingTurn(id: "u3", text: "Third"))
+  store.setConversation("c2")
+  #expect(store.outbox.isEmpty)
+}
+
+test("the first turn of a new conversation keeps what was sent behind it") {
+  let store = ChatStore()
+  store.begin(text: "First", messageId: "u1", turnId: "t1")
+  store.enqueue(WaitingTurn(id: "u2", text: "Second"))
+  store.setConversation("c1", fresh: true)
+  #expect(store.outbox.map { $0.id } == ["u2"])
+}

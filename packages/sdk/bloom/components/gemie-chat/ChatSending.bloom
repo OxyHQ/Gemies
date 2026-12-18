@@ -35,17 +35,72 @@ func sendTurn(
   images: [String],
   pictures: [String],
   power: Bool,
+  messageId: String = newUUID(),
 ) async -> String? {
   store
   .begin(
     text: text,
-    messageId: newUUID(),
+    messageId: messageId,
     turnId: newUUID(),
     reply: reply,
     images: images,
     pictures: pictures,
   )
   return await runTurn(store, agent, power: power)
+}
+
+/// What the composer sent while a turn is on its way: it waits at the end of the thread (`ChatStore.enqueue`), with the composer's
+/// pictures (which it then empties), and goes once the turns before it have ended (`runInOrder`).
+public func queueTurn(_ store: ChatStore, _ text: String, reply: ChatReply? = none) {
+  let waiting = WaitingTurn(
+    id: newUUID(),
+    text: text,
+    reply: reply,
+    images: ChatDraft.shared.images(),
+    pictures: ChatDraft.shared.pictures(),
+  )
+  ChatDraft.shared.clear()
+  store.enqueue(waiting)
+}
+
+/// Runs `turn` as the turn `store` has on its way (`setRunning`: Stop reaches it), and once it has ended the next message waiting goes
+/// (`sendWaiting`): one at a time, in order, whatever the turn was (a message, a retry, a regenerated reply). A gate that refused gives its
+/// words to `onBack` and what waits stays: it would be refused the same.
+public func runInOrder(
+  _ store: ChatStore,
+  agent: String?,
+  power: Bool,
+  onBack: (String) -> Void,
+  _ turn: () async -> String?,
+) {
+  store
+  .setRunning(
+    Task.run {
+      _ in
+      if let back = await turn() {
+        onBack(back)
+        return
+      }
+      sendWaiting(store, agent: agent, power: power, onBack: onBack)
+    },
+  )
+}
+
+/// Sends the next message waiting in `store`, when its turn has come (`takeWaiting`: no turn on its way or failed), in a task of its own.
+public func sendWaiting(_ store: ChatStore, agent: String?, power: Bool, onBack: (String) -> Void) {
+  guard let next = store.takeWaiting() else { return }
+  runInOrder(store, agent: agent, power: power, onBack: onBack) {
+    await sendTurn(
+      store,
+      next.text,
+      agent: agent,
+      reply: next.reply,
+      images: next.images,
+      pictures: next.pictures,
+      power: power,
+      messageId: next.id,
+    )
+  }
 }
 
 /// Asks for the last reply again (`regenerateMessage`): the thread is cut back to the question that produced it and that question goes through whole, with its
