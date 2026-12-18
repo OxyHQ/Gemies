@@ -35,8 +35,12 @@ test("official skills are the built-in and the registry's; the rest is the commu
   #expect(isOfficialSkill(fixtureSkills[2]) == false)
 }
 
-test("a skill on the shelf is shown there and not a second time in its catalogue shelf") {
-  let shelves = skillShelves(fixtureSkills, installedIds: ["a", "c"], query: "")
+test("the shelf is what the person installed; a skill on it is not shown a second time in its catalogue shelf") {
+  let shelves = skillShelves(
+    fixtureSkills,
+    installed: [fixtureSkills[0], fixtureSkills[2]],
+    query: "",
+  )
   #expect(shelves.installed.count == 2)
   #expect(shelves.official.count == 1)
   #expect(shelves.official[0]._id == "b")
@@ -44,12 +48,11 @@ test("a skill on the shelf is shown there and not a second time in its catalogue
   #expect(shelves.community[0]._id == "d")
 }
 
-test("the search narrows every shelf") {
-  let shelves = skillShelves(fixtureSkills, installedIds: ["a"], query: "blog")
+test("the search narrows the installed shelf here; the catalogue shelves are what the server answered for it") {
+  let shelves = skillShelves([fixtureSkills[3]], installed: [fixtureSkills[0]], query: "blog")
   #expect(shelves.installed.count == 0)
-  #expect(shelves.official.count == 0)
   #expect(shelves.community.count == 1)
-  #expect(skillShelves(fixtureSkills, installedIds: [], query: "zzz").isEmpty == true)
+  #expect(skillShelves([], installed: [fixtureSkills[0]], query: "zzz").isEmpty == true)
 }
 
 test("a source to import is owner/repo or a link, with no spaces, at most 500 characters") {
@@ -60,20 +63,62 @@ test("a source to import is owner/repo or a link, with no spaces, at most 500 ch
   #expect(importSourceOk("my repo/skills") == false)
 }
 
-test("the store starts loading, loads, and remembers what was installed") {
+test("the store pages the catalogue: a full page may have another, a short one is the last") {
   let store = SkillsStore()
   #expect(store.state == SkillsState.loading)
-  store.load([])
-  #expect(store.state == SkillsState.empty)
-  store.load(fixtureSkills)
+  var full: [ApiSkill] = []
+  for i in 0..<SKILL_PAGE { full.append(fixtureSkill("p\(i)", "page\(i)", "github", "x")) }
+  store.load(full)
   #expect(store.state == SkillsState.ready)
+  #expect(store.hasMore == true)
+  store.startMore()
+  #expect(store.loadingMore == true)
+  store.append(none)
+  #expect(store.loadingMore == false)
+  #expect(store.hasMore == true)
+  store.append([fixtureSkills[0]])
+  #expect(store.skills.count == SKILL_PAGE + 1)
+  #expect(store.hasMore == false)
+}
+
+test("the store finds a listed skill by id or name, and the shelf's switches by id") {
+  let store = SkillsStore()
+  store.load([fixtureSkills[1]])
   store.loadInstalled([fixtureSkills[0]])
-  #expect(store.installedIds.count == 1)
-  store.markInstalled("b")
-  store.markInstalled("b")
-  #expect(store.installedIds.count == 2)
-  store.setQuery("api")
-  #expect(store.shelves.installed.count == 1)
+  #expect(store.installedIds == ["a"])
+  #expect(store.listed("bravo")?._id == "b")
+  #expect(store.listed("a")?.name == "alpha")
+  #expect(store.listed("zulu") == none)
+  #expect(store.installedSkill("b") == none)
+  store.search("api")
+  #expect(store.shelves.installed.count == 0)
+  #expect(store.shelves.official.count == 1)
+}
+
+test("a file's size, a source line and the tools typed read as the original shows them") {
+  #expect(skillFileSize(512) == "512 B")
+  #expect(skillFileSize(2048) == "2 KB")
+  #expect(skillFileSize(1572864) == "1.5 MB")
+  #expect(skillSourceLine("anthropics/skills", "0123456789abcdef") == "anthropics/skills · 0123456")
+  #expect(skillSourceLine("anthropics/skills", none) == "anthropics/skills")
+  #expect(skillTools("  Read   Bash(git:*) ") == ["Read", "Bash(git:*)"])
+  #expect(skillTools("") == [])
+}
+
+test("only a change of the document is a new version") {
+  let skill = fixtureSkill("a", "alpha", "authored", "Summarises meetings")
+  let same = SkillDocumentFields(
+    name: "alpha",
+    description: "Summarises meetings",
+    body: "Do it",
+    license: "",
+    compatibility: "",
+    allowedTools: [],
+  )
+  #expect(skillDocumentChanged(skill, body: "Do it", same) == false)
+  var edited = same
+  edited.body = "Do it well"
+  #expect(skillDocumentChanged(skill, body: "Do it", edited) == true)
 }
 
 test("the skills decode as the API sends them, with the fields the app does not read left out") {

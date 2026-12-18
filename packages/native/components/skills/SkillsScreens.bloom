@@ -1,9 +1,10 @@
-// Skills: the catalogue (`/skills`), one skill (`/skills/<id>`) and the import form (`/skills/import`). The catalogue
-// and a skill are public (`GET /skills`, `GET /skills/:id`); what the person has installed, installing and importing
-// need a session. Nothing is invented: when the API cannot be read the screen says so.
+// Skills: the catalogue (`/skills`, main's `skills-catalogue.tsx`), one skill (`/skills/<id>`, `skills/[id].tsx`) and the import form
+// (`/skills/import`). The catalogue and a public skill are readable signed out (`GET /skills`, `GET /skills/:id`); the shelf, installing,
+// its switches and importing need a session. Nothing is invented: when the API cannot be read the screen says so.
 
 import Api
 import QueryContent
+import Routes
 import Session
 import Settings
 import Shell
@@ -13,28 +14,72 @@ import SkillsKit
 let SKILL_ICON = 48.0
 let SKILL_ICON_LARGE = 72.0
 let SKILL_COLUMN = 640.0
+/// The widest a skill's page grows: two readable columns, never stretched across a big screen.
+let SKILL_PAGE_WIDTH = 1040.0
 
-/// The first page of the public catalogue and, with a session, the person's shelf.
+/// The first page of the catalogue for what was searched (a new search keeps the shelves on screen until it answers, the skeleton is only
+/// the first load's), and the person's shelf.
 @MainActor
 func loadSkills() async {
   let store = SkillsStore.shared
-  if store.state != .ready {
-    store.show(.loading)
-    do {
-      let page = try await publicGemiesAPI().skills(limit: 100)
-      store.load(page.skills)
-    } catch { store.show(.failed) }
-  }
-  if Session.shared.signedIn {
-    do {
-      let shelf = try await Session.shared.api().installedSkills()
-      store.loadInstalled(shelf.skills)
-    } catch {
+  let query = store.searched
+  if store.state == .failed { store.show(.loading) }
+  do {
+    let page = try await publicGemiesAPI().skills(limit: SKILL_PAGE, query: query)
+    if store.searched == query { store.load(page.skills) }
+  } catch { if store.searched == query { store.show(.failed) } }
+  await loadInstalledSkills()
+}
 
-      // The shelf stays as it was: the catalogue is still right.
-    }
-  } else {
+/// The catalogue's next page, once the last came back full; one at a time.
+@MainActor
+func loadMoreSkills() async {
+  let store = SkillsStore.shared
+  if !store.hasMore || store.loadingMore || store.state != .ready { return }
+  let query = store.searched
+  store.startMore()
+  do {
+    let page = try await publicGemiesAPI().skills(
+      limit: SKILL_PAGE,
+      offset: store.skills.count,
+      query: query,
+    )
+    store.append(store.searched == query ? page.skills : none)
+  } catch { store.append(none) }
+}
+
+/// The person's shelf (`GET /skills/installed`), with each install's switches; none without a session.
+@MainActor
+func loadInstalledSkills() async {
+  let store = SkillsStore.shared
+  if !Session.shared.signedIn {
     store.loadInstalled([])
+    return
+  }
+  do {
+    let shelf = try await Session.shared.api().installedSkills()
+    store.loadInstalled(shelf.skills)
+  } catch {
+
+    // The shelf stays as it was: the catalogue is still right.
+  }
+}
+
+/// Puts a skill on the person's shelf, from a shelf's book or its page; signed out, it asks to sign in.
+@MainActor
+func installSkill(_ id: String, _ locale: String) async -> Bool {
+  let session = Session.shared
+  if !session.signedIn {
+    session.signIn()
+    return false
+  }
+  do {
+    try await session.api().installSkill(id)
+    await loadInstalledSkills()
+    return true
+  } catch {
+    toast.error(skillText("installFailed", locale))
+    return false
   }
 }
 
@@ -54,22 +99,35 @@ struct SkillMark: View {
   }
 }
 
+/// A skill of a shelf: it opens the skill's page, and its button installs it in one press (a check once it is on the shelf).
 struct SkillRow: View {
   let skill: ApiSkill
   let installed: Bool
   let onOpen: (String) -> Void
+  private let prefs = Preferences.shared
 
   var body: some View {
-    ListItem(skillName(skill))
+    let locale = prefs.locale
+    let name = skillName(skill)
+    ListItem(name)
     .prefix(SkillMark(skill: skill, size: SKILL_ICON))
     .content(
       VStack(alignment: .leading, spacing: .xs) {
-        Text(skillName(skill)).font(.md).weight(.bold).lineLimit(1)
+        Text(name).font(.md).weight(.bold).lineLimit(1)
         Text(skill.description ?? "").font(.sm).foregroundStyle(.muted).lineLimit(2)
       },
     )
-    .trailing(installed ? Icon(.check).foregroundStyle(.primaryText) : Icon(.arrowRightS).foregroundStyle(.muted))
-    .onPress { onOpen(skill._id) }
+    .trailing(
+      Button(Icon(installed ? .check : .download))
+        .shape(.circle)
+        .size(.compact)
+        .style(installed ? .plain : .subtle)
+        .tint(.neutral)
+        .disabled(installed)
+        .label(skillText(installed ? "installedSkill" : "installSkill", ["name": name], locale))
+        .onPress { Task { _ = await installSkill(skill._id, locale) } },
+    )
+    .onPress { onOpen(skill.name) }
   }
 }
 
@@ -83,9 +141,8 @@ struct SkillShelf: View {
     if skills.count > 0 {
       VStack(alignment: .leading, spacing: .none) {
         Text(title)
-        .font(.sm)
+        .font(.headline)
         .weight(.semibold)
-        .foregroundStyle(.muted)
         .padding(.horizontal, .md)
         .padding(.top, .lg)
         .padding(.bottom, .xs)
@@ -118,83 +175,134 @@ struct SkillsSkeletonRows: View {
   }
 }
 
-/// The catalogue's shelves (installed, official, community), narrowed by the search the store holds: the content of the skills screen and of
-/// Settings → Skills.
+/// Lines of text still on their way (a skill's instructions, its files).
+struct SkillLinesSkeleton: View {
+  let lines: Int
+
+  var body: some View {
+    SkeletonGroup {
+      for i in 0..<lines { Skeleton("text").frame(width: i == lines - 1 ? "5xl" : .full) }
+    }
+  }
+}
+
+/// The catalogue's shelves (installed, official, community) under its subtitle and search, the next page's button after them: the content of
+/// the skills screen and of Settings → Skills. The search asks the server once typing pauses; clearing it answers at once.
 public struct SkillsPage: View {
   let onOpen: (String) -> Void
   private let prefs = Preferences.shared
   private let store = SkillsStore.shared
   private let session = Session.shared
 
+  /// What was typed, asked of the catalogue once typing has paused (at once when cleared); the first visit reads the first page.
+  func search(_ typed: String) async {
+    let query = typed.trimmed()
+    if !query.isEmpty {
+      do { try await sleep(for: .milliseconds(SKILL_SEARCH_DEBOUNCE_MS)) } catch { return }
+    }
+    if store.state == .ready && store.searched == query { return }
+    store.search(query)
+    await loadSkills()
+  }
+
   public var body: some View {
-    let text = skillsText(prefs.locale)
+    let locale = prefs.locale
     VStack(alignment: .leading, spacing: .none) {
-      Text(text.subtitle).foregroundStyle(.muted).padding(.horizontal, .md).padding(.top, .md)
+      VStack(alignment: .leading, spacing: .smPlus) {
+        Text(skillText("subtitle", locale)).foregroundStyle(.muted)
+        Search(Binding(get: store.query, set: { value in store.setQuery(value) }))
+        .placeholder(skillText("search", locale))
+        .frame(width: .full)
+      }
+      .padding(.horizontal, .md)
+      .padding(.top, .md)
       QueryContent(
         loading: store.state == .loading,
         failed: store.state == .failed,
-        isEmpty: store.state == .empty,
         retry: { await loadSkills() },
         skeleton: SkillsSkeletonRows(),
-        failure: EmptyState(text.failedTitle)
-        .icon(.alert)
-        .description(text.failedMessage)
-        .action(Button(text.retry).onPress { Task { await loadSkills() } }),
-        empty: EmptyState(text.emptyTitle).icon(.sparkling).description(text.emptyMessage),
+        failure: EmptyState(skillText("failed.title", locale))
+          .icon(.alert)
+          .description(skillText("failed.message", locale))
+          .action(Button(String.common(.retry)).onPress { Task { await loadSkills() } }),
       ) {
         let shelves = store.shelves
         if shelves.isEmpty {
-          EmptyState(text.noResults).icon(.search)
+          EmptyState(skillText(store.searched.isEmpty ? "empty" : "noResults", locale))
+          .icon(store.searched.isEmpty ? .sparkling : .search)
         } else {
           SkillShelf(
-            title: text.installed,
+            title: skillText("installed", locale),
             skills: shelves.installed,
             installedIds: store.installedIds,
             onOpen: onOpen,
           )
           SkillShelf(
-            title: text.official,
+            title: skillText("official", locale),
             skills: shelves.official,
             installedIds: store.installedIds,
             onOpen: onOpen,
           )
           SkillShelf(
-            title: text.community,
+            title: skillText("community", locale),
             skills: shelves.community,
             installedIds: store.installedIds,
             onOpen: onOpen,
           )
         }
+        if store.hasMore {
+          // The catalogue asks for more as it is scrolled; this is the same request for anybody who would rather press than scroll.
+          VStack(alignment: .leading) {
+            Button(skillText("loadMore", locale))
+            .style(.subtle)
+            .tint(.neutral)
+            .size(.compact)
+            .loading(store.loadingMore)
+            .disabled(store.loadingMore)
+            .onPress { Task { await loadMoreSkills() } }
+          }
+          .padding(.horizontal, .md)
+          .padding(.top, .lg)
+        }
       }
     }
-    .task(id: session.accountId ?? "") { await loadSkills() }
+    .task(id: store.query) { await search(store.query) }
+    .task(id: session.accountId ?? "") { await loadInstalledSkills() }
   }
 }
 
-/// The import button: the catalogue's toolbar action, and Settings → Skills' page action.
-public struct SkillsImportAction: View {
+/// The catalogue's actions: Import (from GitHub) and Create (a skill of the person's own); the skills screen's toolbar, and Settings →
+/// Skills' page actions.
+public struct SkillsActions: View {
   let onImport: () -> Void
+  let onCreate: () -> Void
   private let prefs = Preferences.shared
 
   public var body: some View {
-    Button(Icon(.add))
-    .shape(.circle)
-    .style(.subtle)
-    .tint(.neutral)
-    .label(skillsText(prefs.locale).importAction)
-    .onPress { onImport() }
+    let locale = prefs.locale
+    HStack(alignment: .center, spacing: .sm) {
+      Button(Icon(.download), Text(skillText("import.action", locale)))
+      .style(.subtle)
+      .tint(.neutral)
+      .size(.regular)
+      .onPress { onImport() }
+      Button(Icon(.add), Text(skillText("create", locale)))
+      .tint(.action)
+      .size(.regular)
+      .onPress { onCreate() }
+    }
   }
 }
 
-/// The catalogue: a top toolbar with a search that narrows it and the import button, the shelves under it.
+/// The catalogue: a top toolbar with its actions, the page under it; pulling reloads the catalogue and the shelf, and the end of the
+/// scroll reads the next page.
 public struct SkillsCatalogue: View {
   let onOpen: (String) -> Void
   let onImport: () -> Void
+  let onCreate: () -> Void
   private let prefs = Preferences.shared
-  private let store = SkillsStore.shared
 
   public var body: some View {
-    let text = skillsText(prefs.locale)
     ScrollView {
       VStack(alignment: .center) {
         VStack(alignment: .leading, spacing: .none) { SkillsPage(onOpen: onOpen) }
@@ -204,37 +312,36 @@ public struct SkillsCatalogue: View {
       .frame(width: .full)
     }
     .topToolbar(
-      TopToolbar(text.title)
-        .search(
-          Search(Binding(get: store.query, set: { value in store.setQuery(value) }))
-            .collapsible()
-            .size(.lg)
-            .placeholder(text.search),
-        )
-        .toolbar(SkillsImportAction(onImport: onImport)),
+      TopToolbar(skillText("title", prefs.locale)).toolbar(
+        SkillsActions(onImport: onImport, onCreate: onCreate),
+      ),
     )
     .scrollEdge(.soft)
+    .refreshable { await loadSkills() }
+    .onEndReached({ Task { await loadMoreSkills() } })
   }
 }
 
-/// One skill in full: who publishes it, what it says, what it bundles, and the install button.
+/// One skill in full. Opened from a shelf it is drawn at once from the shelf's row, its instructions and files a skeleton until they
+/// arrive; its owner edits it from the toolbar's pencil.
 public struct SkillDetailScreen: View {
   let id: String
   @State private var detail: ApiSkillDetail? = none
   @State private var state: SkillsState = .loading
   @State private var missing: Bool = false
   @State private var installing: Bool = false
-  @State private var failed: Bool = false
   private let prefs = Preferences.shared
   private let session = Session.shared
   private let store = SkillsStore.shared
   @Environment(\.openURL) private var openURL
 
+  /// The skill with the person's bearer when there is one (their own private skill too), else as the public reads it.
   func load() async {
     state = .loading
     do {
-      let found = try await publicGemiesAPI().skill(id: id)
-      detail = found
+      detail = session.signedIn ? try await session
+        .api()
+        .skill(id: id) : try await publicGemiesAPI().skill(id: id)
       state = .ready
     } catch {
       missing = error.httpStatus == 404
@@ -244,111 +351,238 @@ public struct SkillDetailScreen: View {
 
   func install(_ skill: ApiSkill) {
     installing = true
-    failed = false
     Task {
-      do {
-        try await session.api().installSkill(skill._id)
-        store.markInstalled(skill._id)
-      } catch { failed = true }
+      _ = await installSkill(skill._id, prefs.locale)
       installing = false
     }
   }
 
+  func uninstall(_ skill: ApiSkill) {
+    Task {
+      do {
+        try await session.api().uninstallSkill(skill._id)
+        await loadInstalledSkills()
+      } catch {
+        // The shelf is read again either way: it says whether the skill is still on it.
+        await loadInstalledSkills()
+      }
+    }
+  }
+
+  func setInstall(_ skill: ApiSkill, enabled: Bool? = none, autoInvoke: Bool? = none) {
+    Task {
+      do {
+        try await session
+          .api()
+          .updateSkillInstall(skill._id, enabled: enabled, autoInvoke: autoInvoke)
+      } catch {}
+      await loadInstalledSkills()
+    }
+  }
+
   public var body: some View {
-    let text = skillsText(prefs.locale)
+    let locale = prefs.locale
+    // A shelf's row stands in only while the skill is read: a skill that failed to read is said so.
+    let shown = detail?.skill ?? (state == .loading ? store.listed(id) : none)
     ScrollView {
-      if let found = detail {
+      if let skill = shown {
         SkillDetail(
-          detail: found,
-          text: text,
+          skill: skill,
+          version: detail?.version,
+          files: detail?.files ?? [],
+          partial: detail == none,
+          shelf: store.installedSkill(skill._id),
           signedIn: session.signedIn,
-          installed: store.installedIds.contains(found.skill._id),
           installing: installing,
-          failed: failed,
-          onInstall: { install(found.skill) },
+          onInstall: { install(skill) },
+          onUninstall: { uninstall(skill) },
+          onEnabled: { on in setInstall(skill, enabled: on) },
+          onAutoInvoke: { on in setInstall(skill, autoInvoke: on) },
           onSignIn: { session.signIn() },
           onSource: { address in if let url = URL(string: address) { openURL(url) } },
         )
       } else if state == .loading {
         SkillsSkeletonRows()
       } else if missing {
-        EmptyState(text.notFoundTitle).icon(.sparkling).description(text.notFoundMessage)
+        EmptyState(skillText("notFound.title", locale))
+        .icon(.sparkling)
+        .description(skillText("notFound.message", locale))
       } else {
-        EmptyState(text.failedTitle)
+        EmptyState(skillText("failed.title", locale))
         .icon(.alert)
-        .description(text.failedMessage)
-        .action(Button(text.retry).onPress { Task { await load() } })
+        .description(skillText("failed.message", locale))
+        .action(Button(String.common(.retry)).onPress { Task { await load() } })
       }
     }
-    .title(detail.flatMap { d in skillName(d.skill) } ?? text.detailTitle)
+    .topToolbar(
+      TopToolbar(
+        shown.map { skill in skillName(skill) } ?? skillText("detail.title", locale),
+      ).toolbar {
+        if let skill = shown, let owner = skill.ownerOxyUserId, owner == session.profile?.id {
+          Button(Icon(.pencil))
+          .shape(.circle)
+          .style(.subtle)
+          .tint(.neutral)
+          .label(String.common(.edit))
+          .onPress { push(Route.skillEdit(id: skill._id)) }
+        }
+      },
+    )
     .scrollEdge(.soft)
     .task(id: session.accountId ?? "") {
       await load()
-      await loadSkills()
+      await loadInstalledSkills()
     }
   }
 }
 
+/// A skill's page: its mark beside its name, id, publisher, licence and install button; its description; then its sections (the shelf's
+/// switches, what it requires and declares, its instructions, its files, its source) in as many columns as fit.
 struct SkillDetail: View {
-  let detail: ApiSkillDetail
-  let text: SkillsText
+  let skill: ApiSkill
+  let version: ApiSkillVersion?
+  let files: [ApiSkillFile]
+  /// Drawn from a shelf's row: the instructions and files are on their way.
+  let partial: Bool
+  /// The skill as the person's shelf holds it, with its switches; none when it is not installed.
+  let shelf: ApiSkill?
   let signedIn: Bool
-  let installed: Bool
   let installing: Bool
-  let failed: Bool
   let onInstall: () -> Void
+  let onUninstall: () -> Void
+  let onEnabled: (Bool) -> Void
+  let onAutoInvoke: (Bool) -> Void
   let onSignIn: () -> Void
   let onSource: (String) -> Void
+  private let prefs = Preferences.shared
 
   var body: some View {
-    let skill = detail.skill
+    let locale = prefs.locale
     VStack(alignment: .center) {
-      VStack(alignment: .leading, spacing: .lg) {
-        VStack(alignment: .center, spacing: .sm) {
+      VStack(alignment: .leading, spacing: "2xl") {
+        HStack(alignment: .top, spacing: .lg) {
           SkillMark(skill: skill, size: SKILL_ICON_LARGE)
-          Text(skillName(skill)).font(.title1).weight(.bold).textAlign(.center)
-          if let publisher = skill.publisher {
-            Text("\(text.publisher): \(publisher)").font(.sm).foregroundStyle(.muted)
+          VStack(alignment: .leading, spacing: .xs) {
+            Text(skillName(skill)).font(.title2).weight(.semibold).lines(2)
+            Text(skill.name).foregroundStyle(.muted).lines(1)
+            if let publisher = skill.publisher {
+              Text("\(skillText("publisher", locale)): \(publisher)").foregroundStyle(.muted)
+            }
+            if let license = skill.license {
+              Text("\(skillText("license", locale)): \(license)").foregroundStyle(.muted)
+            }
+            if shelf != none {
+              Button(Icon(.check), Text(skillText("uninstall", locale)))
+              .size(.compact)
+              .style(.subtle)
+              .tint(.neutral)
+              .onPress { onUninstall() }
+            } else if !signedIn {
+              Button(skillText("signInToInstall", locale))
+              .size(.compact)
+              .style(.outline)
+              .onPress { onSignIn() }
+            } else {
+              Button(
+                Icon(.download),
+                Text(skillText(installing ? "installing" : "install", locale)),
+              )
+              .size(.compact)
+              .tint(.action)
+              .disabled(installing)
+              .onPress { onInstall() }
+            }
           }
+          .grow()
         }
-        .frame(width: .full)
-        if let description = skill.description { Text(description).foregroundStyle(.muted) }
-        VStack(alignment: .center, spacing: .sm) {
-          if installed {
-            Badge(text.isInstalled).tint(.success)
-          } else if !signedIn {
-            Button(text.signInToInstall).style(.outline).onPress { onSignIn() }
-          } else {
-            Button(installing ? text.installing : text.install).onPress { onInstall() }
+        if let description = skill.description { Text(description) }
+        Grid {
+          if let installed = shelf {
+            GroupedSection {
+              GroupedSectionItem(skillText("enabled", locale))
+              .description(skillText("enabledHint", locale))
+              .trailing(
+                Toggle(Binding(get: installed.enabled ?? true, set: { on in onEnabled(on) })).label(
+                  skillText("enabled", locale),
+                ),
+              )
+              GroupedSectionItem(skillText("autoInvoke", locale))
+              .description(skillText("autoInvokeHint", locale))
+              .trailing(
+                Toggle(
+                  Binding(get: installed.autoInvoke ?? true, set: { on in onAutoInvoke(on) }),
+                ).label(skillText("autoInvoke", locale)),
+              )
+            }
+            .caption(
+              installed.pinnedVersion.map {
+                pinned in
+                skillText("versionPinned", ["version": "\(pinned)"], locale)
+              } ??
+                skillText("versionFollowLatest", locale),
+            )
           }
-          if failed { Text(text.installFailed).font(.sm).foregroundStyle(.errorText) }
-        }
-        .frame(width: .full)
-        if let version = detail.version {
-          if let body = version.body {
+          if let compatibility = skill.compatibility {
             VStack(alignment: .leading, spacing: .sm) {
-              Text(text.instructions).font(.headline).weight(.semibold)
+              Text(skillText("compatibility", locale)).font(.headline).weight(.semibold)
+              Text(compatibility).foregroundStyle(.muted)
+            }
+          }
+          if (skill.allowedTools ?? []).count > 0 {
+            VStack(alignment: .leading, spacing: .sm) {
+              Text(skillText("declaredTools", locale)).font(.headline).weight(.semibold)
+              HStack(spacing: .xs) {
+                for tool in skill.allowedTools ?? [] {
+                  Badge(tool).size(.labelSmall).style(.outlined).tint(.neutral)
+                }
+              }
+              .wrap()
+            }
+          }
+          VStack(alignment: .leading, spacing: .sm) {
+            Text(skillText("instructions", locale)).font(.headline).weight(.semibold)
+            if let publisher = skill.publisher {
+              Text(skillText("untrusted", ["publisher": publisher], locale)).foregroundStyle(.muted)
+            }
+            if partial {
+              SkillLinesSkeleton(lines: 6)
+            } else if let body = version?.body {
               Markdown(body)
             }
           }
-        }
-        VStack(alignment: .leading, spacing: .xs) {
-          Text(text.files).font(.headline).weight(.semibold)
-          let files = detail.files ?? []
-          if files.count == 0 {
-            Text(text.noFiles).font(.sm).foregroundStyle(.muted)
-          } else {
-            for file in files { Text(file.path).font(.sm).foregroundStyle(.muted) }
+          VStack(alignment: .leading, spacing: .sm) {
+            Text(skillText("files", locale)).font(.headline).weight(.semibold)
+            if partial {
+              SkillLinesSkeleton(lines: 2)
+            } else if files.count == 0 {
+              Text(skillText("noFiles", locale)).foregroundStyle(.muted)
+            } else {
+              GroupedSection {
+                for file in files {
+                  GroupedSectionItem(file.path)
+                  .leadingView(
+                    Icon(file.kind == "script" ? .play : .fileText).foregroundStyle(.muted),
+                  )
+                  .value(skillFileSize(file.bytes ?? 0))
+                }
+              }
+            }
+          }
+          if let source = skill.sourceUrl {
+            GroupedSection {
+              GroupedSectionItem(skillText("viewSource", locale))
+              .leadingView(Icon(.externalLink).foregroundStyle(.muted))
+              .description(skillSourceLine(skill.sourceRepo, version?.sourceCommit))
+              .role(.link)
+              .onPress { onSource(source) }
+            }
           }
         }
-        if let license = skill.license {
-          Text("\(text.license): \(license)").font(.sm).foregroundStyle(.muted)
-        }
-        if let source = skill.sourceUrl {
-          Button(text.viewSource).style(.subtle).tint(.neutral).onPress { onSource(source) }
-        }
+        .columns(2)
+        .minCellWidth("320")
+        .spacing("2xl")
       }
-      .frame(maxWidth: SKILL_COLUMN)
+      .frame(maxWidth: SKILL_PAGE_WIDTH)
       .padding(.horizontal, .md)
       .padding(.top, .md)
       .padding(.bottom, "5xl")
@@ -365,7 +599,6 @@ public struct SkillImportScreen: View {
   @State private var failed: Bool = false
   private let prefs = Preferences.shared
   private let session = Session.shared
-  private let store = SkillsStore.shared
 
   public init() {}
 
@@ -376,50 +609,52 @@ public struct SkillImportScreen: View {
     result = none
     Task {
       do {
-        let done = try await session.api().importSkills(source: source.trimmed())
-        for skill in done.skills { store.markInstalled(skill._id) }
-        result = done
+        result = try await session.api().importSkills(source: source.trimmed())
         await loadSkills()
       } catch { failed = true }
       running = false
     }
   }
 
-  func summary(_ text: SkillsText, _ done: ApiSkillImport) -> String {
+  func summary(_ done: ApiSkillImport, _ locale: String) -> String {
     let count = done.skills.count
-    if count == 1 { return text.importedOne }
-    return "\(text.importedMany) \(count) \(text.skillsNoun)"
+    if count == 1 { return skillText("imported.one", locale) }
+    return skillText("imported.other", ["count": "\(count)"], locale)
   }
 
-  func rejected(_ text: SkillsText, _ done: ApiSkillImport) -> String? {
+  func rejected(_ done: ApiSkillImport, _ locale: String) -> String? {
     let count = done.rejected?.count ?? 0
     if count == 0 { return none }
-    if count == 1 { return text.rejectedOne }
-    return "\(count) \(text.rejectedMany)"
+    if count == 1 { return skillText("rejected.one", locale) }
+    return skillText("rejected.other", ["count": "\(count)"], locale)
   }
 
   public var body: some View {
-    let text = skillsText(prefs.locale)
+    let locale = prefs.locale
     ScrollView {
       VStack(alignment: .center) {
         VStack(alignment: .leading, spacing: .lg) {
-          Text(text.importSubtitle).foregroundStyle(.muted)
+          Text(skillText("import.subtitle", locale)).foregroundStyle(.muted)
           if !session.signedIn {
-            Text(signInHint(prefs.locale, text.importSignIn)).foregroundStyle(.muted)
-            Button(text.importSignIn).onPress { session.signIn() }
+            Text(signInHint(locale, skillText("import.signIn", locale))).foregroundStyle(.muted)
+            Button(skillText("import.signIn", locale)).onPress { session.signIn() }
           } else {
-            TextField($source, text.importLabel)
-            .placeholder(text.importPlaceholder)
+            TextField($source, skillText("import.label", locale))
+            .placeholder(skillText("import.placeholder", locale))
             .autocapitalize(.none)
             .onSubmit { run() }
-            Button(running ? text.importing : text.importAction)
+            Button(skillText(running ? "importing" : "import.action", locale))
             .disabled(!importSourceOk(source) || running)
             .onPress { run() }
-            if failed { Text(text.importFailed).font(.sm).foregroundStyle(.errorText) }
+            if failed {
+              Text(skillText("import.failed", locale)).font(.sm).foregroundStyle(.errorText)
+            }
             if let done = result {
               VStack(alignment: .leading, spacing: .sm) {
-                Text(summary(text, done)).font(.headline).weight(.semibold)
-                if let note = rejected(text, done) { Text(note).font(.sm).foregroundStyle(.muted) }
+                Text(summary(done, locale)).font(.headline).weight(.semibold)
+                if let note = rejected(done, locale) {
+                  Text(note).font(.sm).foregroundStyle(.muted)
+                }
                 for skill in done.skills { Text(skillName(skill)).foregroundStyle(.muted) }
               }
             }
@@ -431,7 +666,7 @@ public struct SkillImportScreen: View {
       }
       .frame(width: .full)
     }
-    .title(text.importTitle)
+    .title(skillText("import.title", locale))
     .scrollEdge(.soft)
   }
 }

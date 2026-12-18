@@ -12,6 +12,17 @@ test("decodes the catalogue and ignores what it does not name") {
   #expect(page.total == 1)
 }
 
+test("an installed skill carries its switches, its owner and what it declares") {
+  let text = "{\"skills\":[{\"_id\":\"s1\",\"name\":\"pdf\",\"ownerOxyUserId\":\"u1\",\"compatibility\":\"Python 3\",\"allowedTools\":[\"Read\"],\"enabled\":false,\"autoInvoke\":true,\"pinnedVersion\":null,\"installedVersion\":2}]}"
+  let skill = try JSON.decode(ApiSkillPage.self, from: text).skills[0]
+  #expect(skill.ownerOxyUserId == "u1")
+  #expect(skill.compatibility == "Python 3")
+  #expect(skill.allowedTools == ["Read"])
+  #expect(skill.enabled == false)
+  #expect(skill.autoInvoke == true)
+  #expect(skill.pinnedVersion == none)
+}
+
 test("decodes skills by their underscore id") {
   let text = "{\"skills\":[{\"_id\":\"s1\",\"name\":\"meeting-notes\",\"displayName\":\"Meeting Notes\",\"description\":\"Never miss an action item.\",\"publisher\":\"Alia\",\"icon\":\"N\",\"visibility\":\"public\",\"installCount\":1,\"tags\":[\"community\"],\"allowedTools\":[]}]}"
   let page = try JSON.decode(ApiSkillPage.self, from: text)

@@ -44,9 +44,12 @@ public struct GemiesAPI {
     try await client().get("agents/\(id)/reviews", as: ApiAgentReviewPage.self, query: ["limit": "20"])
   }
 
-  /// The public skills.
-  public func skills(limit: Int) async throws -> ApiSkillPage {
-    try await client().get("skills", as: ApiSkillPage.self, query: ["limit": "\(limit)"])
+  /// A page of the public skills (`GET /skills?limit=&offset=`), only those whose name, display name or description holds `query` when it
+  /// names one. The API answers no total: a page shorter than `limit` is the last.
+  public func skills(limit: Int, offset: Int = 0, query: String = "") async throws -> ApiSkillPage {
+    var params = ["limit": "\(limit)", "offset": "\(offset)"]
+    if !query.isEmpty { params["query"] = query }
+    return try await client().get("skills", as: ApiSkillPage.self, query: params)
   }
 
   /// One skill by its id or name, with its instructions and files; a 404 (`httpStatus`) for one that does not exist or is private.
@@ -393,6 +396,85 @@ public struct AuthedAPI {
   public func installSkill(_ id: String) async throws {
     _ = try await write("skills/\(id)/install", none)
   }
+
+  /// Takes a skill off the person's shelf (`DELETE /skills/:id/install`).
+  public func uninstallSkill(_ id: String) async throws {
+    let _ = try await remove("skills/\(id)/install")
+  }
+
+  /// Turns an installed skill on or off, or lets the model load it by itself or not (`PATCH /skills/:id/install`).
+  public func updateSkillInstall(
+    _ id: String,
+    enabled: Bool? = none,
+    autoInvoke: Bool? = none,
+  ) async throws {
+    var fields: [String: JSONValue] = [:]
+    if let on = enabled { fields["enabled"] = Bool.encode(on) }
+    if let auto = autoInvoke { fields["autoInvoke"] = Bool.encode(auto) }
+    if try await patch("skills/\(id)/install", jsonObject(fields)) == none {
+      throw ApiError.noSession
+    }
+  }
+
+  /// One skill as the person sees it (`GET /skills/:idOrName` with their bearer): a private skill of their own too.
+  public func skill(id: String) async throws -> ApiSkillDetail {
+    try await decode("skills/\(id)", [:], ApiSkillDetail.self)
+  }
+
+  /// A `SKILL.md` drafted by the model from a sentence of at least 10 characters (`POST /skills/generate`), written in `language`.
+  public func generateSkillDraft(prompt: String, language: String) async throws -> ApiSkillDraft {
+    let fields = ["prompt": String.encode(prompt), "language": String.encode(language)]
+    guard let body = try await write("skills/generate", jsonObject(fields)) else {
+      throw ApiError.noSession
+    }
+    return try JSON.decode(ApiSkillDraft.self, from: JSON.stringify(body))
+  }
+
+  /// Saves a skill of the person's own from a whole `SKILL.md` (`POST /skills`), installed on their shelf.
+  public func createSkill(document: String) async throws -> ApiSkill {
+    guard let body = try await write(
+      "skills",
+      jsonObject(["document": String.encode(document)]),
+    ) else { throw ApiError.noSession }
+    guard let skill = body["skill"] else { throw ApiError.noSession }
+    return try JSON.decode(ApiSkill.self, from: JSON.stringify(skill))
+  }
+
+  /// A new version of the person's own skill (`POST /skills/:id/versions`): how its document changes, so an install pinned to a version
+  /// stays where it is. Empty licence and compatibility, and no tools, are left out.
+  public func createSkillVersion(
+    _ id: String,
+    _ document: SkillDocumentFields,
+  ) async throws -> ApiSkillVersionSaved {
+    var fields: [String: JSONValue] = [
+      "name": String.encode(document.name),
+      "description": String.encode(document.description),
+      "body": String.encode(document.body),
+    ]
+    if !document.license.isEmpty { fields["license"] = String.encode(document.license) }
+    if !document.compatibility.isEmpty {
+      fields["compatibility"] = String.encode(document.compatibility)
+    }
+    if !document.allowedTools.isEmpty {
+      fields["allowedTools"] = Array.encode(document.allowedTools) { tool in String.encode(tool) }
+    }
+    guard let body = try await write("skills/\(id)/versions", jsonObject(fields)) else {
+      throw ApiError.noSession
+    }
+    return try JSON.decode(ApiSkillVersionSaved.self, from: JSON.stringify(body))
+  }
+
+  /// How the person's own skill is listed (`PATCH /skills/:id`): its display name and whether the catalogue shows it.
+  public func updateSkill(_ id: String, displayName: String, isPublic: Bool) async throws {
+    let fields = [
+      "displayName": String.encode(displayName),
+      "visibility": String.encode(isPublic ? "public" : "private"),
+    ]
+    if try await patch("skills/\(id)", jsonObject(fields)) == none { throw ApiError.noSession }
+  }
+
+  /// Deletes the person's own skill (`DELETE /skills/:id`), and every install of it.
+  public func deleteSkill(_ id: String) async throws { let _ = try await remove("skills/\(id)") }
 
   /// Imports the skills of a public GitHub repository into the person's own (`POST /skills/import`), pinned to a commit.
   public func importSkills(source: String) async throws -> ApiSkillImport {

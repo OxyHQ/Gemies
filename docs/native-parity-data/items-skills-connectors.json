@@ -8,9 +8,11 @@
       "item": "Catálogo de skills (/skills): estantes Instaladas, Oficiales y Comunidad con su subtítulo",
       "ref": "packages/app/src/features/skills/ui/skills-catalogue.tsx#SkillsCatalogue",
       "status": "partial",
-      "blocker": "none",
+      "blocker": [
+        "bloom:sc-cover-canvas"
+      ],
       "noSession": true,
-      "verified": "web",
+      "verified": "code",
       "impact": 3,
       "covers": [
         "packages/app/app/(app)/settings/skills.tsx",
@@ -18,12 +20,13 @@
       ],
       "native": [
         "packages/native/components/skills/SkillsScreens.bloom#SkillsCatalogue",
+        "packages/native/components/skills/SkillsScreens.bloom#SkillsPage",
         "packages/native/components/skills/SkillsScreens.bloom#SkillShelf",
         "packages/native/state/skills-kit/SkillsModel.bloom#skillShelves"
       ],
       "size": "S",
       "wave": 2,
-      "note": "Abierto en beta: Oficiales y Comunidad sin sesión; Instaladas con sesión. Filas verticales en vez de estantes horizontales de portadas."
+      "note": "Estantes Instaladas (la lista de GET /skills/installed), Oficiales y Comunidad con su subtítulo y su búsqueda, como el original. Siguen siendo filas verticales con la marca en vez de estantes horizontales de portadas: la portada es skills.cover (bloom:sc-cover-canvas)."
     },
     {
       "id": "skills.catalogue-states",
@@ -44,65 +47,82 @@
       "id": "skills.shelf-install",
       "item": "Botón de instalar en cada libro del estante (un toque, sin abrir la ficha)",
       "ref": "packages/app/src/features/skills/ui/skills-catalogue.tsx#SkillsCatalogue",
-      "status": "missing",
-      "blocker": ["session"],
+      "status": "done",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "size": "S",
       "wave": 3,
-      "note": "Las filas nativas solo marcan «instalada» con un check; instalar exige abrir la ficha. Usa POST /skills/:id/install, ya en el cliente."
+      "note": "Cada fila lleva su botón: descarga si no está instalada (POST /skills/:id/install y relee la estantería), check deshabilitado si lo está; etiqueta «Instalar X» / «X está instalada». Sin sesión pide iniciarla. Un fallo lo dice con un toast.",
+      "native": [
+        "packages/native/components/skills/SkillsScreens.bloom#SkillRow",
+        "packages/native/components/skills/SkillsScreens.bloom#installSkill"
+      ]
     },
     {
       "id": "skills.catalogue-search",
       "item": "Búsqueda: el servidor filtra tras 250 ms y la lista de instaladas se filtra en local",
       "ref": "packages/app/src/features/skills/runtime/use-skills.ts#useSkillCataloguePages",
-      "status": "partial",
+      "status": "done",
       "blocker": "none",
       "noSession": true,
-      "verified": "web",
+      "verified": "code",
       "impact": 2,
       "native": [
-        "packages/native/components/skills/SkillsScreens.bloom#SkillsCatalogue",
+        "packages/native/components/skills/SkillsScreens.bloom#SkillsPage",
+        "packages/native/components/skills/SkillsScreens.bloom#loadSkills",
         "packages/native/state/skills-kit/SkillsStore.bloom#SkillsStore"
       ],
       "size": "S",
       "wave": 3,
-      "note": "Filtra en local sobre las primeras 100 skills (limit=100); no pide al servidor, así que una skill fuera de esas 100 no se encuentra."
+      "note": "Lo escrito se pide al servidor (GET /skills?query=) tras 250 ms; borrar responde al momento. La lista de instaladas se filtra en local (skillMatches). Una búsqueda nueva deja los estantes hasta que llega la respuesta."
     },
     {
       "id": "skills.catalogue-paging",
       "item": "Más páginas del catálogo al llegar al final de cada estante",
       "ref": "packages/app/src/features/skills/runtime/use-skills.ts#useSkillCataloguePages",
-      "status": "missing",
+      "status": "done",
       "blocker": "none",
       "noSession": true,
       "verified": "code",
       "impact": 2,
       "size": "S",
       "wave": 3,
-      "note": "El cliente pide una sola página de 100 (GemiesAPI.skills(limit:)); no hay page ni onEndReached."
+      "note": "Páginas de 24 (limit/offset); una página corta es la última. Se pide la siguiente al llegar al final del scroll (onEndReached) y con «Ver más», como el original. Las filas son verticales (skills.catalogue), así que el final es el de la lista y no el de cada estante.",
+      "native": [
+        "packages/native/components/skills/SkillsScreens.bloom#loadMoreSkills",
+        "packages/native/components/skills/SkillsScreens.bloom#SkillsCatalogue",
+        "packages/native/components/skills/SkillsScreens.bloom#SkillsPage",
+        "packages/native/state/skills-kit/SkillsStore.bloom#SkillsStore"
+      ]
     },
     {
       "id": "skills.catalogue-actions",
       "item": "Acciones del catálogo: Importar y Crear",
       "ref": "packages/app/src/features/skills/ui/skills-catalogue.tsx#SkillsCatalogue",
-      "status": "partial",
+      "status": "done",
       "blocker": "none",
       "noSession": true,
-      "verified": "web",
+      "verified": "code",
       "impact": 2,
-      "native": ["packages/native/components/skills/SkillsScreens.bloom#SkillsCatalogue"],
+      "native": [
+        "packages/native/components/skills/SkillsScreens.bloom#SkillsActions",
+        "packages/native/components/skills/SkillsScreens.bloom#SkillsCatalogue",
+        "packages/native/components/settings-pages/SettingsPageBody.bloom#SettingsPageBarActions"
+      ],
       "size": "S",
       "wave": 3,
-      "note": "Hay botón «+» que lleva a Importar; falta «Crear» (skills.create)."
+      "note": "Importar (descarga) y Crear (acción) en la barra de /skills y en las acciones de Ajustes › Skills."
     },
     {
       "id": "skills.cover",
       "item": "Portada generada de la skill (cuadrícula 6x6 con paleta por semilla; animada solo en la ficha)",
       "ref": "packages/app/src/features/skills/ui/skill-cover.tsx#SkillCover",
       "status": "partial",
-      "blocker": ["bloom:sc-cover-canvas"],
+      "blocker": [
+        "bloom:sc-cover-canvas"
+      ],
       "noSession": true,
       "verified": "web",
       "impact": 3,
@@ -113,7 +133,9 @@
         "packages/app/src/features/skills/ui/skill-cover-canvas-skia.tsx",
         "packages/app/src/features/skills/ui/skill-cover-canvas.tsx"
       ],
-      "native": ["packages/native/components/skills/SkillsScreens.bloom#SkillMark"],
+      "native": [
+        "packages/native/components/skills/SkillsScreens.bloom#SkillMark"
+      ],
       "size": "M",
       "wave": 3,
       "note": "El nativo dibuja el emoji o la inicial en un disco; la portada tipo libro (título, autor, fecha, color) y su cuadrícula animada no existen."
@@ -122,23 +144,29 @@
       "id": "skills.catalogue-refresh",
       "item": "Tirar para recargar el catálogo y lo instalado",
       "ref": "packages/app/src/features/skills/ui/skills-catalogue.tsx#SkillsCatalogue",
-      "status": "missing",
+      "status": "done",
       "blocker": "none",
       "noSession": true,
       "verified": "code",
       "impact": 1,
       "size": "S",
       "wave": 4,
-      "note": "Solo reintento tras un fallo."
+      "note": "Tirar en /skills recarga la primera página de lo buscado y lo instalado. En Ajustes › Skills el scroll es el del marco de ajustes, sin tirar para recargar.",
+      "native": [
+        "packages/native/components/skills/SkillsScreens.bloom#SkillsCatalogue"
+      ]
     },
     {
       "id": "skills.detail",
       "item": "Ficha de una skill: marca, nombre, publicador, descripción y secciones",
       "ref": "packages/app/app/(app)/skills/[id].tsx#SkillDetailScreen",
       "status": "partial",
-      "blocker": "none",
+      "blocker": [
+        "bloom:sc-cover-canvas",
+        "bloom:sc-grid-flow-columns"
+      ],
       "noSession": true,
-      "verified": "web",
+      "verified": "code",
       "impact": 3,
       "native": [
         "packages/native/components/skills/SkillsScreens.bloom#SkillDetailScreen",
@@ -146,7 +174,7 @@
       ],
       "size": "M",
       "wave": 2,
-      "note": "Abierto en beta (por nombre y por id): nombre, publicador, descripción, instrucciones y archivos. Faltan portada grande, licencia junto al nombre y id."
+      "note": "Cabecera como el original: marca a la izquierda; nombre visible, name, publicador, licencia y el botón de instalar/desinstalar a la derecha; descripción; secciones en una rejilla de hasta 2 columnas. Abierta desde un estante se dibuja al momento con la fila y esqueletos en instrucciones y archivos. Faltan la portada (bloom:sc-cover-canvas) y el flujo por columnas de la rejilla (ResponsiveGrid flow=\"columns\"): el DOM de Bloom no dibuja Grid.flow (bloom:sc-grid-flow-columns), así que va por filas. minCellWidth 320 en vez de 340 (no hay token 340)."
     },
     {
       "id": "skills.detail-states",
@@ -157,7 +185,9 @@
       "noSession": true,
       "verified": "web",
       "impact": 2,
-      "native": ["packages/native/components/skills/SkillsScreens.bloom#SkillDetailScreen"],
+      "native": [
+        "packages/native/components/skills/SkillsScreens.bloom#SkillDetailScreen"
+      ],
       "note": "Visto en beta con /skills/nope: «Skill not found – It does not exist, or it is private.»."
     },
     {
@@ -171,7 +201,7 @@
       "impact": 4,
       "native": [
         "packages/native/components/skills/SkillsScreens.bloom#SkillDetail",
-        "packages/native/components/skills/SkillsScreens.bloom#SkillDetailScreen",
+        "packages/native/components/skills/SkillsScreens.bloom#installSkill",
         "packages/sdk/bloom/lib/api/Client.bloom#installSkill"
       ],
       "note": "Sin sesión se ve «Sign in to install this skill» (visto en beta). Instalar con cuenta real es código leído."
@@ -180,115 +210,150 @@
       "id": "skills.uninstall",
       "item": "Desinstalar la skill de mi estante",
       "ref": "packages/app/src/features/skills/runtime/use-skills.ts#useUninstallSkill",
-      "status": "missing",
-      "blocker": ["session"],
+      "status": "done",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 3,
       "size": "S",
       "wave": 2,
-      "note": "DELETE /skills/:id/install. El nativo muestra la insignia «Instalada» sin acción."
+      "note": "«Desinstalar» con check en la cabecera de la ficha (DELETE /skills/:id/install) y relee la estantería.",
+      "native": [
+        "packages/native/components/skills/SkillsScreens.bloom#SkillDetailScreen",
+        "packages/native/components/skills/SkillsScreens.bloom#SkillDetail",
+        "packages/sdk/bloom/lib/api/Client.bloom#uninstallSkill"
+      ]
     },
     {
       "id": "skills.detail-toggles",
       "item": "Interruptores de una skill instalada: activada y auto-invocar, con «sigue la última versión» o la versión fijada",
       "ref": "packages/app/src/features/skills/runtime/use-skills.ts#useUpdateInstall",
-      "status": "missing",
-      "blocker": ["session"],
+      "status": "done",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "size": "S",
       "wave": 3,
-      "note": "PATCH /skills/:id/install {enabled, autoInvoke}. ApiSkill no lee enabled, autoInvoke ni pinnedVersion de GET /skills/installed."
+      "note": "Con la skill instalada: «Activada» y «Que Alia decida» (PATCH /skills/:id/install) y el pie «Siguiendo la última» / «Fijada en vN» de pinnedVersion. Tras cada cambio relee GET /skills/installed, como el original invalida.",
+      "native": [
+        "packages/native/components/skills/SkillsScreens.bloom#SkillDetail",
+        "packages/sdk/bloom/lib/api/Client.bloom#updateSkillInstall",
+        "packages/sdk/bloom/lib/api/Models.bloom#ApiSkill"
+      ]
     },
     {
       "id": "skills.detail-instructions",
       "item": "Instrucciones de la skill en Markdown, con aviso de que son de un tercero",
       "ref": "packages/app/app/(app)/skills/[id].tsx#SkillDetailScreen",
-      "status": "partial",
+      "status": "done",
       "blocker": "none",
       "noSession": true,
-      "verified": "web",
+      "verified": "code",
       "impact": 2,
-      "native": ["packages/native/components/skills/SkillsScreens.bloom#SkillDetail"],
+      "native": [
+        "packages/native/components/skills/SkillsScreens.bloom#SkillDetail",
+        "packages/native/components/skills/SkillsScreens.bloom#SkillLinesSkeleton"
+      ],
       "size": "S",
       "wave": 4,
-      "note": "Se muestran con Markdown; falta la línea «untrusted» del publicador y el esqueleto de líneas mientras llega el cuerpo."
+      "note": "Markdown con la línea «Instrucciones escritas por X. Léelas antes de instalar.» y 6 líneas de esqueleto mientras llega el cuerpo."
     },
     {
       "id": "skills.detail-files",
       "item": "Archivos que trae la skill con su tipo y tamaño (KB/MB)",
       "ref": "packages/app/app/(app)/skills/[id].tsx#SkillDetailScreen",
-      "status": "partial",
+      "status": "done",
       "blocker": "none",
       "noSession": true,
-      "verified": "web",
+      "verified": "code",
       "impact": 1,
-      "native": ["packages/native/components/skills/SkillsScreens.bloom#SkillDetail"],
+      "native": [
+        "packages/native/components/skills/SkillsScreens.bloom#SkillDetail",
+        "packages/native/state/skills-kit/SkillsModel.bloom#skillFileSize"
+      ],
       "size": "S",
       "wave": 4,
-      "note": "Lista solo la ruta de cada archivo; faltan el icono por kind y el tamaño. ApiSkillFile ya lee bytes."
+      "note": "GroupedSection con icono por kind (script: play; reference/asset: fileText) y el tamaño en B/KB/MB."
     },
     {
       "id": "skills.detail-meta",
       "item": "Compatibilidad y herramientas declaradas (allowedTools como insignias)",
       "ref": "packages/app/app/(app)/skills/[id].tsx#SkillDetailScreen",
-      "status": "missing",
+      "status": "done",
       "blocker": "none",
       "noSession": true,
       "verified": "code",
       "impact": 1,
       "size": "S",
       "wave": 4,
-      "note": "ApiSkill no lee compatibility ni allowedTools, que el API sí envía."
+      "note": "«Requiere» (compatibility) y «Declara estas herramientas» (allowedTools como insignias outlined label-small).",
+      "native": [
+        "packages/native/components/skills/SkillsScreens.bloom#SkillDetail",
+        "packages/sdk/bloom/lib/api/Models.bloom#ApiSkill"
+      ]
     },
     {
       "id": "skills.detail-source",
       "item": "Ver origen: repositorio y commit corto, con enlace",
       "ref": "packages/app/app/(app)/skills/[id].tsx#SkillDetailScreen",
-      "status": "partial",
+      "status": "done",
       "blocker": "none",
       "noSession": true,
       "verified": "code",
       "impact": 1,
-      "native": ["packages/native/components/skills/SkillsScreens.bloom#SkillDetail"],
+      "native": [
+        "packages/native/components/skills/SkillsScreens.bloom#SkillDetail",
+        "packages/native/state/skills-kit/SkillsModel.bloom#skillSourceLine"
+      ],
       "size": "S",
       "wave": 4,
-      "note": "Botón «ver origen» abre la URL; sin repositorio ni los 7 primeros caracteres del commit (sourceCommit está en el modelo)."
+      "note": "Fila «Ver el origen» (rol link) con el repositorio y los 7 primeros caracteres del commit."
     },
     {
       "id": "skills.detail-owner-edit",
       "item": "Lápiz para editar la skill (solo su dueño)",
       "ref": "packages/app/app/(app)/skills/[id].tsx#SkillDetailScreen",
-      "status": "missing",
-      "blocker": ["session"],
+      "status": "done",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 1,
       "size": "S",
       "wave": 3,
-      "note": "Compara ownerOxyUserId con el usuario; ApiSkill no lo lee. Lleva a /skills/edit/<id>."
+      "note": "Lápiz en la barra solo si ownerOxyUserId es el id del perfil de Oxy; lleva a /skills/edit/<id>. Con sesión la ficha se lee con el bearer, así que una skill privada propia también abre.",
+      "native": [
+        "packages/native/components/skills/SkillsScreens.bloom#SkillDetailScreen"
+      ]
     },
     {
       "id": "skills.create",
       "item": "Crear una skill desde una frase: el modelo redacta SKILL.md, se guarda y se abre en el editor",
       "ref": "packages/app/app/(app)/skills/create.tsx#CreateSkillScreen",
-      "status": "missing",
-      "blocker": ["session"],
+      "status": "done",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "size": "M",
       "wave": 3,
-      "note": "POST /skills/generate y POST /skills. Mínimo 10 caracteres y el compositor del chat sin modelo ni adjuntos (promptOnly)."
+      "note": "El compositor del chat en modo promptOnly (sin «+», adjuntos, selector de potencia ni voz; con micrófono). Mínimo 10 caracteres; POST /skills/generate en el idioma de la app y POST /skills con el documento; toast «Skill creada» y sustituye por /skills/edit/<id>; un fallo dice el mensaje del servidor o «No se pudo escribir el borrador». Sin sesión pide iniciarla.",
+      "native": [
+        "packages/native/components/skills/SkillAuthoring.bloom#SkillCreateScreen",
+        "packages/sdk/bloom/components/gemie-chat/GemieComposer.bloom#GemieComposer",
+        "packages/sdk/bloom/lib/api/Client.bloom#generateSkillDraft",
+        "packages/sdk/bloom/lib/api/Client.bloom#createSkill"
+      ]
     },
     {
       "id": "skills.edit",
       "item": "Editar una skill propia: presentación (nombre, tags, visibilidad) y documento como versión nueva; borrar en dos pulsaciones",
       "ref": "packages/app/app/(app)/skills/edit/[id].tsx#EditSkillScreen",
-      "status": "missing",
-      "blocker": ["session"],
+      "status": "partial",
+      "blocker": [
+        "bloom:sc-textarea-count",
+        "bloom:sc-grid-flow-columns"
+      ],
       "noSession": false,
       "verified": "code",
       "impact": 2,
@@ -299,7 +364,15 @@
         "Guardar presentación (PATCH) frente a guardar versión (POST, aviso de «sin cambios»)",
         "Interruptor de pública y borrado con doble confirmación"
       ],
-      "note": "El nombre (name) no es editable porque es lo que Alia dice para cargar la skill; un cambio del documento crea una versión nueva."
+      "note": "Carga una vez (lo escrito no se pisa); name fijo con su pista; nombre visible, descripción (máx. 1024), instrucciones, licencia, requisitos y herramientas; «Guardar» (PATCH: nombre visible y visibilidad) y «Guardar versión nueva» (POST versions, solo si cambió el documento; toast de «sin cambios» o «Versión N guardada»); publicar; borrar en dos pulsaciones y vuelve a /skills. Faltan el contador de la descripción (TextEditor.showCount no lo dibuja el DOM: bloom:sc-textarea-count) y el flujo por columnas de la rejilla (bloom:sc-grid-flow-columns).",
+      "native": [
+        "packages/native/components/skills/SkillAuthoring.bloom#SkillEditor",
+        "packages/native/components/skills/SkillAuthoring.bloom#SkillEditorFields",
+        "packages/native/state/skills-kit/SkillsModel.bloom#skillDocumentChanged",
+        "packages/sdk/bloom/lib/api/Client.bloom#updateSkill",
+        "packages/sdk/bloom/lib/api/Client.bloom#createSkillVersion",
+        "packages/sdk/bloom/lib/api/Client.bloom#deleteSkill"
+      ]
     },
     {
       "id": "skills.import",
@@ -335,8 +408,11 @@
       "noSession": true,
       "verified": "web",
       "impact": 2,
-      "native": ["packages/native/app/_layout.bloom#AppStack"],
-      "note": "/settings/skills dibuja SkillsScreen con los mismos destinos (ficha, importar). El «Crear» del original no está."
+      "native": [
+        "packages/native/components/settings-pages/SettingsPageBody.bloom#SettingsPageBody",
+        "packages/native/components/skills/SkillsScreens.bloom#SkillsPage"
+      ],
+      "note": "/settings/skills dibuja SkillsPage con los mismos destinos (ficha, importar, crear)."
     },
     {
       "id": "connectors.store",
@@ -380,7 +456,9 @@
       "item": "Filtros Oficial, Verificado y «Sin inicio de sesión», y orden (destacados, nombre, recientes)",
       "ref": "packages/sdk/src/components/connectors/GemieConnectorsStore.tsx#GemieConnectorsStore",
       "status": "missing",
-      "blocker": ["session"],
+      "blocker": [
+        "session"
+      ],
       "noSession": false,
       "verified": "code",
       "impact": 2,
@@ -393,7 +471,9 @@
       "item": "Grupo «Destacados» y encabezados «N conectores» / «N resultados»",
       "ref": "packages/sdk/src/components/connectors/GemieConnectorsStore.tsx#StoreGroup",
       "status": "missing",
-      "blocker": ["session"],
+      "blocker": [
+        "session"
+      ],
       "noSession": false,
       "verified": "code",
       "impact": 1,
@@ -406,11 +486,15 @@
       "item": "Tarjeta con insignia con icono, categoría o «N conectadas», enlace a la documentación y «sin inicio de sesión»",
       "ref": "packages/sdk/src/components/connectors/GemieConnectorsStore.tsx#StoreCard",
       "status": "partial",
-      "blocker": ["session"],
+      "blocker": [
+        "session"
+      ],
       "noSession": false,
       "verified": "preview",
       "impact": 1,
-      "native": ["packages/native/components/connectors/ConnectorsScreens.bloom#ConnectorRow"],
+      "native": [
+        "packages/native/components/connectors/ConnectorsScreens.bloom#ConnectorRow"
+      ],
       "size": "S",
       "wave": 4,
       "note": "Tiene insignia de confianza y herramientas; falta el enlace Docs (docsUrl ya se lee), la categoría y el recuento de cuentas conectadas."
@@ -420,7 +504,9 @@
       "item": "Chips de categoría con el recuento de cada una bajo la búsqueda actual",
       "ref": "packages/sdk/src/components/connectors/GemieConnectorsStore.tsx#GemieConnectorsStore",
       "status": "partial",
-      "blocker": ["session"],
+      "blocker": [
+        "session"
+      ],
       "noSession": false,
       "verified": "preview",
       "impact": 1,
@@ -475,7 +561,9 @@
       "item": "Añadir un servidor MCP propio por URL (nombre, URL y cabecera opcional)",
       "ref": "packages/sdk/src/components/connectors/GemieConnectorsStore.tsx#CustomServerDialog",
       "status": "missing",
-      "blocker": ["session"],
+      "blocker": [
+        "session"
+      ],
       "noSession": false,
       "verified": "code",
       "impact": 2,
@@ -492,7 +580,9 @@
       "noSession": false,
       "verified": "preview",
       "impact": 2,
-      "native": ["packages/native/components/connectors/ConnectorsScreens.bloom#ConnectorMark"],
+      "native": [
+        "packages/native/components/connectors/ConnectorsScreens.bloom#ConnectorMark"
+      ],
       "note": "Avatar con la URL del origen del API o la inicial; esquinas redondeadas. Con la vista previa se ven las iniciales (sin logos reales)."
     },
     {
@@ -564,7 +654,9 @@
       "item": "Poner nombre a una cuenta («Trabajo», correo) para distinguir varias del mismo proveedor",
       "ref": "packages/sdk/src/runtime/connectors.ts#renameConnector",
       "status": "missing",
-      "blocker": ["session"],
+      "blocker": [
+        "session"
+      ],
       "noSession": false,
       "verified": "code",
       "impact": 2,
@@ -590,7 +682,9 @@
       "item": "Saber a qué conector pertenece una herramienta (logo y nombre en la llamada del chat)",
       "ref": "packages/sdk/src/runtime/connectors.ts#connectionOfTool",
       "status": "missing",
-      "blocker": ["session"],
+      "blocker": [
+        "session"
+      ],
       "noSession": false,
       "verified": "code",
       "impact": 1,
@@ -603,7 +697,9 @@
       "item": "Ajustes › Cuentas conectadas (WhatsApp y Telegram): pantalla y estados",
       "ref": "packages/sdk/src/components/accounts/GemieConnectedAccounts.tsx#GemieConnectedAccounts",
       "status": "partial",
-      "blocker": ["session"],
+      "blocker": [
+        "session"
+      ],
       "noSession": false,
       "verified": "code",
       "impact": 2,
@@ -627,7 +723,9 @@
       "item": "Conectar WhatsApp: código de emparejamiento o QR y espera a que se complete",
       "ref": "packages/sdk/src/components/accounts/GemieConnectedAccounts.tsx#ConnectingAccount",
       "status": "done",
-      "blocker": ["session"],
+      "blocker": [
+        "session"
+      ],
       "noSession": false,
       "verified": "code",
       "impact": 1,
@@ -644,7 +742,9 @@
       "item": "Conectar Telegram: pasos con enlace al bot, y cuenta pendiente que se conserva",
       "ref": "packages/sdk/src/components/accounts/GemieConnectedAccounts.tsx#TelegramSteps",
       "status": "done",
-      "blocker": ["session"],
+      "blocker": [
+        "session"
+      ],
       "noSession": false,
       "verified": "code",
       "impact": 1,
@@ -661,7 +761,9 @@
       "item": "Qué gemie contesta una cuenta por su cuenta y a quién (todos, elegidos, nadie), respuestas en grupos y chats elegidos",
       "ref": "packages/sdk/src/components/accounts/GemieConnectedAccounts.tsx#Answering",
       "status": "done",
-      "blocker": ["session"],
+      "blocker": [
+        "session"
+      ],
       "noSession": false,
       "verified": "code",
       "impact": 1,
@@ -678,21 +780,27 @@
       "item": "Concesión por gemie de cada cuenta (en Ajustes) y vista desde el gemie (en su editor)",
       "ref": "packages/sdk/src/components/accounts/GemieAccountGrants.tsx#GemieAccountGrants",
       "status": "partial",
-      "blocker": ["session"],
+      "blocker": [
+        "session"
+      ],
       "noSession": false,
       "verified": "code",
       "impact": 1,
       "size": "S",
       "wave": 4,
       "note": "En Ajustes, hecho: un interruptor por gemie, «contesta por su cuenta» en el que contesta. Falta la vista desde el editor del gemie (agents.editor-accounts-grants).",
-      "native": ["packages/native/components/assistant/AccountsPage.bloom#AccountGrantRow"]
+      "native": [
+        "packages/native/components/assistant/AccountsPage.bloom#AccountGrantRow"
+      ]
     },
     {
       "id": "external.page",
       "item": "Ajustes › Conectar un gemie externo (Claude Code, Codex, OpenCode, ChatGPT)",
       "ref": "packages/app/src/features/settings/ui/external-agents-section.tsx#ExternalAgentsSection",
       "status": "done",
-      "blocker": ["session"],
+      "blocker": [
+        "session"
+      ],
       "noSession": false,
       "verified": "code",
       "impact": 1,
@@ -708,7 +816,9 @@
       "item": "Código de emparejamiento de un solo uso y el texto que se pega en el agente (caduca; regenerar; reconectar uno existente)",
       "ref": "packages/app/src/features/connections/runtime/use-external-agents.ts#useExternalAgents",
       "status": "done",
-      "blocker": ["session"],
+      "blocker": [
+        "session"
+      ],
       "noSession": false,
       "verified": "code",
       "impact": 1,
@@ -725,11 +835,15 @@
       "item": "Abrir una sesión con un agente externo en una carpeta de su ordenador (con carpetas recientes y validación)",
       "ref": "packages/app/src/features/connections/ui/new-session-dialog.tsx#NewSessionDialog",
       "status": "done",
-      "blocker": ["session"],
+      "blocker": [
+        "session"
+      ],
       "noSession": false,
       "verified": "code",
       "impact": 1,
-      "covers": ["packages/app/src/features/connections/runtime/use-external-sessions.ts"],
+      "covers": [
+        "packages/app/src/features/connections/runtime/use-external-sessions.ts"
+      ],
       "size": "M",
       "wave": 4,
       "note": "Diálogo con la carpeta, carpetas permitidas y recientes (las no permitidas se ocultan); crea la conversación, registra la carpeta y abre el hilo del gemie (gemieChatRoute).",
@@ -743,7 +857,9 @@
       "item": "ChatGPT en tu ordenador: código y comando, una tarjeta por ordenador con consentimiento y desconectar (con flag)",
       "ref": "packages/app/src/features/settings/ui/chatgpt-relay-section.tsx#useChatgptRelaySection",
       "status": "done",
-      "blocker": ["session"],
+      "blocker": [
+        "session"
+      ],
       "noSession": false,
       "verified": "code",
       "impact": 1,
@@ -833,7 +949,33 @@
       "title": "Portada generativa de la skill",
       "needs": "Dibujo de una cuadrícula de celdas con color por semilla (Canvas o Grid de fondos) y animación opcional, en Kotlin y DOM",
       "origin": "packages/app/src/features/skills/ui/skill-cover.tsx#SkillCover",
-      "items": ["skills.cover"],
+      "items": [
+        "skills.cover"
+      ],
+      "existing": ""
+    },
+    {
+      "id": "sc-grid-flow-columns",
+      "title": "Rejilla que apila cada columna (ResponsiveGrid flow=\"columns\") en el DOM",
+      "needs": "Grid.flow(.columns) en el renderizador DOM (hoy B0960: no lo dibuja; Kotlin sí lo lee), y un minCellWidth de 340 (no hay token 340: la rejilla del original usa minItemWidth 340).",
+      "origin": [
+        "packages/app/app/(app)/skills/[id].tsx#SkillDetailScreen",
+        "packages/app/app/(app)/skills/edit/[id].tsx#EditSkillScreen"
+      ],
+      "items": [
+        "skills.detail",
+        "skills.edit"
+      ],
+      "existing": ""
+    },
+    {
+      "id": "sc-textarea-count",
+      "title": "Contador de caracteres del Textarea en el DOM",
+      "needs": "TextEditor.showCount() (el contador frente a maxLength de Bloom Textarea) en el renderizador DOM; hoy B0960.",
+      "origin": "packages/app/app/(app)/skills/edit/[id].tsx#EditSkillScreen",
+      "items": [
+        "skills.edit"
+      ],
       "existing": ""
     }
   ]

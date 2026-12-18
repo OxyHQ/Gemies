@@ -1,42 +1,75 @@
 import Api
 
+/// The catalogue as far as it has been read (its pages for what was searched) and the person's shelf: what main's
+/// `useSkillCataloguePages` and `useInstalledSkills` hold.
 @Observable
 public final class SkillsStore {
   /// The app's one store.
   public static let shared = SkillsStore()
 
   public private(set) var state: SkillsState = .loading
+  /// The catalogue's pages read so far, in order.
   public private(set) var skills: [ApiSkill] = []
-  /// The ids of the skills on the person's shelf (none without a session).
-  public private(set) var installedIds: [String] = []
+  /// The last page came back full: there may be another.
+  public private(set) var hasMore: Bool = false
+  /// The next page is on its way.
+  public private(set) var loadingMore: Bool = false
+  /// The skills on the person's shelf, with their switches (none without a session).
+  public private(set) var installed: [ApiSkill] = []
+  /// What is typed in the search.
   public private(set) var query: String = ""
+  /// What the catalogue was asked for: the search once typing paused, trimmed.
+  public private(set) var searched: String = ""
 
   public init() {}
 
   /// The previous account's shelf is gone (the catalogue is everyone's and stays).
-  public func clearAccount() { installedIds = [] }
+  public func clearAccount() { installed = [] }
 
   public func show(_ next: SkillsState) { state = next }
 
-  public func load(_ loaded: [ApiSkill]) {
-    skills = loaded
-    state = loaded.count == 0 ? .empty : .ready
+  /// The first page of what was searched: it replaces what was read.
+  public func load(_ page: [ApiSkill]) {
+    skills = page
+    hasMore = page.count >= SKILL_PAGE
+    loadingMore = false
+    state = .ready
   }
 
-  public func loadInstalled(_ loaded: [ApiSkill]) {
-    var ids: [String] = []
-    for skill in loaded { ids.append(skill._id) }
-    installedIds = ids
+  public func startMore() { loadingMore = true }
+
+  /// The next page, after the ones read; a failed one leaves `hasMore` so it can be asked again.
+  public func append(_ page: [ApiSkill]?) {
+    loadingMore = false
+    guard let more = page else { return }
+    skills = skills + more
+    hasMore = more.count >= SKILL_PAGE
   }
 
-  /// A skill the person has just put on the shelf (or imported).
-  public func markInstalled(_ id: String) {
-    if !installedIds.contains(id) { installedIds.append(id) }
+  public func loadInstalled(_ shelf: [ApiSkill]) { installed = shelf }
+
+  public var installedIds: [String] {
+    installed.map { skill in skill._id }
+  }
+
+  /// The skill on the person's shelf, by its id, with its switches.
+  public func installedSkill(_ id: String) -> ApiSkill? {
+    installed.first { skill in skill._id == id }
+  }
+
+  /// A skill the shelf or the catalogue already listed, by id or name: a skill's page draws it at once while its instructions arrive.
+  public func listed(_ idOrName: String) -> ApiSkill? {
+    for skill in installed + skills {
+      if skill._id == idOrName || skill.name == idOrName { return skill }
+    }
+    return none
   }
 
   public func setQuery(_ next: String) { query = next }
 
+  public func search(_ next: String) { searched = next }
+
   public var shelves: SkillShelves {
-    skillShelves(skills, installedIds: installedIds, query: query)
+    skillShelves(skills, installed: installed, query: searched)
   }
 }
