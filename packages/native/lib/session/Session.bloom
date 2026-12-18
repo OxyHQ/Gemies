@@ -122,8 +122,12 @@ public final class Session {
     GemiesRealtime.shared(gemiesAPIBase)
   }
 
-  /// The API's calls that need the person, over `client()`.
+  /// The API's calls that need the person, over `client()`, as the account in front now (Bloom's `HTTPClient.scoped()`): once another
+  /// account is in front a call it would make is not sent and throws `AccountLeft` (a cancellation), so a read started for one account
+  /// never goes out as the next; an answer already on its way lands in the store of the account that asked (each store is kept per account,
+  /// `AccountScoped`, and a read holds the store it fills).
   public func api() -> AuthedAPI {
-    clientAPI({ client() })
+    let owned = client().scoped()
+    return clientAPI({ owned })
   }
 }

@@ -30,16 +30,17 @@ func countryChoices(_ locale: String) -> [(String, String)] {
   return out
 }
 
-/// The packs on sale and the person's latest orders. Read when Billing opens, which also settles an order just paid for. A read for
-/// another account than the one signed in now is dropped (`Credit account changed`).
+/// The packs on sale and the person's latest orders, into the store of the account that asked. Read when Billing opens, which also settles an
+/// order just paid for. An answer about another account than the one that asked is dropped (`Credit account changed`).
 @MainActor
 public func loadCreditPacks() async {
   let session = Session.shared
   if !session.signedIn { return }
+  let store = BillingStore.shared
   let account = session.accountId
   guard let answer = try? await session.api().creditPacks() else { return }
-  if answer.subjectAccountId != account || session.accountId != account { return }
-  BillingStore.shared.loadCreditPacks(answer)
+  if answer.subjectAccountId != account { return }
+  store.loadCreditPacks(answer)
 }
 
 /// "Buy credits" and the recent purchases: two sections of Billing.

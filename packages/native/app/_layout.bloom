@@ -3,7 +3,6 @@
 // person's gemies and chats, the theme). The three tabs are Alia, Gemies and Activity; every other screen is a file of app/.
 
 import Account
-import AccountLifecycle
 import ActivityKit
 import Api
 import AppRealtime
@@ -181,13 +180,11 @@ struct RootLayout: View {
       _, folded in
       if folded { menu.collapse() } else { menu.expand() }
     }
-    // The previous account's in-memory state ends when the account changes (never on a first sign-in).
-    .onChange(of: Session.shared.accountId) {
-      before, now in
-      // A call is one account's: it ends when the account changes or signs out (`useVoiceLauncher`).
-      GemieCalls.shared.hangUp()
-      if accountChangeResets(before, now) { resetAccountSession() }
-    }
+    // What the app holds of an account is that account's (Bloom's `AccountScope`): its stores are kept per account (`AccountScoped`), its
+    // screens are drawn for it (`PerAccount`) and its reads go out as it (`Session.api()`), so another account in front never sees it, and an
+    // account that leaves the device takes it (`OxyAccount`'s `AccountScope.forget`). A call is one account's: it ends when the account
+    // changes or signs out (`useVoiceLauncher`).
+    .onChange(of: Session.shared.accountId) { _, _ in GemieCalls.shared.hangUp() }
     // The account's own colour is the one every Oxy app wears, until the person picks another: it is applied when the
     // account's profile names one (`useAccountColor`).
     .onChange(of: Session.shared.profile?.color) {

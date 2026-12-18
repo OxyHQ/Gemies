@@ -413,8 +413,30 @@ test("the default chosen on the account is a non-empty id, held only for the acc
   store.holdDefaultChoice("b", account: "acct-1")
   #expect(savedDefaultGemie("acct-1") == "b")
   #expect(savedDefaultGemie("acct-2") == none)
-  store.clearAccount()
-  #expect(savedDefaultGemie("acct-1") == none)
+}
+
+/// Who is in front in the account test: what `AccountScope` follows.
+final class CatalogFront {
+  var account: String? = "acct-1"
+}
+
+test("each account has its own store: what was read for one is never in the next one's, and is there again when it comes back") {
+  let front = CatalogFront()
+  AccountScope.shared.follow { front.account }
+  let first = CatalogStore.shared
+  first.loadMine([fixtureAgent("g1", "Craft", "work", "2026-01-01")])
+  first.holdDefaultChoice("g1", account: "acct-1")
+  front.account = "acct-2"
+  #expect(CatalogStore.shared.mine.isEmpty)
+  #expect(CatalogStore.shared.mineState == CatalogState.loading)
+  // A read that was on its way for the first account lands in that account's store, held by the read.
+  first.loadMine([fixtureAgent("g1", "Craft", "work", "2026-01-01"), fixtureAgent("g2", "Pepe", "work", "2026-01-02")])
+  #expect(CatalogStore.shared.mine.isEmpty)
+  front.account = "acct-1"
+  #expect(CatalogStore.shared.mine.count == 2)
+  #expect(savedDefaultGemie("acct-1") == "g1")
+  front.account = ""
+  AccountScope.shared.follow { "" }
 }
 
 test("a gemie's activity draws the weeks that fit its column, ending today, and counts only those") {

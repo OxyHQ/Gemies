@@ -89,14 +89,6 @@ public func sessionErrorKey(_ failure: SignInFailure?) -> String? {
   return failed.code == SIGN_OUT_FAILED ? "account.signOutFailed" : "account.signInFailed"
 }
 
-/// Whether a change of the signed-in account ends the previous account's in-memory state: it does when someone was
-/// signed in and now is not or is someone else, and never on a sign-in from nobody (nothing was kept for nobody, and
-/// what was typed before signing in is theirs): `useAccountLifecycle` of the original.
-public func accountChangeResets(_ before: String?, _ now: String?) -> Bool {
-  guard let was = before else { return false }
-  return was != now
-}
-
 /// The languages chosen on this device while signed out, primary first: the list Oxy's Language screen keeps under
 /// `oxy.languages` (its `GUEST_LANGUAGES_KEY`, the React package's guest `languages`), Oxy's key, so it is read raw.
 func guestLanguages() -> [String] {

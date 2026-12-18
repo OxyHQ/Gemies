@@ -7,8 +7,12 @@ import Api
 
 @Observable
 public final class ActivityStore {
-  /// The app's one store.
-  public static let shared = ActivityStore()
+  /// One per account (Bloom's `AccountScoped`): what a read asked for one account lands in that account's copy, never in the next one's.
+  static let copies = AccountScoped { _ in ActivityStore() }
+  /// The account in front's.
+  public static var shared: ActivityStore {
+    ActivityStore.copies.current
+  }
 
   public private(set) var state: ActivityState = .signedOut
   public private(set) var filter: String = "all"

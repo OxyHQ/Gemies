@@ -6,8 +6,12 @@ import Api
 
 @Observable
 public final class ConnectorsStore {
-  /// The app's one store.
-  public static let shared = ConnectorsStore()
+  /// One per account (Bloom's `AccountScoped`): what a read asked for one account lands in that account's copy, never in the next one's.
+  static let copies = AccountScoped { _ in ConnectorsStore() }
+  /// The account in front's.
+  public static var shared: ConnectorsStore {
+    ConnectorsStore.copies.current
+  }
 
   public private(set) var storeState: ConnectorsState = .loading
   public private(set) var entries: [ApiConnectorEntry] = []
@@ -30,14 +34,6 @@ public final class ConnectorsStore {
   public private(set) var connecting: String? = none
 
   public init() {}
-
-  /// The previous account's connected accounts are gone (the store is everyone's and stays).
-  public func clearAccount() {
-    connectedState = .loading
-    connections = []
-    disconnecting = false
-    connecting = none
-  }
 
   public func setQuery(_ text: String) { query = text }
 

@@ -4,8 +4,12 @@ import Api
 /// `useSkillCataloguePages` and `useInstalledSkills` hold.
 @Observable
 public final class SkillsStore {
-  /// The app's one store.
-  public static let shared = SkillsStore()
+  /// One per account (Bloom's `AccountScoped`): what a read asked for one account lands in that account's copy, never in the next one's.
+  static let copies = AccountScoped { _ in SkillsStore() }
+  /// The account in front's.
+  public static var shared: SkillsStore {
+    SkillsStore.copies.current
+  }
 
   public private(set) var state: SkillsState = .loading
   /// The catalogue's pages read so far, in order.
@@ -22,9 +26,6 @@ public final class SkillsStore {
   public private(set) var searched: String = ""
 
   public init() {}
-
-  /// The previous account's shelf is gone (the catalogue is everyone's and stays).
-  public func clearAccount() { installed = [] }
 
   public func show(_ next: SkillsState) { state = next }
 

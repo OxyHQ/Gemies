@@ -174,7 +174,12 @@ public struct HeldInvite: Equatable {
 
 @Observable
 public final class ExternalStore {
-  public static let shared = ExternalStore()
+  /// One per account (Bloom's `AccountScoped`): what a read asked for one account lands in that account's copy, never in the next one's.
+  static let copies = AccountScoped { _ in ExternalStore() }
+  /// The account in front's.
+  public static var shared: ExternalStore {
+    ExternalStore.copies.current
+  }
 
   /// Whether the list has been read: until then a skeleton.
   public private(set) var read: Bool = false
@@ -257,16 +262,4 @@ public final class ExternalStore {
     if on { saving.append(id) }
   }
 
-  /// The account changed: the last person's links, computers and codes go.
-  public func clear() {
-    read = false
-    list = none
-    invite = none
-    chatgptInvite = none
-    networkInvite = none
-    creating = false
-    creatingChatgpt = false
-    creatingNetwork = false
-    saving = []
-  }
 }

@@ -45,9 +45,10 @@ func loadCatalogue() async {
 
 /// The catalogue read again (pull to refresh): what is held stays on screen until the new page arrives, and is kept when it cannot be read.
 func reloadCatalogue() async {
+  let store = CatalogStore.shared
   do {
     let page = try await publicGemiesAPI().agents(limit: 100)
-    CatalogStore.shared.load(page.agents)
+    store.load(page.agents)
   } catch {
 
     // The list on screen is still right; the pull only said «try again».
@@ -83,11 +84,12 @@ public func loadMyGemies() async {
 public func loadDefaultGemieChoice() async {
   let session = Session.shared
   guard let account = session.accountId else { return }
+  let store = CatalogStore.shared
   var choice: String? = none
   do {
     choice = defaultGemieChoice(try await session.account.appDataGet(DEFAULT_GEMIE_NAMESPACE, DEFAULT_GEMIE_KEY))
   } catch { choice = none }
-  if session.accountId == account { CatalogStore.shared.holdDefaultChoice(choice, account: account) }
+  store.holdDefaultChoice(choice, account: account)
 }
 
 /// The account's offline copy of its own gemies (Bloom's `accountStore`: never another account's).

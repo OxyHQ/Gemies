@@ -9,8 +9,12 @@ import ChatKit
 
 @Observable
 public final class AccountRuntimesStore {
-  /// The app's one store.
-  public static let shared = AccountRuntimesStore()
+  /// One per account (Bloom's `AccountScoped`): what a read asked for one account lands in that account's copy, never in the next one's.
+  static let copies = AccountScoped { _ in AccountRuntimesStore() }
+  /// The account in front's.
+  public static var shared: AccountRuntimesStore {
+    AccountRuntimesStore.copies.current
+  }
 
   /// The account's runtimes as last listed; none before the first answer.
   public private(set) var runtimes: [ApiLocalRuntime]? = none
@@ -22,9 +26,6 @@ public final class AccountRuntimesStore {
 
   /// A read that failed: the first one lists nothing, a later one keeps what was listed (the original's query keeps its data).
   public func failed() { if runtimes == none { runtimes = [] } }
-
-  /// The account changed or signed out: nothing is listed until the next answer.
-  public func clear() { runtimes = none }
 
   /// The selector's entries, none while the first list is on its way: a stored device choice is not judged against a list that has
   /// not arrived (`loading` of `useLocalModelOptions`).

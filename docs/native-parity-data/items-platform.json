@@ -132,18 +132,18 @@
       "id": "platform.account-lifecycle",
       "item": "Al cambiar o salir de la cuenta: cancelar consultas y vaciar los almacenes en memoria de la anterior",
       "ref": "packages/app/src/shell/account-lifecycle.ts#resetAccountSession",
-      "status": "partial",
+      "status": "done",
       "native": [
-        "packages/native/lib/account-lifecycle/AccountLifecycle.bloom#resetAccountSession",
-        "packages/native/lib/session/SessionReads.bloom#accountChangeResets"
+        "packages/native/lib/session/Session.bloom#api",
+        "packages/native/state/catalog-kit/CatalogStore.bloom#CatalogStore"
       ],
       "size": "M",
-      "blocker": "session",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 4,
       "wave": 2,
-      "note": "Al cambiar de cuenta (no en el primer inicio de sesión) se vacían los hilos (y el turno en curso se corta), adjuntos, gemies propios, Ajustes del asistente, conectores, skills, plan y Activity; las pantallas recargan con .task(id: accountId). Probado la regla y el reset del hilo; no hay cambio de cuenta en Session (switchTo) ni se cancelan las lecturas en vuelo de los demás almacenes."
+      "note": "Con el AccountScope de Bloom, una sola vez en la raíz: cada almacén de la cuenta va por cuenta (AccountScoped: hilos, borrador, historial, gemies propios, Ajustes del asistente, cuentas conectadas, agentes externos, conectores, skills, plan y créditos, avisos de créditos, Activity, ventana de contexto, estilo de escritura, runtimes), las pantallas se dibujan para la cuenta al frente (PerAccount) y Session.api() es un cliente de esa cuenta (HTTPClient.scoped()): una lectura de una cuenta que dejó el frente no sale (AccountLeft, una cancelación) y la respuesta de una ya enviada cae en el almacén de quien la pidió, que la lectura sostiene, nunca en el de la cuenta nueva. Sin comprobaciones por llamada. Al volver a una cuenta se encuentra lo suyo; al salir del dispositivo OxyAccount la olvida (AccountScope.forget). Con pruebas."
     },
     {
       "id": "platform.account-scoped-storage",

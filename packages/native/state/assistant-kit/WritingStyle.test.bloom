@@ -13,7 +13,7 @@ test("only the enum values with words of their own are translated") {
   #expect(writingStyleKnown("vocabulary") == [])
 }
 
-test("a failed read keeps the last profile, and a change of account forgets it") {
+test("a failed read keeps the last profile") {
   let store = WritingStyleStore()
   #expect(!store.read)
   store
@@ -22,7 +22,4 @@ test("a failed read keeps the last profile, and a change of account forgets it")
   )
   store.failed()
   #expect(store.profile?.messagesAnalyzed == 20)
-  store.clear()
-  #expect(store.profile == none)
-  #expect(!store.read)
 }

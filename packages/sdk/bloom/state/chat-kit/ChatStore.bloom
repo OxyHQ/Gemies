@@ -699,10 +699,10 @@ public final class ChatStore {
     earlier = earlier.map(set)
   }
 
-  /// Back to a thread nobody has opened: the previous account's conversation, reply and failure are gone
-  /// (`resetAccountSession`, when the signed-in account changes).
+  /// Back to a thread nobody has opened (`AliaChats`: Alia's new chat, or a conversation resumed in place of hers; `AskAlia.startOver`): the
+  /// conversation, the reply and the failure are gone.
   public func reset() {
-    // A turn of the previous account still arriving stops: its words are not the next account's.
+    // A turn still arriving stops: its words are not the new thread's.
     running?.cancel()
     running = none
     state = initialChatState()

@@ -43,8 +43,9 @@ func loadDevices() async {
   let store = AssistantStore.shared
   if !Session.shared.signedIn { return }
   // The gemies a phone may be allowed for are the person's own.
+  let catalogue = CatalogStore.shared
   if let mine = try? await Session.shared.api().myAgents() {
-    CatalogStore.shared.loadMine(mine.agents)
+    catalogue.loadMine(mine.agents)
   }
   if store.devicesState != .ready { store.showDevices(.loading) }
   do { store.loadDevices(try await Session.shared.api().devices().devices) } catch {
