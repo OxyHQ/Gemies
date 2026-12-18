@@ -329,6 +329,8 @@ public struct ApiMessage: Codable, Equatable, Identifiable {
   public let createdAt: String?
   /// The tool calls the reply made (`Message.toolInvocations`), with their results.
   public let toolInvocations: [ApiToolInvocation]?
+  /// The emoji left on it (`client-message.ts`: only when there are some).
+  public var reactions: [String]? = none
 }
 
 /// A tool call of a reply: its id, the tool, `partial-call`, `call` or `result`, what it was called with and what it returned (shaped by the tool).

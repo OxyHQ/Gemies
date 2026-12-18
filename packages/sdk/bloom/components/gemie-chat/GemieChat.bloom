@@ -17,6 +17,7 @@ import ChatKit
 import ComposerSuggestions
 import Conversation
 import GemieCall
+import Realtime
 import Voice
 
 public struct GemieChat: View {
@@ -230,6 +231,19 @@ public struct GemieChat: View {
       await Task.cancellation
     }
     .task(id: "\(agent ?? "")-\(host.accountId ?? "")") { await loadOffer() }
+    // The open conversation live on the account's realtime connection (the app's one, held by the app while someone is signed in): the
+    // messages other devices, gemies and group members add, its reactions and its room (`followOpenThread`).
+    .task(id: "\(store.conversationId ?? "")-\(host.accountId ?? "")") {
+      guard let account = host.accountId, store.conversationId != none else { return }
+      let stop = followOpenThread(
+        store,
+        GemiesRealtime.shared(host.apiURL),
+        account: account,
+        reread: { id in Task { await rereadConversation(store, id) } },
+      )
+      defer { stop() }
+      await Task.cancellation
+    }
   }
 
   /// The thread, or the state in its place.

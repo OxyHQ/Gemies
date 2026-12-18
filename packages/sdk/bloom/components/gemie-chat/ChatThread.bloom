@@ -437,6 +437,11 @@ struct ChatLine: View {
       .frame(maxWidth: CONVERSATION_COLUMN)
     } else if row.kind == "exchange" {
       ChatExchangeLink(row: row, onOpen: onOpen)
+    } else if row.kind == "failed" {
+      Text(agentFailedLabel(row.text, ChatHost.shared.locale))
+      .foreground(.muted)
+      .padding(.horizontal, .lg)
+      .frame(maxWidth: CONVERSATION_COLUMN)
     } else {
       ChatBubble(
         row: row,
@@ -560,9 +565,13 @@ public struct ChatThread: View {
       conversationToolbar(
         picked.count > 0 ? selectedLabel(picked.count, words) : (members.isEmpty && !plain ? "" : title),
         // WhatsApp's header: under the names, this reply's own state, else what one of the conversation's gemies is doing now as the
-        // account's realtime activity says it (`GemieParticipants`' `useConversationActivityText`).
-        subtitle: members.isEmpty ? none : chatHeaderStatus(tail, members, ChatHost.shared.locale) ??
-          conversationActivityText(conversationId, ChatHost.shared.locale),
+        // account's realtime activity says it (`GemieParticipants`' `useConversationActivityText`). In a group the members speak in its
+        // room, not in the person's request: who is typing comes first.
+        subtitle: members.isEmpty
+          ? none
+          : members.count > 1
+            ? conversationActivityText(conversationId, ChatHost.shared.locale) ?? chatHeaderStatus(tail, members, ChatHost.shared.locale)
+            : chatHeaderStatus(tail, members, ChatHost.shared.locale) ?? conversationActivityText(conversationId, ChatHost.shared.locale),
         // Alia's own thread: her name as plain text, no capsule over the lines.
         capsule: picked.count > 0 || !members.isEmpty,
         visual: {
@@ -990,6 +999,11 @@ struct ChatExchangeLink: View {
 }
 
 /// The label of the divider where a new conversation of the thread begins (`chat.newStretch`).
+/// "Pepe couldn't answer.": a group member's turn that ended unanswered (`chat.agentFailed`).
+func agentFailedLabel(_ name: String, _ locale: String) -> String {
+  String(localized: "chat.agentFailed", locale: locale).replacingOccurrences(of: "%{name}", with: name)
+}
+
 func newStretchLabel(_ locale: String) -> String {
   String(localized: "chat.newStretch", locale: locale)
 }

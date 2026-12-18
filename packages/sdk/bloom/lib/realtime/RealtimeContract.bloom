@@ -90,6 +90,8 @@ func readThreadTotal(_ value: JSONValue?) -> RealtimeThreadTotal? {
 public struct RealtimeConversation {
   public let conversation: ApiConversationSummary
   public let thread: RealtimeThreadTotal
+  /// The messages the conversation gained, as `GET /conversations/:id` answers them: an open thread merges them by id.
+  public let appended: [ApiMessage]
   /// The thread was rewritten: read it again.
   public let reload: Bool
 }
@@ -102,11 +104,37 @@ public func readRealtimeConversation(_ data: JSONValue) -> RealtimeConversation?
     from: JSON.stringify(row),
   ) else { return none }
   let thread = readThreadTotal(data["thread"]) ?? RealtimeThreadTotal(agentId: none, unreadCount: 0)
+  var appended: [ApiMessage] = []
+  for item in data["appended"]?.array ?? [] {
+    if let message = try? JSON.decode(ApiMessage.self, from: JSON.stringify(item)) { appended.append(message) }
+  }
   return RealtimeConversation(
     conversation: conversation,
     thread: thread,
+    appended: appended,
     reload: data["reload"]?.bool == true,
   )
+}
+
+/// A `message.reaction` frame: the reactions a message has now, under the revision that orders them (`readMessageReactionUpdate`).
+public struct RealtimeReaction: Equatable {
+  public let conversationId: String
+  public let messageId: String
+  public let reactions: [String]
+  public let revision: Int
+}
+
+/// A `message.reaction` frame's data, or none when it is not one: a missing id, an emoji that is not a word, no whole revision.
+public func readRealtimeReaction(_ data: JSONValue) -> RealtimeReaction? {
+  guard let conversation = data["conversationId"]?.string, !conversation.isEmpty else { return none }
+  guard let message = data["messageId"]?.string, !message.isEmpty else { return none }
+  guard let list = data["reactions"]?.array, let revision = data["revision"]?.int, revision >= 0 else { return none }
+  var reactions: [String] = []
+  for item in list {
+    guard let emoji = item.string, !emoji.isEmpty else { return none }
+    reactions.append(emoji)
+  }
+  return RealtimeReaction(conversationId: conversation, messageId: message, reactions: reactions, revision: revision)
 }
 
 /// A `conversation.deleted` frame: the conversation gone, and its gemie's thread total when it was one of a gemie's.

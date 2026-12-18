@@ -7,6 +7,7 @@ import AgentCreator
 import Api
 import EditorKit
 import GemieMark
+import Realtime
 import Session
 import Settings
 
@@ -78,6 +79,17 @@ struct EditorTelegramBotSection: View {
       }
     }
     .task(id: session.agent.id) { await load() }
+    // Linking finishes in Telegram: the gemie's `gemies` event (any device) reads the bot again while the card is shown (`useAppRealtime`).
+    .task(id: "\(session.agent.id)-\(Session.shared.accountId ?? "")") {
+      guard let account = Session.shared.accountId else { return }
+      let gemie = session.agent.id
+      let stop = Session.shared.realtime
+      .on("gemies", account: account) { frame in
+        if readRealtimeGemieChange(frame.data).agentId == gemie { Task { await load() } }
+      }
+      defer { stop() }
+      await Task.cancellation
+    }
   }
 }
 

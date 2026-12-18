@@ -1677,7 +1677,7 @@
       "id": "chat.group-conversation",
       "item": "Conversación de grupo entre varios gemies: miembros en la cabecera, autor por burbuja y título «A + B»",
       "ref": "packages/sdk/src/components/GemieParticipants.tsx#GemieParticipants",
-      "status": "partial",
+      "status": "done",
       "covers": [
         "packages/sdk/src/components/GemieParticipantsTopToolbar.tsx",
         "packages/sdk/src/runtime/gemie-conversations.ts"
@@ -1687,18 +1687,19 @@
       "noSession": false,
       "native": [
         "packages/sdk/bloom/components/gemie-chat/ChatBody.bloom#membersOf",
-        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatHeaderVisual"
+        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatHeaderVisual",
+        "packages/sdk/bloom/state/chat-kit/RoomEvents.bloom#applyRoomEvent"
       ],
       "verified": "preview",
       "impact": 3,
       "wave": 2,
-      "note": "Se lee y se ve bien (visto /c/preview-group); al enviar solo contesta el agentId de la conversación, sin respuestas de los demás miembros (eventos de sala)."
+      "note": "Visto /c/preview-group (miembros, autor por burbuja, «A + B»). Las respuestas de cada miembro llegan por la sala (chat.group-room-events) y la petición del grupo ya no deja una respuesta vacía en el hilo. Las respuestas en vivo sin probar con sesión."
     },
     {
       "id": "chat.group-room-events",
       "item": "Sala de grupo: los miembros siguen hablando tras la petición y el servidor empuja sus mensajes",
       "ref": "packages/sdk/src/runtime/room-events.ts#applyRoomEvent",
-      "status": "missing",
+      "status": "done",
       "covers": ["packages/sdk/src/runtime/use-room-events.ts"],
       "size": "L",
       "blocker": "session",
@@ -1706,11 +1707,11 @@
       "verified": "code",
       "impact": 3,
       "wave": 2,
-      "note": "Sin esto un grupo nativo solo recibe lo que cierra el flujo de la petición.",
-      "slices": [
-        "Abrir el socket autenticado y suscribirse a la sala (ver chat.realtime-socket)",
-        "Plegar group:event en el hilo (applyRoomEvent) sin duplicar con la petición",
-        "Línea «X está escribiendo» por miembro y silencio de 120 s"
+      "note": "applyRoomEvent portado sobre ChatMessage: cada miembro se dibuja mientras habla (alia.agent_*), su respuesta guardada (group.message, agent_end completed o el appended de conversation) ocupa el borrador sin duplicar, declined lo quita, group.idle cierra y un fallo dice «X no pudo responder»; 120 s de silencio cierran una sala cuyo fin se perdió. El flujo de la petición no dibuja a los miembros: la sala los dibuja todos. Con pruebas; sin probar con sesión.",
+      "native": [
+        "packages/sdk/bloom/state/chat-kit/RoomEvents.bloom#applyRoomEvent",
+        "packages/sdk/bloom/state/chat-kit/ChatStore.bloom#applyRoom",
+        "packages/sdk/bloom/state/chat-kit/ChatRealtime.bloom#followOpenThread"
       ]
     },
     {
@@ -1768,7 +1769,7 @@
       "id": "chat.header-status-line",
       "item": "Línea bajo el nombre de la cabecera: «Thinking…», «Typing…», «Pepe is typing…» en vivo",
       "ref": "packages/sdk/src/components/GemieActivityLine.tsx#GemieActivityLine",
-      "status": "partial",
+      "status": "done",
       "covers": [
         "packages/sdk/src/hooks/useGemieActivity.ts",
         "packages/sdk/src/realtime/activity-text.ts",
@@ -1778,11 +1779,14 @@
       "size": "S",
       "blocker": "none",
       "noSession": false,
-      "native": ["packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#chatHeaderStatus"],
+      "native": [
+        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#chatHeaderStatus",
+        "packages/sdk/bloom/lib/realtime/RealtimeActivity.bloom#conversationActivityText"
+      ],
       "verified": "preview",
       "impact": 3,
       "wave": 2,
-      "note": "Se deduce del propio flujo (visto «Thinking…»); la original lo toma del socket para cualquier conversación abierta y para varios miembros."
+      "note": "«Thinking…»/«Typing…» del propio turno, y la actividad del socket para cualquier conversación abierta y varios miembros (en un grupo primero quién escribe en la sala)."
     },
     {
       "id": "chat.conversation-header",
@@ -2374,8 +2378,13 @@
       "id": "chat.realtime-socket",
       "item": "Un solo socket autenticado por cuenta: eventos de sala, reacciones, actividad, reintento con espera y relectura",
       "ref": "packages/sdk/src/realtime/connection.ts",
-      "status": "partial",
-      "native": ["packages/sdk/bloom/lib/realtime/GemiesRealtime.bloom#GemiesRealtime"],
+      "status": "done",
+      "native": [
+        "packages/sdk/bloom/lib/realtime/GemiesRealtime.bloom#GemiesRealtime",
+        "packages/sdk/bloom/state/chat-kit/ChatRealtime.bloom#followOpenThread",
+        "packages/sdk/bloom/state/chat-kit/ChatStore.bloom#mergeAppended",
+        "packages/sdk/bloom/lib/realtime/RealtimeContract.bloom#readRealtimeReaction"
+      ],
       "covers": [
         "packages/sdk/src/realtime/contract.ts",
         "packages/sdk/src/realtime/index.ts",
@@ -2391,7 +2400,7 @@
       "verified": "code",
       "impact": 3,
       "wave": 2,
-      "note": "El socket autenticado por cuenta, la reconexión con espera y la relectura existen (platform.realtime-socket; el token va en el auth del handshake de Socket.IO). Faltan las salas, fusionar por id los mensajes que gana el hilo abierto (appended, reload) y las reacciones: cada hilo es el ChatStore de su pantalla, sin registro, y el turno añade la respuesta sin fusionar por id.",
+      "note": "Un socket por cuenta (GemiesRealtime), reconexión con espera y relectura. La conversación abierta lo sigue mientras está en pantalla (followOpenThread): los mensajes que gana se funden por id (appended; la respuesta del turno en curso la cierra su flujo con el mismo id), reload y reset la vuelven a leer, message.reaction pone las reacciones guardadas (por revisión) y room dibuja la sala. Con pruebas; sin probar con sesión.",
       "slices": [
         "Conexión WebSocket con bearer, latido y reconexión de 1 a 30 s con jitter",
         "Almacén de eventos y suscripción por conversación",
@@ -2402,7 +2411,7 @@
       "id": "chat.realtime-typing",
       "item": "Indicadores en vivo de otros: «X está escribiendo», actividad del gemie y reacciones que llegan",
       "ref": "packages/sdk/src/runtime/use-agent-activity.ts",
-      "status": "missing",
+      "status": "done",
       "covers": ["packages/sdk/src/runtime/thread/agent-activity.ts"],
       "size": "M",
       "blocker": ["session"],
@@ -2410,7 +2419,12 @@
       "verified": "code",
       "impact": 3,
       "wave": 2,
-      "note": "Depende del socket; hoy solo se ve el estado del turno propio."
+      "note": "«Pepe está escribiendo…» de la señal activity en la cabecera y el cajón (en un grupo, antes que el estado de la propia petición), la actividad del agente del gemie por sus temas (followAgentRun) y las reacciones que llegan de otros dispositivos (message.reaction). Sin probar con sesión.",
+      "native": [
+        "packages/sdk/bloom/lib/realtime/RealtimeActivity.bloom#conversationActivityText",
+        "packages/sdk/bloom/state/chat-kit/TurnRun.bloom#followAgentRun",
+        "packages/sdk/bloom/state/chat-kit/ChatStore.bloom#applyReaction"
+      ]
     },
     {
       "id": "chat.offline-conversations",

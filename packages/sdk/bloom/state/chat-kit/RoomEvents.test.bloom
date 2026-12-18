@@ -1,0 +1,129 @@
+import Api
+import ChatKit
+import Realtime
+
+func roomEvent(_ event: String, _ data: String, chain: String? = "k1") -> RoomEvent {
+  RoomEvent(conversationId: "g", chainId: chain, event: event, data: try! JSON.parse(data))
+}
+
+func groupStore() -> ChatStore {
+  let store = ChatStore()
+  store.setConversation("g", fresh: true)
+  return store
+}
+
+let PEPE_START = "{\"consultId\":\"r1\",\"agent\":{\"id\":\"p\",\"name\":\"Pepe\"}}"
+
+test("a member's turn is drawn as it speaks and becomes its stored reply when it ends") {
+  let store = groupStore()
+  store.applyRoom(roomEvent("alia.agent_start", PEPE_START))
+  store.applyRoom(roomEvent("alia.agent_delta", "{\"consultId\":\"r1\",\"content\":\"Hel\"}"))
+  store.applyRoom(roomEvent("alia.agent_delta", "{\"consultId\":\"r1\",\"content\":\"lo\"}"))
+  #expect(store.messages.count == 1)
+  #expect(store.messages[0].id == "room-r1")
+  #expect(store.messages[0].text == "Hello")
+  #expect(store.messages[0].author == "Pepe")
+  store.applyRoom(roomEvent("alia.agent_end", "{\"consultId\":\"r1\",\"status\":\"completed\",\"messageId\":\"r1\",\"content\":\"Hello there\"}"))
+  #expect(store.messages.count == 1)
+  #expect(store.messages[0].id == "r1")
+  #expect(store.messages[0].text == "Hello there")
+  // Applied again (a replay), nothing changes.
+  store.applyRoom(roomEvent("alia.agent_end", "{\"consultId\":\"r1\",\"status\":\"completed\",\"messageId\":\"r1\",\"content\":\"Hello there\"}"))
+  #expect(store.messages.count == 1)
+}
+
+test("the stored reply settles a member's draft once, whether the room or the conversation event brings it") {
+  let store = groupStore()
+  store.applyRoom(roomEvent("alia.agent_start", PEPE_START))
+  store.applyRoom(roomEvent("alia.agent_delta", "{\"consultId\":\"r1\",\"content\":\"Hi\"}"))
+  let stored = "{\"id\":\"r1\",\"role\":\"assistant\",\"content\":\"Hi all\",\"agentInfo\":{\"id\":\"p\",\"name\":\"Pepe\"}}"
+  store.mergeAppended([try! JSON.decode(ApiMessage.self, from: stored)])
+  #expect(store.messages.count == 1)
+  #expect(store.messages[0].id == "r1")
+  #expect(store.messages[0].text == "Hi all")
+  store.applyRoom(roomEvent("group.message", "{\"message\":\(stored)}"))
+  #expect(store.messages.count == 1)
+  // The next turn carries it.
+  #expect(historyHolds(store.history, "r1"))
+}
+
+test("a member that declines leaves nothing, and a late frame does not bring it back") {
+  let store = groupStore()
+  store.applyRoom(roomEvent("alia.agent_start", PEPE_START))
+  store.applyRoom(roomEvent("alia.agent_end", "{\"consultId\":\"r1\",\"status\":\"declined\"}"))
+  #expect(store.messages.isEmpty)
+  store.applyRoom(roomEvent("alia.agent_delta", "{\"consultId\":\"r1\",\"content\":\"late\"}"))
+  store.applyRoom(roomEvent("group.message", "{\"message\":{\"id\":\"r1\",\"role\":\"assistant\",\"content\":\"late\"}}"))
+  #expect(store.messages.isEmpty)
+}
+
+test("a room that fails says which member could not answer, and a quiet one drops what said nothing") {
+  let store = groupStore()
+  store.applyRoom(roomEvent("alia.agent_start", PEPE_START))
+  store.applyRoom(roomEvent("alia.agent_end", "{\"consultId\":\"r1\",\"status\":\"failed\"}"))
+  #expect(store.messages.count == 1)
+  #expect(store.messages[0].failed)
+
+  let cut = groupStore()
+  cut.applyRoom(roomEvent("alia.agent_start", PEPE_START))
+  cut.applyRoom(roomEvent("alia.agent_delta", "{\"consultId\":\"r1\",\"content\":\"Half\"}"))
+  cut.applyRoom(roomEvent("group.idle", "{\"reason\":\"error\"}"))
+  #expect(cut.messages[0].failed)
+  #expect(cut.messages[0].text == "Half")
+
+  let quiet = groupStore()
+  quiet.applyRoom(roomEvent("alia.agent_start", PEPE_START))
+  // No chain and no `silent`: an end of an unknown chain is not guessed.
+  quiet.applyRoom(roomEvent("group.idle", "{\"reason\":\"done\"}", chain: none))
+  #expect(quiet.messages.count == 1)
+  quiet.applyRoom(roomSilence("g"))
+  #expect(quiet.messages.isEmpty)
+}
+
+test("frames of another conversation or an older chain are not the open thread's") {
+  let store = groupStore()
+  store.applyRoom(RoomEvent(conversationId: "other", chainId: "k1", event: "alia.agent_start", data: try! JSON.parse(PEPE_START)))
+  #expect(store.messages.isEmpty)
+  store.applyRoom(roomEvent("alia.agent_start", PEPE_START))
+  store.applyRoom(roomEvent("alia.agent_delta", "{\"consultId\":\"r1\",\"content\":\"old\"}", chain: "k0"))
+  #expect(store.messages[0].text == "")
+}
+
+test("messages another device added join the thread by id: the person's own copy is not doubled, the running reply is left to its stream") {
+  let store = groupStore()
+  store.begin(text: "Hi", messageId: "q1", turnId: "t1")
+  let reply = store.replyId
+  let question = try! JSON.decode(ApiMessage.self, from: "{\"id\":\"q1\",\"role\":\"user\",\"content\":\"Hi\",\"createdAt\":\"2026-12-19T10:00:00Z\"}")
+  let answer = try! JSON.decode(ApiMessage.self, from: "{\"id\":\"\(reply)\",\"role\":\"assistant\",\"content\":\"Hello\"}")
+  store.mergeAppended([question, answer])
+  #expect(store.messages.count == 1)
+  #expect(store.messages[0].createdAt == "2026-12-19T10:00:00Z")
+  store.stream("Hello")
+  store.finish(messageId: reply, text: "Hello", stored: "Hello")
+  store.mergeAppended([answer])
+  #expect(store.messages.count == 2)
+  #expect(store.history.count == 2)
+}
+
+test("a reaction saved on another device lands on its message, and an older revision does not undo a newer one") {
+  let store = groupStore()
+  store.load([ChatMessage(id: "m1", role: "assistant", text: "Hi")])
+  store.applyReaction("m1", ["👍"], revision: 2)
+  #expect(store.messages[0].reactions == ["👍"])
+  store.applyReaction("m1", [], revision: 1)
+  #expect(store.messages[0].reactions == ["👍"])
+  let update = readRealtimeReaction(try! JSON.parse("{\"conversationId\":\"g\",\"messageId\":\"m1\",\"reactions\":[\"❤️\"],\"revision\":3}"))
+  #expect(update?.reactions == ["❤️"])
+  #expect(readRealtimeReaction(try! JSON.parse("{\"conversationId\":\"g\",\"messageId\":\"m1\",\"reactions\":[\"\"],\"revision\":3}")) == none)
+}
+
+test("a group's request that ends with nothing said of its own adds no reply: its members' turns are the room's") {
+  let store = groupStore()
+  store.begin(text: "Hi all", messageId: "q1", turnId: "t1")
+  store.applyRoom(roomEvent("alia.agent_start", PEPE_START))
+  store.applyRoom(roomEvent("alia.agent_delta", "{\"consultId\":\"r1\",\"content\":\"Hi\"}"))
+  store.finish(messageId: store.replyId, text: "", stored: "")
+  #expect(store.messages.count == 2)
+  #expect(store.messages[1].id == "room-r1")
+  #expect(store.history.count == 1)
+}

@@ -101,6 +101,11 @@ public final class ChatStore {
   /// read reads it first (`runStoreTurn`), so a thread loaded some other way never sends less than the conversation holds.
   public private(set) var historyRead: Bool = true
 
+  /// The group's room: which member's turn each of its messages draws (`applyRoom`); a new one with another conversation.
+  @ObservationIgnored public private(set) var room: RoomLedger = RoomLedger()
+  /// The revision of each message's reactions as the server last said it (`message.reaction`): an older one arriving late is not applied.
+  @ObservationIgnored var reactionRevisions: [String: Int] = [:]
+
   /// The power chosen in this conversation (the original's `conversationLevel`): none follows the person's standing choice. It is the
   /// conversation's own: another conversation starts without one.
   public private(set) var power: String? = none
@@ -142,6 +147,8 @@ public final class ChatStore {
       clearApprovals()
       history = []
       historyRead = id == none || fresh
+      room = RoomLedger()
+      reactionRevisions = [:]
     }
     conversationId = id
     announce()
@@ -531,22 +538,27 @@ public final class ChatStore {
     stored: String? = none,
     calls: [ApiToolInvocation] = [],
   ) {
-    if let words = stored {
+    // A reply that said nothing (a group's request: its members speak in the room, `applyRoom`) is no message of the thread.
+    let said = !text.trimmed().isEmpty || !tools.isEmpty || !media.isEmpty || !(stored ?? "").trimmed().isEmpty
+    if let words = stored, said, !historyHolds(history, messageId) {
       history = history + [historyMessage(id: messageId, role: "assistant", content: String.encode(words), calls: calls)]
     }
-    messages = messages +
-      [
-        ChatMessage(
-          id: messageId,
-          role: "assistant",
-          text: text,
-          author: author,
-          media: media,
-          tools: tools,
-          plan: livePlan,
-          reasoned: liveReasoned,
-        ),
-      ]
+    let reply = ChatMessage(
+      id: messageId,
+      role: "assistant",
+      text: text,
+      author: author,
+      media: media,
+      tools: tools,
+      plan: livePlan,
+      reasoned: liveReasoned,
+    )
+    // The stored copy may have come first (its `conversation` event): the reply is the same message, by its id.
+    if messages.contains(where: { $0.id == messageId }) {
+      messages = messages.map { held in held.id == messageId ? reply : held }
+    } else if said {
+      messages = messages + [reply]
+    }
     pending = ""
     liveTools = []
     livePlan = []
@@ -601,6 +613,70 @@ public final class ChatStore {
     announce()
   }
 
+  /// The messages the open conversation gained, as another device, a gemie or a group member wrote them (`appended` of a `conversation`
+  /// event): merged by id (`mergeMessages`), so the sender's own copy is replaced, never doubled, and added to what the next turn carries.
+  /// The reply of the turn on its way is left to its stream, which finishes it under the same id.
+  public func mergeAppended(_ appended: [ApiMessage]) {
+    var next = messages
+    for message in appended {
+      if busy && message.id == replyId { continue }
+      if message.role == "user" || message.role == "assistant", !historyHolds(history, message.id) {
+        history = history +
+          [
+            historyMessage(
+              id: message.id,
+              role: message.role,
+              content: message.content ?? JSONValue.null,
+              calls: message.toolInvocations ?? [],
+            ),
+          ]
+      }
+      guard let read = readMessage(message) else { continue }
+      // A member's turn the room drew under a draft: its stored reply takes the draft's place.
+      if let draft = room.draftOf(message.id) {
+        next = next.filter { $0.id != draft }
+        room.settle(message.id)
+      }
+      if let index = next.firstIndex(where: { $0.id == message.id }) {
+        next[index] = mergedMessage(next[index], read)
+      } else {
+        next.append(read)
+      }
+    }
+    if next != messages {
+      messages = next
+      if state != .ready && !messages.isEmpty { state = .ready }
+    }
+  }
+
+  /// A frame of the conversation's room (`applyRoomEvent`): a member's turn drawn as it speaks, settled by its stored reply.
+  public func applyRoom(_ event: RoomEvent) {
+    guard let id = conversationId else { return }
+    guard let next = applyRoomEvent(messages, room, conversationId: id, event) else { return }
+    messages = next
+    if state != .ready && !messages.isEmpty { state = .ready }
+    // The stored reply is the conversation's: the next turn carries it.
+    if event.event == "group.message", let reply = roomReply(event.data["message"]), !historyHolds(history, reply.id) {
+      history = history +
+        [historyMessage(id: reply.id, role: reply.role, content: reply.content ?? JSONValue.null, calls: reply.toolInvocations ?? [])]
+    }
+  }
+
+  /// The reactions a message has now, as the server saved them (`message.reaction`, `storeReaction`): wherever the thread holds it. A
+  /// revision older than one already applied is kept out.
+  public func applyReaction(_ messageId: String, _ reactions: [String], revision: Int) {
+    if let held = reactionRevisions[messageId], held > revision { return }
+    reactionRevisions[messageId] = revision
+    let set: (ChatMessage) -> ChatMessage = { message in
+      if message.id != messageId { return message }
+      var next = message
+      next.reactions = reactions
+      return next
+    }
+    messages = messages.map(set)
+    earlier = earlier.map(set)
+  }
+
   /// Back to a thread nobody has opened: the previous account's conversation, reply and failure are gone
   /// (`resetAccountSession`, when the signed-in account changes).
   public func reset() {
@@ -636,6 +712,8 @@ public final class ChatStore {
     history = []
     historyRead = true
     votes = [:]
+    room = RoomLedger()
+    reactionRevisions = [:]
   }
 
   public func show(_ next: ChatState) { state = next }
@@ -669,4 +747,18 @@ func withReaction(_ list: [ChatMessage], _ id: String, _ emoji: String) -> ([Cha
     }
   }
   return (out, on)
+}
+
+/// A message the thread holds, as the server now has it: its words, work, cards, author, time and reactions, with what only this device
+/// knows of it kept (the pictures' local copies, the bubble it replied to, the plan and reasoning its stream showed).
+func mergedMessage(_ held: ChatMessage, _ stored: ChatMessage) -> ChatMessage {
+  var next = stored
+  next.quote = held.quote
+  next.reply = held.reply
+  next.images = held.images
+  if !held.pictures.isEmpty { next.pictures = held.pictures }
+  next.plan = held.plan
+  next.reasoned = held.reasoned
+  next.conversationId = held.conversationId
+  return next
 }

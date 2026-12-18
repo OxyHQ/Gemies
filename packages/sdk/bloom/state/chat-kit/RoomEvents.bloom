@@ -1,0 +1,267 @@
+// A group conversation is a room (ADR 0025): its members keep talking after the request that started the round has ended, and the
+// server pushes what they do to every device of the person as `room` frames on the account's realtime connection (docs/realtime.mdx).
+// A port of the original's `runtime/room-events.ts`: what one room event does to the open thread's messages. Pure: the thread's store
+// applies it (`ChatStore.applyRoom`) and the screen feeds it (`followOpenThread`, ChatRealtime.bloom).
+//
+// The app's turn stream does not draw the members' turns (`TurnStream` reads only the reply's own words), so the room draws every one of
+// them, during the request and after it: the original's ledger of turns the request claimed (`claimed`, `released`) has nothing to hold here.
+
+import Api
+
+/// How long a room may say nothing while a member still speaks before the thread stops waiting (`ROOM_SILENCE_MS`). Events reach the
+/// socket at most once, so a dropped connection can lose the `group.idle` that would have ended a turn; a member's turn is bounded well
+/// inside this, and each event of the room starts it again.
+public let ROOM_SILENCE_MS = 120_000
+
+/// A `room` frame's data as the server signals it: `{ conversationId, chainId, event, data }`.
+public struct RoomEvent {
+  public let conversationId: String
+  public let chainId: String?
+  public let event: String
+  public let data: JSONValue
+}
+
+/// A `room` frame's data, or none when it names no conversation or event.
+public func readRoomEvent(_ value: JSONValue) -> RoomEvent? {
+  guard let conversation = value["conversationId"]?.string, let event = value["event"]?.string else { return none }
+  let chain = value["chainId"]?.string ?? ""
+  return RoomEvent(
+    conversationId: conversation,
+    chainId: chain.isEmpty ? none : chain,
+    event: event,
+    data: value["data"] ?? JSONValue.null,
+  )
+}
+
+/// Which member's speaking turn is drawn in which message (`RoomLedger`). One per open conversation, held by its thread, and new with
+/// another conversation.
+public final class RoomLedger {
+  /// `consultId` → the id of the message that draws it.
+  var messages: [String: String] = [:]
+  /// `consultId` → its chain: a turn's frames of another chain are not its own.
+  var chains: [String: String] = [:]
+  /// What each turn has said so far, as it arrived (its words are drawn from it, `appWords`).
+  var words: [String: String] = [:]
+  /// The tool calls each turn has made so far.
+  var calls: [String: [ApiToolInvocation]] = [:]
+  /// Turns whose end was applied.
+  var ended: [String] = []
+  /// Turns the room took back (a member that declined): never drawn again by a late frame.
+  var discarded: [String] = []
+
+  public init() {}
+
+  /// The draft a turn drawn from the room got until its stored reply names it, when it is not that reply's id already.
+  func draftOf(_ messageId: String) -> String? {
+    guard let held = messages[messageId], held != messageId else { return none }
+    return held
+  }
+
+  /// The stored reply `messageId` (a room turn's consult id is its reply's id) arrived some other way: the turn is that message, ended.
+  func settle(_ messageId: String) {
+    messages[messageId] = messageId
+    if !ended.contains(messageId) { ended.append(messageId) }
+  }
+}
+
+/// The id a turn drawn from the room gets until its stored reply names it.
+func roomDraftId(_ consultId: String) -> String { "room-\(consultId)" }
+
+/// The stored reply a `group.message` carries, as the thread reads it (`readMessage`), or none.
+func roomReply(_ value: JSONValue?) -> ApiMessage? {
+  guard let reply = value, reply.object != none else { return none }
+  return try? JSON.decode(ApiMessage.self, from: JSON.stringify(reply))
+}
+
+/// `messages` with the one `id` changed.
+func replacing(_ messages: [ChatMessage], _ id: String, _ change: (ChatMessage) -> ChatMessage) -> [ChatMessage] {
+  messages.map { message in message.id == id ? change(message) : message }
+}
+
+/// The draft as the server stored it: its stored words when the end carried them, no longer failed.
+func settled(_ message: ChatMessage, _ content: String?) -> ChatMessage {
+  var next = message
+  if let words = content { next.text = appWords(words) }
+  next.failed = false
+  return next
+}
+
+/// A completed end names the stored reply: the draft becomes it, or yields to it when it is already in the thread (`settleCompleted`).
+func settleCompleted(
+  _ messages: [ChatMessage],
+  _ ledger: RoomLedger,
+  consultId: String,
+  messageId: String,
+  content: String?,
+) -> [ChatMessage] {
+  let draftId = ledger.messages[consultId]
+  ledger.messages[consultId] = messageId
+  let has = messages.contains { $0.id == messageId }
+  guard let draft = draftId, draft != messageId else {
+    return has ? replacing(messages, messageId) { settled($0, content) } : messages
+  }
+  // The stored reply came first: it is the record, the draft only drops out.
+  if has { return messages.filter { $0.id != draft } }
+  return messages.map { message in
+    if message.id != draft { return message }
+    var stored = settled(message, content)
+    stored = ChatMessage(
+      id: messageId,
+      role: stored.role,
+      text: stored.text,
+      author: stored.author,
+      authorId: stored.authorId,
+      tools: stored.tools,
+    )
+    return stored
+  }
+}
+
+/// What one room event does to the thread's messages (`applyRoomEvent`); none when nothing changes: an event of another conversation, a
+/// malformed one, or one already applied.
+public func applyRoomEvent(
+  _ messages: [ChatMessage],
+  _ ledger: RoomLedger,
+  conversationId: String,
+  _ incoming: RoomEvent,
+) -> [ChatMessage]? {
+  if incoming.conversationId != conversationId || incoming.data.object == none { return none }
+  let data = incoming.data
+  let consult = data["consultId"]?.string ?? ""
+  if !consult.isEmpty, let chain = incoming.chainId, incoming.event.hasPrefix("alia.agent_") {
+    // A turn's chain is the one it started on: the frames of an older chain that finish late are not this turn's.
+    if let known = ledger.chains[consult], known != chain { return none }
+    ledger.chains[consult] = chain
+  }
+  switch incoming.event {
+  case "alia.agent_start":
+    if consult.isEmpty || ledger.messages[consult] != none { return none }
+    guard let agentId = data["agent"]?["id"]?.string, let name = data["agent"]?["name"]?.string else { return none }
+    if agentId.isEmpty || name.isEmpty { return none }
+    let id = roomDraftId(consult)
+    ledger.messages[consult] = id
+    // The conversation's own lead speaking in its chat (a gemie telling the person what another gemie answered, ADR 0042): its
+    // ordinary reply, drawn as every other one of its replies.
+    let lead = data["lead"]?.bool == true
+    return messages + [ChatMessage(id: id, role: "assistant", text: "", author: lead ? none : name, authorId: lead ? none : agentId)]
+  case "alia.agent_delta":
+    if consult.isEmpty || ledger.ended.contains(consult) { return none }
+    guard let id = ledger.messages[consult], let delta = data["content"]?.string, !delta.isEmpty else { return none }
+    let said = (ledger.words[consult] ?? "") + delta
+    ledger.words[consult] = said
+    return replacing(messages, id) { message in
+      var next = message
+      next.text = appWords(said)
+      return next
+    }
+  case "alia.agent_tool":
+    if consult.isEmpty || ledger.ended.contains(consult) { return none }
+    guard let id = ledger.messages[consult] else { return none }
+    let phase = data["phase"]?.string ?? ""
+    let callId = data["toolCallId"]?.string ?? ""
+    let tool = data["name"]?.string ?? ""
+    if (phase != "call" && phase != "result") || callId.isEmpty || tool.isEmpty { return none }
+    var calls = ledger.calls[consult] ?? []
+    let at = calls.firstIndex { $0.toolCallId == callId }
+    let input = data["input"]?.object != none ? data["input"] : at.flatMap { calls[$0].args }
+    let call = ApiToolInvocation(
+      toolCallId: callId,
+      toolName: tool,
+      state: phase,
+      args: input,
+      result: phase == "result" ? data["output"] : none,
+    )
+    if let index = at { calls[index] = call } else { calls.append(call) }
+    ledger.calls[consult] = calls
+    let made = readTools(calls)
+    return replacing(messages, id) { message in
+      var next = message
+      next.tools = made
+      return next
+    }
+  case "alia.agent_end":
+    if consult.isEmpty || ledger.discarded.contains(consult) { return none }
+    let status = data["status"]?.string ?? ""
+    let messageId = data["messageId"]?.string ?? ""
+    if status == "completed" && !messageId.isEmpty {
+      // A stored completion is the record, even after a failed attempt: replaying it converges on the same message.
+      if !ledger.ended.contains(consult) { ledger.ended.append(consult) }
+      return settleCompleted(
+        messages,
+        ledger,
+        consultId: consult,
+        messageId: messageId,
+        content: data["content"]?.string.map { $0.trimmed() },
+      )
+    }
+    if ledger.ended.contains(consult) { return none }
+    ledger.ended.append(consult)
+    guard let draft = ledger.messages[consult] else { return none }
+    if status == "declined" {
+      ledger.discarded.append(consult)
+      return messages.filter { $0.id != draft }
+    }
+    return replacing(messages, draft) { message in
+      var next = message
+      next.failed = status == "failed"
+      return next
+    }
+  case "group.message":
+    guard let reply = roomReply(data["message"]) else { return none }
+    if reply.role != "assistant" { return none }
+    // A room turn's consult id is its stored reply's id: the stored message settles a draft even when its end was lost.
+    if ledger.discarded.contains(reply.id) { return none }
+    var next = messages
+    if ledger.messages[reply.id] != none {
+      next = settleCompleted(messages, ledger, consultId: reply.id, messageId: reply.id, content: none)
+      if !ledger.ended.contains(reply.id) { ledger.ended.append(reply.id) }
+    }
+    guard let stored = readMessage(reply) else { return next }
+    if next.contains(where: { $0.id == reply.id }) { return replacing(next, reply.id) { _ in stored } }
+    return next + [stored]
+  case "group.idle":
+    // The room has ended. A failure does not look like deliberate silence.
+    let reason = data["reason"]?.string ?? ""
+    let failure = roomFailure(reason)
+    // An old chain can finish after a new one starts: an end of no known chain is left to the silence timeout, never guessed.
+    if incoming.chainId == none && reason != "silent" { return none }
+    var open: [String] = []
+    for (consultId, id) in ledger.messages {
+      if ledger.ended.contains(consultId) { continue }
+      if let chain = incoming.chainId, ledger.chains[consultId] != chain { continue }
+      open.append(id)
+      ledger.ended.append(consultId)
+    }
+    if open.isEmpty { return none }
+    var out: [ChatMessage] = []
+    for message in messages {
+      if !open.contains(message.id) {
+        out.append(message)
+        continue
+      }
+      if message.text.isEmpty && message.tools.isEmpty { continue }
+      var next = message
+      if failure { next.failed = true }
+      out.append(next)
+    }
+    return out
+  default:
+    return none
+  }
+}
+
+/// Whether a room ended by failing (`roomFailureReason`): distinct from deliberate silence, from being superseded and from a lost
+/// connection.
+public func roomFailure(_ reason: String) -> Bool {
+  reason == "error" || reason == "rate_limited" || reason == "turn_cap" || reason == "reply_cap"
+}
+
+/// The room event that ends a quiet room whose `group.idle` was lost (the silence timeout), as that event would have.
+public func roomSilence(_ conversationId: String) -> RoomEvent {
+  RoomEvent(
+    conversationId: conversationId,
+    chainId: none,
+    event: "group.idle",
+    data: jsonObject(["reason": String.encode("silent")]),
+  )
+}
