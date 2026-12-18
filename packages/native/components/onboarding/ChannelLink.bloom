@@ -1,0 +1,159 @@
+// Linking a system bot's chat (Discord) to the person's account (`/authorize` and `use-channel-link.ts` of the original): the token the bot
+// handed out is checked, the person signs in if nobody is, and the chat is linked. It asks for no permission: the person links their
+// own chat to their own account. The bot's link lands on `/channel-auth` with the token in the fragment (`routes/bots.ts`), which
+// hands it here.
+
+import Api
+import Routes
+import Session
+import Settings
+
+/// The names of the channels a bot links from; any other is its id, capitalised (`CHANNEL_NAMES`).
+public func channelDisplayName(_ channel: String) -> String {
+  if channel == "discord" { return "Discord" }
+  return String(channel.prefix(1)).uppercased() + String(channel.dropFirst(1))
+}
+
+/// The channel `/authorize` links: its `channel`, else `app` (the older name), else Discord, as the original reads them.
+public func linkedChannel(channel: String?, app: String?) -> String {
+  if let named = channel, !named.isEmpty { return named }
+  if let named = app, !named.isEmpty { return named }
+  return "discord"
+}
+
+/// What a bot's link hands the app: its token and its channel.
+public struct ChannelAuthTarget: Equatable {
+  public let token: String
+  public let channel: String
+}
+
+/// The token and channel of `/channel-auth`: the address's fragment (`token=…&channel=…`, the web), else the deep link's query (Android);
+/// none when either is missing.
+public func channelAuthTarget(fragment: String?, token: String?, channel: String?) -> ChannelAuthTarget? {
+  var foundToken = token
+  var foundChannel = channel
+  if let hash = fragment, !hash.isEmpty {
+    let query = URL(string: "https://gemies.ai/?\(hash)")
+    foundToken = query?.queryValue("token")
+    foundChannel = query?.queryValue("channel")
+  }
+  guard let t = foundToken, !t.isEmpty, let c = foundChannel, !c.isEmpty else { return none }
+  return ChannelAuthTarget(token: t, channel: c)
+}
+
+/// Where the link stands (`ChannelLinkStatus`).
+public enum ChannelLinkStep {
+  case waiting
+  case linking
+  case needLogin
+  case linked
+  case failed
+}
+
+/// `/authorize`: the bot's chat linked to the person, with what happened and, on a failure, the way to try again.
+public struct ChannelLinkPage: View {
+  public let token: String?
+  /// The channel the bot is on (`discord`).
+  public let channel: String
+  private let session = Session.shared
+  private let prefs = Preferences.shared
+  @State private var step: ChannelLinkStep = .waiting
+  @State private var message: String = ""
+
+  func text(_ key: String) -> String {
+    String(localized: key, args: ["app": channelDisplayName(channel)], locale: prefs.locale)
+  }
+
+  func fail(_ key: String) {
+    step = .failed
+    message = text(key)
+  }
+
+  /// Checks the token, asks for a sign-in when nobody is signed in, then links (`handleChannelAuth`).
+  func link() async {
+    step = .linking
+    guard let code = token, !code.isEmpty else {
+      fail("authorize.missingToken")
+      return
+    }
+    guard let check = try? await publicGemiesAPI().channelToken(platform: channel, token: code) else {
+      fail("authorize.invalidOrExpiredToken")
+      return
+    }
+    if !check.valid {
+      fail("authorize.tokenExpired")
+      return
+    }
+    if !session.signedIn {
+      step = .needLogin
+      message = text("authorize.needLogin")
+      session.signIn()
+      return
+    }
+    do {
+      if try await session.api().linkChannel(platform: channel, token: code) {
+        step = .linked
+        message = text("authorize.linkSuccess")
+      } else {
+        fail("authorize.failedToLink")
+      }
+    } catch {
+      step = .failed
+      message = error.httpBody.flatMap { body in refusalText(body) } ?? text("authorize.failedToLink")
+    }
+  }
+
+  public var body: some View {
+    AuthPage {
+      AuthLogo()
+      if session.resolving || step == .waiting {
+        StatusSkeleton()
+      } else if step == .linking {
+        EmptyState(text("authorize.linkingAccount"))
+        .illustration(Skeleton("circle").frame(width: AUTH_MARK, height: AUTH_MARK))
+        .description(text("authorize.pleaseWait"))
+      } else if step == .needLogin {
+        EmptyState(text("authorize.authRequired")).icon(.lock).media(.circle).description(message)
+      } else if step == .linked {
+        EmptyState(text("authorize.linked")) {
+          Text(text("authorize.returnToApp")).foreground(.muted).textAlign(.center)
+        }
+        .icon(.checkboxCircle)
+        .media(.circle)
+        .description(message)
+      } else {
+        EmptyState(text("authorize.linkFailed"))
+        .icon(.closeCircle)
+        .media(.circle)
+        .description(message)
+        .action(Button(String(localized: "common.tryAgain", locale: prefs.locale)).onPress { Task { await link() } })
+      }
+    }
+    .documentTitle(text("authorize.authorizeApp"))
+    .documentMeta("robots", "noindex, nofollow")
+    // Again once the session has resolved, and once a sign-in it asked for has ended.
+    .task(id: "\(session.accountId ?? "")-\(session.resolving)") {
+      if !session.resolving { await link() }
+    }
+  }
+}
+
+/// `/channel-auth`: the bot's link, handed on to `/authorize`. The fragment is dropped from the address at once, so the one-time token
+/// stays out of the address bar and the history; with no token or channel it is the app's home.
+public struct ChannelAuthRedirect: View {
+  public let token: String?
+  public let channel: String?
+
+  public var body: some View {
+    ZStack {}
+    .task {
+      let fragment = Browser.fragment
+      Browser.clearFragment()
+      if let target = channelAuthTarget(fragment: fragment, token: token, channel: channel) {
+        replace(Route.authorize(app: target.channel, token: target.token, channel: target.channel))
+      } else {
+        replace(Route.alia)
+      }
+    }
+  }
+}

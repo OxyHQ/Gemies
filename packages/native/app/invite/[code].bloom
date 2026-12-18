@@ -1,0 +1,8 @@
+import Onboarding
+
+/// Someone's invitation (`/invite/<code>`, main's `invite/[code].tsx`): redeemed for credits once the person is signed in.
+struct InviteScreen: View {
+  let code: String
+
+  var body: some View { InvitePage(code: code) }
+}

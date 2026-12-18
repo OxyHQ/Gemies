@@ -813,14 +813,18 @@
       "id": "channel-auth.landing",
       "item": "Aterrizaje de la autorización de un canal (token en el fragmento o en parámetros) hacia /authorize",
       "ref": "packages/app/app/(app)/channel-auth.tsx#ChannelAuthScreen",
-      "status": "missing",
+      "status": "done",
       "blocker": "none",
       "noSession": true,
       "verified": "code",
       "impact": 1,
       "size": "S",
       "wave": 4,
-      "note": "El API redirige con #token=…&channel=…; en nativo llega por parámetros del enlace. Reenvía a /authorize (otra área) y sin datos vuelve al inicio."
+      "note": "Fragmento (web) o parámetros del enlace (nativo) → /authorize; sin datos, al inicio. Probado channelAuthTarget en Onboarding.test.bloom.",
+      "native": [
+        "packages/native/app/channel-auth.bloom#ChannelAuthScreen",
+        "packages/native/components/onboarding/ChannelLink.bloom#channelAuthTarget"
+      ]
     }
   ],
   "gaps": [

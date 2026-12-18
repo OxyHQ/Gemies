@@ -1442,5 +1442,40 @@
       "redeemInvalid": "Código de invitación no válido",
       "noReferrals": "Aún no hay invitaciones"
     }
+  },
+  "authorize": {
+    "linkingAccount": "Vinculando cuenta...",
+    "pleaseWait": "Por favor espera mientras configuramos tu acceso",
+    "authRequired": "Autenticación requerida",
+    "linked": "¡Vinculado!",
+    "linkSuccess": "¡Tu cuenta de {{app}} ha sido vinculada exitosamente!",
+    "linkFailed": "Error al vincular",
+    "failedToLink": "Error al vincular tu cuenta. Por favor intenta de nuevo.",
+    "returnToApp": "¡Ahora puedes volver a {{app}} y empezar a chatear con Alia!",
+    "tokenExpired": "Este enlace ha expirado. Por favor solicita uno nuevo.",
+    "invalidOrExpiredToken": "Token inválido o expirado. Por favor solicita un nuevo enlace.",
+    "needLogin": "Necesitas iniciar sesión primero para vincular tu cuenta de {{app}}.",
+    "missingToken": "Token de autenticación faltante.",
+    "authorizeApp": "Autorizar {{app}}"
+  },
+  "invitePage": {
+    "redeemFailed": "No se ha podido canjear el código de invitación",
+    "acceptTitle": "Aceptar invitación - Gemies",
+    "redeemedTitle": "¡Has conseguido {{count}} créditos!",
+    "redeemedDescription": "Has canjeado tu invitación. Tu amigo y tú habéis ganado {{count}} créditos cada uno.",
+    "startChatting": "Empezar a chatear",
+    "redeemErrorTitle": "No se ha podido canjear la invitación",
+    "redeeming": "Canjeando la invitación…",
+    "redeemingDescription": "Espera mientras aplicamos tus créditos.",
+    "invitedTitle": "Te han invitado a Gemies",
+    "invitedHeading": "Te han invitado a Gemies",
+    "invitedDescription": "Regístrate ahora y los dos recibiréis {{count}} créditos para usar en Gemies.",
+    "signUp": "Regístrate y consigue los créditos",
+    "signIn": "¿Ya tienes cuenta? Inicia sesión",
+    "goToGemies": "Ir a Gemies"
+  },
+  "orgInvite": {
+    "unavailableTitle": "Esta invitación ya no está disponible",
+    "unavailableDescription": "Pide a una persona administradora de la organización que te dé acceso en Oxy."
   }
 }

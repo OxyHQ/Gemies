@@ -1403,5 +1403,40 @@
       "redeemInvalid": "Invalid invite code",
       "noReferrals": "No referrals yet"
     }
+  },
+  "authorize": {
+    "linkingAccount": "Linking account...",
+    "pleaseWait": "Please wait while we set up your access",
+    "authRequired": "Authentication Required",
+    "linked": "Linked!",
+    "linkSuccess": "Your {{app}} account has been linked successfully!",
+    "linkFailed": "Link Failed",
+    "failedToLink": "Failed to link your account. Please try again.",
+    "returnToApp": "You can now return to {{app}} and start chatting with Alia!",
+    "tokenExpired": "This link has expired. Please request a new one.",
+    "invalidOrExpiredToken": "Invalid or expired token. Please request a new link.",
+    "needLogin": "You need to log in first to link your {{app}} account.",
+    "missingToken": "Missing authentication token.",
+    "authorizeApp": "Authorize {{app}}"
+  },
+  "invitePage": {
+    "redeemFailed": "Could not redeem the invite code",
+    "acceptTitle": "Accept invite - Gemies",
+    "redeemedTitle": "You got {{count}} credits!",
+    "redeemedDescription": "Your invite has been redeemed. You and your friend each earned {{count}} credits.",
+    "startChatting": "Start chatting",
+    "redeemErrorTitle": "Couldn't redeem the invite",
+    "redeeming": "Redeeming invite…",
+    "redeemingDescription": "Please wait while we apply your credits.",
+    "invitedTitle": "You're invited to Gemies",
+    "invitedHeading": "You've been invited to Gemies",
+    "invitedDescription": "Sign up now and you'll both get {{count}} credits to use with Gemies.",
+    "signUp": "Sign up & claim credits",
+    "signIn": "Already have an account? Sign in",
+    "goToGemies": "Go to Gemies"
+  },
+  "orgInvite": {
+    "unavailableTitle": "This invitation is no longer available",
+    "unavailableDescription": "Ask an organization administrator to give you access in Oxy."
   }
 }
