@@ -62,13 +62,25 @@ const ID = /^[A-Za-z0-9_-]{1,64}$/;
 const SKILL = /^[A-Za-z0-9_-]{1,128}$/;
 const SHARE_TOKEN = /^[A-Za-z0-9_-]{1,64}$/;
 
-/** The screens behind sign-in: their first segment, and how many segments they take at most. */
+/** The screens behind sign-in, or a link's landing: their first segment, and how many segments they take at most. */
 const APP_SCREENS = new Map<string, number>([
   ['c', 2],
   ['settings', 2],
   ['connectors', 1],
   ['notifications', 1],
   ['gemies', 1],
+  ['authorize', 1],
+  ['channel-auth', 1],
+  ['invite', 2],
+  ['org-invite', 2],
+]);
+
+/** The app's screens under a public page's address: `/agents/<screen>/<id>`, `/skills/<screen>[/<id>]`. */
+const APP_SUBSCREENS = new Map<string, number>([
+  ['agents/computer', 3],
+  ['agents/edit', 3],
+  ['skills/create', 2],
+  ['skills/edit', 3],
 ]);
 
 /** The reads a page needs, replaceable in tests. Each answers only what is public. */
@@ -213,6 +225,8 @@ export function createWebDocumentRoutes(reads: WebDocumentReads = defaultReads):
       if (first.startsWith('@')) {
         const handle = first.slice(1);
         if (!HANDLE.test(handle) || rest.length > 0) return missing();
+        // The editor of a gemie is the person's own screen, whether or not the gemie is public.
+        if (second === 'edit') return app();
         if (second !== undefined && second !== 'details') return missing();
         const gemie = await reads.gemieByHandle(handle);
         if (gemie === null) return missing();
@@ -221,6 +235,10 @@ export function createWebDocumentRoutes(reads: WebDocumentReads = defaultReads):
 
       const screen = APP_SCREENS.get(first);
       if (screen !== undefined) return segments.length <= screen ? app() : missing();
+      const subscreen = second === undefined ? undefined : APP_SUBSCREENS.get(`${first}/${second}`);
+      if (subscreen !== undefined) {
+        return segments.length === subscreen && rest.every((s) => ID.test(s)) ? app() : missing();
+      }
 
       if (rest.length > 0) return missing();
       switch (first) {

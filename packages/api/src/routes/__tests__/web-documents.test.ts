@@ -176,7 +176,6 @@ describe('gemies.ai document origin', () => {
       '/@nobody',
       '/pepe',
       '/foo/bar',
-      '/@pepe/edit',
       '/@pepe/details/x',
       '/agents/nope',
       '/constructor',
@@ -249,6 +248,15 @@ describe('gemies.ai document origin', () => {
       '/connectors',
       '/notifications',
       '/gemies',
+      '/authorize',
+      '/channel-auth',
+      '/invite/abc123',
+      '/org-invite/tok_1',
+      '/agents/computer/a1',
+      '/agents/edit/a1',
+      '/skills/create',
+      '/skills/edit/s1',
+      '/@pepe/edit',
     ]) {
       const { res, body } = await doc(path);
       expect(res.status, path).toBe(200);
@@ -257,7 +265,15 @@ describe('gemies.ai document origin', () => {
       expect(res.headers.get('x-robots-tag')).toBe('noindex, nofollow');
       expect(res.headers.get('cache-control')).toBe('no-store');
     }
-    expect((await parts('/c/abc/def')).status).toBe(404);
+    for (const path of [
+      '/c/abc/def',
+      '/invite/a/b',
+      '/agents/computer',
+      '/skills/create/x',
+      '/authorize/x',
+    ]) {
+      expect((await parts(path)).status, path).toBe(404);
+    }
   });
 
   it('no route of the API answers through this door', async () => {
