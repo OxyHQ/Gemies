@@ -1,32 +1,44 @@
-// The skills catalogue (`GET /skills`, public) and what the person has installed (`GET /skills/installed`):
-// what the screens group, filter and check. Pure; the shapes are `Api`'s.
+// The skills catalogue (`GET /skills`, public, a page at a time) and what the person has installed (`GET /skills/installed`):
+// what the screens group, filter and check, as main's `skills-catalogue.tsx` and `skills/[id].tsx` do. Pure; the shapes are `Api`'s.
 
 import Api
 
-/// What the catalogue is showing; never "loading" for ever and never invented.
+/// What a screen of skills is showing; never "loading" for ever and never invented.
 public enum SkillsState: String {
   case loading
-  case empty
   case ready
-  /// The catalogue could not be read.
+  /// It could not be read.
   case failed
 }
+
+/// How many skills one page of the catalogue asks for (the server takes at most 100): a page shorter than this is the last.
+public let SKILL_PAGE = 24
+
+/// Typing pauses this long before what was typed is asked of the server.
+public let SKILL_SEARCH_DEBOUNCE_MS = 250
+
+/// The fewest characters a sentence to draft a skill from has (`POST /skills/generate` refuses fewer).
+public let SKILL_PROMPT_MIN = 10
+
+/// The longest description the server takes.
+public let SKILL_DESCRIPTION_MAX = 1024
 
 /// The name a skill is shown by: its display name, else its name.
 public func skillName(_ skill: ApiSkill) -> String { skill.displayName ?? skill.name }
 
-/// Whether the name, display name or description holds `query` (`searchMatches`); all of them match nothing typed.
+/// Whether the name, display name or description holds `query` (`searchMatches`); all of them match nothing typed. The server's own
+/// search, applied to the installed shelf, which the server does not search.
 public func skillMatches(_ skill: ApiSkill, _ query: String) -> Bool {
   searchMatches("\(skill.name) \(skill.displayName ?? "") \(skill.description ?? "")", query)
 }
 
-/// The skills Alia's team and the registry publish (as the React Native catalogue's "Official" shelf); the rest is the community's.
+/// The skills Alia's team and the registry publish (the "Official" shelf); the rest is the community's.
 public func isOfficialSkill(_ skill: ApiSkill) -> Bool {
   skill.source == "builtin" || skill.source == "registry"
 }
 
-/// The catalogue as the screen shelves it: what the person installed first, then the official skills and the
-/// community's that are not installed (a skill on the shelf is not shown a second time), each narrowed by the search.
+/// The catalogue as the screen shelves it: what the person installed (narrowed by the search), then the official skills and the
+/// community's that are not installed: a skill on the shelf is not shown a second time.
 public struct SkillShelves: Equatable {
   public let installed: [ApiSkill]
   public let official: [ApiSkill]
@@ -37,25 +49,60 @@ public struct SkillShelves: Equatable {
   }
 }
 
+/// `catalogue` is what the server answered for the search; `installed` the person's whole shelf, which the search narrows here.
 public func skillShelves(
-  _ skills: [ApiSkill],
-  installedIds: [String],
+  _ catalogue: [ApiSkill],
+  installed: [ApiSkill],
   query: String,
 ) -> SkillShelves {
-  var installed: [ApiSkill] = []
+  var ids: [String] = []
+  var shelf: [ApiSkill] = []
+  for skill in installed {
+    ids.append(skill._id)
+    if skillMatches(skill, query) { shelf.append(skill) }
+  }
   var official: [ApiSkill] = []
   var community: [ApiSkill] = []
-  for skill in skills {
-    if !skillMatches(skill, query) { continue }
-    if installedIds.contains(skill._id) {
-      installed.append(skill)
-    } else if isOfficialSkill(skill) {
-      official.append(skill)
-    } else {
-      community.append(skill)
-    }
+  for skill in catalogue {
+    if ids.contains(skill._id) { continue }
+    if isOfficialSkill(skill) { official.append(skill) } else { community.append(skill) }
   }
-  return SkillShelves(installed: installed, official: official, community: community)
+  return SkillShelves(installed: shelf, official: official, community: community)
+}
+
+/// A file's size as the detail lists it: bytes, KB rounded, or MB to one decimal.
+public func skillFileSize(_ bytes: Int) -> String {
+  if bytes < 1024 { return "\(bytes) B" }
+  if bytes < 1024 * 1024 { return "\(Int((Double(bytes) / 1024.0).rounded())) KB" }
+  let tenths = Int((Double(bytes) * 10.0 / (1024.0 * 1024.0)).rounded())
+  return "\(tenths / 10).\(tenths % 10) MB"
+}
+
+/// Where a skill came from, under "View source": its repository and the first seven characters of the commit it was read at.
+public func skillSourceLine(_ repo: String?, _ commit: String?) -> String {
+  let base = repo ?? ""
+  guard let sha = commit else { return base }
+  if sha.isEmpty { return base }
+  return "\(base) · \(String(sha.prefix(7)))"
+}
+
+/// The tools typed in the editor, one word each (the spec's space-separated `allowed-tools`).
+public func skillTools(_ text: String) -> [String] {
+  guard let spaces = try? Regex("\\s+") else { return [] }
+  return text.trimmed().split(separator: spaces).filter { tool in !tool.isEmpty }
+}
+
+/// Whether the editor's document differs from the skill's latest version: a change there is saved as a new version.
+public func skillDocumentChanged(
+  _ skill: ApiSkill,
+  body: String?,
+  _ edited: SkillDocumentFields,
+) -> Bool {
+  edited.description != (skill.description ?? "") ||
+    edited.body != (body ?? "") ||
+    edited.license != (skill.license ?? "") ||
+    edited.compatibility != (skill.compatibility ?? "") ||
+    edited.allowedTools.joined(separator: " ") != (skill.allowedTools ?? []).joined(separator: " ")
 }
 
 /// Whether what was typed can be a source to import: `owner/repo`, a github.com link or a link into a skill's folder (no spaces,

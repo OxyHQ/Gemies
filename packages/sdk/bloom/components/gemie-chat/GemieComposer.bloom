@@ -40,6 +40,9 @@ public struct GemieComposer: View {
   /// What the lead offers to attach (`featureOffer`): Alia, and any chat with no gemie, every attachment.
   var images: FeatureOffer = .available
   var documents: FeatureOffer = .available
+  /// A surface whose endpoint reads the prompt and nothing else (writing a skill, `useAliaComposer`'s `promptOnly`): the pill with the
+  /// microphone, and no "+", attachments, power selector or voice button, since none of them would reach it.
+  var promptOnly: Bool = false
   /// The line the "+" menu leaves when an item is chosen: the app sends text only for now.
   @State private var attached: String? = none
   /// The camera panel the add menu's Camera opens (`CameraSheet`).
@@ -146,7 +149,26 @@ public struct GemieComposer: View {
     // focus (`expandOnFocus`, GemieChatContent.tsx:992) and carries the power selector in its `modeControl` slot (:538-550,
     // GemieChatContent.tsx:642-648 only for her own chat); a gemie's or a group's is the messaging bar (`layout: chat`, :991).
     // The "+" is the app's own add button (`leading: AddMenu(…)`, ConversationInput's `addMenu`).
-    if mode == .attached {
+    if promptOnly {
+      Composer(
+        $draft,
+        {
+          layout: "pill",
+          placeholder: placeholder,
+          maxLines: 4,
+          busy: busy,
+          onSubmit: { _ in onSend() },
+          onStop: onStop,
+          onMicrophone: { dictate() },
+          microphoneLabel: voiceWords(prefs.locale).dictate,
+          recording: dictation.phase == "recording",
+          levels: dictation.levels,
+          onCancelRecording: { cancelDictation(dictation) },
+          onStopRecording: { finish(send: false) },
+          onSendRecording: { finish(send: true) },
+        },
+      )
+    } else if mode == .attached {
       Composer(
         $draft,
         {
@@ -170,7 +192,11 @@ public struct GemieComposer: View {
           onCancelRecording: { cancelDictation(dictation) },
           onStopRecording: { finish(send: false) },
           onSendRecording: { finish(send: true) },
-          emptyAction: VoiceButton(onPress: { if let voice = onVoice { voice() } else { attached = voiceWords(prefs.locale).soon } }),
+          emptyAction: VoiceButton(
+            onPress: {
+              if let voice = onVoice { voice() } else { attached = voiceWords(prefs.locale).soon }
+            },
+          ),
         },
       )
       // Alia's light (`ask-alia-pixel.mp4`): the composer lights its own card, with the card's corner and size as drawn (it
@@ -231,7 +257,10 @@ public struct GemieComposer: View {
   func quoted() -> ConversationReply? {
     guard let target = reply else { return none }
     let words = chatActionWords(prefs.locale)
-    return ConversationReply(title: words.replying.replacingOccurrences(of: "%{name}", with: target.author), text: target.text)
+    return ConversationReply(
+      title: words.replying.replacingOccurrences(of: "%{name}", with: target.author),
+      text: target.text,
+    )
   }
 
   public var body: some View {
@@ -248,7 +277,10 @@ public struct GemieComposer: View {
       cameraOpen,
       {
         BottomSheet(
-          CameraPanel(onClose: { cameraOpen = false }, onPhoto: { photo in ChatDraft.shared.add(photo) }),
+          CameraPanel(
+            onClose: { cameraOpen = false },
+            onPhoto: { photo in ChatDraft.shared.add(photo) },
+          ),
         )
         .detached(false)
         .dragIndicator(.hidden)

@@ -757,10 +757,7 @@
     "installed": "Instaladas",
     "official": "Oficiales",
     "community": "Comunidad",
-    "empty": {
-      "title": "Aún no hay skills",
-      "message": "Todavía no hay skills en el catálogo."
-    },
+    "empty": "Todavía no hay skills en el catálogo.",
     "noResults": "Ninguna skill coincide.",
     "failed": {
       "title": "No se pudo cargar el catálogo",
@@ -769,7 +766,6 @@
     "install": "Instalar",
     "installing": "Instalando…",
     "installFailed": "No se pudo instalar",
-    "isInstalled": "Instalada",
     "signInToInstall": "Inicia sesión para instalar esta skill",
     "instructions": "Instrucciones",
     "files": "Ficheros incluidos",
@@ -796,13 +792,55 @@
     "importing": "Importando…",
     "imported": {
       "one": "Importada 1 skill",
-      "many": "Importadas"
+      "other": "Importadas %{count} skills"
     },
     "rejected": {
       "one": "1 skill del repositorio no se pudo leer",
-      "many": "skills del repositorio no se pudieron leer"
+      "other": "%{count} skills del repositorio no se pudieron leer"
     },
-    "skills": "skills"
+    "loadMore": "Ver más",
+    "uninstall": "Desinstalar",
+    "enabled": "Activada",
+    "enabledHint": "Alia puede usar esta skill. Desactívala para conservarla instalada pero sin uso.",
+    "autoInvoke": "Que Alia decida",
+    "autoInvokeHint": "Alia carga la skill por su cuenta cuando la petición encaja con su descripción. Desactivado, solo la eliges tú.",
+    "versionFollowLatest": "Siguiendo la última",
+    "versionPinned": "Fijada en v%{version}",
+    "declaredTools": "Declara estas herramientas",
+    "compatibility": "Requiere",
+    "untrusted": "Instrucciones escritas por %{publisher}. Léelas antes de instalar.",
+    "createTitle": "Escribir una skill",
+    "createSubtitle": "Describe qué debe hacer y cuándo debe usarla Alia. Recibes un borrador para editar antes de guardar nada.",
+    "createPlaceholder": "p. ej. Revisa mis pull requests buscando problemas de seguridad, y sé estricto con la validación de entrada",
+    "generating": "Escribiendo el borrador…",
+    "generateFailed": "No se pudo escribir el borrador",
+    "created": "Skill creada",
+    "nameLabel": "Nombre",
+    "nameHint": "Minúsculas, números y guiones. Es lo que Alia dice para cargar la skill, y no se puede cambiar después.",
+    "displayNameLabel": "Nombre visible",
+    "descriptionLabel": "Descripción",
+    "descriptionHint": "Qué hace Y cuándo usarla. Es lo único con lo que Alia compara tu petición, así que incluye las palabras que dirías.",
+    "bodyLabel": "Instrucciones",
+    "bodyHint": "Escritas para Alia, no sobre el tema. Pasos, ejemplos, casos límite.",
+    "licenseLabel": "Licencia",
+    "compatibilityLabel": "Requisitos",
+    "allowedToolsLabel": "Herramientas que declara",
+    "saved": "Guardado",
+    "saveFailed": "No se pudo guardar",
+    "saveVersion": "Guardar versión nueva",
+    "versionSaved": "Versión %{version} guardada",
+    "versionUnchanged": "No cambió nada, así que no se creó una versión nueva",
+    "publish": "Publicar en el catálogo",
+    "publishHint": "Cualquiera puede encontrarla e instalarla. Tus instrucciones pasan a ser legibles.",
+    "deleteSkill": "Eliminar skill",
+    "deleteSkillConfirm": "¿Eliminar esta skill? Las instalaciones se van con ella, y no se puede deshacer.",
+    "deleted": "Skill eliminada",
+    "deleteError": "No se pudo eliminar la skill",
+    "installSkill": "Instalar %{name}",
+    "installedSkill": "%{name} está instalada",
+    "create": "Crear",
+    "createSignIn": "Inicia sesión para escribir una skill",
+    "editSignIn": "Inicia sesión para editar tus skills"
   },
   "billing": {
     "title": "Elige tu plan",

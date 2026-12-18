@@ -756,10 +756,7 @@
     "installed": "Installed",
     "official": "Official",
     "community": "Community",
-    "empty": {
-      "title": "No skills yet",
-      "message": "No skills in the catalogue yet."
-    },
+    "empty": "No skills in the catalogue yet.",
     "noResults": "No skill matches that.",
     "failed": {
       "title": "Could not load the catalogue",
@@ -768,7 +765,6 @@
     "install": "Install",
     "installing": "Installing…",
     "installFailed": "Could not install that",
-    "isInstalled": "Installed",
     "signInToInstall": "Sign in to install this skill",
     "instructions": "Instructions",
     "files": "Bundled files",
@@ -795,13 +791,55 @@
     "importing": "Importing…",
     "imported": {
       "one": "Imported 1 skill",
-      "many": "Imported"
+      "other": "Imported %{count} skills"
     },
     "rejected": {
       "one": "1 skill in that repository could not be read",
-      "many": "skills in that repository could not be read"
+      "other": "%{count} skills in that repository could not be read"
     },
-    "skills": "skills"
+    "loadMore": "Show more",
+    "uninstall": "Uninstall",
+    "enabled": "Enabled",
+    "enabledHint": "Alia can use this skill. Turn it off to keep it installed but unavailable.",
+    "autoInvoke": "Let Alia decide",
+    "autoInvokeHint": "Alia loads this skill on its own when a request matches its description. Off means only you can pick it.",
+    "versionFollowLatest": "Following the latest",
+    "versionPinned": "Pinned to v%{version}",
+    "declaredTools": "Declares these tools",
+    "compatibility": "Requires",
+    "untrusted": "Instructions written by %{publisher}. Read them before installing.",
+    "createTitle": "Write a skill",
+    "createSubtitle": "Describe what it should do and when Alia should use it. You get a draft to edit before anything is saved.",
+    "createPlaceholder": "e.g. Review my pull requests for security problems, and be strict about input validation",
+    "generating": "Writing the draft…",
+    "generateFailed": "Could not write a draft",
+    "created": "Skill created",
+    "nameLabel": "Name",
+    "nameHint": "Lowercase letters, numbers and hyphens. This is what Alia says to load the skill, and it cannot change later.",
+    "displayNameLabel": "Display name",
+    "descriptionLabel": "Description",
+    "descriptionHint": "What it does AND when to use it. This is the only thing Alia matches your request against, so include the words you would say.",
+    "bodyLabel": "Instructions",
+    "bodyHint": "Written for Alia, not about the topic. Steps, examples, edge cases.",
+    "licenseLabel": "Licence",
+    "compatibilityLabel": "Requirements",
+    "allowedToolsLabel": "Tools it declares",
+    "saved": "Saved",
+    "saveFailed": "Could not save",
+    "saveVersion": "Save new version",
+    "versionSaved": "Version %{version} saved",
+    "versionUnchanged": "Nothing changed, so no new version was created",
+    "publish": "Publish to the catalogue",
+    "publishHint": "Anybody can find and install it. Your instructions become readable.",
+    "deleteSkill": "Delete skill",
+    "deleteSkillConfirm": "Delete this skill? Installs of it go too, and this cannot be undone.",
+    "deleted": "Skill deleted",
+    "deleteError": "Could not delete that skill",
+    "installSkill": "Install %{name}",
+    "installedSkill": "%{name} is installed",
+    "create": "Create",
+    "createSignIn": "Sign in to write a skill",
+    "editSignIn": "Sign in to edit your skills"
   },
   "billing": {
     "title": "Choose your plan",

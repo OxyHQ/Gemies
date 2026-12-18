@@ -1,0 +1,10 @@
+import Skills
+
+/// Editing one of the person's own skills (`/skills/edit/<id>`, main's `app/(app)/skills/edit/[id].tsx`).
+struct SkillEditScreen: View {
+  let id: String
+
+  var body: some View {
+    SkillEditor(id: id)
+  }
+}

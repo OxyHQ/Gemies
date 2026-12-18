@@ -29,7 +29,10 @@ struct SettingsPageBody: View {
       UsagePage(onPlans: { gemiesSettings.leave(Route.subscribe) })
     } else if id == "limits" {
       // Settings → Usage: the plan's limits; its plan arrow opens Billing for a subscriber and the plans for everyone else.
-      LimitsPage(onBilling: { gemiesSettings.show("usage") }, onPlans: { gemiesSettings.leave(Route.subscribe) })
+      LimitsPage(
+        onBilling: { gemiesSettings.show("usage") },
+        onPlans: { gemiesSettings.leave(Route.subscribe) },
+      )
     } else if id == "skills" {
       SkillsPage(onOpen: { skill in gemiesSettings.leave(Route.skills(id: skill)) })
     } else if id == "connectors" {
@@ -63,7 +66,7 @@ struct SettingsPageBody: View {
   }
 }
 
-/// A settings page's own actions, at the end of its bar: Personalization's save and cancel, Skills' import.
+/// A settings page's own actions, at the end of its bar: Personalization's save and cancel, Skills' import and create.
 struct SettingsPageBarActions: View {
   let id: String
 
@@ -71,7 +74,10 @@ struct SettingsPageBarActions: View {
     if id == "personalization" {
       PersonalizationPageActions()
     } else if id == "skills" {
-      SkillsImportAction(onImport: { gemiesSettings.leave(Route.skills(id: "import")) })
+      SkillsActions(
+        onImport: { gemiesSettings.leave(Route.skills(id: "import")) },
+        onCreate: { gemiesSettings.leave(Route.skills(id: "create")) },
+      )
     }
   }
 }
@@ -87,7 +93,10 @@ struct GeneralPage: View {
         onUpgrade: { gemiesSettings.leave(Route.subscribe) },
         onManage: { gemiesSettings.show("usage") },
       )
-      GeneralSettingsSections(languages: languageNames(prefs.locale), onLanguage: { openOxyLanguage() })
+      GeneralSettingsSections(
+        languages: languageNames(prefs.locale),
+        onLanguage: { openOxyLanguage() },
+      )
       LogoutSection()
     }
   }

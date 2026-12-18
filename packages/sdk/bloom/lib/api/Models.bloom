@@ -186,8 +186,16 @@ public struct ApiSkill: Codable, Equatable {
   public let license: String?
   public let sourceRepo: String?
   public let sourceUrl: String?
-  /// `GET /skills/installed` only: whether the person turned it on.
+  /// What the skill needs to run (the spec's `compatibility`), and the tools it declares (`allowed-tools`).
+  public let compatibility: String?
+  public let allowedTools: [String]?
+  /// The Oxy account that wrote or imported it: only that account edits it.
+  public let ownerOxyUserId: String?
+  /// `GET /skills/installed` only: the install is on (the model can reach it), the model loads it by itself, and the version it is pinned
+  /// to (none: it follows the latest).
   public let enabled: Bool?
+  public let autoInvoke: Bool?
+  public let pinnedVersion: Int?
 
   public var id: String {
     _id
@@ -227,6 +235,44 @@ public struct ApiSkillImport: Codable, Equatable {
 
 public struct ApiSkillPage: Codable, Equatable {
   public let skills: [ApiSkill]
+}
+
+/// `POST /skills/generate`: a `SKILL.md` the model drafted from a sentence. Nothing is saved until it is sent to `POST /skills`.
+public struct ApiSkillDraft: Codable, Equatable {
+  public let document: String
+}
+
+/// `POST /skills/:id/versions`: the skill and its new version; `unchanged` when the document was the same, so no version was made.
+public struct ApiSkillVersionSaved: Codable, Equatable {
+  public let skill: ApiSkill
+  public let version: ApiSkillVersion?
+  public let unchanged: Bool?
+}
+
+/// What `POST /skills` and `POST /skills/:id/versions` take: the skill's document as fields (`name` is the skill's own and never changes).
+public struct SkillDocumentFields: Equatable {
+  public var name: String
+  public var description: String
+  public var body: String
+  public var license: String
+  public var compatibility: String
+  public var allowedTools: [String]
+
+  public init(
+    name: String,
+    description: String,
+    body: String,
+    license: String,
+    compatibility: String,
+    allowedTools: [String],
+  ) {
+    self.name = name
+    self.description = description
+    self.body = body
+    self.license = license
+    self.compatibility = compatibility
+    self.allowedTools = allowedTools
+  }
 }
 
 public struct ApiPlanFeature: Codable, Equatable {
