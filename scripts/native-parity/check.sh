@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The parity matrix's check (node scripts/native-parity.mjs --check) on a developer's machine, before a push: the matrix
+# The parity matrix's data check (node scripts/native-parity.mjs --check) on a developer's machine, before a push: the matrix
 # reads the original app, gone from `bloom`, from its last commit, so this lays that commit out once (the main checkout's
 # .worktrees/parity-original, shared by every worktree) and checks against it. The commit is the one native-parity.yml
 # checks out, read from there: one source.

@@ -72,3 +72,6 @@ packages/api/dist/
 
 # scratch copies of packages/native that local builds make beside it
 packages/native-verify/
+
+# The parity matrix is rendered from docs/native-parity-data (scripts/native-parity.mjs); CI publishes it.
+docs/native-parity-report.md

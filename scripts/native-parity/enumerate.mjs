@@ -7,7 +7,7 @@
 // on from main's), at `NATIVE_PARITY_ORIGINAL` or by default `.worktrees/parity-original`
 // (`git worktree add --detach .worktrees/parity-original d0aad64c1`). Every other path is this checkout's.
 //
-// Used by scripts/native-parity.mjs (the generator of docs/native-parity.md) and by
+// Used by scripts/native-parity.mjs (the generator of the parity report) and by
 // scripts/native-parity-crawl.mjs (the route list the crawl visits).
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';

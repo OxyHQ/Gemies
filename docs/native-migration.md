@@ -5,7 +5,7 @@ es el estado, las decisiones, el plan de rebanadas, el inventario de lo que depe
 Native y los huecos de Bloom que hay que cerrar.
 
 > La matriz completa de paridad con la app Expo (rutas, funciones, módulos `expo-*`, backlog por olas y huecos de Bloom por
-> código original), generada y comprobada por script, está en [`native-parity.md`](./native-parity.md). Este documento sigue siendo
+> código original) la genera y comprueba un script: [`native-parity.md`](./native-parity.md) dice cómo leerla y dónde sale. Este documento sigue siendo
 > el diario y la lista numerada de huecos.
 
 > **Forma de la app (2026-12-08, ADR 0012 de Bloom).** `packages/native` ya no tiene `Package.bloom`, `Sources/` ni `Tests/`:
