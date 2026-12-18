@@ -29,6 +29,9 @@ func loadStore(_ offset: Int) async {
         .connectorStore(
           query: store.query,
           category: store.category,
+          trust: trustFilters(store.filters),
+          noSignIn: store.filters.contains("noSignIn"),
+          sort: store.sort,
           offset: offset,
           limit: CONNECTOR_PAGE_SIZE,
         ),
@@ -155,49 +158,196 @@ struct ConnectorMark: View {
   }
 }
 
-/// One connector of the store.
-struct ConnectorRow: View {
-  let entry: ApiConnectorEntry
-  let connected: Int
-  let text: ConnectorsText
-  let locale: String
-  let busy: Bool
-  let onConnect: () -> Void
-
-  var body: some View {
-    HStack(alignment: .top, spacing: .md) {
-      ConnectorMark(logo: entry.logoUrl, name: entry.name)
-      VStack(alignment: .leading, spacing: .xs) {
-        HStack(alignment: .center, spacing: .sm) {
-          Text(entry.name).font(.md).weight(.bold).lineLimit(1).shrink(.normal)
-          if let trust = entry.trust { Badge(trustName(trust, locale)) }
-        }
-        Text(entry.description ?? "").font(.sm).foregroundStyle(.muted).lineLimit(3)
-        if let tools = entry.toolCount {
-          Text(toolsText(tools, text)).font(.xs).foregroundStyle(.muted)
-        }
-      }
-      .grow()
-      Button(connected > 0 ? text.connectAnother : text.connect)
-      .size(.compact)
-      .style(.outline)
-      .tint(.neutral)
-      .loading(busy)
-      .onPress { onConnect() }
-    }
-    .padding(.horizontal, .md)
-    .padding(.vertical, .md)
-    .frame(width: .full)
-    .border(.border, .thin, .bottom)
+/// A connector's badge (`TRUST_ICON`, `TRUST_COLOR`): official in the accent, verified as information, community plain.
+func trustBadge(_ trust: String, _ locale: String) -> some View {
+  if trust == "official" {
+    Badge(trustName(trust, locale)).style(.subtle).tint(.accent).icon(.shieldCheckFill)
+  } else if trust == "verified" {
+    Badge(trustName(trust, locale)).style(.subtle).tint(.info).icon(.shieldCheckLine)
+  } else {
+    Badge(trustName(trust, locale)).style(.subtle).tint(.neutral).icon(.userCommunityLine)
   }
 }
 
-/// The connectors store (`/connectors`). It is a section of the menu, as the original's page is (connectors.tsx declares no `headerBackVisible`): the menu at the
+/// One connector of the store (`StoreCard`): its logo, name and badges (who stands behind it, "No sign-in", then how many accounts are
+/// connected or its category), what it does in two lines, Connect (or Add account once one is) and its docs.
+struct StoreCard: View {
+  let entry: ApiConnectorEntry
+  let accounts: Int
+  let locale: String
+  let busy: Bool
+  let onConnect: () -> Void
+  @Environment(\.openURL) private var openURL
+
+  var body: some View {
+    let text = connectorsText(locale)
+    VStack(alignment: .leading, spacing: .md) {
+      HStack(alignment: .center, spacing: .md) {
+        ConnectorMark(logo: entry.logoUrl, name: entry.name)
+        VStack(alignment: .leading, spacing: .xs) {
+          Text(entry.name).font(.sm).weight(.semibold).lines(1)
+          HStack(alignment: .center, spacing: .xs) {
+            trustBadge(entry.trust ?? "community", locale)
+            if entry.signIn == "none" {
+              Badge(connectorWord("store.filter.noSignIn", locale)).style(.subtle).tint(.success)
+            }
+            Text(accounts > 0 ? countedWord("store.connectedCount", accounts, locale) : categoryName(entry.category ?? "other", locale))
+            .font(.sm)
+            .foregroundStyle(.muted)
+            .lines(1)
+            .shrink(.normal)
+          }
+        }
+        .grow()
+        .shrink(.normal)
+      }
+      Text(entry.description ?? "").font(.sm).foregroundStyle(.muted).lines(2)
+      HStack(alignment: .center, spacing: .sm) {
+        if accounts > 0 {
+          Button(text.connectAnother).size(.compact).style(.outline).tint(.neutral).loading(busy).onPress { onConnect() }
+        } else {
+          Button(text.connect).size(.compact).tint(.accent).loading(busy).onPress { onConnect() }
+        }
+        if let docs = entry.docsUrl, let url = URL(string: docs) {
+          Button(connectorWord("store.docs", locale)).size(.compact).style(.plain).tint(.neutral).onPress { openURL(url) }
+        }
+      }
+    }
+    .padding(.lg)
+    .frame(width: .full)
+    .border(.border, .thin)
+    .corner(.lg)
+  }
+}
+
+/// A group of the store's cards under its title (`StoreGroup`), as many to a line as fit.
+struct StoreGroup: View {
+  let title: String
+  let entries: [ApiConnectorEntry]
+  let locale: String
+  let onConnect: (ApiConnectorEntry) -> Void
+  private let store = ConnectorsStore.shared
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .sm) {
+      Text(title).font(.lg).weight(.semibold)
+      Grid {
+        for entry in entries {
+          StoreCard(
+            entry: entry,
+            accounts: connectedCount(entry.id, store.connections),
+            locale: locale,
+            busy: store.connecting == entry.id,
+            onConnect: { onConnect(entry) },
+          )
+          .id(entry.id)
+        }
+      }
+      .columns(2)
+      .minCellWidth("260")
+      .spacing(.md)
+    }
+  }
+}
+
+/// The person's own MCP server by its URL (`CustomServerDialog`): a name and an `https://` address, and under "Advanced" one header (its
+/// value hidden). Added through its sign-in when it has one; the dialog stays open and says so when it could not be added.
+struct CustomServerDialog: View {
+  @Binding var presented: Bool
+  let locale: String
+  @State private var name: String = ""
+  @State private var url: String = ""
+  @State private var headerName: String = ""
+  @State private var headerValue: String = ""
+  @State private var advanced: String = ""
+  @State private var adding: Bool = false
+
+  func close() {
+    name = ""
+    url = ""
+    headerName = ""
+    headerValue = ""
+    advanced = ""
+    presented = false
+  }
+
+  func add() {
+    if adding || !customServerAddable(name: name, url: url) { return }
+    adding = true
+    let added = name.trimmed()
+    Task {
+      if await addCustomServer(name: added, url: url.trimmed(), headers: customServerHeaders(name: headerName, value: headerValue), locale: locale) {
+        close()
+      }
+      adding = false
+    }
+  }
+
+  var body: some View {
+    Dialog(
+      VStack(alignment: .leading, spacing: .md) {
+        TextField($name, connectorWord("custom.name", locale)).placeholder(connectorWord("custom.namePlaceholder", locale))
+        TextField($url, connectorWord("custom.url", locale)).placeholder("https://…/mcp").keyboard(.url)
+        Accordion($advanced) {
+          AccordionItem("advanced") {
+            AccordionTrigger(connectorWord("custom.advanced", locale))
+            AccordionContent {
+              VStack(alignment: .leading, spacing: .md) {
+                TextField($headerName, connectorWord("custom.headerName", locale)).placeholder("Authorization")
+                SecureField($headerValue, connectorWord("custom.headerValue", locale)).placeholder("Bearer …")
+              }
+            }
+          }
+        }
+      },
+    )
+    .title(connectorWord("custom.title", locale))
+    .message(connectorWord("custom.description", locale))
+    .buttons(
+      [
+        { label: String.common(.cancel), color: "cancel", disabled: adding },
+        {
+          label: adding ? connectorWord("custom.adding", locale) : connectorWord("custom.add", locale),
+          disabled: adding || !customServerAddable(name: name, url: url),
+          shouldCloseOnPress: false,
+          onPress: { add() },
+        },
+      ],
+    )
+    .presented(Binding(get: presented, set: { on in if !on { close() } }))
+  }
+}
+
+/// Adds the person's own server (`addCustomConnector`): through its sign-in when it has one, else at once; the person hears how it went and
+/// the connected accounts are read again. False when it could not be added.
+@MainActor
+func addCustomServer(name: String, url: String, headers: [String: String], locale: String) async -> Bool {
+  let text = connectorsText(locale)
+  var added = true
+  do {
+    let started = try await Session.shared
+    .api()
+    .addCustomConnector(name: name, url: url, headers: headers, returnTo: connectorReturnTo(Browser.origin))
+    if let address = started.authorizationUrl {
+      await signInAtProvider(address, text)
+    } else {
+      toast.success(named(text.signInConnected, name))
+    }
+  } catch {
+    added = false
+    toast.error(connectorWord("custom.failed", locale))
+  }
+  await loadConnected()
+  return added
+}
+
+/// The connectors store (`/connectors`, `GemieConnectorsStore`). It is a section of the menu, as the original's page is (connectors.tsx declares no `headerBackVisible`): the menu at the
 /// toolbar's start, never Back, however it was reached.
 public struct ConnectorsCatalogue: View {
   private let prefs = Preferences.shared
   private let session = Session.shared
   private let store = ConnectorsStore.shared
+  @State private var customOpen: Bool = false
 
   func more() {
     if let at = store.next {
@@ -213,36 +363,62 @@ public struct ConnectorsCatalogue: View {
     Task { await connectEntry(entry, text) }
   }
 
-  func chips(_ text: ConnectorsText) -> some View {
-    ScrollArea {
-      HStack(spacing: .sm) {
-        Chip(text.all)
+  /// The categories, each with its count under the search and filters; pressing the chosen one shows them all again.
+  func categories(_ text: ConnectorsText) -> some View {
+    ChipRow {
+      Chip(text.all)
+      .size(.sm)
+      .toggle(Binding(get: store.category == none, set: { _ in store.setCategory(none) }))
+      for entry in storeCategories(store.categories) {
+        Chip("\(categoryName(entry.id, prefs.locale)) \(entry.count)")
         .size(.sm)
-        .toggle(Binding(get: store.category == none, set: { _ in store.setCategory(none) }))
-        for entry in storeCategories(store.categories) {
-          Chip(categoryName(entry.id, prefs.locale))
+        .toggle(
+          Binding(get: store.category == entry.id, set: { _ in store.setCategory(store.category == entry.id ? none : entry.id) }),
+        )
+      }
+    }
+    .label(connectorWord("store.categories", prefs.locale))
+  }
+
+  /// The filter chips (a badge, "No sign-in") and the order.
+  func filters() -> some View {
+    let locale = prefs.locale
+    HStack(alignment: .center, spacing: .md) {
+      ChipRow {
+        for filter in CONNECTOR_FILTERS {
+          Chip(connectorWord("store.filter.\(filter)", locale))
           .size(.sm)
-          .toggle(
-            Binding(get: store.category == entry.id, set: { _ in store.setCategory(entry.id) }),
-          )
+          .toggle(Binding(get: store.filters.contains(filter), set: { _ in store.toggleFilter(filter) }))
         }
       }
-      .padding(.horizontal, .md)
+      .label(connectorWord("store.filters", locale))
+      .grow()
+      .shrink(.normal)
+      Picker(Binding(get: store.sort, set: { value in store.setSort(value) })) {
+        for sort in CONNECTOR_SORTS {
+          Option(sort, connectorWord("store.sortBy.\(sort)", locale))
+        }
+      }
+      .label(connectorWord("store.sort", locale))
     }
-    .axis(.horizontal)
   }
 
   public var body: some View {
     let text = connectorsText(prefs.locale)
+    let locale = prefs.locale
+    let browsing = storeBrowsing(query: store.query, category: store.category, filters: store.filters, sort: store.sort)
+    let featured = browsing ? store.entries.filter { $0.featured == true } : []
+    let rest = browsing ? store.entries.filter { $0.featured != true } : store.entries
     ScrollView {
       VStack(alignment: .center) {
-        VStack(alignment: .leading, spacing: .md) {
-          Text(text.storeDescription).font(.sm).foregroundStyle(.muted).padding(.horizontal, .md)
+        VStack(alignment: .leading, spacing: .lg) {
+          Text(text.storeDescription).font(.sm).foregroundStyle(.muted)
           // Signed out the store reads nothing and stays empty under Oxy's sign-in dialog (connectors.tsx); while the session is read, its skeleton.
           if session.resolving {
             ConnectorsSkeleton()
           } else if session.signedIn {
-            if store.storeState == .ready || !store.categories.isEmpty { chips(text) }
+            if store.categories.count > 1 || store.category != none { categories(text) }
+            filters()
             QueryContent(
               loading: store.storeState == .loading,
               failed: store.storeState == .failed,
@@ -260,33 +436,48 @@ public struct ConnectorsCatalogue: View {
               )
               .icon(.search),
             ) {
-              for entry in store.entries {
-                ConnectorRow(
-                  entry: entry,
-                  connected: connectedCount(entry.id, store.connections),
-                  text: text,
-                  locale: prefs.locale,
-                  busy: store.connecting == entry.id,
-                  onConnect: { connect(entry, text) },
+              if !featured.isEmpty {
+                StoreGroup(title: connectorWord("store.featured", locale), entries: featured, locale: locale, onConnect: { entry in connect(entry, text) })
+              }
+              if !rest.isEmpty {
+                StoreGroup(
+                  title: browsing ? countedWord("store.allCount", store.total, locale) : countedWord("store.results", store.total, locale, zero: true),
+                  entries: rest,
+                  locale: locale,
+                  onConnect: { entry in connect(entry, text) },
                 )
               }
               if store.next != none {
-                Button(
-                  (store.total - store.entries.count ==
-                    1 ? text.moreOne : text.moreOther).replacingOccurrences(
-                    of: "%{count}",
-                    with: "\(store.total - store.entries.count)",
-                  ),
-                )
-                .style(.plain)
-                .tint(.neutral)
-                .loading(store.paging)
-                .onPress { more() }
+                VStack(alignment: .center) {
+                  Button(
+                    (store.total - store.entries.count ==
+                      1 ? text.moreOne : text.moreOther).replacingOccurrences(
+                      of: "%{count}",
+                      with: "\(store.total - store.entries.count)",
+                    ),
+                  )
+                  .size(.compact)
+                  .style(.outline)
+                  .tint(.neutral)
+                  .loading(store.paging)
+                  .onPress { more() }
+                }
+                .frame(width: .full)
               }
             }
+            // The person's own server, by its URL (`customTile`).
+            ListItem(connectorWord("custom.title", locale))
+            .supporting(connectorWord("custom.description", locale))
+            .prefix(Icon(.add).size(.md))
+            .onPress { customOpen = true }
+            .border(.border, .thin)
+            .borderStyle(.dashed)
+            .corner(.lg)
+            CustomServerDialog(presented: $customOpen, locale: locale)
           }
         }
         .frame(maxWidth: CONNECTORS_COLUMN)
+        .padding(.horizontal, .lg)
         .padding(.top, .lg)
         .padding(.bottom, "5xl")
       }
@@ -305,7 +496,7 @@ public struct ConnectorsCatalogue: View {
     .scrollEdge(.soft)
     // Signed out, the page asks for the account at once: Oxy's sign-in dialog over the empty store (connectors.tsx's effect), no page of its own.
     .task(id: "\(session.isSignedOut)") { if session.isSignedOut { session.signIn() } }
-    .task(id: "\(session.accountId ?? "")|\(store.query)|\(store.category ?? "")") {
+    .task(id: "\(session.accountId ?? "")|\(store.query)|\(store.category ?? "")|\(store.filters.joined(separator: ","))|\(store.sort)") {
       try? await sleep(for: .milliseconds(300))
       await loadStore(0)
       await loadConnected()
@@ -313,29 +504,40 @@ public struct ConnectorsCatalogue: View {
   }
 }
 
-/// One connected account: its mark, name and account, its state, which gemies use it and the way to disconnect it.
+/// One connected account (`GemieConnectedConnectors`' row): its logo, name, which account it is and its tools, its state; why it needs
+/// reconnecting; which gemies use it; then Reconnect, Rename and Disconnect.
 struct ConnectionRow: View {
   let connection: ApiConnection
   let text: ConnectorsText
   let locale: String
   let busy: Bool
-  let reconnecting: Bool
   let onReconnect: () -> Void
+  let onRename: () -> Void
   let onDisconnect: () -> Void
 
   var body: some View {
     VStack(alignment: .leading, spacing: .sm) {
       HStack(alignment: .center, spacing: .md) {
         ConnectorMark(logo: connection.logoUrl, name: connection.displayName)
-        VStack(alignment: .leading, spacing: .xs) {
-          HStack(alignment: .center, spacing: .sm) {
-            Text(connection.displayName).font(.md).weight(.bold).lineLimit(1).shrink(.normal)
-            Badge(statusName(connection.status, locale))
-            .tint(connection.status == "running" ? .success : .warning)
-          }
-          if let line = accountLine(connection) { Text(line).font(.sm).foregroundStyle(.muted).lines(1) }
+        VStack(alignment: .leading, spacing: "2xs") {
+          Text(connection.displayName).font(.sm).weight(.semibold).lines(1)
+          Text(connectionDetail(connection, tools: toolsText((connection.tools ?? []).count, text)))
+          .font(.sm)
+          .foregroundStyle(.muted)
+          .lines(1)
         }
         .grow()
+        .shrink(.normal)
+        if connection.status == "running" {
+          Badge(statusName(connection.status, locale)).style(.subtle).tint(.success)
+        } else if connection.status == "error" {
+          Badge(statusName(connection.status, locale)).style(.subtle).tint(.danger)
+        } else {
+          Badge(statusName(connection.status, locale)).style(.subtle).tint(.warning)
+        }
+      }
+      if connection.status != "running", let why = connection.statusMessage {
+        Text(why).font(.sm).foregroundStyle(.muted)
       }
       let users = usedByNames(connection.usedBy)
       if !users.isEmpty {
@@ -343,67 +545,105 @@ struct ConnectionRow: View {
         .font(.sm)
         .foregroundStyle(.muted)
       }
-      if connection.status != "running", let why = connection.statusMessage {
-        Text(why).font(.sm).foregroundStyle(.muted)
-      }
-      // «Reconnect» is the solid action while the account needs it, a plain outline while it is connected (the original's).
+      // «Reconnect» is the solid action while the account needs it, a plain outline after Rename while it is connected (the original's).
       HStack(alignment: .center, spacing: .sm) {
         if connection.status != "running" {
-          Button(text.reconnect).size(.compact).loading(reconnecting).disabled(busy).onPress { onReconnect() }
+          Button(text.reconnect).size(.compact).tint(.accent).loading(busy).onPress { onReconnect() }
         }
+        Button(connectorWord("rename", locale)).size(.compact).style(.outline).tint(.neutral).disabled(busy).onPress { onRename() }
         if connection.status == "running" {
-          Button(text.reconnect)
-          .size(.compact)
-          .style(.outline)
-          .tint(.neutral)
-          .disabled(busy || reconnecting)
-          .onPress { onReconnect() }
+          Button(text.reconnect).size(.compact).style(.outline).tint(.neutral).disabled(busy).onPress { onReconnect() }
         }
-        Button(text.disconnect)
-        .size(.compact)
-        .style(.outline)
-        .tint(.danger)
-        .disabled(busy || reconnecting)
-        .onPress { onDisconnect() }
+        Button(text.disconnect).size(.compact).style(.outline).tint(.neutral).disabled(busy).onPress { onDisconnect() }
       }
     }
-    .padding(.horizontal, .md)
     .padding(.vertical, .md)
     .frame(width: .full)
-    .border(.border, .thin, .bottom)
   }
 }
 
-/// Settings → Connected: the accounts the person connected.
+/// Names which account a connection is (`RenameDialog`): one line, saved as the person's name for it (empty takes it away), drawn at once
+/// and put back with a toast when it is refused.
+struct RenameDialog: View {
+  let connection: ApiConnection?
+  let locale: String
+  let onClose: () -> Void
+  @State private var draft: String? = none
+  @State private var saving: Bool = false
+
+  func close() {
+    draft = none
+    onClose()
+  }
+
+  func save() {
+    guard let account = connection else { return }
+    if saving { return }
+    let label = renamedLabel(draft ?? account.accountLabel ?? "")
+    let before = account.accountLabel
+    saving = true
+    ConnectorsStore.shared.relabel(account.id, label)
+    Task {
+      do {
+        try await Session.shared.api().renameConnector(account.id, accountLabel: label)
+        close()
+      } catch {
+        ConnectorsStore.shared.relabel(account.id, before)
+        toast.error(connectorWord("renameFailed", locale))
+      }
+      saving = false
+      await loadConnected()
+    }
+  }
+
+  var body: some View {
+    let current = draft ?? connection?.accountLabel ?? ""
+    Dialog(
+      TextField(Binding(get: current, set: { value in draft = value }), connectorWord("renameLabel", locale))
+      .placeholder("ana@acme.com")
+      .autoFocus()
+      .onSubmit { save() },
+    )
+    .title(connectorWord("renameTitle", locale))
+    .message(named(connectorWord("renameDescription", locale), connection?.displayName ?? ""))
+    .buttons(
+      [
+        { label: String.common(.cancel), color: "cancel", disabled: saving },
+        { label: connectorWord("renameSave", locale), disabled: saving, shouldCloseOnPress: false, onPress: { save() } },
+      ],
+    )
+    .presented(Binding(get: connection != none, set: { on in if !on { close() } }))
+  }
+}
+
+/// Settings → Connected (`GemieConnectedConnectors`): the accounts the person connected, under a line and the way to the store.
 public struct ConnectedPage: View {
   let onBrowse: () -> Void
   private let prefs = Preferences.shared
   private let session = Session.shared
   private let store = ConnectorsStore.shared
+  @State private var renaming: ApiConnection? = none
 
   func disconnect(_ connection: ApiConnection, _ text: ConnectorsText) {
     if store.disconnecting { return }
+    let name = connectionName(connection)
     Task {
       let ok = await confirm(
-        title: text.disconnectTitle.replacingOccurrences(
-          of: "%{name}",
-          with: connection.displayName,
-        ),
-        message: text.disconnectDescription.replacingOccurrences(
-          of: "%{name}",
-          with: connection.displayName,
-        ),
+        title: named(text.disconnectTitle, name),
+        message: named(text.disconnectDescription, connection.displayName),
         confirmLabel: text.disconnect,
         cancelLabel: text.cancel,
         destructive: true,
       )
       if ok {
         store.setDisconnecting(true)
-        store.failDisconnect(false)
-        var gone = true
-        do { try await session.api().disconnectConnector(connection.id) } catch { gone = false }
-        if gone { store.connectionGone(connection.id) } else { store.failDisconnect(true) }
+        do {
+          try await session.api().disconnectConnector(connection.id)
+          store.connectionGone(connection.id)
+          toast.success(named(connectorWord("disconnected", prefs.locale), name))
+        } catch { toast.error(text.disconnectFailed) }
         store.setDisconnecting(false)
+        await loadConnected()
       }
     }
   }
@@ -427,26 +667,30 @@ public struct ConnectedPage: View {
           .icon(.alert)
           .action(Button(text.retry).onPress { Task { await loadConnected() } }),
           empty: EmptyState(text.connectedEmptyTitle)
-          .icon(.link)
+          .icon(.plug)
           .description(text.connectedEmptyDescription)
           .action(Button(text.browse).onPress { onBrowse() }),
         ) {
-          Text(text.connectedDescription).font(.sm).foregroundStyle(.muted).padding(.horizontal, .md)
-          for connection in store.connections {
-            ConnectionRow(
-              connection: connection,
-              text: text,
-              locale: prefs.locale,
-              busy: store.disconnecting,
-              reconnecting: store.connecting == connection.id,
-              onReconnect: { if store.connecting == none { Task { await reconnectAccount(connection, text) } } },
-              onDisconnect: { disconnect(connection, text) },
-            )
+          HStack(alignment: .center, spacing: .md) {
+            Text(text.connectedDescription).font(.sm).foregroundStyle(.muted).grow().shrink(.normal)
+            Button(text.browse).size(.compact).style(.outline).tint(.neutral).onPress { onBrowse() }
           }
-          if store.disconnectFailed {
-            Text(text.disconnectFailed).font(.sm).foregroundStyle(.muted).padding(.horizontal, .md)
+          VStack(alignment: .leading, spacing: .none) {
+            for (index, connection) in store.connections.enumerated() {
+              if index > 0 { Divider() }
+              ConnectionRow(
+                connection: connection,
+                text: text,
+                locale: prefs.locale,
+                busy: store.connecting == connection.id || store.disconnecting,
+                onReconnect: { if store.connecting == none { Task { await reconnectAccount(connection, text) } } },
+                onRename: { renaming = connection },
+                onDisconnect: { disconnect(connection, text) },
+              )
+              .id(connection.id)
+            }
           }
-          Button(text.browse).style(.plain).tint(.neutral).onPress { onBrowse() }
+          RenameDialog(connection: renaming, locale: prefs.locale, onClose: { renaming = none })
         }
       }
     }

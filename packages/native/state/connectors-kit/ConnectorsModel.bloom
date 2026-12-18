@@ -28,6 +28,40 @@ public let CONNECTOR_CATEGORIES: [String] = [
   "other",
 ]
 
+/// The store's orders (`CONNECTOR_SORTS`): its own, by name, the most recently updated first.
+public let CONNECTOR_SORTS: [String] = ["featured", "name", "recent"]
+
+/// The filters a person can turn on, each a chip (`FILTERS`): a badge, or only what connects without a sign-in.
+public let CONNECTOR_FILTERS: [String] = ["official", "verified", "noSignIn"]
+
+/// The badges the filters on ask the store for (`trust`), in their order.
+public func trustFilters(_ on: [String]) -> [String] {
+  ["official", "verified"].filter { badge in on.contains(badge) }
+}
+
+/// The filters with `filter` turned on or off.
+public func toggledFilter(_ on: [String], _ filter: String) -> [String] {
+  on.contains(filter) ? on.filter { $0 != filter } : CONNECTOR_FILTERS.filter { $0 == filter || on.contains($0) }
+}
+
+/// Whether the store is browsed (`browsing`): no search, no category, no filter and its own order. Only then are the featured
+/// connectors a group of their own, first.
+public func storeBrowsing(query: String, category: String?, filters: [String], sort: String) -> Bool {
+  query.trimmed().isEmpty && category == none && filters.isEmpty && sort == "featured"
+}
+
+/// Whether a custom server can be added (`add`'s `disabled`): it has a name and an `https://` address.
+public func customServerAddable(name: String, url: String) -> Bool {
+  !name.trimmed().isEmpty && url.trimmed().hasPrefix("https://")
+}
+
+/// The header a custom server is added with: one when both its name and its value are given, else none.
+public func customServerHeaders(name: String, value: String) -> [String: String] {
+  let key = name.trimmed()
+  if key.isEmpty || value.isEmpty { return [:] }
+  return [key: value]
+}
+
 /// The categories the store has entries in, in the web's order, with their counts.
 public func storeCategories(_ counts: [ApiConnectorCategory]) -> [ApiConnectorCategory] {
   var out: [ApiConnectorCategory] = []
@@ -44,10 +78,29 @@ public func usedByNames(_ users: [ApiConnectionUser]?) -> String {
   return names.joined(separator: ", ")
 }
 
-/// The line under an account's name: the account it is, when the person named it.
+/// Which account an account is: the name the person gave it, else a custom server's address (`accountLabel ?? config.url`).
 public func accountLine(_ connection: ApiConnection) -> String? {
-  guard let label = connection.accountLabel else { return none }
-  return label.trimmed().isEmpty ? none : label
+  if let label = connection.accountLabel, !label.trimmed().isEmpty { return label }
+  if connection.source == "custom", let url = connection.config?.url, !url.isEmpty { return url }
+  return none
+}
+
+/// The line under an account's name: which account it is and its tools (`Work · 12 tools`), `tools` as the person reads it.
+public func connectionDetail(_ connection: ApiConnection, tools: String) -> String {
+  guard let which = accountLine(connection) else { return tools }
+  return "\(which) · \(tools)"
+}
+
+/// `Notion · ana@acme.com`: the connector, and which of the person's accounts (`label`).
+public func connectionName(_ connection: ApiConnection) -> String {
+  guard let which = connection.accountLabel, !which.trimmed().isEmpty else { return connection.displayName }
+  return "\(connection.displayName) · \(which)"
+}
+
+/// The name a rename saves (`current.trim() || null`): none takes the account's name away.
+public func renamedLabel(_ typed: String) -> String? {
+  let label = typed.trimmed()
+  return label.isEmpty ? none : label
 }
 
 /// How many accounts of one catalogue entry the person has connected.

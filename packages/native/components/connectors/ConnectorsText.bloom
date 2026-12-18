@@ -94,6 +94,15 @@ func connectorsText(_ locale: String) -> ConnectorsText {
   )
 }
 
+/// One of the connectors' strings by its key under `gemie.connectors` (`store.docs`, `custom.title`).
+func connectorWord(_ key: String, _ locale: String) -> String { String.localized("gemie.connectors.\(key)", locale: locale) }
+
+/// A counted string (`store.allCount`: `one` and `other`, and `zero` where the key has it), its `%{count}` filled.
+func countedWord(_ key: String, _ count: Int, _ locale: String, zero: Bool = false) -> String {
+  let form = count == 0 && zero ? "zero" : count == 1 ? "one" : "other"
+  return connectorWord("\(key).\(form)", locale).replacingOccurrences(of: "%{count}", with: "\(count)")
+}
+
 /// A message with the connector's name in it (`%{name}`).
 func named(_ message: String, _ name: String) -> String { message.replacingOccurrences(of: "%{name}", with: name) }
 

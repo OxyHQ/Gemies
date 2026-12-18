@@ -418,10 +418,10 @@
       "id": "connectors.store",
       "item": "Tienda de conectores (/connectors): buscar, categorías, lista con logo, insignia y número de herramientas",
       "ref": "packages/app/app/(app)/connectors.tsx#ConnectorsScreen",
-      "status": "partial",
+      "status": "done",
       "blocker": "none",
       "noSession": false,
-      "verified": "preview",
+      "verified": "code",
       "impact": 3,
       "covers": [
         "packages/sdk/src/connectors.ts",
@@ -430,12 +430,13 @@
       ],
       "native": [
         "packages/native/components/connectors/ConnectorsScreens.bloom#ConnectorsCatalogue",
-        "packages/native/components/connectors/ConnectorsScreens.bloom#ConnectorRow",
+        "packages/native/components/connectors/ConnectorsScreens.bloom#StoreGroup",
+        "packages/native/components/connectors/ConnectorsScreens.bloom#StoreCard",
         "packages/native/state/connectors-kit/ConnectorsStore.bloom#ConnectorsStore"
       ],
       "size": "M",
       "wave": 2,
-      "note": "Con la vista previa: chips, logos, «Official», «14 tools», «Add account». Busca a los 300 ms contra el API; falta filtros, orden y destacados."
+      "note": "Como GemieConnectorsStore: búsqueda (en la barra), categorías con su número, filtros y orden, Destacados y «Todos los conectores · N» / «N resultados», tarjetas en rejilla (dos por fila donde caben), «Mostrar más» y el servidor propio. Sin probar con sesión."
     },
     {
       "id": "connectors.store-signed-out",
@@ -455,60 +456,63 @@
       "id": "connectors.store-filters",
       "item": "Filtros Oficial, Verificado y «Sin inicio de sesión», y orden (destacados, nombre, recientes)",
       "ref": "packages/sdk/src/components/connectors/GemieConnectorsStore.tsx#GemieConnectorsStore",
-      "status": "missing",
-      "blocker": [
-        "session"
-      ],
+      "status": "done",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "size": "S",
       "wave": 3,
-      "note": "El API ya filtra por trust, noSignIn y sort; connectorStore(query:category:offset:limit:) no los envía."
+      "note": "Chips Oficial, Verificado y «Sin inicio de sesión» y el selector Destacados/Nombre/Recientes; van al API como trust, signIn=none y sort.",
+      "native": [
+        "packages/native/components/connectors/ConnectorsScreens.bloom#ConnectorsCatalogue",
+        "packages/native/state/connectors-kit/ConnectorsModel.bloom#CONNECTOR_FILTERS",
+        "packages/native/state/connectors-kit/ConnectorsModel.bloom#trustFilters",
+        "packages/sdk/bloom/lib/api/Client.bloom#connectorStore"
+      ]
     },
     {
       "id": "connectors.store-featured",
       "item": "Grupo «Destacados» y encabezados «N conectores» / «N resultados»",
       "ref": "packages/sdk/src/components/connectors/GemieConnectorsStore.tsx#StoreGroup",
-      "status": "missing",
-      "blocker": [
-        "session"
-      ],
+      "status": "done",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 1,
       "size": "S",
       "wave": 4,
-      "note": "Solo en modo exploración (sin búsqueda ni filtros); ApiConnectorEntry ya lee featured."
+      "note": "Sin búsqueda, categoría, filtros ni orden propio: «Destacados» primero y «Todos los conectores · N»; si no, «N resultados».",
+      "native": [
+        "packages/native/components/connectors/ConnectorsScreens.bloom#StoreGroup",
+        "packages/native/state/connectors-kit/ConnectorsModel.bloom#storeBrowsing"
+      ]
     },
     {
       "id": "connectors.store-card",
       "item": "Tarjeta con insignia con icono, categoría o «N conectadas», enlace a la documentación y «sin inicio de sesión»",
       "ref": "packages/sdk/src/components/connectors/GemieConnectorsStore.tsx#StoreCard",
-      "status": "partial",
-      "blocker": [
-        "session"
-      ],
+      "status": "done",
+      "blocker": "none",
       "noSession": false,
-      "verified": "preview",
+      "verified": "code",
       "impact": 1,
       "native": [
-        "packages/native/components/connectors/ConnectorsScreens.bloom#ConnectorRow"
+        "packages/native/components/connectors/ConnectorsScreens.bloom#StoreCard",
+        "packages/native/components/connectors/ConnectorsScreens.bloom#trustBadge"
       ],
       "size": "S",
       "wave": 4,
-      "note": "Tiene insignia de confianza y herramientas; falta el enlace Docs (docsUrl ya se lee), la categoría y el recuento de cuentas conectadas."
+      "note": "Logo, nombre, insignia de confianza con su icono, «Sin inicio de sesión», «N cuentas conectadas» o la categoría, descripción en dos líneas, Conectar (sólido) o Añadir cuenta (contorno) y «Más información» a docsUrl. La insignia sin inicio de sesión va sin candado: Bloom no tiene el glifo lockUnlock."
     },
     {
       "id": "connectors.category-counts",
       "item": "Chips de categoría con el recuento de cada una bajo la búsqueda actual",
       "ref": "packages/sdk/src/components/connectors/GemieConnectorsStore.tsx#GemieConnectorsStore",
-      "status": "partial",
-      "blocker": [
-        "session"
-      ],
+      "status": "done",
+      "blocker": "none",
       "noSession": false,
-      "verified": "preview",
+      "verified": "code",
       "impact": 1,
       "native": [
         "packages/native/components/connectors/ConnectorsScreens.bloom#ConnectorsCatalogue",
@@ -516,7 +520,7 @@
       ],
       "size": "S",
       "wave": 4,
-      "note": "Los chips salen en el orden de la web y solo los que tienen entradas; no enseñan el número."
+      "note": "Cada chip con su número bajo la búsqueda y los filtros; solo con más de una categoría; pulsar la elegida vuelve a Todas."
     },
     {
       "id": "connectors.load-more",
@@ -537,7 +541,7 @@
       "id": "connectors.connect",
       "item": "Conectar una cuenta: inicio de sesión del proveedor y vuelta a la app (gemies://connectors); «añadir otra cuenta»",
       "ref": "packages/sdk/src/runtime/connectors.ts#connectConnector",
-      "status": "partial",
+      "status": "done",
       "noSession": false,
       "verified": "code",
       "impact": 4,
@@ -545,7 +549,7 @@
         "packages/native/components/connectors/ConnectorsScreens.bloom#connectEntry",
         "packages/native/components/connectors/ConnectorsScreens.bloom#signInAtProvider",
         "packages/native/components/connectors/ConnectorsScreens.bloom#finishSignIn",
-        "packages/native/components/connectors/ConnectorsScreens.bloom#ConnectorRow",
+        "packages/native/components/connectors/ConnectorsScreens.bloom#StoreCard",
         "packages/native/app/connectors.bloom#ConnectorsScreen",
         "packages/native/state/connectors-kit/ConnectorsModel.bloom#connectorReturnTo",
         "packages/native/state/connectors-kit/ConnectorsModel.bloom#connectorSignInReturn",
@@ -554,22 +558,27 @@
       ],
       "size": "M",
       "wave": 2,
-      "note": "Portado de runtime/connectors.ts: POST /mcp/connect con returnTo (/connectors en el origen de la página en la web, gemies://connectors en la app) y Browser.openAuthSession de Bloom (popup en la web, Custom Tab en Android, como openAuthSessionAsync): la vuelta del proveedor llega al botón que la pidió, que termina con POST /mcp/oauth/complete y se queda donde estaba, sin apilar otra tienda; «Add account» si ya hay cuentas y botón ocupado mientras empieza. Falta probarlo con un proveedor real (necesita sesión) y comprobar que Safari no bloquea el popup tras el POST."
+      "note": "Portado de runtime/connectors.ts: POST /mcp/connect con returnTo (/connectors en la web, gemies://connectors en la app) y Browser.openAuthSession; la vuelta termina con POST /mcp/oauth/complete y se queda donde estaba; «Añadir cuenta» si ya hay cuentas. Sin probar con un proveedor real (necesita sesión).",
+      "blocker": "none"
     },
     {
       "id": "connectors.custom-server",
       "item": "Añadir un servidor MCP propio por URL (nombre, URL y cabecera opcional)",
       "ref": "packages/sdk/src/components/connectors/GemieConnectorsStore.tsx#CustomServerDialog",
-      "status": "missing",
-      "blocker": [
-        "session"
-      ],
+      "status": "done",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "size": "M",
       "wave": 3,
-      "note": "Diálogo con «Avanzado» desplegable; añade con addCustomConnector y avisa «conectado» o «falló»."
+      "note": "Tesela discontinua al final de la tienda; diálogo con nombre, URL https y «Avanzado» (Accordion) con una cabecera de valor oculto; POST /mcp/custom, por su inicio de sesión si lo tiene; toast de conectado o «No se pudo añadir».",
+      "native": [
+        "packages/native/components/connectors/ConnectorsScreens.bloom#CustomServerDialog",
+        "packages/native/components/connectors/ConnectorsScreens.bloom#addCustomServer",
+        "packages/native/state/connectors-kit/ConnectorsModel.bloom#customServerAddable",
+        "packages/sdk/bloom/lib/api/Client.bloom#addCustomConnector"
+      ]
     },
     {
       "id": "connectors.logo",
@@ -589,18 +598,19 @@
       "id": "connectors.connected-list",
       "item": "Ajustes › Conectados: cada cuenta con su estado, qué gemies la usan y cuántas herramientas",
       "ref": "packages/sdk/src/components/connectors/GemieConnectedConnectors.tsx#GemieConnectedConnectors",
-      "status": "partial",
+      "status": "done",
       "blocker": "none",
       "noSession": false,
-      "verified": "preview",
+      "verified": "code",
       "impact": 3,
       "native": [
         "packages/native/components/connectors/ConnectorsScreens.bloom#ConnectedPage",
-        "packages/native/components/connectors/ConnectorsScreens.bloom#ConnectionRow"
+        "packages/native/components/connectors/ConnectorsScreens.bloom#ConnectionRow",
+        "packages/native/state/connectors-kit/ConnectorsModel.bloom#connectionDetail"
       ],
       "size": "S",
       "wave": 2,
-      "note": "Con la vista previa: Notion conectada «Work · Used by Alia, Pepe», Linear «Needs reconnecting». Falta el nº de herramientas y renombrar; reconectar es connectors.reconnect."
+      "note": "Cada cuenta con logo, nombre, cuál es (o la URL de un servidor propio) y sus herramientas, estado en color, motivo, «Usado por» y Reconectar, Cambiar nombre y Desconectar (toast). La descripción y «Explorar conectores» arriba."
     },
     {
       "id": "connectors.connected-states",
@@ -636,7 +646,7 @@
       "id": "connectors.reconnect",
       "item": "Reconectar una cuenta cuyo acceso caducó",
       "ref": "packages/sdk/src/runtime/connectors.ts#reconnectConnector",
-      "status": "partial",
+      "status": "done",
       "noSession": false,
       "verified": "code",
       "impact": 3,
@@ -647,35 +657,42 @@
       ],
       "size": "S",
       "wave": 2,
-      "note": "Ajustes › Conectados: «Reconnect», sólido si la cuenta no está conectada y de contorno si lo está; POST /mcp/:id/reconnect y la misma sesión de autenticación que connectors.connect: la vuelta se queda en Ajustes, como el original. Sin inicio de sesión avisa «connected again» o el fallo. Sin probar con sesión."
+      "note": "Ajustes › Conectados: «Reconectar» sólido si la cuenta no está conectada y de contorno si lo está; POST /mcp/:id/reconnect con la misma sesión de autenticación que connectors.connect. Sin probar con sesión.",
+      "blocker": "none"
     },
     {
       "id": "connectors.rename",
       "item": "Poner nombre a una cuenta («Trabajo», correo) para distinguir varias del mismo proveedor",
       "ref": "packages/sdk/src/runtime/connectors.ts#renameConnector",
-      "status": "missing",
-      "blocker": [
-        "session"
-      ],
-      "noSession": false,
-      "verified": "code",
-      "impact": 2,
-      "size": "S",
-      "wave": 3,
-      "note": "Diálogo de una línea; la etiqueta sale en la tienda, en la lista y en el editor de cada gemie."
-    },
-    {
-      "id": "connectors.grant-row",
-      "item": "Fila con interruptor para conceder una cuenta o skill a un gemie (logo, nombre, detalle)",
-      "ref": "packages/sdk/src/components/connectors/GrantSwitchRow.tsx#GrantSwitchRow",
-      "status": "missing",
+      "status": "done",
       "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "size": "S",
       "wave": 3,
-      "note": "Pieza común de los editores de gemie (conectores, skills, cuentas); existe GroupedSectionItem con Toggle para componerla."
+      "note": "Diálogo de una línea (vacío quita el nombre); se dibuja al momento y vuelve con toast si falla (PATCH /mcp/:id accountLabel).",
+      "native": [
+        "packages/native/components/connectors/ConnectorsScreens.bloom#RenameDialog",
+        "packages/sdk/bloom/lib/api/Client.bloom#renameConnector",
+        "packages/native/state/connectors-kit/ConnectorsStore.bloom#relabel"
+      ]
+    },
+    {
+      "id": "connectors.grant-row",
+      "item": "Fila con interruptor para conceder una cuenta o skill a un gemie (logo, nombre, detalle)",
+      "ref": "packages/sdk/src/components/connectors/GrantSwitchRow.tsx#GrantSwitchRow",
+      "status": "done",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "size": "S",
+      "wave": 3,
+      "note": "Una sola fila (marca, nombre, detalle, interruptor, línea arriba salvo la primera) que usan Ajustes › Cuentas y el editor del gemie (cuentas, conectores, skills). Es la elección de la persona de qué gemie usa lo que ella conectó, no un permiso que Gemies pida.",
+      "native": [
+        "packages/native/components/connectors/GrantSwitchRow.bloom#GrantSwitchRow"
+      ]
     },
     {
       "id": "connectors.tool-lookup",
@@ -696,10 +713,8 @@
       "id": "accounts.page",
       "item": "Ajustes › Cuentas conectadas (WhatsApp y Telegram): pantalla y estados",
       "ref": "packages/sdk/src/components/accounts/GemieConnectedAccounts.tsx#GemieConnectedAccounts",
-      "status": "partial",
-      "blocker": [
-        "session"
-      ],
+      "status": "done",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 2,
@@ -716,7 +731,7 @@
       ],
       "size": "S",
       "wave": 3,
-      "note": "Lista, esqueleto, fallo con «Reintentar», descripción y quitar con confirmación; el evento connections y un reset la releen. La marca de la plataforma va delante de cada cuenta, a 28, en el color de la marca como el original (Icon(.whatsapp.brand), Icon(.telegram.brand): Bloom #2168 y #2193)."
+      "note": "Lista, esqueleto, fallo con «Reintentar», descripción y quitar con confirmación; el evento connections y un reset la releen. La marca de la plataforma delante de cada cuenta, a 28, en su color. Sin probar con sesión."
     },
     {
       "id": "accounts.connect-whatsapp",
@@ -779,18 +794,18 @@
       "id": "accounts.grants",
       "item": "Concesión por gemie de cada cuenta (en Ajustes) y vista desde el gemie (en su editor)",
       "ref": "packages/sdk/src/components/accounts/GemieAccountGrants.tsx#GemieAccountGrants",
-      "status": "partial",
-      "blocker": [
-        "session"
-      ],
+      "status": "done",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 1,
       "size": "S",
       "wave": 4,
-      "note": "En Ajustes, hecho: un interruptor por gemie, «contesta por su cuenta» en el que contesta. Falta la vista desde el editor del gemie (agents.editor-accounts-grants).",
+      "note": "En Ajustes un interruptor por gemie («contesta por su cuenta» en el que contesta) y en el editor del gemie sus cuentas, con la misma fila. La persona elige qué gemie usa cada cuenta suya: no es un permiso de primera parte.",
       "native": [
-        "packages/native/components/assistant/AccountsPage.bloom#AccountGrantRow"
+        "packages/native/components/assistant/AccountsPage.bloom#ConnectedAccountRow",
+        "packages/native/components/gemie-editor/EditorSections.bloom#EditorAccountsSection",
+        "packages/native/components/connectors/GrantSwitchRow.bloom#GrantSwitchRow"
       ]
     },
     {

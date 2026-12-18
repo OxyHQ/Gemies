@@ -817,18 +817,19 @@
       "id": "settings.connectors",
       "item": "Conectados (/settings/connectors): cuentas de conectores con estado, quién las usa, reconectar, renombrar y desconectar",
       "ref": "packages/app/src/features/settings/ui/connectors-section.tsx#ConnectorsSection",
-      "status": "partial",
+      "status": "done",
       "native": [
         "packages/native/components/connectors/ConnectorsScreens.bloom#ConnectedPage",
-        "packages/native/components/connectors/ConnectorsScreens.bloom#ConnectionRow"
+        "packages/native/components/connectors/ConnectorsScreens.bloom#ConnectionRow",
+        "packages/native/components/connectors/ConnectorsScreens.bloom#RenameDialog"
       ],
       "size": "M",
       "blocker": "none",
       "noSession": false,
-      "verified": "preview",
+      "verified": "code",
       "impact": 3,
       "wave": 2,
-      "note": "Lista (estado, «Used by») y Desconectar con confirmación. Sin reconectar ni renombrar; conectar abre la web (OAuth). Detalle: otro agente."
+      "note": "Como GemieConnectedConnectors: cada cuenta con su estado, quién la usa y sus herramientas; reconectar, cambiar nombre y desconectar con confirmación; «Explorar conectores» abre la tienda tras cerrar Ajustes. Sin probar con sesión."
     },
     {
       "id": "settings.connectors-browse",

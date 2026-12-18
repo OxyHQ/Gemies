@@ -662,10 +662,14 @@ public struct AuthedAPI {
   /// Disconnects a phone (`DELETE /devices/:id`): its gemies lose access to it.
   public func disconnectDevice(_ id: String) async throws { _ = try await remove("devices/\(id)") }
 
-  /// A page of the connectors store (`GET /mcp/registry`), searched and filtered by the API.
+  /// A page of the connectors store (`GET /mcp/registry`), searched, filtered and sorted by the API (`connectorStoreParams`): `trust` the
+  /// badges asked for (`official`, `verified`), `noSignIn` only what connects without a sign-in, `sort` `featured`, `name` or `recent`.
   public func connectorStore(
     query: String,
     category: String?,
+    trust: [String] = [],
+    noSignIn: Bool = false,
+    sort: String? = none,
     offset: Int,
     limit: Int,
   ) async throws -> ApiConnectorPage {
@@ -673,7 +677,29 @@ public struct AuthedAPI {
     let text = query.trimmed()
     if !text.isEmpty { params["q"] = text }
     if let kind = category { params["category"] = kind }
+    if !trust.isEmpty { params["trust"] = trust.joined(separator: ",") }
+    if noSignIn { params["signIn"] = "none" }
+    if let order = sort { params["sort"] = order }
     return try await decode("mcp/registry", params, ApiConnectorPage.self)
+  }
+
+  /// Adds the person's own MCP server by its URL (`POST /mcp/custom`, `addCustomConnector`), with the headers it needs: where the person
+  /// signs in at it when it has a sign-in, which sends them back to `returnTo`, or the account at once.
+  public func addCustomConnector(name: String, url: String, headers: [String: String] = [:], returnTo: String) async throws -> ApiConnectorStart {
+    var fields: [String: JSONValue] = [
+      "name": String.encode(name),
+      "url": String.encode(url),
+      "returnTo": String.encode(returnTo),
+    ]
+    if !headers.isEmpty { fields["headers"] = jsonObject(headers.mapValues { String.encode($0) }) }
+    guard let body = try await write("mcp/custom", jsonObject(fields)) else { throw ApiError.noSession }
+    return try JSON.decode(ApiConnectorStart.self, from: JSON.stringify(body))
+  }
+
+  /// Names which account of the provider a connection is (`PATCH /mcp/:id`, `renameConnector`): `none` takes the name away.
+  public func renameConnector(_ id: String, accountLabel: String?) async throws {
+    let label: JSONValue = accountLabel.map { String.encode($0) } ?? JSONValue.null
+    if try await patch("mcp/\(id)", jsonObject(["accountLabel": label])) == none { throw ApiError.noSession }
   }
 
   /// The accounts the person connected (`GET /mcp/installed`).

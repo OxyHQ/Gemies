@@ -18,11 +18,14 @@ public final class ConnectorsStore {
   public private(set) var paging: Bool = false
   public private(set) var query: String = ""
   public private(set) var category: String? = none
+  /// The filter chips on (`CONNECTOR_FILTERS`).
+  public private(set) var filters: [String] = []
+  /// A name of `CONNECTOR_SORTS`.
+  public private(set) var sort: String = "featured"
 
   public private(set) var connectedState: ConnectorsState = .loading
   public private(set) var connections: [ApiConnection] = []
   public private(set) var disconnecting: Bool = false
-  public private(set) var disconnectFailed: Bool = false
   /// The store's entry or the account being connected (its sign-in asked for): its button is busy.
   public private(set) var connecting: String? = none
 
@@ -33,13 +36,18 @@ public final class ConnectorsStore {
     connectedState = .loading
     connections = []
     disconnecting = false
-    disconnectFailed = false
     connecting = none
   }
 
   public func setQuery(_ text: String) { query = text }
 
   public func setCategory(_ next: String?) { category = next }
+
+  public func toggleFilter(_ filter: String) { filters = toggledFilter(filters, filter) }
+
+  public func setSort(_ next: String) {
+    if CONNECTOR_SORTS.contains(next) { sort = next }
+  }
 
   public func showStore(_ next: ConnectorsState) { storeState = next }
 
@@ -66,9 +74,12 @@ public final class ConnectorsStore {
 
   public func setDisconnecting(_ on: Bool) { disconnecting = on }
 
-  public func failDisconnect(_ on: Bool) { disconnectFailed = on }
-
   public func setConnecting(_ id: String?) { connecting = id }
+
+  /// An account's name drawn at once (`renameConnector`'s optimistic draw); the read after it says what was kept.
+  public func relabel(_ id: String, _ label: String?) {
+    connections = connections.map { connection in connection.id == id ? connection.relabeled(label) : connection }
+  }
 
   public func connectionGone(_ id: String) {
     connections = connections.filter { connection in connection.id != id }
@@ -85,7 +96,6 @@ public final class ConnectorsStore {
     connectedState = .loading
     connections = []
     disconnecting = false
-    disconnectFailed = false
     connecting = none
   }
 }

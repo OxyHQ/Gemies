@@ -6,6 +6,7 @@
 
 import Api
 import AssistantKit
+import Connectors
 import Session
 import Settings
 
@@ -365,34 +366,6 @@ struct AccountAnswering: View {
   }
 }
 
-/// One grant of the account to a gemie, as a switch (`GrantSwitchRow`): its name, what it does here, and the switch.
-struct AccountGrantRow: View {
-  let first: Bool
-  let label: String
-  let detail: String?
-  let checked: Bool
-  let disabled: Bool
-  let a11y: String
-  let onChange: (Bool) -> Void
-
-  var body: some View {
-    VStack(alignment: .leading, spacing: .none) {
-      if !first { Divider() }
-      HStack(alignment: .center, spacing: .smPlus) {
-        VStack(alignment: .leading, spacing: "2xs") {
-          Text(label).font(.sm).lines(1)
-          if let more = detail { Text(more).font(.sm).foregroundStyle(.muted).lines(1) }
-        }
-        .grow()
-        .shrink(.normal)
-        Toggle(Binding(get: checked, set: onChange)).label(a11y).disabled(disabled)
-      }
-      .padding(.vertical, .smPlus)
-      .padding(.trailing, .smPlus)
-    }
-  }
-}
-
 /// One connected account: its live status, the gemies that may use it, who answers it, removing it.
 struct ConnectedAccountRow: View {
   let account: ApiConnectedAccount
@@ -505,8 +478,7 @@ struct ConnectedAccountRow: View {
             Text(accountsText("usedBy", locale)).font(.sm).weight(.semibold)
             AccountsNote(text: accountsText("usedByHint", locale))
             for (index, gemie) in gemies.enumerated() {
-              AccountGrantRow(
-                first: index == 0,
+              GrantSwitchRow(
                 label: gemie.name,
                 detail: account.answeringGemieId == gemie.id ? accountsText(
                   "answersOnItsOwn",
@@ -515,6 +487,7 @@ struct ConnectedAccountRow: View {
                 checked: (account.gemieIds ?? []).contains(gemie.id),
                 disabled: saving,
                 a11y: accountsText("grantLabel", ["gemie": gemie.name, "account": name], locale),
+                first: index == 0,
                 onChange: { granted in setGranted(gemie.id, granted) },
               )
               .id(gemie.id)

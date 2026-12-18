@@ -289,7 +289,7 @@ struct EditorAccountsSection: View {
         )
         for account in accounts {
           let label = accountName(account)
-          EditorGrantRow(
+          GrantSwitchRow(
             label: label,
             detail: account.answeringGemieId == gemieId ? editorText("gemie.accounts.answersOnItsOwn", locale) : (
               account.status == "connected" ? none : accountStatusKey(account).map { key in String(localized: key, locale: locale) } ?? account.status
@@ -305,34 +305,6 @@ struct EditorAccountsSection: View {
       }
     }}
     .task(id: Session.shared.accountId ?? "") { await loadConnectedAccounts() }
-  }
-}
-
-/// One grant of a connected account to the gemie, as a switch (`GrantSwitchRow`): its name, a second line, the switch; a hairline above.
-struct EditorGrantRow: View {
-  let label: String
-  let detail: String?
-  let checked: Bool
-  let disabled: Bool
-  let a11y: String
-  var mark: (() -> View)? = none
-  let onChange: (Bool) -> Void
-
-  var body: some View {
-    HStack(alignment: .center, spacing: .smPlus) {
-      if let leading = mark { leading() }
-      VStack(alignment: .leading, spacing: "2xs") {
-        Text(label).font(.sm).lines(1)
-        if let more = detail { Text(more).font(.sm).foreground(.muted).lines(1) }
-      }
-      .grow()
-      .shrink(.normal)
-      Toggle(Binding(get: checked, set: onChange)).label(a11y).disabled(disabled)
-    }
-    .padding(.vertical, .smPlus)
-    .padding(.trailing, .smPlus)
-    .frame(width: .full)
-    .border(.border, .thin, .top)
   }
 }
 
@@ -380,7 +352,7 @@ struct EditorConnectorsSection: View {
           EditorNote(text: editorText("agents.editor.connectors.empty", ["name": name], locale), divider: false)
         } else {
           for connection in rows {
-            EditorGrantRow(
+            GrantSwitchRow(
               label: (connection.accountLabel ?? "").isEmpty ? connection.displayName : "\(connection.displayName) · \(connection.accountLabel ?? "")",
               detail: none,
               checked: grants.contains(connectorGrant(connection.id)),
