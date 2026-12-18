@@ -1,0 +1,10 @@
+import Onboarding
+
+/// Where a bot's link lands (`/channel-auth#token=…&channel=…`, main's `channel-auth.tsx`): the token in the fragment on the web, in the
+/// deep link's query on Android, handed on to `/authorize`.
+struct ChannelAuthScreen: View {
+  let token: String?
+  let channel: String?
+
+  var body: some View { ChannelAuthRedirect(token: token, channel: channel) }
+}

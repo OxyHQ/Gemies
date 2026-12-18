@@ -1,0 +1,86 @@
+// An invitation's pages (`invite/[code].tsx` and `org-invite/[token].tsx` of the original): someone's invite code, redeemed for credits once
+// the person is signed in, and an organization's invitation, which Gemies no longer takes.
+
+import Api
+import Billing
+import Routes
+import Session
+import Settings
+import Shell
+
+/// What an invite earns each side, before there is an answer to say so: the API's `REFERRAL_CREDIT_REWARD` (`routes/referrals.ts`),
+/// which no public endpoint serves to a signed-out visitor. Once redeemed, the page says what the API awarded.
+let REFERRAL_CREDITS = 500
+
+/// `/invite/<code>`: signed out, the invitation and the ways in; signed in, the code redeemed at once and the credits it gave.
+public struct InvitePage: View {
+  public let code: String
+  private let session = Session.shared
+  private let prefs = Preferences.shared
+  @State private var redeemed: Int? = none
+  @State private var failure: String? = none
+
+  func redeem() async {
+    if !session.signedIn || redeemed != none || code.isEmpty { return }
+    do {
+      redeemed = try await session.api().redeemInviteCode(code)
+      // The credits it gave show in the account menu and Usage (`queryKeys.credits.info`).
+      await loadAccount()
+    } catch {
+      failure = error.httpBody.flatMap { body in refusalText(body) } ?? String(localized: "invitePage.redeemFailed", locale: prefs.locale)
+    }
+  }
+
+  public var body: some View {
+    let locale = prefs.locale
+    AuthPage {
+      if session.resolving {
+        AuthLogo()
+        StatusSkeleton()
+      } else if !session.signedIn {
+        EmptyState(String(localized: "invitePage.invitedHeading", locale: locale))
+        .icon(.userHeart)
+        .media(.circle)
+        .description(String(localized: "invitePage.invitedDescription", count: Double(REFERRAL_CREDITS), locale: locale))
+        .action(Button(Icon(.gift), Text(String(localized: "invitePage.signUp", locale: locale))).onPress { session.signIn() })
+        .secondaryAction(Button(Icon(.loginBox), Text(String(localized: "invitePage.signIn", locale: locale))).onPress { session.signIn() })
+      } else if let credits = redeemed {
+        EmptyState(String(localized: "invitePage.redeemedTitle", count: Double(credits), locale: locale))
+        .icon(.gift)
+        .media(.circle)
+        .description(String(localized: "invitePage.redeemedDescription", count: Double(credits), locale: locale))
+        .action(Button(Icon(.arrowRight), Text(String(localized: "invitePage.startChatting", locale: locale))).onPress { replace(Route.alia) })
+      } else if let message = failure {
+        EmptyState(String(localized: "invitePage.redeemErrorTitle", locale: locale))
+        .illustration(SadGemie())
+        .description(message)
+        .action(Button(Icon(.arrowRight), Text(String(localized: "invitePage.goToGemies", locale: locale))).onPress { replace(Route.alia) })
+      } else {
+        EmptyState(String(localized: "invitePage.redeeming", locale: locale))
+        .icon(.userHeart)
+        .media(.circle)
+        .description(String(localized: "invitePage.redeemingDescription", locale: locale))
+      }
+    }
+    .documentTitle(String(localized: session.signedIn ? "invitePage.acceptTitle" : "invitePage.invitedTitle", locale: locale))
+    // Once the session has resolved, and again once a sign-in from the page has ended.
+    .task(id: session.accountId ?? "") { await redeem() }
+  }
+}
+
+/// `/org-invite/<token>`: an organization's invitation, which Gemies no longer takes (people join an organization in Oxy), with the way
+/// back to Gemies.
+public struct OrgInvitePage: View {
+  private let prefs = Preferences.shared
+
+  public var body: some View {
+    let locale = prefs.locale
+    AuthPage {
+      EmptyState(String(localized: "orgInvite.unavailableTitle", locale: locale))
+      .illustration(SadGemie())
+      .description(String(localized: "orgInvite.unavailableDescription", locale: locale))
+      .action(Button(Icon(.arrowRight), Text(String(localized: "invitePage.goToGemies", locale: locale))).onPress { replace(Route.alia) })
+    }
+    .documentTitle(String(localized: "orgInvite.unavailableTitle", locale: locale))
+  }
+}

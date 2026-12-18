@@ -1,0 +1,13 @@
+import Onboarding
+
+/// A system bot's chat (Discord) linked to the account (`/authorize?token=…&channel=…`, main's `authorize/index.tsx`): `/channel-auth`
+/// hands the bot's link here. The channel is `linkedChannel`.
+struct AuthorizeScreen: View {
+  let app: String?
+  let token: String?
+  let channel: String?
+
+  var body: some View {
+    ChannelLinkPage(token: token, channel: linkedChannel(channel: channel, app: app))
+  }
+}

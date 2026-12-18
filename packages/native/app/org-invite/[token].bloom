@@ -1,0 +1,9 @@
+import Onboarding
+
+/// An organization's invitation (`/org-invite/<token>`, main's `org-invite/[token].tsx`): Gemies no longer takes them, so the token is
+/// not read; the page says so and leads back to Gemies.
+struct OrgInviteScreen: View {
+  let token: String
+
+  var body: some View { OrgInvitePage() }
+}

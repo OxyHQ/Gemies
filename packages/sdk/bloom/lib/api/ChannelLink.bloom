@@ -1,0 +1,24 @@
+// Linking a system bot's chat (Discord) to the person's account, from the one-time token the bot handed out (`use-channel-link.ts` of the
+// original, `routes/bots.ts` of the API). Telegram is not linked here: a person's Telegram is a gemie's connected account (ADR 0037).
+
+/// Whether a bot's one-time token is still good (`GET /bots/internal/:platform/check-token/:token`).
+public struct ApiChannelToken: Codable, Equatable {
+  public let valid: Bool
+}
+
+extension GemiesAPI {
+  /// Whether the token a channel's bot handed out is still good: readable signed out, before the person is asked to sign in.
+  public func channelToken(platform: String, token: String) async throws -> ApiChannelToken {
+    try await client().get("bots/internal/\(percentEncoded(platform))/check-token/\(percentEncoded(token))", as: ApiChannelToken.self)
+  }
+}
+
+extension AuthedAPI {
+  /// Links the bot's chat that handed out `token` to the person (`POST /bots/platform/:platform/link`): whether the API linked it.
+  public func linkChannel(platform: String, token: String) async throws -> Bool {
+    guard let body = try await write("bots/platform/\(percentEncoded(platform))/link", jsonObject(["authToken": String.encode(token)])) else {
+      throw ApiError.noSession
+    }
+    return body["success"]?.bool ?? false
+  }
+}

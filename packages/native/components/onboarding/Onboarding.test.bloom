@@ -1,0 +1,28 @@
+import Onboarding
+
+test("a channel's name: Discord by name, any other capitalised") {
+  #expect(channelDisplayName("discord") == "Discord")
+  #expect(channelDisplayName("slack") == "Slack")
+}
+
+test("/authorize links its channel, else the older app, else Discord") {
+  #expect(linkedChannel(channel: "slack", app: "discord") == "slack")
+  #expect(linkedChannel(channel: "", app: "slack") == "slack")
+  #expect(linkedChannel(channel: none, app: none) == "discord")
+}
+
+test("a bot's link hands its token and channel in the fragment on the web") {
+  let target = channelAuthTarget(fragment: "token=abc%2B1&channel=discord", token: none, channel: none)
+  #expect(target == ChannelAuthTarget(token: "abc+1", channel: "discord"))
+}
+
+test("a deep link hands them in its query, and the fragment wins when there is one") {
+  #expect(channelAuthTarget(fragment: none, token: "t1", channel: "discord") == ChannelAuthTarget(token: "t1", channel: "discord"))
+  #expect(channelAuthTarget(fragment: "token=t2&channel=discord", token: "t1", channel: "discord")?.token == "t2")
+}
+
+test("a link without its token or its channel leads home") {
+  #expect(channelAuthTarget(fragment: "channel=discord", token: none, channel: none) == none)
+  #expect(channelAuthTarget(fragment: none, token: "t1", channel: "") == none)
+  #expect(channelAuthTarget(fragment: none, token: none, channel: none) == none)
+}

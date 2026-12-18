@@ -1,0 +1,53 @@
+// The frame of the pages a link opens (an invitation, a bot's link to the account): the original's `AuthContainer`, `AuthLogo` and
+// `StatusSkeleton` (features/onboarding/ui, shared/ui/skeletons). It paints nothing: the shell owns the page's surface.
+
+/// The column's widest (`maxWidth: 384` of `AuthContainer`).
+let AUTH_COLUMN = 384.0
+/// The Gemies mark above the page (`GemiesMark size={64}`), and the skeleton's circle in its place.
+let AUTH_MARK = 64.0
+/// The skeleton's title and line, and its button (`StatusSkeleton`: 200 by 18, 260 by 13, a 40-high pill).
+let STATUS_TITLE_WIDTH = 200.0
+let STATUS_TITLE_HEIGHT = 18.0
+let STATUS_LINE_WIDTH = 260.0
+let STATUS_LINE_HEIGHT = 13.0
+let STATUS_BUTTON_WIDTH = 120.0
+let STATUS_BUTTON_HEIGHT = 40.0
+
+/// A page a link opens: centred in the page, at most `AUTH_COLUMN` wide, scrolling when it is taller, under a toolbar with Back alone (a screen a link pushes).
+struct AuthPage: View {
+  let content: View
+
+  var body: some View {
+    ScrollView {
+      VStack(alignment: .center, spacing: .none) {
+        VStack(alignment: .center, spacing: "2xl") { content }.frame(width: .full, maxWidth: AUTH_COLUMN)
+      }
+      .justify(.center)
+      .padding("2xl")
+      .frame(width: .full, height: .full)
+    }
+    .topToolbar(TopToolbar("").titleAppearance(.plain))
+  }
+}
+
+/// The Gemies mark, the app's icon, centred above the page (`AuthLogo`).
+struct AuthLogo: View {
+  var body: some View {
+    Image("gemies-icon", "").frame(width: AUTH_MARK, height: AUTH_MARK).accessibilityHidden(true)
+  }
+}
+
+/// A status that is on its way (`StatusSkeleton`): the mark's circle, a title and its line, and the button's pill. Never a spinner.
+struct StatusSkeleton: View {
+  var body: some View {
+    VStack(alignment: .center, spacing: .lg) {
+      Skeleton("circle").frame(width: AUTH_MARK, height: AUTH_MARK)
+      VStack(alignment: .center, spacing: .sm) {
+        Skeleton("rect").frame(width: STATUS_TITLE_WIDTH, height: STATUS_TITLE_HEIGHT).corner(.sm)
+        Skeleton("rect").frame(width: STATUS_LINE_WIDTH, height: STATUS_LINE_HEIGHT).corner(.sm)
+      }
+      Skeleton("rect").frame(width: STATUS_BUTTON_WIDTH, height: STATUS_BUTTON_HEIGHT).corner(.full)
+    }
+    .label("Loading")
+  }
+}

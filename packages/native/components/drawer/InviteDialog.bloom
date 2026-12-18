@@ -145,7 +145,10 @@ struct InviteRedeemTab: View {
         let credits = try await Session.shared.api().redeemInviteCode(typed)
         toast.success(String(localized: "dialogs.invite.redeemSuccess", count: Double(credits), locale: locale))
         code = ""
-      } catch { toast.error(String(localized: "dialogs.invite.redeemInvalid", locale: locale)) }
+      } catch {
+        // The API's own words when it said any (`errorMessage` of the original), else the code is not valid.
+        toast.error(error.httpBody.flatMap { body in refusalText(body) } ?? String(localized: "dialogs.invite.redeemInvalid", locale: locale))
+      }
       redeeming = false
     }
   }
