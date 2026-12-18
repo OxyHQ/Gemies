@@ -28,10 +28,12 @@ struct LauncherLine: View {
   }
 }
 
-/// Alia's light while she answers, behind the line (a button's `.decoration`).
+/// Alia's light while she answers, behind the line (a button's `.decoration`), in the accent of whoever speaks (`alia`, `user`).
 struct LauncherVoice: View {
+  let speaker: String
+
   var body: some View {
-    aliaVoiceLight(level: -1.0, speaking: true, speaker: "alia")
+    aliaVoiceLight(level: -1.0, speaking: true, speaker: speaker)
   }
 }
 
@@ -43,10 +45,11 @@ struct LauncherDecoration: View {
   let mode: String
   let readingLimit: Double
   let voice: Bool
+  let speaker: String
   let onRead: () -> Void
   let onWidth: (Double?) -> Void
 
   var body: some View {
-    Group { if voice { LauncherVoice() } }
+    Group { if voice { LauncherVoice(speaker: speaker) } }
   }
 }

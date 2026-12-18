@@ -401,11 +401,13 @@
       "id": "platform.voice-room-state",
       "item": "Estado de la llamada (marcando, conectada, hablando, colgada) y textos de error y de fin",
       "ref": "packages/sdk/src/hooks/useVoiceRoom.ts#useVoiceRoom",
-      "status": "partial",
+      "status": "done",
       "native": [
         "packages/sdk/bloom/lib/voice/VoiceCall.bloom#VoiceCall",
         "packages/sdk/bloom/lib/voice/VoiceText.bloom#voiceStatusText",
-        "packages/sdk/bloom/lib/voice/VoiceText.bloom#speechLocale"
+        "packages/sdk/bloom/lib/voice/VoiceText.bloom#speechLocale",
+        "packages/sdk/bloom/components/ask-alia/AskAlia.bloom#latestVoiceCaption",
+        "packages/sdk/bloom/components/ask-alia/AskAliaButton.bloom#AskAliaButton"
       ],
       "covers": [
         "packages/app/src/features/voice/model/voice-error-text.ts",
@@ -419,7 +421,7 @@
       "verified": "code",
       "impact": 3,
       "wave": 3,
-      "note": "Máquina de estados en el SDK (VoiceCall, con onState para quien la sigue fuera de una vista), proyecciones roomState/agentState, códigos tipados con sus textos en en/es, y la lengua de voz regional (speechLocale: la de la app con la región del dispositivo). Se muestra en la pantalla de llamada y en la barra de Alia. Falta useAliaVoicePresentation (el subtítulo de la voz de Alia en su hoja de otras apps)."
+      "note": "Máquina de estados en el SDK (VoiceCall, con onState para quien la sigue fuera de una vista), proyecciones roomState/agentState, códigos tipados con sus textos en en/es, y la lengua de voz regional (speechLocale: la de la app con la región del dispositivo). Se muestra en la pantalla de llamada y en la barra de Alia. En otras apps, con su hoja cerrada, el lanzador «Ask Alia» lee el subtítulo de la llamada de Alia (la abierta en su conversación): lo último dicho, lo de la persona tras «Tú ·», con su luz de voz en el acento de quien habla (useAliaVoicePresentation, latestAliaVoiceCaption). Con pruebas."
     },
     {
       "id": "platform.voice-session-messages",

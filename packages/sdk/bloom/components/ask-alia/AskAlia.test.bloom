@@ -1,6 +1,7 @@
 import Api
 import AskAlia
 import ChatKit
+import Voice
 
 /// The languages the SDK's catalogs carry for the launcher (`alia.launcher.*` in `locales/<lang>.json`): the ones Mention ships.
 let LAUNCHER_LANGUAGES = ["es", "ca", "ar", "bn", "de", "fr", "hi", "id", "it", "ja", "pt", "ru", "tr", "zh"]
@@ -84,4 +85,22 @@ test("the sheet opens on the gemie it is asked, each with its own draft, and on 
       "Sindi started over: 0 messages, draft []",
     ],
   )
+}
+
+/// A message of a call, as `VoiceCall.messages` holds it.
+func voiceSaid(_ id: String, _ role: VoiceRole, _ content: String, streaming: Bool = false) -> VoiceMessage {
+  VoiceMessage(id: id, role: role, content: content, timestamp: 0.0, isStreaming: streaming, toolInvocations: [])
+}
+
+test("the launcher reads the last thing said in Alia's call, the person's after their name") {
+  #expect(latestVoiceCaption([]) == none)
+  // An answer whose words have not arrived says nothing yet: the one before it is read.
+  let caption = latestVoiceCaption([voiceSaid("u1", .user, "  What's on today? "), voiceSaid("a1", .assistant, "", streaming: true)])
+  #expect(caption == AliaVoiceCaption(id: "u1", role: .user, text: "What's on today?", isFinal: true))
+  #expect(caption.map { c in voiceCaptionLine(c, you: "You") } == "You · What's on today?")
+  // A partial transcript keeps the space that confirms its last word.
+  let partial = latestVoiceCaption([voiceSaid("a2", .assistant, "You have two ", streaming: true)])
+  #expect(partial?.text == "You have two ")
+  #expect(partial?.isFinal == false)
+  #expect(partial.map { c in voiceCaptionLine(c, you: "You") } == "You have two ")
 }

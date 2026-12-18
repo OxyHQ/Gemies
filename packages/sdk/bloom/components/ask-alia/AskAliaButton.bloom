@@ -5,6 +5,7 @@
 // `AskAlia.shared.ask()`, as the original's `useAskGemie().ask()`.
 
 import ChatKit
+import Voice
 import lazy { AskAliaScreen } from "./AskAliaScreen"
 
 /// The widest a phrase grows the launcher, in points (`maxVoiceCaptionWidth`, the SDK's 240).
@@ -40,7 +41,9 @@ public struct AskAliaButton: View {
 
   /// The suggestion its face is reading, none at rest.
   func reading(_ words: AskAliaWords) -> AskAliaSuggestion? {
-    if !suggests || compact || AskAlia.shared.store.busy || !showing || words.suggestions.isEmpty { return none }
+    if !suggests || compact || AskAlia.shared.store.busy || AskAlia.shared.call != none || !showing || words.suggestions.isEmpty {
+      return none
+    }
     return words.suggestions[index % words.suggestions.count]
   }
 
@@ -57,8 +60,8 @@ public struct AskAliaButton: View {
   }
 
   /// How the line reads: Alia's words as they arrive (her title until the first one), a suggestion, or the title.
-  func lineMode(voice: Bool, reading: Bool) -> String {
-    if voice { return AskAlia.shared.answer.isEmpty ? "voiceTitle" : "voice" }
+  func lineMode(voice: Bool, said: String, reading: Bool) -> String {
+    if voice { return said.isEmpty ? "voiceTitle" : "voice" }
     return reading ? "prompt" : "title"
   }
 
@@ -74,8 +77,16 @@ public struct AskAliaButton: View {
   public var body: some View {
     let words = askAliaWords(AskAlia.shared.locale)
     let title = label ?? words.ask
-    // Alia answers with the sheet closed: the launcher follows her words over her voice light.
-    let voice = AskAlia.shared.store.busy && !open && !AskAlia.shared.presented
+    let shut = !open && !AskAlia.shared.presented
+    // Her call goes on with the sheet closed (`useAliaVoicePresentation`): the launcher reads what is said in it, the person's own words
+    // after their name, over her voice light in the accent of whoever speaks.
+    let call = shut ? AskAlia.shared.call : none
+    let caption = call.flatMap { c in latestVoiceCaption(c.messages) }
+    let who = call?.speaker ?? caption?.role
+    let speaker = who == VoiceRole.user ? "user" : "alia"
+    // Or she answers in writing with the sheet closed: the launcher follows her words over her voice light.
+    let voice = call != none || AskAlia.shared.store.busy && shut
+    let said = call != none ? caption.map { c in voiceCaptionLine(c, you: words.you) } ?? "" : AskAlia.shared.answer
     let suggestion = reading(words)
     VStack(alignment: .center, spacing: .none) {
       if compact {
@@ -83,17 +94,19 @@ public struct AskAliaButton: View {
         .shape(.circle)
         .style(.glass)
         .tint(.neutral)
-        .decoration(Group { if voice { LauncherVoice() } })
+        .decoration(Group { if voice { LauncherVoice(speaker: speaker) } })
         .aliaLight(.full, voice)
-        .aliaVoice(-1.0, true, voice ? "alia" : none)
+        .aliaVoice(-1.0, true, voice ? speaker : none)
         .glassID("ask-alia", scope)
         .label(title)
         .onPress { press(words) }
       } else {
-        let lineTitle = voice ? words.answering : title
-        let lineText = voice ? AskAlia.shared.answer : suggestion?.text ?? title
-        let linePhrase = voice ? AskAlia.shared.store.replyId : suggestion != none ? "suggestion-\(index)" : "title"
-        let mode = lineMode(voice: voice, reading: suggestion != none)
+        let lineTitle = voice && call == none ? words.answering : title
+        let lineText = voice ? said : suggestion?.text ?? title
+        let linePhrase = call != none
+          ? caption.map { c in "\(c.role.rawValue)-\(c.id)" } ?? "title"
+          : voice ? AskAlia.shared.store.replyId : suggestion != none ? "suggestion-\(index)" : "title"
+        let mode = lineMode(voice: voice, said: said, reading: suggestion != none)
         Button(
           LauncherLine(
             title: lineTitle,
@@ -114,6 +127,7 @@ public struct AskAliaButton: View {
             mode: mode,
             readingLimit: LAUNCHER_READING,
             voice: voice,
+            speaker: speaker,
             onRead: { if !voice { done(words) } },
             onWidth: { requested in width = requested },
           ),
@@ -127,7 +141,7 @@ public struct AskAliaButton: View {
         .aliaLight(.full, voice)
         // Her aqua voice light while she answers: on the web the button's own too (Bloom's `.aliaVoice`); the platforms
         // paint it in the decoration (`LauncherVoice`, the SDK's `AliaLauncherPaint`).
-        .aliaVoice(-1.0, true, voice ? "alia" : none)
+        .aliaVoice(-1.0, true, voice ? speaker : none)
         .glassID("ask-alia", scope)
         .label(title)
         .onPress { press(words) }
