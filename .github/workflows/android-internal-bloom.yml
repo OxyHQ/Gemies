@@ -3,8 +3,9 @@ name: Android internal (bloom)
 # The Bloom app (`bloom`'s packages/native) on Google Play's internal testing track, before the cutover, so the owner
 # installs the signed build from Play and checks it on his phone. Dispatched by hand from main; nothing else starts it.
 #
-# It builds the head of `bloom` through oxy's android-release.yml with its guarded `ref` (oxy PR #2769): oxy accepts only
-# an allowlisted branch, only for `internal` or `none`, only from a caller on main, and only at the head the caller names.
+# It builds the head of `bloom` that `verify` read, through oxy's android-release.yml with its guarded `ref` (oxy #2769,
+# #2777): oxy accepts only an allowlisted branch, only for `internal` or `none`, only from a caller on main, and builds the
+# commit the caller names when it is on the branch's history, so a merge that lands meanwhile changes nothing.
 # Signing (the ecosystem key on seldon) and the Play upload are production's. Before calling it, `verify` reads that head,
 # checks that the pull request that put it on `bloom` passed every check `bloom`'s ruleset requires, and reads the app's
 # Bloom and oxy pins at that commit, so the build lays out exactly what the commit names.
