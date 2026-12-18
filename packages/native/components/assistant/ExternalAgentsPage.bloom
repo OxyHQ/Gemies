@@ -43,9 +43,10 @@ func inviteDeadline(_ held: HeldInvite, _ locale: String) -> String {
 /// Marks a code expired at its deadline (`useInvite`'s timer).
 @MainActor
 func watchInvite(_ invite: ApiPairingInvite) async {
+  let store = ExternalStore.shared
   let left = Date.parse(iso8601: invite.expiresAt)?.timeIntervalSince(Date.now) ?? 0.0
   if left > 0.0 { do { try await sleep(for: .seconds(left)) } catch { return } }
-  ExternalStore.shared.expire(invite.code)
+  store.expire(invite.code)
 }
 
 /// Copies a text and says where it goes.

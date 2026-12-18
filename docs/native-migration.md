@@ -395,13 +395,15 @@ Trabajo de `feat/g-session` sobre la paridad de sesión (`platform.session-resto
   como la leen las pantallas y pone encima la vista previa. Client id: el de la aplicación de Oxy Gemies (`gemiesOxyClientId`, el de `app.config.ts`).
   Se borraron `SessionBackend.bloom`, `SessionBackend.native.bloom`, `SessionSource` y `OxySessionCalls`. `Tests/SessionTests` prueba la capa sobre una
   cuenta sin servidor (arranque sin sesión, «Sign in with Oxy» sin Commons, una sesión comprometida y su cierre) y las lecturas puras (`sessionProfile`,
-  `sessionErrorKey`, `writePayload`, `accountChangeResets`). La rama «con cuenta» no se ha visto en pantalla ni contra una cuenta real.
+  `sessionErrorKey`, `writePayload`). La rama «con cuenta» no se ha visto en pantalla ni contra una cuenta real.
 - **Color de la cuenta** (`useAccountColor`): `SessionProfile.color` (`color`, si no `themePreference.colorPreset`) se aplica con `Preferences.setAccent`
   cuando el perfil lo trae; Preferences rechaza lo que la app no ofrece.
-- **Cambio de cuenta** (`account-lifecycle`): `accountChangeResets(antes, ahora)` (nunca en el primer inicio de sesión) y `resetAccountSession()`
-  (`Gemies/AccountLifecycle.bloom`) vacían los almacenes en memoria de la cuenta anterior: los dos hilos (`ChatStore.reset`), el borrador de adjuntos,
-  los gemies propios, Ajustes del asistente, conectores conectados, skills instaladas, plan y créditos, y Activity. Las pantallas recargan con
-  `.task(id: accountId)` (antes algunas usaban `signedIn`, que no cambia al pasar de una cuenta a otra). No hay `switchTo` en `Session` todavía.
+- **Cambio de cuenta** (`account-lifecycle`): lo que la app guarda de una cuenta es de esa cuenta (`AccountScope` de Bloom). Los almacenes van por
+  cuenta (`AccountScoped`: hilos, borrador, historial, gemies propios, Ajustes del asistente, conectores, skills, plan y créditos, Activity…), las
+  pantallas se dibujan para la cuenta al frente (`PerAccount`) y `Session.api()` es un cliente de esa cuenta (`HTTPClient.scoped()`): una lectura de
+  una cuenta que ya no está al frente no sale (`AccountLeft`), y la respuesta de una que ya salió cae en el almacén de quien la pidió, que la lectura
+  sostiene. Al volver a una cuenta se encuentra lo suyo; al salir del dispositivo, `OxyAccount` la olvida (`AccountScope.forget`). La llamada en curso
+  cuelga al cambiar de cuenta.
 - **Cerrar sesión pide confirmación** (`account.signOutConfirm`, el texto del original).
 - **Web**: ver más abajo; la cuenta corre sobre `OxyWebHost` de oxy. «Sign in with Oxy» en la web sigue bloqueado en Bloom (sin ventana emergente,
   `postMessage` ni aleatorio seguro; `localStorage` con prefijo: B1–B4 de oxy), así que la cuenta dice `commonsMissing` y nadie entra de mentira. Sin

@@ -26,7 +26,12 @@ public func splitStyleList(_ value: String) -> [String] {
 
 @Observable
 public final class WritingStyleStore {
-  public static let shared = WritingStyleStore()
+  /// One per account (Bloom's `AccountScoped`): what a read asked for one account lands in that account's copy, never in the next one's.
+  static let copies = AccountScoped { _ in WritingStyleStore() }
+  /// The account in front's.
+  public static var shared: WritingStyleStore {
+    WritingStyleStore.copies.current
+  }
 
   /// Whether the profile has been read: only "nothing yet" is a skeleton, a failed read shows the empty state.
   public private(set) var read: Bool = false
@@ -41,9 +46,4 @@ public final class WritingStyleStore {
 
   public func failed() { read = true }
 
-  /// The account changed: the last person's profile goes.
-  public func clear() {
-    profile = none
-    read = false
-  }
 }

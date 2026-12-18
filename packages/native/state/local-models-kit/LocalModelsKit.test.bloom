@@ -301,6 +301,4 @@ test("the account's runtimes: nothing offered until the first list, which a fail
   store.load(listed.runtimes ?? [])
   store.failed()
   #expect(store.models == [DeviceModel(id: "local/rt1/qwen3", name: "qwen3", deviceLabel: "Laptop")])
-  store.clear()
-  #expect(store.models == none)
 }

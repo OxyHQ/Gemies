@@ -103,7 +103,12 @@ public func toggledChats(_ chosen: [String], _ chat: String, on: Bool) -> [Strin
 
 @Observable
 public final class AccountsStore {
-  public static let shared = AccountsStore()
+  /// One per account (Bloom's `AccountScoped`): what a read asked for one account lands in that account's copy, never in the next one's.
+  static let copies = AccountScoped { _ in AccountsStore() }
+  /// The account in front's.
+  public static var shared: AccountsStore {
+    AccountsStore.copies.current
+  }
 
   /// `loading` until the first read, `failed` when nothing could be read.
   public private(set) var state: AssistantState = .loading
@@ -192,21 +197,4 @@ public final class AccountsStore {
 
   public func setChats(_ accountId: String, _ list: [ApiAccountChat]) { chats[accountId] = list }
 
-  /// The account changed: the last person's accounts, codes and chats go.
-  public func clear() {
-    state = .loading
-    answer = none
-    fetching = false
-    connectingPlatform = none
-    connectingLink = none
-    codes = [:]
-    failedPlatform = none
-    failedReason = ""
-    asked = none
-    connectPending = false
-    updatePending = false
-    grantPending = false
-    removePending = false
-    chats = [:]
-  }
 }

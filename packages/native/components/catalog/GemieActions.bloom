@@ -42,16 +42,16 @@ public func setGemiePaused(_ agentId: String, _ paused: Bool, locale: String) {
 }
 
 /// Makes a gemie the person's default (`useSetDefaultGemie`): stored on their account (`appDataSet`), then held and its conversation read for
-/// the middle tab. A failed write says so and changes nothing; another account in front by then is left alone.
+/// the middle tab. A failed write says so and changes nothing; the choice is held by the account that made it.
 @MainActor
 public func makeDefaultGemie(_ agentId: String, locale: String) {
   let session = Session.shared
   guard let account = session.accountId else { return }
+  let store = CatalogStore.shared
   Task {
     do {
       _ = try await session.account.appDataSet(DEFAULT_GEMIE_NAMESPACE, DEFAULT_GEMIE_KEY, String.encode(agentId))
-      if session.accountId != account { return }
-      CatalogStore.shared.holdDefaultChoice(agentId, account: account)
+      store.holdDefaultChoice(agentId, account: account)
       await loadDefaultGemie()
     } catch {
       if session.accountId == account { toast.error(String(localized: "sidebar.defaultGemieFailed", locale: locale)) }
@@ -92,10 +92,11 @@ public func askDeleteGemie(_ agent: ApiAgent, pathname: String, locale: String) 
 /// Deletes a gemie without asking (the sidebar's batch asks once for all): true once it is gone.
 @MainActor
 public func deleteGemie(_ agent: ApiAgent, pathname: String) async -> Bool {
+  let store = CatalogStore.shared
   do { try await Session.shared.api().deleteAgent(agent.id) } catch { return false }
   // Its screens first, while the lists still know its handle to say where they are.
   let leave = isGemiePath(pathname, agent.id)
-  CatalogStore.shared.forget(agent.id)
+  store.forget(agent.id)
   if leave { replace(Route.alia) }
   return true
 }

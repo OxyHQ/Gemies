@@ -17,12 +17,10 @@ test("an alia.context body is read by category, its servers and their tools; a w
   #expect(parseContextUsage(try! JSON.parse("[1]")) == none)
 }
 
-test("the latest window of the session is kept, and forgotten when the account changes") {
+test("the latest window of the session is kept") {
   let store = ContextUsageStore()
   store.note(try! JSON.parse("{\"max\":10,\"system\":2}"))
   #expect(store.last?.system == 2.0)
   store.note(try! JSON.parse("\"not one\""))
   #expect(store.last?.system == 2.0)
-  store.clear()
-  #expect(store.last == none)
 }

@@ -67,7 +67,12 @@ public func parseContextUsage(_ payload: JSONValue?) -> ContextUsage? {
 /// The latest context window of this session, whichever conversation it was in.
 @Observable
 public final class ContextUsageStore {
-  public static let shared = ContextUsageStore()
+  /// One per account (Bloom's `AccountScoped`): what a read asked for one account lands in that account's copy, never in the next one's.
+  static let copies = AccountScoped { _ in ContextUsageStore() }
+  /// The account in front's.
+  public static var shared: ContextUsageStore {
+    ContextUsageStore.copies.current
+  }
 
   public private(set) var last: ContextUsage? = none
 
@@ -78,6 +83,4 @@ public final class ContextUsageStore {
     if let usage = parseContextUsage(payload) { last = usage }
   }
 
-  /// Nobody is signed in any more: what the last person's turns took is not shown to the next.
-  public func clear() { last = none }
 }

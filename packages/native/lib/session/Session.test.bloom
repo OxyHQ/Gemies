@@ -92,14 +92,6 @@ test("the account's phase and failures are named as the screens read them") {
   #expect(sessionErrorKey(signInFailure("NETWORK_ERROR", 0)) == "account.signInFailed")
 }
 
-test("the previous account's state ends when the account changes, never on a first sign-in") {
-  #expect(accountChangeResets(none, "acct-1") == false)
-  #expect(accountChangeResets("acct-1", "acct-1") == false)
-  #expect(accountChangeResets("acct-1", none) == true)
-  #expect(accountChangeResets("acct-1", "acct-2") == true)
-  #expect(accountChangeResets(none, none) == false)
-}
-
 test("the profile names the account, with the handle as its fallback and the colour it wears") {
   let first = sessionProfile(
     readUser(

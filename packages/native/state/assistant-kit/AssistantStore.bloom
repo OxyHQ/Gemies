@@ -15,8 +15,12 @@ public enum AssistantNotice: String {
 
 @Observable
 public final class AssistantStore {
-  /// The app's one store.
-  public static let shared = AssistantStore()
+  /// One per account (Bloom's `AccountScoped`): what a read asked for one account lands in that account's copy, never in the next one's.
+  static let copies = AccountScoped { _ in AssistantStore() }
+  /// The account in front's.
+  public static var shared: AssistantStore {
+    AssistantStore.copies.current
+  }
 
   public private(set) var memoryState: AssistantState = .loading
   public private(set) var memory: ApiMemory? = none
