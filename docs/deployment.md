@@ -393,7 +393,8 @@ are released from `main` only, until `bloom` is merged.
   `main` only and only while `vars.BLOOM_WEB_DEPLOY` is `true` (see below). `deploy-frontends.yml` (the
   Expo web on `gemies-app`) has nothing left to build on this branch.
 - **Android**: `android-release.yml` releases `ai.gemies.app` through oxy's reusable workflow (`builder: bloom-native`, Bloom
-  at `packages/native/bloom.pin`, oxy at its main, built and signed on seldon) to Play's production track, tagged
+  and oxy at `packages/native/pins/`, built and signed on seldon) to Play's production track (a dispatch can pick `internal`),
+  tagged
   `android-native-v<version>`. It runs from `main` only, so it starts with the `bloom` → `main` merge. At most one automatic
   release a day (a push to the app's paths or the daily cron, held until 24 h after the last tag), and a dispatch for an urgent
   one (or `halt` for an emergency). The first release (2.0.0, above every versionCode the Expo app put on Play) is dispatched by
