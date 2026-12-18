@@ -178,7 +178,7 @@
       "id": "platform.authorize-channel-link",
       "item": "Vincular el chat de un bot (Discord) con la cuenta: /authorize",
       "ref": "packages/app/app/(app)/authorize/index.tsx#AuthorizeScreen",
-      "status": "missing",
+      "status": "done",
       "covers": [
         "packages/app/src/features/onboarding/runtime/use-channel-link.ts",
         "packages/app/src/features/onboarding/ui/auth-container.tsx",
@@ -186,25 +186,30 @@
         "packages/app/src/features/onboarding/ui/auth-logo.tsx"
       ],
       "size": "M",
-      "blocker": "session",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 1,
       "wave": 4,
-      "note": "Pasos: cargando, vinculando, necesita login, éxito, error con reintento. Los enlaces del bot abren el navegador (no hay App Links), así que hoy basta la web."
+      "note": "Pasos: esqueleto, vinculando (esqueleto, sin spinner), necesita sesión (abre el diálogo de Oxy), vinculado, error con reintento. Es vincular el chat propio, no un consentimiento de terceros.",
+      "native": [
+        "packages/native/components/onboarding/ChannelLink.bloom#ChannelLinkPage",
+        "packages/sdk/bloom/lib/api/ChannelLink.bloom#linkChannel"
+      ]
     },
     {
       "id": "platform.channel-auth-landing",
       "item": "Aterrizaje /channel-auth: token en el fragmento (#token&channel), se borra de la barra y reenvía a /authorize",
       "ref": "packages/app/app/(app)/channel-auth.tsx#ChannelAuthScreen",
-      "status": "missing",
+      "status": "done",
       "size": "S",
       "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 1,
       "wave": 4,
-      "note": "Web: lee window.location.hash y lo quita; nativo: parámetros de ruta. Sin ruta equivalente en Route."
+      "note": "Browser.fragment + Browser.clearFragment (sin navegación ni historial), como window.location.hash + replaceState del original.",
+      "native": ["packages/native/components/onboarding/ChannelLink.bloom#ChannelAuthRedirect"]
     },
     {
       "id": "platform.forgot-password",
@@ -235,41 +240,44 @@
       "id": "platform.invite-code",
       "item": "Canjear un código de invitación (/invite/<code>) y recibir créditos",
       "ref": "packages/app/app/(app)/invite/[code].tsx#REFERRAL_CREDITS",
-      "status": "missing",
+      "status": "done",
       "covers": ["packages/app/src/features/onboarding/runtime/use-referrals.ts"],
       "size": "M",
-      "blocker": "session",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "Sin sesión: portada «te invitaron» con registrarse/entrar; con sesión: canjea y dice los créditos. Sin ruta /invite en Route."
+      "note": "Canjea al haber sesión, recarga los créditos (loadAccount) y muestra el texto del API si rechaza.",
+      "native": ["packages/native/components/onboarding/InvitePage.bloom#InvitePage"]
     },
     {
       "id": "platform.org-invite",
       "item": "Invitación a una organización (/org-invite/<token>): aviso de no disponible",
       "ref": "packages/app/app/(app)/org-invite/[token].tsx#OrgInviteScreen",
-      "status": "missing",
+      "status": "done",
       "size": "S",
       "blocker": "none",
       "noSession": true,
       "verified": "code",
       "impact": 1,
       "wave": 4,
-      "note": "El original solo enseña «no disponible» y un botón a Gemies; un enlace así hoy cae en la pantalla de «página no encontrada»."
+      "note": "Aviso de no disponible con SadGemie y botón a Gemies, como el original.",
+      "native": ["packages/native/components/onboarding/InvitePage.bloom#OrgInvitePage"]
     },
     {
       "id": "platform.referrals-dialog",
       "item": "Invitar amigos: crear y compartir tu código de invitación",
       "ref": "packages/app/src/features/onboarding/ui/invite-dialog.tsx#InviteDialog",
-      "status": "missing",
+      "status": "done",
       "size": "M",
-      "blocker": "session",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "Diálogo con tu código y enlace; necesita hoja de compartir (platform.share-link-delivery)."
+      "note": "Ya portado (#399): compartir, canjear, historial; el menú de la cuenta lo abre. Canjear muestra ahora el texto del API al rechazar (errorMessage del original).",
+      "native": ["packages/native/components/drawer/InviteDialog.bloom#InviteDialog"]
     },
     {
       "id": "platform.voice-call",
@@ -655,7 +663,7 @@
       "verified": "code",
       "impact": 3,
       "wave": 2,
-      "note": "Faltan /authorize, /channel-auth, /invite/:code, /org-invite/:token, /agents/computer/:id, /agents/session/:id, /agents/edit/:id, /skills/create, /skills/edit/:id, /reset-password."
+      "note": "Faltan /agents/computer/:id, /agents/session/:id, /skills/create, /skills/edit/:id, /reset-password. /authorize, /channel-auth, /invite/:code y /org-invite/:token ya resuelven (paquete 9). Backend: el origen de documentos de gemies.ai (APP_SCREENS de routes/webDocuments.ts en main) aún responde 404 a esas cuatro."
     },
     {
       "id": "platform.app-links-https",

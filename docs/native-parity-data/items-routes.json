@@ -204,29 +204,34 @@
       "id": "route:/authorize",
       "item": "Autorizar el enlace de un bot de canal (Discord) a la cuenta",
       "ref": "packages/app/app/(app)/authorize/index.tsx:29",
-      "status": "missing",
-      "newRoute": "(no existe)",
+      "status": "done",
+      "newRoute": "/authorize (Route.authorize)",
       "noSession": false,
-      "verified": "crawl",
+      "verified": "code",
       "impact": 2,
-      "note": "En el nativo da «página no encontrada».",
+      "note": "ChannelLinkPage: comprueba el token (GET /bots/internal/:platform/check-token/:token), pide la sesión si no hay y vincula (POST /bots/platform/:platform/link). Solo vincula el chat de la persona a su propia cuenta: no pide permisos. Sin bot real no se ha visto.",
       "size": "S",
-      "blocker": "session",
-      "wave": 3
+      "blocker": "none",
+      "wave": 3,
+      "native": [
+        "packages/native/app/authorize.bloom#AuthorizeScreen",
+        "packages/native/components/onboarding/ChannelLink.bloom#ChannelLinkPage"
+      ]
     },
     {
       "id": "route:/channel-auth",
       "item": "Aterrizaje del enlace de canal (token en el fragmento) -> /authorize",
       "ref": "packages/app/app/(app)/channel-auth.tsx:13",
-      "status": "missing",
-      "newRoute": "(no existe)",
+      "status": "done",
+      "newRoute": "/channel-auth (Route.channelAuth)",
       "noSession": false,
-      "verified": "crawl",
+      "verified": "code",
       "impact": 1,
-      "note": "Reenvía a /authorize.",
+      "note": "Lee el token del fragmento (Browser.fragment) y lo borra de la barra (Browser.clearFragment); en Android, de la query del enlace. Reenvía a /authorize; sin datos, al inicio.",
       "size": "S",
       "blocker": "none",
-      "wave": 3
+      "wave": 3,
+      "native": ["packages/native/app/channel-auth.bloom#ChannelAuthScreen"]
     },
     {
       "id": "route:/connectors",
@@ -261,27 +266,32 @@
       "id": "route:/invite/:code",
       "item": "Canjear un código de invitación (créditos de referido)",
       "ref": "packages/app/app/(app)/invite/[code].tsx:27",
-      "status": "missing",
-      "newRoute": "(no existe)",
+      "status": "done",
+      "newRoute": "/invite/:code (Route.invite)",
       "noSession": false,
-      "verified": "crawl",
+      "verified": "code",
       "impact": 2,
-      "note": "Sin pantalla.",
+      "note": "Sin sesión: «te invitaron» con registrarse/entrar; con sesión canjea (POST /referrals/redeem) y dice los créditos. Sin cuenta real no se ha visto.",
       "size": "S",
-      "blocker": "session",
-      "wave": 3
+      "blocker": "none",
+      "wave": 3,
+      "native": [
+        "packages/native/app/invite/[code].bloom#InviteScreen",
+        "packages/native/components/onboarding/InvitePage.bloom#InvitePage"
+      ]
     },
     {
       "id": "route:/org-invite/:token",
       "item": "Invitación de organización (aviso de no disponible)",
       "ref": "packages/app/app/(app)/org-invite/[token].tsx:8",
-      "status": "na",
-      "newRoute": "(no existe)",
+      "status": "done",
+      "newRoute": "/org-invite/:token (Route.orgInvite)",
       "noSession": false,
-      "verified": "crawl",
+      "verified": "code",
       "impact": 1,
-      "note": "La pantalla original solo dice «no disponible»; no hace falta reproducirla más que como página genérica.",
-      "blocker": "none"
+      "note": "Como el original: aviso de no disponible y el botón a Gemies.",
+      "blocker": "none",
+      "native": ["packages/native/app/org-invite/[token].bloom#OrgInviteScreen"]
     },
     {
       "id": "route:/reset-password",
