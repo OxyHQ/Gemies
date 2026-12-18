@@ -76,6 +76,15 @@ public struct GemieChat: View {
   /// (GemieChatContent's `personalAlia`, the same assignment as `composerMode`).
   func offersPower() -> Bool { composerMode(agentId: agent, members: members.count) == .attached }
 
+  /// A gemie's or a group's chat (the messaging bar, `layout: chat`): the person can write while a reply arrives, and what they send waits
+  /// at the end of the thread for its turn (the original's `queueMessages`). Alia's own prompt pill stops the reply instead.
+  func queues() -> Bool { composerMode(agentId: agent, members: members.count) == .detached }
+
+  /// Runs `turn` as the conversation's turn, then what waits (`runInOrder`); words a gate gave back return to the composer.
+  func run(_ turn: () async -> String?) {
+    runInOrder(store, agent: agent, power: offersPower(), onBack: { back in draft = back }, turn)
+  }
+
   /// The state the thread draws: a signed-in screen whose store has not been read yet is loading, not signed out.
   func shownState() -> ChatState { store.state == .signedOut && host.signedIn ? ChatState.loading : store.state }
 
@@ -97,13 +106,13 @@ public struct GemieChat: View {
     let power = offersPower()
     let target = reply
     reply = none
-    store
-    .setRunning(
-      Task.run {
-        _ in
-        if let back = await startTurn(store, words, agent: gemie, reply: target, power: power) { draft = back }
-      },
-    )
+    // Behind a turn on its way, or behind what already waits: in order.
+    if queues() && (store.busy || !store.outbox.isEmpty) {
+      queueTurn(store, words, reply: target)
+      sendWaiting(store, agent: gemie, power: power, onBack: { back in draft = back })
+      return
+    }
+    run { await startTurn(store, words, agent: gemie, reply: target, power: power) }
   }
 
   /// The name the CLI's questions and the follow-up line say: the conversation's gemie, or Alia.
@@ -156,22 +165,19 @@ public struct GemieChat: View {
   func regenerate(_ id: String) {
     let gemie = agent
     let power = offersPower()
-    store
-    .setRunning(
-      Task.run {
-        _ in
-        if let back = await regenerateTurn(store, id, agent: gemie, power: power) { draft = back }
-      },
-    )
+    run { await regenerateTurn(store, id, agent: gemie, power: power) }
   }
 
   func retry() {
     let gemie = agent
     let power = offersPower()
-    store
-    .setRunning(
-      Task.run { _ in if let back = await retryTurn(store, agent: gemie, power: power) { draft = back } },
-    )
+    run { await retryTurn(store, agent: gemie, power: power) }
+  }
+
+  /// The failure is put away: what waits goes next.
+  func dismiss() {
+    store.dismiss()
+    sendWaiting(store, agent: agent, power: offersPower(), onBack: { back in draft = back })
   }
 
   public var body: some View {
@@ -189,7 +195,7 @@ public struct GemieChat: View {
         host.locale,
         lead: leadName,
         retry: { retry() },
-        dismiss: { store.dismiss() },
+        dismiss: { dismiss() },
       ),
       regenerateId: store.regenerable,
       seams: always ? threadSeamIds(store.earlier, store.messages) : [],
@@ -310,8 +316,9 @@ public struct GemieChat: View {
           : decliningOption() != none
             ? String(localized: "chat.approval.replyPlaceholder", locale: host.locale).replacingOccurrences(of: "%{agent}", with: askerName())
             : placeholder,
-        // Stop gives way to send while a reply would decline the question the agent waits on.
-        busy: foot.busy && (decliningOption() == none || draft.trimmed().isEmpty),
+        // Stop gives way to send while a reply would decline the question the agent waits on, and in a chat that queues while there is
+        // something to send (it waits for its turn).
+        busy: foot.busy && (draft.trimmed().isEmpty && ChatDraft.shared.attachments.isEmpty || !queues() && decliningOption() == none),
         onSend: { send() },
         onStop: { Task { notice = await stopTurn(store) } },
         reply: foot.reply,

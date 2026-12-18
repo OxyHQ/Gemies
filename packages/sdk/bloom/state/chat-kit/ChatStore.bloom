@@ -101,6 +101,11 @@ public final class ChatStore {
   /// read reads it first (`runStoreTurn`), so a thread loaded some other way never sends less than the conversation holds.
   public private(set) var historyRead: Bool = true
 
+  /// What the person sent while a turn was on its way (the original's outbox, `useGemieOutbox`): drawn after the reply, at the end of
+  /// the thread, and sent one at a time, in order, once the turn ends (`takeWaiting`). Each joins the thread as any turn does when its
+  /// turn comes (`begin`): it is never part of the turn on its way, which carries only what came before its own question.
+  public private(set) var outbox: [WaitingTurn] = []
+
   /// The group's room: which member's turn each of its messages draws (`applyRoom`); a new one with another conversation.
   @ObservationIgnored public private(set) var room: RoomLedger = RoomLedger()
   /// The revision of each message's reactions as the server last said it (`message.reaction`): an older one arriving late is not applied.
@@ -142,6 +147,8 @@ public final class ChatStore {
     // Another conversation: the run and the power chosen were the previous one's (`setAgentRun(null)` of the original's reset, its
     // `conversationLevel` of the screen), and its history is unknown until read.
     if conversationId != id {
+      // What waits was written to the conversation that leaves; the first turn of a new conversation keeps what follows it.
+      if conversationId != none { outbox = [] }
       endAgentRun()
       power = none
       clearApprovals()
@@ -335,20 +342,7 @@ public final class ChatStore {
     pictures: [String] = [],
     content: JSONValue? = none,
   ) {
-    var quote: String? = none
-    if let target = reply { quote = "\(target.author): \(target.text)" }
-    messages = messages +
-      [
-        ChatMessage(
-          id: messageId,
-          role: "user",
-          text: text,
-          quote: quote,
-          pictures: pictures,
-          images: images,
-          reply: reply,
-        ),
-      ]
+    messages = messages + [questionMessage(id: messageId, text: text, reply: reply, images: images, pictures: pictures)]
     lastReply = reply
     lastImages = images
     let asked = historyMessage(id: messageId, role: "user", content: content ?? questionContent(text, images: images))
@@ -387,6 +381,23 @@ public final class ChatStore {
     liveTools = []
     livePlan = []
     liveReasoned = false
+  }
+
+  /// The person sent `waiting` while a turn is on its way: it waits at the end of the thread for its turn.
+  public func enqueue(_ waiting: WaitingTurn) { outbox = outbox + [waiting] }
+
+  /// The next message waiting, taken out to be sent now: none while a turn is on its way or failed (its Retry goes first, then
+  /// what waits), while a usage limit stands, or when nothing waits.
+  public func takeWaiting() -> WaitingTurn? {
+    if turn != .idle || limit != none { return none }
+    guard let next = outbox.first else { return none }
+    outbox = Array(outbox.dropFirst())
+    return next
+  }
+
+  /// The messages waiting, as the thread draws them after the reply.
+  public var waitingMessages: [ChatMessage] {
+    outbox.map { w in questionMessage(id: w.id, text: w.text, reply: w.reply, images: w.images, pictures: w.pictures) }
   }
 
   /// Stop was pressed.
@@ -714,6 +725,7 @@ public final class ChatStore {
     votes = [:]
     room = RoomLedger()
     reactionRevisions = [:]
+    outbox = []
   }
 
   public func show(_ next: ChatState) { state = next }
@@ -726,6 +738,24 @@ public final class ChatStore {
     historyRead = loaded.isEmpty
     state = loaded.count == 0 ? .empty : .ready
   }
+}
+
+/// A message the person sent while a turn was on its way (`OutgoingTurn` of the original's outbox): its id (the one it is drawn, sent
+/// and stored under), its words, the bubble it replies to and its pictures.
+public struct WaitingTurn: Equatable {
+  public let id: String
+  public let text: String
+  public var reply: ChatReply? = none
+  /// The pictures as the turn sends them (`data:` URLs), and as the thread draws them.
+  public var images: [String] = []
+  public var pictures: [String] = []
+}
+
+/// The person's question as the thread draws it: its words, the bubble it replies to (quoted over it) and its pictures.
+func questionMessage(id: String, text: String, reply: ChatReply?, images: [String], pictures: [String]) -> ChatMessage {
+  var quote: String? = none
+  if let target = reply { quote = "\(target.author): \(target.text)" }
+  return ChatMessage(id: id, role: "user", text: text, quote: quote, pictures: pictures, images: images, reply: reply)
 }
 
 /// `list` with `emoji` left on the message `id`, or taken back if it was there: the list, and whether the emoji is on the message now.

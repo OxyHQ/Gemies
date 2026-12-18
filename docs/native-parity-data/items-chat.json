@@ -2459,14 +2459,15 @@
       "id": "chat.outbox",
       "item": "Cola de salida: el mensaje se queda en el hilo («esperando», «enviando», «falló») hasta entregarse",
       "ref": "packages/sdk/src/runtime/gemie-outbox.ts#enqueueOutgoing",
-      "status": "missing",
+      "status": "done",
+      "native": ["packages/sdk/bloom/state/chat-kit/ChatStore.bloom#enqueue", "packages/sdk/bloom/components/gemie-chat/ChatSending.bloom#runInOrder", "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatLines"],
       "size": "M",
       "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 4,
       "wave": 2,
-      "note": "El nativo añade el mensaje y falla con Reintentar, pero sin conexión no guarda el envío ni reintenta solo al volver la red."
+      "note": "En el chat de un gemie o de un grupo (la barra de mensajes, como `queueMessages` del original) se escribe mientras llega la respuesta: el mensaje espera al final del hilo, después de la respuesta, y salen de uno en uno y en orden al acabar cada turno (también tras Reintentar, regenerar o descartar el fallo). Un turno fallido los retiene hasta Reintentar o descartar; un límite o una puerta que devuelve las palabras los deja esperando. Cada uno entra con `begin`: solo añade su pregunta a la conversación, nunca reenvía el hilo. Como el original, la cola vive en memoria. Con pruebas."
     },
     {
       "id": "chat.accessibility",
