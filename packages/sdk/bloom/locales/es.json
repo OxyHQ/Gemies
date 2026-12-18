@@ -373,7 +373,18 @@
     "modelLockedDesc": "Mejora tu plan para usar este modelo.",
     "providerTitle": "Límite de uso alcanzado",
     "providerDescription": "El modelo ha llegado a su límite de uso. Se restablece a las %{time}.",
-    "autoResumeDescription": "Tu mensaje está guardado. Se responderá solo a partir de las %{time}."
+    "autoResumeDescription": "Tu mensaje está guardado. Se responderá solo a partir de las %{time}.",
+    "windowTitle": "Límite de uso alcanzado",
+    "limitReachedTitle": "Límite alcanzado",
+    "windowDescription": "Has usado lo que tu plan permite en 5 horas. Se libera en %{time}, o mejora tu plan para tener más.",
+    "windowFreed": "Tu límite de uso se ha liberado. Puedes continuar.",
+    "limitReachedDescription": "Has alcanzado el límite de tu plan. Mejora para obtener más.",
+    "tryAgainIn": "Reintentar en %{time}",
+    "upgradePlan": "Mejorar Plan",
+    "gotIt": "Entendido",
+    "tryAgain": "Reintentar",
+    "buyCredits": "Comprar Créditos",
+    "inputDisabledPlaceholder": "Límite de uso alcanzado"
   },
   "thought": {
     "worked": "Trabajó",
@@ -524,5 +535,6 @@
     "download": "Descargar el plan en Markdown",
     "downloadFailed": "No se pudo descargar el plan",
     "expand": "Desplegar el plan"
-  }
+  },
+  "composer": {}
 }

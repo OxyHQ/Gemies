@@ -23,6 +23,7 @@ public func resetAccountSession() {
   ConnectorsStore.shared.clearAccount()
   SkillsStore.shared.clearAccount()
   BillingStore.shared.clearAccount()
+  CreditNotices.shared.reset()
   ActivityStore.shared.clear()
   ChatHistoryStore.shared.clear()
   ContextUsageStore.shared.clear()

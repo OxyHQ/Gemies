@@ -31,7 +31,7 @@ public struct GemieComposer: View {
   var onVoice: (() -> Void)? = none
   /// The conversation the power selector chooses for (`.attached`); none: the standing choice.
   var store: ChatStore? = none
-  /// Nothing can be written yet: the thread it would write in is still being read (`GemieChatContent`'s `disabled={closed || loading}`).
+  /// Nothing can be written yet: the thread it would write in is still being read or a usage limit's dialog is up (`GemieChatContent`'s `disabled={closed || loading}`).
   var disabled: Bool = false
   /// A gemie's starters, offered over an empty composer before anything was said (`firstTurn`), and what sends one.
   var starters: [String] = []

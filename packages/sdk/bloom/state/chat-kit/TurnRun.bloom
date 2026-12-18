@@ -50,6 +50,18 @@ public func settleFailure(_ store: ChatStore, _ info: FailureInfo) -> String? {
   // A gemie's feature gate: the host app's upsell (`onFeatureLocked`), with the words back in the composer.
   if failureKind(info) == .locked && !info.feature.isEmpty { GemieHost.shared.featureLocked(info.feature) }
   if failureKind(info) == .locked && !store.failedPartialOrStreaming { return store.rollback() }
+  // A usage limit is the dialog's (`settleUsageLimit`): when the server keeps the message and answers it after the reset, the question stays in the
+  // thread (handing it back would send it twice); otherwise the words go back to the composer, unless part of the reply had arrived.
+  if isUsageLimit(info) {
+    store.setLimit(info)
+    if !store.failedPartialOrStreaming {
+      if info.autoResume {
+        store.dismiss()
+        return none
+      }
+      return store.rollback()
+    }
+  }
   store.failTurn(info, partialMessageId: store.replyId)
   return none
 }

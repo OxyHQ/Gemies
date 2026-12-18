@@ -253,17 +253,28 @@ public final class ChatStore {
     if regenerable != replyId { return none }
     var i = messages.count - 2
     while i >= 0 {
-      if messages[i].role == "user" {
-        let prompt = messages[i]
-        messages = Array(messages.prefix(i))
-        // The turn that asks again carries the conversation up to before the question: the server writes it over the stored one, the old answer gone.
-        if historyHolds(history, prompt.id) { history = historyBefore(history, prompt.id) } else { historyRead = false }
-        pendingCut = prompt.id
-        return prompt
-      }
+      if messages[i].role == "user" { return cutBack(toQuestion: messages[i].id) }
       i -= 1
     }
     return none
+  }
+
+  /// Cuts the thread back to before one of the person's questions of the open conversation and hands it back, to be sent again or rewritten
+  /// (`editMessage`): the next turn names it (`truncateFrom`), and the server cuts the stored conversation back from it when that turn is stored.
+  /// None while a turn is on its way (its stream would write into the new turn) or for a message that is not a question of this conversation.
+  public func cutBack(toQuestion messageId: String) -> ChatMessage? {
+    if busy { return none }
+    guard let index = messages.firstIndex(where: { $0.id == messageId }) else { return none }
+    let question = messages[index]
+    if question.role != "user" || !question.conversationId.isEmpty { return none }
+    messages = Array(messages.prefix(index))
+    if historyHolds(history, question.id) { history = historyBefore(history, question.id) } else { historyRead = false }
+    // A cut no stored turn has made yet stands when it starts earlier than this one (`cutAt`: how many messages stood before it).
+    if cutFrom == none || index < cutAt {
+      pendingCut = question.id
+      cutAt = index
+    }
+    return question
   }
 
   /// The vote the person has on each reply this screen, to decide whether a press casts one or takes it back.
@@ -304,6 +315,7 @@ public final class ChatStore {
   /// (`truncateFrom` of the request): the server cuts the stored conversation back from it too, the only way a turn removes messages.
   var pendingCut: String? = none
   public private(set) var cutFrom: String? = none
+  var cutAt: Int = 0
 
   /// The person's words join the thread at once and the reply is awaited. `content` is the message as the turn sends it; none: its words and pictures
   /// (`questionContent`).
@@ -335,8 +347,11 @@ public final class ChatStore {
     let asked = historyMessage(id: messageId, role: "user", content: content ?? questionContent(text, images: images))
     lastWire = asked
     history = history + [asked]
-    cutFrom = pendingCut
-    pendingCut = none
+    // The cut a turn names stands until a turn is stored: a stopped or failed one stores nothing, and the thread already shows the cut.
+    if let cut = pendingCut {
+      cutFrom = cut
+      pendingCut = none
+    }
     state = .ready
     lastText = text
     lastMessageId = messageId
@@ -486,12 +501,22 @@ public final class ChatStore {
   /// the reply under).
   public func stopped(messageId: String) {
     approvals = settlePendingApprovals(approvals, "ended")
+    // A stopped turn is not stored: its cut is still owed.
+    let owed = cutFrom
     if pending.trimmed().isEmpty {
       dismiss()
     } else {
       finish(messageId: messageId, text: appWords(pending), tools: liveTools, stored: storedReply(pending))
     }
+    cutFrom = owed
   }
+
+  /// The usage limit the last turn hit, for its dialog (`UsageLimitError`): the composer stays closed until it is dismissed.
+  public private(set) var limit: FailureInfo? = none
+
+  public func setLimit(_ info: FailureInfo) { limit = info }
+
+  public func dismissLimit() { limit = none }
 
   /// The reply ended: it is a message of the thread.
   ///
@@ -529,6 +554,8 @@ public final class ChatStore {
     working = false
     thinking = false
     stopping = false
+    // Stored: the cut the turn named is made.
+    cutFrom = none
     turn = .idle
     announce()
   }
@@ -605,6 +632,7 @@ public final class ChatStore {
     lastWire = none
     pendingCut = none
     cutFrom = none
+    limit = none
     history = []
     historyRead = true
     votes = [:]

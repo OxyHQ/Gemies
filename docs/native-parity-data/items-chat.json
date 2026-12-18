@@ -946,29 +946,34 @@
       "ref": "packages/sdk/src/runtime/usage-limit-error.ts#UsageLimitError",
       "status": "partial",
       "size": "M",
-      "blocker": "none",
+      "blocker": "session",
       "noSession": false,
       "verified": "code",
       "impact": 4,
       "wave": 2,
-      "note": "Sin créditos, límite de ritmo (con cuenta atrás), modelo bloqueado y límite del proveedor (con hora y reanudación automática) se dicen bajo el hilo con las frases del diálogo. Falta el diálogo con Mejorar plan/Comprar créditos y la cuenta atrás en vivo.",
+      "note": "Como el original: un límite (créditos, ventana del plan, ritmo, proveedor, modelo) abre el diálogo, el compositor queda cerrado («Usage limit reached») hasta cerrarlo y las palabras vuelven al compositor, salvo que el servidor guarde el mensaje y lo conteste tras el reinicio. Se corrigió el limitType del proveedor (provider_usage) y la ventana o el ritmo de un frame de error (type rate_limit_error). Sin probar con cuenta.",
       "native": [
-        "packages/sdk/bloom/components/gemie-chat/ChatText.bloom#failureWords",
-        "packages/sdk/bloom/lib/api/Failure.bloom#failureKind"
+        "packages/sdk/bloom/components/gemie-chat/ChatUsageLimit.bloom#ChatUsageLimitDialog",
+        "packages/sdk/bloom/state/chat-kit/TurnRun.bloom#settleFailure",
+        "packages/sdk/bloom/lib/api/Failure.bloom#isUsageLimit"
       ]
     },
     {
       "id": "chat.credit-warnings",
       "item": "Aviso de gasto anómalo («hoy gastas el doble») tras un turno",
       "ref": "packages/app/src/features/chat/runtime/use-credit-warnings.ts#useCreditWarnings",
-      "status": "missing",
+      "status": "partial",
       "size": "S",
       "blocker": "session",
       "noSession": false,
+      "native": [
+        "packages/native/state/billing-kit/CreditNotices.bloom#readUsageWarning",
+        "packages/native/app/_layout.bloom#noteTurnUsage"
+      ],
       "verified": "code",
       "impact": 1,
       "wave": 4,
-      "note": "Llega en alia_usage.credit_warning dentro del flujo."
+      "note": "El frame de uso del turno (alia_usage) se lee en su chunk sin choices; su credit_warning es un toast (error si es critical) con «Comprar más» hacia Ajustes → Uso, y el saldo de BillingStore toma credits_remaining. Sin probar con cuenta."
     },
     {
       "id": "chat.resume-stream",
@@ -1012,12 +1017,13 @@
       "status": "missing",
       "covers": ["packages/sdk/src/runtime/composer-draft-store.ts"],
       "size": "M",
-      "blocker": "none",
+      "blocker": ["bloom:chat-composer-banner-dom"],
       "noSession": false,
+      "native": ["packages/sdk/bloom/state/chat-kit/ChatStore.bloom#cutBack"],
       "verified": "code",
       "impact": 3,
       "wave": 3,
-      "note": "La edición vive en el borrador del chat (banner «Editando»); el nativo no tiene ni banner ni ruta de reescritura."
+      "note": "El corte ya existe (cutBack(toQuestion:), y el turno nombra truncateFrom hasta que uno se guarda, también tras pararlo o fallar). Falta la banda «Editando mensaje» con Cancelar: ComposerBanner no se dibuja en la web (hueco), así que Editar no se ofrece aún."
     },
     {
       "id": "chat.host-tools",
@@ -2712,10 +2718,10 @@
     },
     {
       "id": "chat-icons-rating",
-      "title": "Faltan glifos y Rating en Kotlin",
-      "needs": "Los glifos thumbDown, thumbUp y refresh en Icons.kt y el nodo Rating (la credibilidad de un bloque y el menú del turno los usan)",
+      "title": "Falta Rating en Kotlin",
+      "needs": "El nodo Rating (la credibilidad de un bloque); los glifos thumbDown, thumbUp y refresh ya están en Icons.kt y el menú del turno los usa",
       "origin": "packages/sdk/src/components/thread/ThreadRow.tsx#ReplyTurn",
-      "items": ["chat.turn-menu", "chat.rich-blocks"],
+      "items": ["chat.rich-blocks"],
       "existing": ""
     },
     {
@@ -2724,6 +2730,22 @@
       "needs": "Abrir un enlace del Markdown en el navegador interno (Custom Tabs, SFSafariViewController) como expo-web-browser; el nodo Markdown solo los abre fuera",
       "origin": "packages/sdk/src/components/ReplyMarkdown.tsx#openSource",
       "items": ["chat.markdown"],
+      "existing": ""
+    },
+    {
+      "id": "chat-composer-banner-dom",
+      "title": "ComposerBanner no se dibuja en la web",
+      "needs": "El DOM dibuja ComposerBanner (\"edit\", título, vista previa y cerrar), que Android ya tiene (ComposerParts.kt): la banda «Editando mensaje» con Cancelar sobre el compositor",
+      "origin": "packages/sdk/src/components/GemieChatContent.tsx#editingBar",
+      "items": ["chat.edit-message"],
+      "existing": ""
+    },
+    {
+      "id": "chat-text-mono",
+      "title": "Text sin letra monoespaciada",
+      "needs": "Una fuente mono para Text (fontFamily monospace del original) para el comando que un CLI quiere ejecutar",
+      "origin": "packages/sdk/src/components/ApprovalBar.tsx#ApprovalBar",
+      "items": ["chat.approval-cards", "chat.approval-bar"],
       "existing": ""
     }
   ],

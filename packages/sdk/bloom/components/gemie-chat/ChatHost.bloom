@@ -34,6 +34,22 @@ public struct ChatAccount {
   /// The app's own work while a conversation is on screen (Gemies' one-time local models question, the original's toasts that belong
   /// to the chat), from when it shows until the call it returns, which runs when it leaves the screen or the session changes.
   public var whileShown: () -> (() -> Void) = { return {} }
+  /// Where a usage limit's dialog sends the person (the original's `/subscribe` and Settings → Usage); none leaves that button out.
+  public var openPlans: (() -> Void)? = none
+  public var openCredits: (() -> Void)? = none
+  /// A turn's usage frame (`alia_usage`: the balance left, a spending warning, whether it ran on the fallback) and a turn answered on the
+  /// credits fallback (`alia.credits_fallback`): the app's credits and its notices (`useAliaHost`'s `onUsage`, `onCreditsFallback`).
+  public var onUsage: (JSONValue) -> Void = { _ in }
+  public var onCreditsFallback: () -> Void = {}
+  /// What the app says over the composer (the credits fallback's banner, `composerStatus`); none says nothing.
+  public var composerNotice: () -> ChatNotice? = { none }
+}
+
+/// A line the app puts over the composer, with the one thing to do about it (`CreditsFallbackBanner`).
+public struct ChatNotice {
+  public let text: String
+  public let actionLabel: String
+  public let onAction: () -> Void
 }
 
 /// The chat's one host, which every conversation reads.
@@ -106,6 +122,30 @@ public final class ChatHost {
   }
 
   public func gemie(_ id: String) -> ApiAgent? { account?.gemie(id) }
+
+  /// Where a limit's dialog sends the person, when the app has the place.
+  public var openPlans: (() -> Void)? {
+    account?.openPlans
+  }
+
+  public var openCredits: (() -> Void)? {
+    account?.openCredits
+  }
+
+  /// What the app hears of a turn (`TurnHooks`).
+  public func turnHooks() -> TurnHooks {
+    var hooks = TurnHooks()
+    if let host = account {
+      hooks.onUsage = host.onUsage
+      hooks.onCreditsFallback = host.onCreditsFallback
+    }
+    return hooks
+  }
+
+  /// The app's line over the composer, now.
+  public var composerNotice: ChatNotice? {
+    account?.composerNotice()
+  }
 
   /// The account's access to the Gemies API: with no account, the API with no bearer (it refuses what needs one).
   public func access() -> TurnAccess {

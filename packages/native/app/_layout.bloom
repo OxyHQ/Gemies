@@ -238,11 +238,66 @@ func gemiesChatAccount() -> ChatAccount {
     deviceModels: { AccountRuntimesStore.shared.models },
     gemie: { id in knownGemie(id) },
     // While a conversation is on screen: the plan read again (`useEntitlements` refetches on every mount, so a plan bought since
-    // shows its selector), and the chat's one-time local models question (`useLocalModelsInvite(true)`).
+    // shows its selector), the low balance told once, and the chat's one-time local models question (`useLocalModelsInvite(true)`).
     whileShown: {
       if session.signedIn { Task { await loadEntitlements() } }
+      warnLowCredits()
       return localModelsInviteWhileShown(signedIn: session.signedIn, locale: prefs.locale)
     },
+    // A usage limit's dialog: the plans, and Settings → Usage to buy credits.
+    openPlans: { push(Route.subscribe) },
+    openCredits: { gemiesSettings.show("usage") },
+    onUsage: { usage in noteTurnUsage(usage) },
+    onCreditsFallback: { CreditNotices.shared.setFallback(true) },
+    composerNotice: { creditsFallbackNotice() },
+  )
+}
+
+/// A turn's usage frame (`onUsage` of `use-alia-host.ts`): the last word on how it was served (one without the fallback ends the banner), the
+/// balance it left, and the server's spending warning, told at once.
+@MainActor
+func noteTurnUsage(_ usage: JSONValue) {
+  CreditNotices.shared.setFallback(usage["fallback"] != none)
+  if let left = usage["credits_remaining"]?.number { BillingStore.shared.setBalance(left) }
+  if let warning = readUsageWarning(usage) {
+    let locale = Preferences.shared.locale
+    let text = String(localized: usageWarningKey(warning), locale: locale)
+      .replacingOccurrences(of: "%{days}", with: "\(warning.daysRemaining)")
+    let more = String(localized: "usageLimit.buyMore", locale: locale)
+    if warning.critical {
+      toast.error(text, id: USAGE_WARNING_TOAST_ID, action: more, onAction: { gemiesSettings.show("usage") })
+    } else {
+      toast.warning(text, id: USAGE_WARNING_TOAST_ID, action: more, onAction: { gemiesSettings.show("usage") })
+    }
+  }
+  warnLowCredits()
+}
+
+/// Fewer than 50 credits and more than none: told once per account and session, with the way to buy more (`useCreditWarnings`).
+@MainActor
+func warnLowCredits() {
+  let session = Session.shared
+  guard let account = session.accountId, session.signedIn else { return }
+  let balance = BillingStore.shared.credits?.credits
+  if !CreditNotices.shared.warnLow(account, balance: balance) { return }
+  let locale = Preferences.shared.locale
+  toast.warning(
+    String(localized: "usageLimit.creditsRemaining", locale: locale).replacingOccurrences(of: "%{count}", with: "\(Int(balance ?? 0.0))"),
+    id: LOW_CREDITS_TOAST_ID,
+    action: String(localized: "usageLimit.buyMore", locale: locale),
+    onAction: { gemiesSettings.show("usage") },
+  )
+}
+
+/// The banner over the composer while Gemies answers on its own account because the person's credits ran out (`CreditsFallbackBanner`).
+@MainActor
+func creditsFallbackNotice() -> ChatNotice? {
+  if !CreditNotices.shared.fallbackShows(BillingStore.shared.credits) { return none }
+  let locale = Preferences.shared.locale
+  return ChatNotice(
+    text: String(localized: "creditsFallback.notice", locale: locale),
+    actionLabel: String(localized: "creditsFallback.addCredits", locale: locale),
+    onAction: { gemiesSettings.show("usage") },
   )
 }
 
