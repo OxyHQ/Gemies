@@ -886,7 +886,7 @@
         "Secciones con interruptores (trabajo, aprobaciones, cuentas, conectores, skills)",
         "Secciones de solo lectura (bandeja, memoria)"
       ],
-      "note": "Sin probar con cuenta: el dueño inicia sesión en el Pixel. Las dos rutas cargan el gemie (GET /agents/handle/:username o /agents/:id) y dibujan AgentCreator de BloomUI con el handle como fila y las secciones debajo; cerrar vuelve atrás. Compila para DOM y Compose. El modo contexto (agent-context.tsx) no está en origin/main.",
+      "note": "Sin probar con cuenta: el dueño inicia sesión en el Pixel. Las dos rutas cargan el gemie (GET /agents/handle/:username o /agents/:id) y dibujan AgentCreator de BloomUI con el handle como fila y las secciones debajo; se abre al lado de la pantalla que lo abrió, sin velo, como el panel derecho del original (`beside:` de Bloom, el panel lateral del shell; en un móvil es su propia pantalla) y cerrar vuelve a ella. Compila para DOM y Compose. El modo contexto (agent-context.tsx) no está en origin/main.",
       "native": [
         "packages/native/app/@[handle]/edit.bloom#GemieEditScreen",
         "packages/native/app/agents/edit/[id].bloom#AgentEditScreen",
