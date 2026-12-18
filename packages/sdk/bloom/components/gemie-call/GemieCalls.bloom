@@ -146,8 +146,8 @@ public final class GemieCalls {
   var clock: Task<Unit>? = none
   var answeredAt: Double? = none
   var warned = false
-  /// The call's sounds (`host.sounds`). The ringback is the call's own signal, where its voice comes out; the others are effects, which
-  /// never duck the call.
+  /// The call's sounds (`host.sounds`). The ringback and the connect and hang-up tones are the call's own signals (`.callTone`), played
+  /// where its voice comes out (the earpiece, the loudspeaker, a headset); the thinking cue is an effect, which never ducks the call.
   var ringback: SoundPlayer? = none
   var connectTone: SoundPlayer? = none
   var disconnectTone: SoundPlayer? = none
@@ -160,8 +160,8 @@ public final class GemieCalls {
   public func configure(_ given: GemieCallHost) {
     host = given
     ringback = callSound(given.sounds.ringback, use: .callTone, loops: true)
-    connectTone = callSound(given.sounds.connect)
-    disconnectTone = callSound(given.sounds.disconnect)
+    connectTone = callSound(given.sounds.connect, use: .callTone)
+    disconnectTone = callSound(given.sounds.disconnect, use: .callTone)
     thinkingCue = callSound(given.sounds.thinking)
     configured = true
   }
