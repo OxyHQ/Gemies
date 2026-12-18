@@ -1,0 +1,35 @@
+// One grant to a gemie, as a switch (`GrantSwitchRow` of the SDK's connectors): what it grants (a connected account, a connector, a skill)
+// with its mark before its name, a second line, the switch; a hairline above it unless it is its list's first. The one row every grant list
+// draws, so a connector granted in a gemie's editor and a WhatsApp granted in Settings read and behave the same. These are the person's
+// choices of which of their gemies may use what they connected, never a permission Gemies asks for.
+
+/// A grant's row: `label`, then `detail` (which account, or what the grant means here); `a11y` names its switch.
+public struct GrantSwitchRow: View {
+  let label: String
+  var detail: String? = none
+  let checked: Bool
+  var disabled: Bool = false
+  let a11y: String
+  var first: Bool = false
+  var mark: (() -> View)? = none
+  let onChange: (Bool) -> Void
+
+  public var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      if !first { Divider() }
+      HStack(alignment: .center, spacing: .smPlus) {
+        if let leading = mark { leading() }
+        VStack(alignment: .leading, spacing: "2xs") {
+          Text(label).font(.sm).lines(1)
+          if let more = detail { Text(more).font(.sm).foregroundStyle(.muted).lines(1) }
+        }
+        .grow()
+        .shrink(.normal)
+        Toggle(Binding(get: checked, set: onChange)).label(a11y).disabled(disabled)
+      }
+      .padding(.vertical, .smPlus)
+      .padding(.trailing, .smPlus)
+    }
+    .frame(width: .full)
+  }
+}

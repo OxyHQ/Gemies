@@ -604,6 +604,34 @@
         "more": {
           "one": "Mostrar 1 más",
           "other": "Mostrar más (quedan %{count})"
+        },
+        "categories": "Categorías",
+        "docs": "Más información",
+        "featured": "Destacados",
+        "connectedCount": {
+          "one": "Conectado",
+          "other": "%{count} cuentas conectadas"
+        },
+        "allCount": {
+          "one": "Todos los conectores · 1",
+          "other": "Todos los conectores · %{count}"
+        },
+        "results": {
+          "zero": "Sin resultados",
+          "one": "1 resultado",
+          "other": "%{count} resultados"
+        },
+        "filters": "Filtros",
+        "filter": {
+          "official": "Oficiales",
+          "verified": "Verificados",
+          "noSignIn": "Sin inicio de sesión"
+        },
+        "sort": "Ordenar por",
+        "sortBy": {
+          "featured": "Destacados",
+          "name": "Nombre",
+          "recent": "Actualizados recientemente"
         }
       },
       "usedBy": "Lo usan %{names}",
@@ -616,7 +644,27 @@
         "official": "Oficial",
         "verified": "Verificado",
         "community": "Comunidad"
-      }
+      },
+      "custom": {
+        "add": "Añadir servidor",
+        "adding": "Añadiendo…",
+        "advanced": "Avanzado",
+        "description": "Tu propio servidor MCP remoto, por su dirección https. Si te pide iniciar sesión, te llevará allí.",
+        "failed": "No se pudo añadir el servidor.",
+        "headerName": "Nombre de la cabecera",
+        "headerValue": "Valor de la cabecera",
+        "name": "Nombre",
+        "namePlaceholder": "Mi servidor",
+        "title": "Añadir un servidor MCP propio",
+        "url": "URL del servidor"
+      },
+      "disconnected": "%{name} está desconectado.",
+      "rename": "Cambiar nombre",
+      "renameDescription": "Cómo distingues esta cuenta de %{name} de las demás.",
+      "renameFailed": "No se pudo guardar el nombre.",
+      "renameLabel": "Nombre de la cuenta",
+      "renameSave": "Guardar",
+      "renameTitle": "Pon nombre a esta cuenta"
     },
     "accounts": {
       "title": "Cuentas conectadas",

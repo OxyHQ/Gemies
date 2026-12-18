@@ -91,3 +91,42 @@ test("decodes where to sign in, the account connected at once, and the account a
   let signedIn = try JSON.decode(ApiConnectorSignedIn.self, from: "{\"server\":\(account)}")
   #expect(signedIn.server.status == "running")
 }
+
+test("the filters ask for their badges in order, toggle on and off, and only an untouched store groups its featured connectors") {
+  let on = toggledFilter(toggledFilter([], "noSignIn"), "verified")
+  #expect(on == ["verified", "noSignIn"])
+  #expect(trustFilters(on) == ["verified"])
+  #expect(toggledFilter(on, "verified") == ["noSignIn"])
+  #expect(storeBrowsing(query: " ", category: none, filters: [], sort: "featured"))
+  #expect(!storeBrowsing(query: "", category: none, filters: [], sort: "name"))
+  #expect(!storeBrowsing(query: "", category: "data", filters: [], sort: "featured"))
+  #expect(!storeBrowsing(query: "", category: none, filters: ["official"], sort: "featured"))
+  let store = ConnectorsStore()
+  store.setSort("recent")
+  store.setSort("popular")
+  #expect(store.sort == "recent")
+}
+
+test("a custom server needs a name and an https address, and takes its header only whole") {
+  #expect(customServerAddable(name: "Mine", url: " https://mcp.example/mcp "))
+  #expect(!customServerAddable(name: " ", url: "https://mcp.example/mcp"))
+  #expect(!customServerAddable(name: "Mine", url: "http://mcp.example/mcp"))
+  #expect(customServerHeaders(name: " Authorization ", value: "Bearer x") == ["Authorization": "Bearer x"])
+  #expect(customServerHeaders(name: "Authorization", value: "").isEmpty)
+}
+
+test("an account reads as its name, else a custom server's address, with its tools; a rename draws at once") {
+  let list = try JSON.decode(
+    ApiConnectionList.self,
+    from: "{\"servers\":[{\"id\":\"a\",\"name\":\"a\",\"displayName\":\"Notion\",\"accountLabel\":\"Work\",\"status\":\"running\"},{\"id\":\"c\",\"name\":\"c\",\"displayName\":\"Mine\",\"source\":\"custom\",\"config\":{\"url\":\"https://mcp.example/mcp\"},\"status\":\"running\"}]}",
+  )
+  #expect(connectionDetail(list.servers[0], tools: "3 tools") == "Work · 3 tools")
+  #expect(connectionDetail(list.servers[1], tools: "No tools") == "https://mcp.example/mcp · No tools")
+  #expect(connectionName(list.servers[0]) == "Notion · Work")
+  #expect(connectionName(list.servers[1]) == "Mine")
+  #expect(renamedLabel("  ") == none)
+  let store = ConnectorsStore()
+  store.loadConnected(list.servers)
+  store.relabel("a", renamedLabel(" Personal "))
+  #expect(store.connections[0].accountLabel == "Personal")
+}

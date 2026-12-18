@@ -603,6 +603,34 @@
         "more": {
           "one": "Show 1 more",
           "other": "Show more (%{count} left)"
+        },
+        "categories": "Categories",
+        "docs": "About",
+        "featured": "Featured",
+        "connectedCount": {
+          "one": "Connected",
+          "other": "%{count} accounts connected"
+        },
+        "allCount": {
+          "one": "All connectors · 1",
+          "other": "All connectors · %{count}"
+        },
+        "results": {
+          "zero": "No results",
+          "one": "1 result",
+          "other": "%{count} results"
+        },
+        "filters": "Filters",
+        "filter": {
+          "official": "Official",
+          "verified": "Verified",
+          "noSignIn": "No sign-in"
+        },
+        "sort": "Sort by",
+        "sortBy": {
+          "featured": "Featured",
+          "name": "Name",
+          "recent": "Recently updated"
         }
       },
       "usedBy": "Used by %{names}",
@@ -615,7 +643,27 @@
         "official": "Official",
         "verified": "Verified",
         "community": "Community"
-      }
+      },
+      "custom": {
+        "add": "Add server",
+        "adding": "Adding…",
+        "advanced": "Advanced",
+        "description": "Your own remote MCP server, by its https address. If it asks you to sign in, you will be taken there.",
+        "failed": "The server could not be added.",
+        "headerName": "Header name",
+        "headerValue": "Header value",
+        "name": "Name",
+        "namePlaceholder": "My server",
+        "title": "Add a custom MCP server",
+        "url": "Server URL"
+      },
+      "disconnected": "%{name} is disconnected.",
+      "rename": "Rename",
+      "renameDescription": "How you tell this %{name} account apart from the others.",
+      "renameFailed": "The name could not be saved.",
+      "renameLabel": "Account name",
+      "renameSave": "Save",
+      "renameTitle": "Name this account"
     },
     "accounts": {
       "title": "Connected accounts",

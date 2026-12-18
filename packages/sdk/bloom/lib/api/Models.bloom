@@ -776,6 +776,11 @@ public struct ApiConnectionTool: Codable, Equatable {
   public let description: String?
 }
 
+/// Where a connection's server is: a custom server's URL (`config.url`).
+public struct ApiConnectionConfig: Codable, Equatable {
+  public let url: String?
+}
+
 public struct ApiConnectionUser: Codable, Equatable {
   public let id: String
   public let name: String
@@ -791,6 +796,7 @@ public struct ApiConnection: Codable, Equatable, Identifiable {
   public let accountLabel: String?
   public let source: String?
   public let registryId: String?
+  public let config: ApiConnectionConfig?
   /// `running` is connected; `error` needs reconnecting; `installed` never finished connecting.
   public let status: String
   public let statusMessage: String?
@@ -798,6 +804,25 @@ public struct ApiConnection: Codable, Equatable, Identifiable {
   public let logoUrl: String?
   /// The person's gemies that may use it: Alia every one, the others as granted.
   public let usedBy: [ApiConnectionUser]?
+
+  /// The same account under another name of the person's (`accountLabel`), none for none.
+  public func relabeled(_ label: String?) -> ApiConnection {
+    ApiConnection(
+      id: id,
+      name: name,
+      displayName: displayName,
+      description: description,
+      accountLabel: label,
+      source: source,
+      registryId: registryId,
+      config: config,
+      status: status,
+      statusMessage: statusMessage,
+      tools: tools,
+      logoUrl: logoUrl,
+      usedBy: usedBy,
+    )
+  }
 }
 
 public struct ApiConnectionList: Codable, Equatable {

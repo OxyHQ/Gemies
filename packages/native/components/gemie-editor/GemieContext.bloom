@@ -8,6 +8,7 @@
 import AgentCreator
 import Api
 import CatalogKit
+import Connectors
 import EditorKit
 import Navigation
 import Session
@@ -150,7 +151,7 @@ struct ContextSkills: View {
       } else {
         for (index, row) in rows().enumerated() {
           if let session = editor, !personsAssistant {
-            EditorGrantRow(
+            GrantSwitchRow(
               label: row.label,
               detail: none,
               checked: row.linked,
