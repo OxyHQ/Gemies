@@ -29,18 +29,34 @@ public struct ChatScreen: View {
   @State private var conversationTitle: String = ""
   private let session = Session.shared
 
+  /// Who and what the conversation is, for the toolbar and the menu.
+  func adopt(_ conversation: ApiConversation) {
+    agent = conversation.agentId
+    conversationTitle = (conversation.title ?? "").trimmed()
+    exchange = conversation.kind == "gemies"
+    members = membersOf(conversation.memberAgentIds ?? [])
+  }
+
+  /// The account's offline copy first, when it holds the conversation (without network it is what the person reads), then the server's.
+  /// A conversation the server says is gone leaves the copy.
   func load() async {
     if !session.signedIn { return }
     store.setConversation(conversationId)
-    store.show(.loading)
+    let copy = store.openCopy(conversationId)
+    if let held = copy { adopt(held) } else { store.show(.loading) }
     do {
       let conversation = try await session.api().conversation(conversationId)
-      agent = conversation.agentId
-      conversationTitle = (conversation.title ?? "").trimmed()
-      exchange = conversation.kind == "gemies"
-      members = membersOf(conversation.memberAgentIds ?? [])
+      adopt(conversation)
       store.open(conversation)
-    } catch { store.show(.failed) }
+    } catch {
+      if error.httpStatus == 404 {
+        OfflineConversations.of(store.account).forget(conversationId)
+        store.load([])
+        store.show(.failed)
+      } else if copy == none {
+        store.show(.failed)
+      }
+    }
   }
 
   /// The conversation's gemie when it is one of the person's, for the avatar button of the toolbar.

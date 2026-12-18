@@ -159,6 +159,17 @@ public final class ChatStore {
     setConversation(conversation.id)
     load(chatMessages(conversation))
     adoptHistory(conversationHistory(conversation))
+    OfflineConversations.of(account).keep(conversation)
+  }
+
+  /// The account's offline copy of conversation `id`, drawn while the server is read (or cannot be): its messages, never its history, so
+  /// a turn sent over it reads the stored conversation first (`historyRead`). None when the copy does not hold it.
+  public func openCopy(_ id: String) -> ApiConversation? {
+    guard let copy = OfflineConversations.of(account).conversation(id) else { return none }
+    setConversation(copy.id)
+    load(chatMessages(copy))
+    historyRead = false
+    return copy
   }
 
   /// The conversation's history as the server holds it (read before a turn whose thread was loaded without it). A question on its way that the server
