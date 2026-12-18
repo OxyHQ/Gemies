@@ -1,0 +1,62 @@
+// Which weeks of a gemie's activity its page draws, and what they add up to (`model/activity-window.ts` of the original).
+//
+// Bloom's `ActivityHeatmap` never reads the clock and keeps its cells at their size: a year's grid on a column a few hundred points
+// wide is wider than the column, and the recent weeks, where a gemie's activity is, fall off its end. So the window is the weeks
+// that FIT the width, ending today.
+
+import Api
+
+/// Bloom's cell and the gap between cells (`ActivityHeatmap`'s defaults), in points.
+let ACTIVITY_CELL = 12.0
+let ACTIVITY_GAP = 3.0
+/// The most the page ever draws (a year, what the API is asked for), and the fewest worth drawing.
+public let ACTIVITY_MAX_WEEKS = 52
+let ACTIVITY_MIN_WEEKS = 8
+
+/// How many whole weeks of columns fit `width` points. A grid whose first week is partial takes one more column than its weeks, so
+/// one column is kept back.
+public func activityWeeksThatFit(_ width: Double) -> Int {
+  if width <= 0 { return ACTIVITY_MIN_WEEKS }
+  let columns = Int(floor((width + ACTIVITY_GAP) / (ACTIVITY_CELL + ACTIVITY_GAP)))
+  return min(ACTIVITY_MAX_WEEKS, max(ACTIVITY_MIN_WEEKS, columns - 1))
+}
+
+/// `YYYY-MM-DD` of an instant in the reader's own calendar: the "today" the grid ends on.
+public func activityDay(_ date: Date) -> String {
+  let parts = date.components()
+  let month = parts.month < 10 ? "0\(parts.month)" : "\(parts.month)"
+  let day = parts.day < 10 ? "0\(parts.day)" : "\(parts.day)"
+  return "\(parts.year)-\(month)-\(day)"
+}
+
+/// The first of the `weeks * 7` days ending on `endDate` (both `YYYY-MM-DD`, read in UTC as Bloom reads them).
+public func activityWindowStart(_ endDate: String, weeks: Int) -> String {
+  guard let end = Date.parse(iso8601: "\(endDate)T00:00:00Z") else { return endDate }
+  return String(end.adding(.days(Double(-(weeks * 7 - 1)))).iso8601.prefix(10))
+}
+
+/// What the days inside the window add up to, so the sentence over the grid says what the grid shows.
+public func activityInteractions(_ grid: [ApiActivityDay], endDate: String, weeks: Int) -> Int {
+  let start = activityWindowStart(endDate, weeks: weeks)
+  var total = 0
+  for day in grid { if day.date >= start && day.date <= endDate { total += day.count } }
+  return total
+}
+
+/// How many interactions `date` (`YYYY-MM-DD`) had: 0 for a day the API did not list.
+public func activityCountOn(_ grid: [ApiActivityDay], _ date: String) -> Int {
+  for day in grid { if day.date == date { return day.count } }
+  return 0
+}
+
+/// The thresholds between the colour steps, at the quarters of the busiest day: a gemie's days are skewed, so the steps follow its own
+/// maximum. Each is at least 2, so the faintest step can still paint; under 4 they are Bloom's own (3, 6, 10).
+public func activityLevels(_ maxCount: Int) -> [Double] {
+  if maxCount < 4 { return [3.0, 6.0, 10.0] }
+  var steps: [Double] = []
+  for ratio in [0.25, 0.5, 0.75] {
+    let step = Double(max(2, Int(ceil(ratio * Double(maxCount))) + 1))
+    if !steps.contains(step) { steps.append(step) }
+  }
+  return steps
+}

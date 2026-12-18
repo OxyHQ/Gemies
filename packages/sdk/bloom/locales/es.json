@@ -210,7 +210,8 @@
       "thinkingBare": "Pensando…",
       "writingBare": "Escribiendo…",
       "toolBare": "Trabajando…"
-    }
+    },
+    "blockFailed": "Esta parte de la respuesta no se ha podido mostrar."
   },
   "power": {
     "title": "Potencia",

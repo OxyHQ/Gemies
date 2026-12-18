@@ -841,6 +841,19 @@ public struct ApiAgentReviewPage: Codable, Equatable {
   public let total: Int?
 }
 
+/// A gemie's interactions per day (`GET /agents/:id/activity-grid`): the days that had any, oldest first, and the busiest day's count.
+public struct ApiActivityGrid: Codable, Equatable {
+  public let grid: [ApiActivityDay]
+  public let totalSessions: Int?
+  public let maxCount: Int?
+}
+
+/// One day of a gemie's activity: its date (`YYYY-MM-DD`, UTC) and how many interactions it had.
+public struct ApiActivityDay: Codable, Equatable {
+  public let date: String
+  public let count: Int
+}
+
 /// What the person's gemies did, in sum (`GET /audit/summary`).
 public struct ApiAuditSummary: Codable, Equatable {
   public let totalSessions: Int?

@@ -571,7 +571,7 @@
         "Interruptor pausar/reanudar del dueño",
         "Cuadrícula de secciones a varias columnas"
       ],
-      "note": "Hecho: hilos, información (con contrataciones), capacidades, tags e interruptor del dueño. Faltan la cuadrícula de actividad (ag-heatmap), las reseñas y la valoración (ag-rating): el backend Kotlin de Bloom no tiene Rating ni ActivityHeatmap."
+      "note": "Hecho: hilos, actividad (ActivityHeatmap), información (con contrataciones), capacidades, tags, reseñas con su Rating e interruptor del dueño. Faltan escribir la reseña (RatingInput, ag-rating) y la cuadrícula de secciones a varias columnas."
     },
     {
       "id": "agents.detail-load-states",
@@ -600,21 +600,21 @@
       ],
       "size": "S",
       "wave": 3,
-      "note": "Retrato, nombre, @handle y tagline en la cápsula; autor en «Owner»; valoración (GemieRatingLine); la insignia de estado (activo, inactivo, desconectado) en su tono. Falta el punto de estado sobre el retrato: .badge no lo dibujan ni el DOM ni Compose."
+      "note": "Retrato, nombre, @handle y tagline en la cápsula; autor en «Owner»; valoración (Rating de Bloom); la insignia de estado (activo, inactivo, desconectado) en su tono. Falta el punto de estado sobre el retrato: .badge no lo dibujan ni el DOM ni Compose."
     },
     {
       "id": "agents.detail-stats",
       "item": "Valoración (estrellas y nº de reseñas), contrataciones y usos del gemie",
       "ref": "packages/app/src/features/agents/ui/detail/agent-identity-summary.tsx#AgentIdentitySummary",
-      "status": "partial",
+      "status": "done",
       "blocker": "none",
       "noSession": true,
-      "verified": "preview",
+      "verified": "code",
       "impact": 2,
       "native": ["packages/native/components/catalog/CatalogScreens.bloom#AgentDetail"],
       "size": "S",
       "wave": 3,
-      "note": "Contrataciones y usos como filas de la ficha. La valoración con estrellas necesita Rating, que Kotlin no dibuja (ag-rating)."
+      "note": "Rating de Bloom (sm, con el nº de reseñas; «New» sin ninguna) bajo el tagline, en la web y en Android (Bloom #2222). Contrataciones y usos como filas de la ficha."
     },
     {
       "id": "agents.detail-about",
@@ -667,8 +667,8 @@
       "id": "agents.detail-activity-grid",
       "item": "Cuadrícula de actividad (interacciones por día, las semanas que caben)",
       "ref": "packages/app/src/features/agents/ui/detail/activity-grid.tsx#ActivityGrid",
-      "status": "missing",
-      "blocker": ["bloom:ag-heatmap"],
+      "status": "done",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 2,
@@ -678,7 +678,12 @@
       ],
       "size": "M",
       "wave": 3,
-      "note": "GET /agents/:id/activity-grid. ActivityHeatmap es un nodo del lenguaje (docs); no consta que el backend Kotlin lo dibuje. Pulsar un día da un aviso."
+      "native": [
+        "packages/native/components/catalog/CatalogScreens.bloom#GemieActivity",
+        "packages/native/state/catalog-kit/ActivityWindow.bloom#activityWeeksThatFit",
+        "packages/sdk/bloom/lib/api/Client.bloom#agentActivity"
+      ],
+      "note": "GET /agents/:id/activity-grid (con sesión si la hay). ActivityHeatmap de Bloom, en la web y en Android (Bloom #2264): las semanas que caben en la sección (onLayout), terminando hoy, con los niveles del día más activo y la frase de cuántas interacciones; esqueleto mientras se lee. Pulsar un día da un aviso. No visto en dispositivo."
     },
     {
       "id": "agents.detail-threads-list",
@@ -700,15 +705,16 @@
       "id": "agents.detail-reviews-list",
       "item": "Reseñas de otras personas (usuario, estrellas, comentario)",
       "ref": "packages/app/src/features/agents/ui/detail/agent-reviews-section.tsx#AgentReviewsSection",
-      "status": "missing",
-      "blocker": ["bloom:ag-rating"],
+      "status": "done",
+      "blocker": "none",
       "noSession": true,
       "verified": "code",
       "impact": 2,
       "covers": ["packages/app/src/features/agents/runtime/use-agent-reviews.ts"],
       "size": "S",
       "wave": 4,
-      "note": "GET /agents/:id/reviews. El estado vacío «aún no hay reseñas» también falta."
+      "native": ["packages/native/components/catalog/CatalogScreens.bloom#AgentDetail"],
+      "note": "GET /agents/:id/reviews (público): cada reseña con su autor, su Rating de Bloom (sm) y su comentario; «No reviews yet» sin ninguna."
     },
     {
       "id": "agents.detail-reviews-write",
@@ -1889,20 +1895,12 @@
       "existing": "hueco 34; Bloom #2159 (en el pin 338736bd) dibuja en Android todo personaje por partes: falta abrirlo en la app para cerrarlo"
     },
     {
-      "id": "ag-heatmap",
-      "title": "ActivityHeatmap en Kotlin",
-      "needs": "Nodo ActivityHeatmap (data de días, niveles, onPressDay) dibujado por el backend Kotlin",
-      "origin": "packages/app/src/features/agents/ui/detail/activity-grid.tsx#ActivityGrid",
-      "items": ["agents.detail-activity-grid"],
-      "existing": ""
-    },
-    {
       "id": "ag-rating",
-      "title": "Rating y RatingInput en Kotlin",
-      "needs": "Nodos Rating y RatingInput dibujados por el backend Kotlin (existen en el lenguaje)",
+      "title": "RatingInput en la web y en Kotlin",
+      "needs": "Nodo RatingInput dibujado por el DOM y por Compose (existe en el lenguaje; el allowlist de cobertura de Bloom lo da por ausente en web, android e ios)",
       "origin": "packages/app/src/features/agents/ui/detail/agent-reviews-section.tsx#AgentReviewsSection",
-      "items": ["agents.detail-reviews-list", "agents.detail-reviews-write"],
-      "existing": ""
+      "items": ["agents.detail-reviews-write"],
+      "existing": "Rating ya se dibuja en Android e iOS (Bloom #2222): la app lo usa en la ficha y en las reseñas"
     },
     {
       "id": "ag-badge-attach",

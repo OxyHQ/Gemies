@@ -14,5 +14,8 @@
         }
       }
     }
+  },
+  "chat": {
+    "blockFailed": "Yanıtın bu bölümü gösterilemedi."
   }
 }

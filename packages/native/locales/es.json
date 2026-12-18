@@ -477,7 +477,12 @@
       "notAcceptingHires": "No acepta tareas",
       "statusFailed": "No se ha podido actualizar el estado",
       "sectionReviews": "Reseñas",
-      "noReviews": "Todavía no hay reseñas"
+      "noReviews": "Todavía no hay reseñas",
+      "sectionActivity": "Actividad",
+      "activityInteractions_one": "1 interacción",
+      "activityInteractions_other": "{{count}} interacciones",
+      "activitySummary": "{{interactions}} en las últimas {{weeks}} semanas",
+      "activityDay": "{{interactions}} el {{date}}"
     },
     "call": {
       "start": "Llamar"
@@ -1499,6 +1504,10 @@
       "redeemSuccess": "¡Has conseguido {{count}} créditos!",
       "redeemInvalid": "Código de invitación no válido",
       "noReferrals": "Aún no hay invitaciones"
+    },
+    "errorBoundary": {
+      "title": "Esta pantalla no se ha cargado",
+      "message": "Algo falló al mostrarla. Vuelve a intentarlo; si sigue pasando, ya nos ha llegado el aviso."
     }
   },
   "authorize": {

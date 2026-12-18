@@ -477,7 +477,12 @@
       "notAcceptingHires": "Not accepting tasks",
       "statusFailed": "Could not update the status",
       "sectionReviews": "Reviews",
-      "noReviews": "No reviews yet"
+      "noReviews": "No reviews yet",
+      "sectionActivity": "Activity",
+      "activityInteractions_one": "1 interaction",
+      "activityInteractions_other": "{{count}} interactions",
+      "activitySummary": "{{interactions}} in the last {{weeks}} weeks",
+      "activityDay": "{{interactions}} on {{date}}"
     },
     "call": {
       "start": "Call"
@@ -1460,6 +1465,10 @@
       "redeemSuccess": "You got {{count}} credits!",
       "redeemInvalid": "Invalid invite code",
       "noReferrals": "No referrals yet"
+    },
+    "errorBoundary": {
+      "title": "This screen didn't load",
+      "message": "Something broke while showing it. Try again; if it keeps happening, we have already been told."
     }
   },
   "authorize": {
