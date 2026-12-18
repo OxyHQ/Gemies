@@ -5,7 +5,9 @@ name: Android release
 # checkout at `Gemies`, `bloom build android --store`), as `ai.gemies.app` with the ecosystem key (the Expo app's id and key), on
 # Play's production track, for every user at once, with no APK on the GitHub release. Its tags are `android-native-v<version>`.
 # A dispatch with `halt` builds nothing and halts the newest production release (Play stops offering it; what is installed stays),
-# for an emergency: a fix is a new version. oxy docs/engineering/build-and-deploy.md#native-android-releases.
+# for an emergency: a fix is a new version. A dispatch with `promote-version-code` builds nothing and releases on production a
+# versionCode Play already holds from a testing track, with its "What's new": the cutover promotes 2000000, the 2.0.0 that
+# android-internal-bloom.yml (on main) put on the internal track and the owner tested, instead of rebuilding it. oxy docs/engineering/build-and-deploy.md#native-android-releases.
 #
 # It only runs from `main`: oxy's workflow builds on seldon, whose runner group takes main only. On the `bloom` line this file waits
 # for the bloom → main merge (the cutover), which also retires the Expo app's android-release.yml, its OTA and `android-v*` tags.
@@ -55,6 +57,10 @@ on:
         description: Build nothing and halt the newest production release (an emergency; a fix is a new version).
         type: boolean
         default: false
+      promote-version-code:
+        description: Build nothing and release on production this versionCode Play already holds (the cutover's 2000000). Empty builds.
+        type: string
+        default: ''
       notes-en:
         description: What's new on Play, in English (500 characters at most; empty writes it from the merged PRs).
         type: string
@@ -74,7 +80,7 @@ concurrency:
 jobs:
   plan:
     name: Plan
-    if: ${{ !inputs.halt }}
+    if: ${{ !inputs.halt && !inputs.promote-version-code }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -158,6 +164,20 @@ jobs:
       upload-artifacts: true
       version: ${{ needs.plan.outputs.version }}
       release-notes: ${{ needs.plan.outputs.notes }}
+
+  # A tested build promoted: a versionCode Play holds from a testing track released on production, nothing built.
+  promote:
+    if: ${{ github.event_name == 'workflow_dispatch' && !inputs.halt && inputs.promote-version-code != '' }}
+    permissions:
+      contents: write
+    uses: OxyHQ/oxy/.github/workflows/android-release.yml@main
+    with:
+      app-dir: packages/native
+      builder: bloom-native
+      tag-prefix: android-native
+      play-track: production
+      expect-package: ai.gemies.app
+      promote-version-code: ${{ inputs.promote-version-code }}
 
   # An emergency: the newest production release halted, nothing built.
   halt:
