@@ -262,7 +262,10 @@
     "yesterday": "Yesterday",
     "you": "You"
   },
-  "composer": {},
+  "composer": {
+    "canvas": "Canvas",
+    "canvasDescription": "Write and edit files"
+  },
   "exchange": {
     "back": "Back",
     "done": "Done",
@@ -537,6 +540,28 @@
         "prompt": "Help me review how I divided my week between meetings, focused work, and personal commitments.",
         "title": "Look back on your week"
       }
+    }
+  },
+  "panel": {
+    "code": "Canvas",
+    "emptyCanvas": "// Files Alia writes in this chat appear here."
+  },
+  "panels": {
+    "canvas": {
+      "image": "Image",
+      "unsupported": "Unsupported component type: %{type}"
+    },
+    "chart": {
+      "share": "Share",
+      "value": "Value"
+    },
+    "code": {
+      "copy": "Copy code",
+      "copied": "Code copied"
+    },
+    "form": {
+      "enter": "Enter %{field}",
+      "select": "Select…"
     }
   }
 }

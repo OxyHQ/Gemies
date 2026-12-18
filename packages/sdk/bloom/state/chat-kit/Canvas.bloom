@@ -1,0 +1,258 @@
+// A reply's canvas: what the `canvas` tool drew (a chart, a table, a document, code, a form, a dashboard, a deck), read as the original reads it
+// (`lib/canvas-result.ts`'s `canvasResultOf`), and what the canvas sheet holds of a conversation (`use-conversation-stream.ts`'s `artifactOf`: a
+// canvas, a generated file, or the `artifact` a tool returned for its own panel). The data is model output the app did not write: every field is
+// read leniently and what is not there is empty, never a crash (`CanvasComponent` cast it unchecked). Pure: the tests run it.
+
+import Api
+
+/// A canvas artifact as `CanvasComponent` draws it.
+public struct ChatCanvas: Equatable, Identifiable {
+  public let id: String
+  /// `chart`, `table`, `code`, `markdown`, `form`, `dashboard`, `deck`, `image`, `artifact`, or a type the app does not draw.
+  public let type: String
+  public let title: String
+  public let data: JSONValue
+}
+
+/// The tool's name on the wire.
+public let CANVAS_TOOL = "canvas"
+
+/// A finished canvas call's artifact (`canvasResultOf`): none for any other call, one still running, or one the tool refused (`{ error }`). An
+/// artifact without a title is titled by its type.
+public func canvasResult(_ tool: ChatTool) -> ChatCanvas? {
+  if tool.name != CANVAS_TOOL || tool.state != "result" { return none }
+  guard let result = tool.result else { return none }
+  guard let type = result["type"]?.string else { return none }
+  if type.isEmpty { return none }
+  guard let data = result["data"] else { return none }
+  let title = result["title"]?.string ?? ""
+  return ChatCanvas(id: tool.id, type: type, title: title.isEmpty ? type : title, data: data)
+}
+
+/// A string member that says something; none when it is absent, not a string or empty.
+public func canvasWords(_ value: JSONValue?) -> String? {
+  guard let text = value?.string else { return none }
+  return text.isEmpty ? none : text
+}
+
+/// What a finished call hands the canvas sheet (`artifactOf`): its canvas; a generated file, as code when it names its language and as a document
+/// otherwise; or the `artifact` a tool returned for its own panel. None for a call that failed or carries none.
+public func canvasArtifact(_ tool: ChatTool) -> ChatCanvas? {
+  if tool.state != "result" || tool.failed { return none }
+  if let canvas = canvasResult(tool) { return canvas }
+  guard let result = tool.result else { return none }
+  if tool.name == "generateFile" {
+    guard let content = result["content"]?.string else { return none }
+    let language = canvasWords(result["language"])
+    let type = language != none ? "code" : "markdown"
+    let data = language.map {
+      lang in
+      jsonObject(["language": String.encode(lang), "code": String.encode(content)])
+    } ??
+      jsonObject(["content": String.encode(content)])
+    return ChatCanvas(
+      id: tool.id,
+      type: type,
+      title: canvasWords(result["filename"]) ?? canvasWords(result["title"]) ?? type,
+      data: data,
+    )
+  }
+  guard let artifact = result["artifact"] else { return none }
+  return ChatCanvas(
+    id: tool.id,
+    type: canvasWords(artifact["type"]) ?? "markdown",
+    title: canvasWords(artifact["title"]) ?? tool.name,
+    data: artifact["data"] ?? artifact["content"] ?? artifact,
+  )
+}
+
+/// The artifacts of a conversation, oldest first: those of its messages, then those of the reply on its way (`canvasArtifacts`, the panel's store).
+public func conversationCanvases(_ messages: [ChatMessage], live: [ChatTool] = []) -> [ChatCanvas] {
+  var out: [ChatCanvas] = []
+  for message in messages {
+    for tool in message.tools { if let canvas = canvasArtifact(tool) { out.append(canvas) } }
+  }
+  for tool in live { if let canvas = canvasArtifact(tool) { out.append(canvas) } }
+  return out
+}
+
+/// What the canvas sheet shows (`CodePanel`'s `current`): the last artifact that is not an image; none while there is none.
+public func currentCanvas(_ canvases: [ChatCanvas]) -> ChatCanvas? {
+  canvases.last(where: { canvas in canvas.type != "image" })
+}
+
+/// The id of the last artifact the reply on its way has drawn, empty while it has drawn none: a new one opens the canvas (`onArtifact`).
+public func liveCanvasId(_ live: [ChatTool]) -> String {
+  conversationCanvases([], live: live).last?.id ?? ""
+}
+
+/// A value written as text: a string as it is, a number as JavaScript writes it (`3`, not `3.0`), a flag as `true` or `false`.
+public func canvasText(_ value: JSONValue?) -> String {
+  guard let held = value else { return "" }
+  if let text = held.string { return text }
+  if let number = held.number {
+    return number == number.rounded() && abs(number) < 1e15 ? "\(Int(number))" : "\(number)"
+  }
+  if let flag = held.bool { return flag ? "true" : "false" }
+  return ""
+}
+
+/// An array of values as text; empty when it is not an array.
+public func canvasTexts(_ value: JSONValue?) -> [String] {
+  (value?.array ?? []).map { item in canvasText(item) }
+}
+
+/// The code of a canvas that is code (`CodeRenderer`): a `code` canvas's language and code, or an `artifact` that names its language and holds its
+/// content. None for any other.
+public func canvasCode(_ canvas: ChatCanvas) -> (String, String)? {
+  if canvas.type == "code" {
+    return (canvasText(canvas.data["language"]), canvasText(canvas.data["code"]))
+  }
+  if canvas.type == "artifact", let language = canvasWords(canvas.data["language"]) {
+    return (language, canvasText(canvas.data["content"]))
+  }
+  return none
+}
+
+/// The words of a document canvas: a `markdown` canvas's content, an `artifact`'s (one with no language).
+public func canvasDocument(_ canvas: ChatCanvas) -> String { canvasText(canvas.data["content"]) }
+
+/// One series of a chart: its name and a value per label.
+public struct CanvasSeries: Equatable {
+  public let label: String
+  public let values: [Double]
+}
+
+/// A generated chart (`ChartRenderer`'s `ChartData`): `bar`, `line` or `pie`, its labels and its series.
+public struct CanvasChart: Equatable {
+  public let kind: String
+  public let labels: [String]
+  public let series: [CanvasSeries]
+}
+
+/// A chart from its data: `chartType`, `labels` and `datasets` (`{ label, values }`). A value that is not a number is zero (`values[i] || 0`).
+public func canvasChart(_ data: JSONValue?) -> CanvasChart {
+  var series: [CanvasSeries] = []
+  for set in data?["datasets"]?.array ?? [] {
+    series
+    .append(
+      CanvasSeries(
+        label: canvasText(set["label"]),
+        values: (set["values"]?.array ?? []).map { value in value.number ?? 0.0 },
+      ),
+    )
+  }
+  return CanvasChart(
+    kind: canvasText(data?["chartType"]),
+    labels: canvasTexts(data?["labels"]),
+    series: series,
+  )
+}
+
+/// A series' value for each label, zero where it has none.
+public func seriesValues(_ chart: CanvasChart, _ series: CanvasSeries) -> [(String, Double)] {
+  var out: [(String, Double)] = []
+  var i = 0
+  for label in chart.labels {
+    out.append((label, i < series.values.count ? series.values[i] : 0.0))
+    i += 1
+  }
+  return out
+}
+
+/// A generated table (`TableRenderer`'s `TableData`): its headers and its rows of cells.
+public struct CanvasTable: Equatable {
+  public let headers: [String]
+  public let rows: [[String]]
+}
+
+public func canvasTable(_ data: JSONValue?) -> CanvasTable {
+  CanvasTable(
+    headers: canvasTexts(data?["headers"]),
+    rows: (data?["rows"]?.array ?? []).map { row in canvasTexts(row) },
+  )
+}
+
+/// A field of a generated form (`FormRenderer`'s `FormField`): `text`, `select` or `checkbox`.
+public struct CanvasField: Equatable {
+  public let name: String
+  public let type: String
+  public let label: String
+  public var options: [String] = []
+}
+
+public func canvasFields(_ data: JSONValue?) -> [CanvasField] {
+  var out: [CanvasField] = []
+  var index = 0
+  for field in data?["fields"]?.array ?? [] {
+    index += 1
+    let label = canvasText(field["label"])
+    out
+    .append(
+      CanvasField(
+        name: canvasWords(field["name"]) ?? "field-\(index)",
+        type: canvasText(field["type"]),
+        label: label,
+        options: canvasTexts(field["options"]),
+      ),
+    )
+  }
+  return out
+}
+
+/// A widget of a dashboard (`DashboardWidget`): a `stat` (label, value, delta), a `chart`, a `table` or a `text` (title, content).
+public struct CanvasWidget: Equatable {
+  public let kind: String
+  public var title: String = ""
+  public var label: String = ""
+  public var value: String = ""
+  public var delta: String = ""
+  public var content: String = ""
+  /// The widget itself, for a chart's or a table's reader.
+  public var data: JSONValue? = none
+}
+
+public func canvasWidgets(_ data: JSONValue?) -> [CanvasWidget] {
+  var out: [CanvasWidget] = []
+  for widget in data?["widgets"]?.array ?? [] {
+    out
+    .append(
+      CanvasWidget(
+        kind: canvasText(widget["kind"]),
+        title: canvasText(widget["title"]),
+        label: canvasText(widget["label"]),
+        value: canvasText(widget["value"]),
+        delta: canvasText(widget["delta"]),
+        content: canvasText(widget["content"]),
+        data: widget,
+      ),
+    )
+  }
+  return out
+}
+
+/// A slide of a deck (`DeckSlide`): its title, the line under it, its points and its words.
+public struct CanvasSlide: Equatable {
+  public let title: String
+  public var subtitle: String = ""
+  /// The points as a Markdown list (`- point`), empty with none.
+  public var bullets: String = ""
+  public var body: String = ""
+}
+
+public func canvasSlides(_ data: JSONValue?) -> [CanvasSlide] {
+  var out: [CanvasSlide] = []
+  for slide in data?["slides"]?.array ?? [] {
+    let points = canvasTexts(slide["bullets"]).map { point in "- \(point)" }
+    out
+    .append(
+      CanvasSlide(
+        title: canvasText(slide["title"]),
+        subtitle: canvasText(slide["subtitle"]),
+        bullets: points.joined(separator: "\n"),
+        body: canvasText(slide["body"]),
+      ),
+    )
+  }
+  return out
+}

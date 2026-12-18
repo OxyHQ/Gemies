@@ -43,6 +43,8 @@ public struct GemieComposer: View {
   /// A surface whose endpoint reads the prompt and nothing else (writing a skill, `useAliaComposer`'s `promptOnly`): the pill with the
   /// microphone, and no "+", attachments, power selector or voice button, since none of them would reach it.
   var promptOnly: Bool = false
+  /// Opens the conversation's canvas sheet from the "+" (`onOpenCanvas`); none where there is no conversation to hold one.
+  var onCanvas: (() -> Void)? = none
   /// The line the "+" menu leaves when an item is chosen: the app sends text only for now.
   @State private var attached: String? = none
   /// The camera panel the add menu's Camera opens (`CameraSheet`).
@@ -132,6 +134,7 @@ public struct GemieComposer: View {
       images: images,
       documents: documents,
       onLocked: { key in GemieHost.shared.featureLocked(key) },
+      onCanvas: onCanvas,
     )
   }
 
