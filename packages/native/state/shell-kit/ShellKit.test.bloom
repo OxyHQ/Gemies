@@ -61,3 +61,25 @@ test("renaming opens on the chat's title and closes forgetting it") {
   rename.close()
   #expect(rename.conversationId == none)
 }
+
+test("a folder is saved with a name, and renamed only to a new one") {
+  let folder = FolderDialogState()
+  folder.show(id: none, name: "")
+  #expect(folder.savable == false)
+  folder.name = "Ideas"
+  #expect(folder.savable)
+  folder.show(id: "f1", name: "Ideas")
+  #expect(folder.savable == false)
+  folder.name = " Ideas 2 "
+  #expect(folder.savable)
+}
+
+test("a new project starts on the first colour, an edited one on its own") {
+  let project = ProjectDialogState()
+  project.show(id: none, name: "", description: "", color: none)
+  #expect(project.color == "#3b82f6")
+  project.show(id: "p1", name: "Trip", description: "", color: "#10b981")
+  #expect(project.editing == "p1")
+  #expect(project.color == "#10b981")
+  #expect(PROJECT_COLORS.count == 6)
+}

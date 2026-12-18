@@ -410,6 +410,12 @@ public struct ApiCollection: Codable, Equatable, Identifiable {
   public let kind: String
   public let name: String
   public let conversationIds: [String]
+  /// A project's description, its colour (`#3b82f6`…) and glyph name; a folder's colour and glyph.
+  public var description: String? = none
+  public var color: String? = none
+  public var icon: String? = none
+  /// Whether it is open in the sidebar, kept on the account.
+  public var isExpanded: Bool? = none
 }
 
 /// How the person files their conversations on their account (`GET /conversations/collections`): their folders and projects, the chats they pinned (oldest pin first) and their favourites.

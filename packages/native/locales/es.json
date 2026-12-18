@@ -390,7 +390,8 @@
     "delete": "Eliminar",
     "cancel": "Cancelar",
     "save": "Guardar",
-    "user": "Usuario"
+    "user": "Usuario",
+    "create": "Crear"
   },
   "tabs": {
     "alia": "Alia",
@@ -1310,7 +1311,45 @@
       "deleteFailed_other": "No se pudieron eliminar {{count}} elementos.",
       "deletePartial": "Se eliminaron {{deleted}}. Falló la eliminación de {{failed}}."
     },
-    "renameFailed": "No se pudo cambiar el nombre de la conversación. Inténtalo de nuevo."
+    "renameFailed": "No se pudo cambiar el nombre de la conversación. Inténtalo de nuevo.",
+    "projects": "Proyectos",
+    "editProject": "Editar proyecto",
+    "deleteProject": "Eliminar proyecto",
+    "deleteProjectTitle": "¿Eliminar este proyecto?",
+    "deleteProjectDescription": "Se elimina «{{name}}». Sus chats se conservan y vuelven a Recientes.",
+    "moveToProject": "Mover a proyecto",
+    "noProject": "Sin proyecto",
+    "moveToFolder": "Mover a carpeta",
+    "noFolder": "Sin carpeta",
+    "renameFolder": "Renombrar carpeta",
+    "deleteFolder": "Eliminar carpeta",
+    "deleteFolderTitle": "¿Eliminar esta carpeta?",
+    "deleteFolderDescription": "Se elimina «{{name}}». Sus chats se conservan y vuelven al historial.",
+    "newCollection": "Nuevo proyecto o carpeta",
+    "newProject": "Nuevo proyecto",
+    "newFolder": "Nueva carpeta",
+    "newFolderTitle": "Nueva carpeta",
+    "renameFolderTitle": "Renombrar carpeta",
+    "folderName": "Nombre de la carpeta",
+    "projectDialog": {
+      "newTitle": "Nuevo proyecto",
+      "editTitle": "Editar proyecto",
+      "newDescription": "Crea un proyecto para organizar tus conversaciones",
+      "editDescription": "Actualiza los datos del proyecto",
+      "name": "Nombre",
+      "description": "Descripción (opcional)",
+      "color": "Color"
+    },
+    "colors": {
+      "blue": "Azul",
+      "purple": "Morado",
+      "rose": "Rosa",
+      "yellow": "Ámbar",
+      "lime": "Verde",
+      "cyan": "Cian"
+    },
+    "projectOptions": "Opciones de {{name}}",
+    "folderOptions": "Opciones de {{name}}"
   },
   "dialogs": {
     "invite": {

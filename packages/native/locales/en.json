@@ -390,7 +390,8 @@
     "delete": "Delete",
     "cancel": "Cancel",
     "save": "Save",
-    "user": "User"
+    "user": "User",
+    "create": "Create"
   },
   "tabs": {
     "alia": "Alia",
@@ -1271,7 +1272,45 @@
       "deleteFailed_other": "Could not delete {{count}} items.",
       "deletePartial": "Deleted {{deleted}}. Could not delete {{failed}}."
     },
-    "renameFailed": "Couldn't rename the chat. Try again."
+    "renameFailed": "Couldn't rename the chat. Try again.",
+    "projects": "Projects",
+    "editProject": "Edit Project",
+    "deleteProject": "Delete Project",
+    "deleteProjectTitle": "Delete this project?",
+    "deleteProjectDescription": "“{{name}}” is removed. Its chats are kept and move back to Recent.",
+    "moveToProject": "Move to project",
+    "noProject": "No project",
+    "moveToFolder": "Move to folder",
+    "noFolder": "No folder",
+    "renameFolder": "Rename folder",
+    "deleteFolder": "Delete folder",
+    "deleteFolderTitle": "Delete this folder?",
+    "deleteFolderDescription": "“{{name}}” is removed. Its chats are kept and move back to History.",
+    "newCollection": "New project or folder",
+    "newProject": "New project",
+    "newFolder": "New folder",
+    "newFolderTitle": "New folder",
+    "renameFolderTitle": "Rename folder",
+    "folderName": "Folder name",
+    "projectDialog": {
+      "newTitle": "New project",
+      "editTitle": "Edit project",
+      "newDescription": "Create a project to organize your conversations",
+      "editDescription": "Update your project details",
+      "name": "Name",
+      "description": "Description (optional)",
+      "color": "Colour"
+    },
+    "colors": {
+      "blue": "Blue",
+      "purple": "Purple",
+      "rose": "Pink",
+      "yellow": "Amber",
+      "lime": "Green",
+      "cyan": "Cyan"
+    },
+    "projectOptions": "Options for {{name}}",
+    "folderOptions": "Options for {{name}}"
   },
   "dialogs": {
     "invite": {

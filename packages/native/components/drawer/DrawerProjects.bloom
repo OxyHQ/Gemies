@@ -1,0 +1,327 @@
+// The drawer's projects and folders (`sidebar.tsx`'s `tree`, `sidebar-menus.tsx`'s `ProjectMenu`, `FolderMenu`, `NewCollectionAction` and
+// `FolderNameDialog`, `project-edit-dialog.tsx`, and `useAccountCollections` of `collections.ts`): BloomUI's `TreeSection` "Projects", whose "+"
+// makes a project or a folder, each one a row that opens into the chats filed in it, with its menu. They are the account's: every change answers
+// with how the account files its chats now, which the history keeps (and the realtime `collections` event says to every other device).
+
+import Api
+import ChatKit
+import GemieSidebar
+import Session
+import Settings
+import ShellKit
+import Sidebar
+
+/// A change the server refused: said, and its state is the one the history still holds (`reported`).
+@MainActor
+func fileWith(_ change: () async throws -> ApiCollections, locale: String) async {
+  do { ChatHistoryStore.shared.file(try await change()) } catch {
+    toast.error(String(localized: "sidebar.collectionsError", locale: locale))
+  }
+}
+
+/// Opens or closes a project or a folder in the tree (`toggleExpanded`), kept on the account.
+@MainActor
+func toggleCollection(_ collection: ApiCollection, locale: String) {
+  let open = collection.isExpanded ?? true
+  Task { await fileWith({ try await Session.shared.api().updateCollection(collection.id, ["isExpanded": Bool.encode(!open)]) }, locale: locale) }
+}
+
+/// Files a chat in one project or one folder, or in neither (`fileConversation`): out of every other one that holds it, then into `target`.
+@MainActor
+func fileChat(_ conversationId: String, into target: String?, locale: String) {
+  let steps = filingSteps(conversationId, ChatHistoryStore.shared.collections, target: target)
+  Task {
+    for step in steps {
+      await fileWith({ try await Session.shared.api().setCollectionMember(step.0, conversationId, step.1) }, locale: locale)
+    }
+  }
+}
+
+/// Deletes a project or a folder after asking (`askDeleteProject`, `askDeleteFolder`): its chats are kept and go back to the list.
+@MainActor
+func askDeleteCollection(_ collection: ApiCollection, locale: String) {
+  let project = collection.kind == "project"
+  Task {
+    let sure = await confirm(
+      title: String(localized: project ? "sidebar.deleteProjectTitle" : "sidebar.deleteFolderTitle", locale: locale),
+      message: String(
+        localized: project ? "sidebar.deleteProjectDescription" : "sidebar.deleteFolderDescription",
+        args: ["name": collection.name],
+        locale: locale,
+      ),
+      confirmLabel: String(localized: "common.delete", locale: locale),
+      cancelLabel: String(localized: "common.cancel", locale: locale),
+      destructive: true,
+    )
+    if sure { await fileWith({ try await Session.shared.api().deleteCollection(collection.id) }, locale: locale) }
+  }
+}
+
+/// The "+" of the tree's heading (`NewCollectionAction`): a new project or a new folder.
+struct NewCollectionMenu: View {
+  private let prefs = Preferences.shared
+
+  var body: some View {
+    let locale = prefs.locale
+    Menu(
+      Button(Icon(.add)).shape(.circle).style(.subtle).tint(.neutral).size(.compact).label(String(localized: "sidebar.newCollection", locale: locale)),
+    ) {
+      Item(String(localized: "sidebar.newProject", locale: locale))
+      .onPress { ProjectDialogState.shared.show(id: none, name: "", description: "", color: none) }
+      Item(String(localized: "sidebar.newFolder", locale: locale)).onPress { FolderDialogState.shared.show(id: none, name: "") }
+    }
+  }
+}
+
+/// A project's menu (`ProjectMenu`: edit, delete) or a folder's (`FolderMenu`: rename, delete).
+struct CollectionMenu: View {
+  let collection: ApiCollection
+  private let prefs = Preferences.shared
+
+  var body: some View {
+    let locale = prefs.locale
+    let project = collection.kind == "project"
+    Menu(
+      DrawerMore(
+        label: String(localized: project ? "sidebar.projectOptions" : "sidebar.folderOptions", args: ["name": collection.name], locale: locale),
+      ),
+    ) {
+      if project {
+        Item(String(localized: "sidebar.editProject", locale: locale))
+        .onPress {
+          ProjectDialogState.shared.show(id: collection.id, name: collection.name, description: collection.description ?? "", color: collection.color)
+        }
+      } else {
+        Item(String(localized: "sidebar.renameFolder", locale: locale)).onPress { FolderDialogState.shared.show(id: collection.id, name: collection.name) }
+      }
+      Divider()
+      Item(String(localized: project ? "sidebar.deleteProject" : "sidebar.deleteFolder", locale: locale))
+      .destructive()
+      .onPress { askDeleteCollection(collection, locale: locale) }
+    }
+    .id("collection-\(collection.id)-\(collection.name)")
+  }
+}
+
+/// The tree's section "Projects": each project, then each folder, as a row that opens into its chats (a chat's row as the history draws it: the
+/// pin's glyph, the title, the time, its menu). Signed in it stands even while empty: it holds "+".
+struct DrawerProjects: View {
+  let text: ShellText
+  let selected: String?
+  let onOpen: (String) -> Void
+  private let history = ChatHistoryStore.shared
+  private let prefs = Preferences.shared
+
+  func chatItem(_ chat: ApiConversationSummary, _ now: Date) -> TreeItem {
+    let title = chat.title ?? ""
+    let pinned = (history.collections?.pinned ?? []).contains(chat.id)
+    return TreeItem(
+      id: chat.id,
+      label: title.isEmpty ? text.newConversation : title,
+      icon: pinned ? .pushpin : none,
+      meta: historyTime(chat.updatedAt, now: now),
+      onPress: { onOpen(chat.id) },
+      actions: { ChatRowMenu(key: "chat:\(chat.id)", conversationId: chat.id, title: title, selecting: false) },
+      actionsOnHover: true,
+    )
+  }
+
+  func items(_ now: Date) -> [TreeItem] {
+    let locale = prefs.locale
+    var out: [TreeItem] = []
+    for section in collectionSections(history.conversations, history.collections) {
+      let collection = section.collection
+      let open = collection.isExpanded ?? true
+      var children: [TreeItem] = []
+      for chat in section.conversations { children.append(chatItem(chat, now)) }
+      out
+      .append(
+        TreeItem(
+          id: "\(collection.kind):\(collection.id)",
+          label: collection.name,
+          icon: open ? .folderOpen : .folder,
+          onPress: { toggleCollection(collection, locale: locale) },
+          actions: { CollectionMenu(collection: collection) },
+          actionsOnHover: true,
+          children: children,
+          expanded: open,
+          onExpandedChange: { _ in toggleCollection(collection, locale: locale) },
+        ),
+      )
+    }
+    return out
+  }
+
+  var body: some View {
+    TreeSection(
+      label: String(localized: "sidebar.projects", locale: prefs.locale),
+      items: items(Date.now),
+      selected: selected,
+      size: .md,
+      actions: { NewCollectionMenu() },
+    )
+  }
+}
+
+/// A project's dialog (`ProjectEditDialog`): its name, an optional description and its colour (Bloom's chips, by name), created or saved.
+public struct ProjectDialog: View {
+  private let dialog = ProjectDialogState.shared
+  private let prefs = Preferences.shared
+
+  func save() {
+    let name = dialog.name.trimmed()
+    if name.isEmpty { return }
+    let described = dialog.description.trimmed()
+    let color = dialog.color
+    let editing = dialog.editing
+    let locale = prefs.locale
+    dialog.close()
+    Task {
+      if let id = editing {
+        await fileWith(
+          {
+            try await Session.shared.api()
+            .updateCollection(
+              id,
+              [
+                "name": String.encode(name),
+                "description": described.isEmpty ? JSONValue.null : String.encode(described),
+                "color": String.encode(color),
+              ],
+            )
+          },
+          locale: locale,
+        )
+      } else {
+        await fileWith(
+          {
+            try await Session.shared.api()
+            .createCollection(
+              kind: "project",
+              name: name,
+              description: described.isEmpty ? none : described,
+              icon: pickOne(PROJECT_ICONS),
+              color: color,
+            )
+          },
+          locale: locale,
+        )
+      }
+    }
+  }
+
+  public var body: some View {
+    let locale = prefs.locale
+    let editing = dialog.editing != none
+    Dialog(
+      VStack(alignment: .leading, spacing: .lg) {
+        TextField(
+          Binding(get: dialog.name, set: { value in dialog.name = value }),
+          String(localized: "sidebar.projectDialog.name", locale: locale),
+        )
+        .autoFocus()
+        .onSubmit { save() }
+        TextField(
+          Binding(get: dialog.description, set: { value in dialog.description = value }),
+          String(localized: "sidebar.projectDialog.description", locale: locale),
+        )
+        VStack(alignment: .leading, spacing: .sm) {
+          Text(String(localized: "sidebar.projectDialog.color", locale: locale)).font(.body2).weight(.medium)
+          ChipRow {
+            for option in PROJECT_COLORS {
+              ProjectColorChip(option: option, selected: option.value == dialog.color, onPick: { dialog.color = option.value })
+              .id(option.value)
+            }
+          }
+          .label(String(localized: "sidebar.projectDialog.color", locale: locale))
+        }
+      },
+    )
+    .title(String(localized: editing ? "sidebar.projectDialog.editTitle" : "sidebar.projectDialog.newTitle", locale: locale))
+    .message(String(localized: editing ? "sidebar.projectDialog.editDescription" : "sidebar.projectDialog.newDescription", locale: locale))
+    .buttons(
+      [
+        { label: String(localized: "common.cancel", locale: locale), color: "cancel" },
+        {
+          label: String(localized: editing ? "common.save" : "common.create", locale: locale),
+          disabled: dialog.name.trimmed().isEmpty,
+          shouldCloseOnPress: false,
+          onPress: { save() },
+        },
+      ],
+    )
+    .presented(Binding(get: dialog.open, set: { on in if !on { dialog.close() } }))
+  }
+}
+
+/// One colour of the project's dialog: a chip with its name, checked while chosen. Not yet in its hue (`.hue`): Kotlin's `Chip` does not take one.
+struct ProjectColorChip: View {
+  let option: ProjectColor
+  let selected: Bool
+  let onPick: () -> Void
+  private let prefs = Preferences.shared
+
+  var body: some View {
+    Chip(
+      Group {
+        if selected { Icon(.check) }
+      },
+      Text(String(localized: option.labelKey, locale: prefs.locale)),
+    )
+    .size(.xl)
+    .selected(selected)
+    .role(.radio)
+    .accessibilityState(checked: selected)
+    .onPress { onPick() }
+  }
+}
+
+/// A folder's name (`FolderNameDialog`): a new folder, or a new name for one.
+public struct FolderDialog: View {
+  private let dialog = FolderDialogState.shared
+  private let prefs = Preferences.shared
+
+  func save() {
+    if !dialog.savable { return }
+    let name = dialog.name.trimmed()
+    let editing = dialog.editing
+    let locale = prefs.locale
+    dialog.close()
+    Task {
+      if let id = editing {
+        await fileWith({ try await Session.shared.api().updateCollection(id, ["name": String.encode(name)]) }, locale: locale)
+      } else {
+        await fileWith(
+          {
+            try await Session.shared.api()
+            .createCollection(kind: "folder", name: name, description: none, icon: pickOne(FOLDER_ICONS), color: pickOne(COLLECTION_COLORS))
+          },
+          locale: locale,
+        )
+      }
+    }
+  }
+
+  public var body: some View {
+    let locale = prefs.locale
+    let editing = dialog.editing != none
+    Dialog(
+      TextField(Binding(get: dialog.name, set: { value in dialog.name = value }), String(localized: "sidebar.folderName", locale: locale))
+      .autoFocus()
+      .onSubmit { save() },
+    )
+    .title(String(localized: editing ? "sidebar.renameFolderTitle" : "sidebar.newFolderTitle", locale: locale))
+    .buttons(
+      [
+        { label: String(localized: "common.cancel", locale: locale), color: "cancel" },
+        {
+          label: String(localized: editing ? "common.save" : "common.create", locale: locale),
+          disabled: !dialog.savable,
+          shouldCloseOnPress: false,
+          onPress: { save() },
+        },
+      ],
+    )
+    .presented(Binding(get: dialog.open, set: { on in if !on { dialog.close() } }))
+  }
+}

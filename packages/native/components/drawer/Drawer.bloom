@@ -6,7 +6,7 @@
 // Support, the Privacy Policy and the Terms of Service; Settings always) over Oxy's `ProfileButton`, whose menu adds Upgrade to Pro (not for someone who pays)
 // and Invite friends. Each row has its menu (`DrawerMenus`: under a fine pointer in place of its time); while rows are chosen their bar takes the header's place,
 // with the one row's menu or the batch's (pin, delete). A list that could not be read says so with a retry. The room around it (12 above and below, 6 across in the
-// drawer) is the shell's. The web's projects, folders and spaces are not drawn: the native app has no list of them yet.
+// drawer) is the shell's. Projects and folders are BloomUI's tree (`DrawerProjects`); the web's spaces are not drawn yet.
 
 import Api
 import BillingKit
@@ -646,6 +646,14 @@ public struct GemiesSidebar: View {
         if gemiesAny() { SidebarSection(title: text.yourGemies, rows: gemieRows(text)) }
         let chats = drawerChats()
         if !chats.isEmpty { SidebarSection(title: text.chats, rows: chatRows(text, chats)) }
+        // Projects and folders, for the chats filed in them (`tree`'s last section); a search leaves them out, as it does the pinned gemies.
+        if !menu.searching {
+          DrawerProjects(
+            text: text,
+            selected: pathname.hasPrefix("/c/") ? String(pathname.dropFirst(3)) : none,
+            onOpen: { id in press("chat:\(id)", { go(Route.conversation(id: id)) }) },
+          )
+        }
         if (catalogue.mineState == .loading && catalogue.mine.isEmpty) || history.state == .loading {
           SidebarRowsSkeleton(rows: 4)
         }

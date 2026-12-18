@@ -1312,7 +1312,7 @@
       "item": "Selección múltiple de filas (pulsación larga) con barra de «N seleccionados» y fijar a la vez",
       "ref": "packages/app/src/shell/sidebar-selection-actions.ts#sidebarSelectionActions",
       "status": "partial",
-      "blocker": ["session"],
+      "blocker": ["session", "bloom:ag-tree-item-selection"],
       "noSession": false,
       "verified": "code",
       "impact": 1,
@@ -1324,7 +1324,7 @@
       ],
       "size": "S",
       "wave": 4,
-      "note": "Con una fila elegida la barra muestra su propio menú; con varias, fijar o desfijar juntos (gemies en este dispositivo, chats en la cuenta) y borrar en lote chats, grupos y gemies propios con una confirmación que lista lo que se va y avisos de hecho/fallo/parcial (`selectionTargets`, `batchOutcome`, probados). Faltan proyectos, carpetas y espacios en el lote (llegan con ellos). Sin probar con cuenta real."
+      "note": "Con una fila elegida la barra muestra su propio menú; con varias, fijar o desfijar juntos (gemies en este dispositivo, chats en la cuenta) y borrar en lote chats, grupos y gemies propios con una confirmación que lista lo que se va y avisos de hecho/fallo/parcial (`selectionTargets`, `batchOutcome`, probados). Proyectos y carpetas no entran en el lote: sus filas son TreeItem de BloomUI, que no se pueden elegir (sin pulsación larga ni casilla). Faltan los espacios (llegan con ellos). Sin probar con cuenta real."
     },
     {
       "id": "agents.drawer-search",
@@ -1384,7 +1384,7 @@
       "id": "agents.drawer-chat-menu",
       "item": "Menú de cada chat: renombrar, fijar, favorito, mover a proyecto o carpeta, borrar",
       "ref": "packages/app/src/shell/sidebar-menus.tsx#ConversationMenu",
-      "status": "partial",
+      "status": "done",
       "blocker": ["session"],
       "noSession": false,
       "verified": "code",
@@ -1392,7 +1392,7 @@
       "covers": ["packages/app/src/shell/sidebar-menus.tsx"],
       "size": "M",
       "wave": 3,
-      "note": "Cada chat (y cada grupo) tiene su «⋯»: renombrar (diálogo de Bloom, PATCH /conversations/:id { title }, solo el título: #406), fijar, favorito (PATCH /conversations/:id) y borrar con confirmación. Falta mover a proyecto o carpeta, que llega con los proyectos. Sin probar con cuenta real.",
+      "note": "Cada chat (y cada grupo) tiene su «⋯»: renombrar (diálogo de Bloom, PATCH /conversations/:id { title }, solo el título: #406), fijar, favorito (PATCH /conversations/:id), mover a proyecto o a carpeta (submenú con la elección marcada; en un solo sitio a la vez) y borrar con confirmación. Sin probar con cuenta real.",
       "native": [
         "packages/native/components/drawer/DrawerMenus.bloom#ChatRowMenu",
         "packages/native/components/drawer/ChatActions.bloom#RenameChatDialog"
@@ -1402,7 +1402,7 @@
       "id": "agents.drawer-projects-folders",
       "item": "Proyectos y carpetas del cajón: crear, editar (nombre, descripción, color), mover chats, borrar",
       "ref": "packages/app/src/features/projects/ui/project-edit-dialog.tsx#ProjectEditDialog",
-      "status": "missing",
+      "status": "done",
       "blocker": ["session"],
       "noSession": false,
       "verified": "code",
@@ -1419,7 +1419,13 @@
         "Diálogo de proyecto y de carpeta",
         "Mover un chat a proyecto o carpeta y borrar con confirmación"
       ],
-      "note": "Colecciones de la cuenta, iguales en cada dispositivo. import-local-collections migra datos locales antiguos de la web y no aplica al nativo."
+      "note": "La sección «Projects» es el TreeSection de BloomUI: su «+» crea un proyecto (nombre, descripción y color) o una carpeta, cada uno se abre y cierra guardándolo en la cuenta (isExpanded) con sus chats dentro (favoritos primero; una carpeta no repite lo de un proyecto ni los chats de un gemie: `collectionSections`, probado), y su menú edita/renombra o borra con confirmación. Los chats se mueven desde su menú (`filingSteps`: en un solo sitio a la vez, probado). Todo sobre /conversations/collections. Dentro del árbol las filas no muestran el indicador de respuesta ni el contador de no leídos (el TreeItem de BloomUI no lleva insignias). Los colores del diálogo son chips con su nombre, no en su tono: el Chip de Kotlin aún no admite `.hue`. Sin probar con cuenta real.",
+      "native": [
+        "packages/native/components/drawer/DrawerProjects.bloom#DrawerProjects",
+        "packages/native/components/drawer/DrawerProjects.bloom#ProjectDialog",
+        "packages/native/components/drawer/DrawerProjects.bloom#FolderDialog",
+        "packages/sdk/bloom/state/chat-kit/ChatHistory.bloom#collectionSections"
+      ]
     },
     {
       "id": "agents.spaces-sidebar",
@@ -1877,6 +1883,14 @@
       "needs": "Un `onEndReached` de BloomUI `Sidebar` que pase al ScrollView de su contenido (el ScrollView ya lo tiene en web y Kotlin)",
       "origin": "packages/app/src/shell/sidebar.tsx#useSidebarProps",
       "items": ["agents.drawer-chats-history"],
+      "existing": ""
+    },
+    {
+      "id": "ag-tree-item-selection",
+      "title": "Las filas del TreeSection de BloomUI no se pueden elegir",
+      "needs": "En `TreeItem` de BloomUI: pulsación larga y casilla de selección (checked/selecting), como las filas de la lista del cajón",
+      "origin": "packages/app/src/shell/sidebar.tsx#SidebarView",
+      "items": ["agents.drawer-multiselect"],
       "existing": ""
     }
   ]

@@ -1324,3 +1324,41 @@ test("the line over the composer says a first message waiting for its conversati
   store.setConversation("c1", fresh: true)
   #expect(store.followUp == none)
 }
+
+test("projects come before folders, a folder leaves out what a project holds and a gemie's chats, favourites first inside") {
+  let list = [
+    summary("a", "A", "2026-12-05T10:00:00Z"),
+    summary("b", "B", "2026-12-06T10:00:00Z"),
+    summary("c", "C", "2026-12-07T10:00:00Z", agent: "g1"),
+    summary("g", "Group", "2026-12-07T10:00:00Z", members: ["g1", "g2"]),
+  ]
+  let filed = ApiCollections(
+    collections: [
+      ApiCollection(id: "f1", kind: "folder", name: "Notes", conversationIds: ["a", "b", "c"]),
+      ApiCollection(id: "p1", kind: "project", name: "Trip", conversationIds: ["a", "b", "g"]),
+    ],
+    pinned: [],
+    favorites: ["a"],
+  )
+  let sections = collectionSections(list, filed)
+  #expect(sections.map { s in s.collection.id } == ["p1", "f1"])
+  #expect(ids(sections[0].conversations) == ["a", "b"])
+  #expect(ids(sections[1].conversations) == [])
+}
+
+test("filing a chat takes it out of every other folder and project, then into the one chosen") {
+  let filed = ApiCollections(
+    collections: [
+      ApiCollection(id: "f1", kind: "folder", name: "Notes", conversationIds: ["a"]),
+      ApiCollection(id: "p1", kind: "project", name: "Trip", conversationIds: []),
+    ],
+    pinned: [],
+    favorites: [],
+  )
+  let into = filingSteps("a", filed, target: "p1")
+  #expect(into.map { s in "\(s.0):\(s.1)" } == ["f1:false", "p1:true"])
+  #expect(filingSteps("a", filed, target: "f1").isEmpty)
+  #expect(filingSteps("a", filed, target: none).map { s in s.0 } == ["f1"])
+  #expect(filedIn("a", filed, kind: "folder") == "f1")
+  #expect(filedIn("a", filed, kind: "project") == "")
+}

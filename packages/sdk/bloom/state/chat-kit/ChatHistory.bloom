@@ -163,3 +163,72 @@ public func historyRows(
   }
   return out
 }
+
+/// A folder or a project of the drawer's tree and the chats filed in it, in the order it lists them.
+public struct CollectionRows: Equatable {
+  public let collection: ApiCollection
+  public let conversations: [ApiConversationSummary]
+}
+
+/// The drawer's projects and folders with their chats (`sidebarSections`' `projects` and `folders`, `indexSidebarChats`' `filedRows`): the
+/// projects first, then the folders, each in the person's order. A chat is filed in one place at most: a folder leaves out what a project
+/// holds, and the chats of a gemie's thread. Inside each, favourites first, then the most recent. The groups and the spaces' rooms are listed
+/// elsewhere and never here.
+public func collectionSections(
+  _ conversations: [ApiConversationSummary],
+  _ collections: ApiCollections?,
+) -> [CollectionRows] {
+  var chats: [ApiConversationSummary] = []
+  var times: [Double] = []
+  for conversation in conversations {
+    if conversation.kind == "gemies" || isGroupChat(conversation) || !(conversation.spaceId ?? "").isEmpty { continue }
+    chats.append(conversation)
+    times.append(historyRecency(conversation))
+  }
+  var positions: [Int] = []
+  for i in 0..<chats.count { positions.append(i) }
+  let ordered = newestFirst(positions, times)
+  let favorites: Set<String> = Set(collections?.favorites ?? [])
+  var inProjects: Set<String> = []
+  for collection in collections?.collections ?? [] {
+    if collection.kind == "project" { for id in collection.conversationIds { inProjects.insert(id) } }
+  }
+  var out: [CollectionRows] = []
+  for kind in ["project", "folder"] {
+    for collection in collections?.collections ?? [] {
+      if collection.kind != kind { continue }
+      let members: Set<String> = Set(collection.conversationIds)
+      var first: [ApiConversationSummary] = []
+      var rest: [ApiConversationSummary] = []
+      for position in ordered {
+        let chat = chats[position]
+        if !members.contains(chat.id) { continue }
+        if kind == "folder" && (inProjects.contains(chat.id) || !(chat.agentId ?? "").isEmpty) { continue }
+        if favorites.contains(chat.id) { first.append(chat) } else { rest.append(chat) }
+      }
+      out.append(CollectionRows(collection: collection, conversations: first + rest))
+    }
+  }
+  return out
+}
+
+/// Where a chat is filed: the project holding it and the folder holding it (`ConversationMenu`'s `projectId` and `folderId`), "" for none.
+public func filedIn(_ conversationId: String, _ collections: ApiCollections?, kind: String) -> String {
+  for collection in collections?.collections ?? [] {
+    if collection.kind == kind && collection.conversationIds.contains(conversationId) { return collection.id }
+  }
+  return ""
+}
+
+/// The moves that file a chat in one place at most (`fileConversation`): out of every other project and folder that holds it, then into
+/// `target` (none: filed nowhere). Each step is the collection's id and whether the chat goes in.
+public func filingSteps(_ conversationId: String, _ collections: ApiCollections?, target: String?) -> [(String, Bool)] {
+  var steps: [(String, Bool)] = []
+  var already = false
+  for collection in collections?.collections ?? [] {
+    if !collection.conversationIds.contains(conversationId) { continue }
+    if collection.id == target { already = true } else { steps.append((collection.id, false)) }
+  }
+  if let into = target, !already { steps.append((into, true)) }
+  return steps
+}

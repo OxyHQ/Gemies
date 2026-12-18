@@ -78,9 +78,12 @@ struct RootLayout: View {
         )
         // The new group's dialog, opened from the drawer's "+" (the original's `GroupPickerDialog`).
         GroupPicker()
-        // The drawer's dialogs: a chat's new name (its menu and the conversation's) and the invitation (the account menu's "Invite friends").
+        // The drawer's dialogs: a chat's new name (its menu and the conversation's), the invitation (the account menu's "Invite friends"), and a
+        // project's and a folder's (the tree's "+" and their menus).
         RenameChatDialog()
         InviteDialog()
+        ProjectDialog()
+        FolderDialog()
       }
     }
     // The cold boot of the Oxy session: the app's own credential, else the device's. It never signs in. The SDK's conversations
