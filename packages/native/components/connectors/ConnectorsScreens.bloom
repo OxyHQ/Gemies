@@ -12,7 +12,6 @@ import ConnectorsKit
 import QueryContent
 import Session
 import Settings
-import Shell
 
 let CONNECTORS_COLUMN = 640.0
 
@@ -300,8 +299,7 @@ public struct ConnectorsCatalogue: View {
             .collapsible()
             .size(.lg)
             .placeholder(text.search),
-        )
-        .toolbarLeading(MenuButton()),
+        ),
     )
     .navigationBarBackButtonHidden()
     .scrollEdge(.soft)

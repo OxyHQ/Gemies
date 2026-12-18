@@ -210,9 +210,6 @@ struct GemieThreadChat: View {
   let gemie: ApiAgent
   let onDetail: () -> Void
   var onOpen: ((String) -> Void)? = none
-  /// The toolbar's first button where the chat is a tab's root (the app's menu); a chat pushed over another screen has Bloom's Back there
-  /// instead, alone, as the original's conversation toolbar (`navigationButton="back"`).
-  var leading: (() -> View)? = none
   /// One stretch of the thread, shown alone: no earlier pages behind it.
   var stretch: Bool = false
   @State private var draft: String = ""
@@ -242,7 +239,6 @@ struct GemieThreadChat: View {
       // in the "…" of the gemie's page, as in ChatGPT's dot.
       callLabel: text.callLabel,
       onCall: { callGemie(gemie, conversation: chat.conversationId) },
-      leading: leading,
       // The gemie's editor from the conversation's menu (`useOpenAgentEditor`).
       editAgents: [(gemie.id, agentName(gemie), gemie)],
       onEditAgent: { id in push(gemieEditRoute(id)) },
@@ -276,7 +272,6 @@ struct GemiesContent: View {
         gemie: gemie,
         onDetail: { onDetail(gemie.id) },
         onOpen: onOpen,
-        leading: { MenuButton() },
       )
       // The gemie's page emptied or deleted its conversation: the tab reads it again.
       .task(id: store.threadEpoch) { if store.threadEpoch > 0 { await loadDefaultGemie() } }

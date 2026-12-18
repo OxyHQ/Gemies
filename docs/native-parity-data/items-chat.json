@@ -1251,15 +1251,16 @@
       "id": "chat.sounds",
       "item": "Sonidos de apoyo (pensando, herramienta, conectar, colgar) del modo de voz",
       "ref": "packages/sdk/src/hooks/useSoundEffects.ts#useSoundEffects",
-      "status": "missing",
+      "status": "done",
       "covers": ["packages/app/src/features/voice/model/voice-sounds.ts"],
+      "native": ["packages/sdk/bloom/components/gemie-call/GemieCalls.bloom#played"],
       "size": "S",
-      "blocker": "bloom:chat-audio-playback",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 1,
       "wave": 4,
-      "note": "Solo suenan dentro de una llamada de voz; no hay sonido al enviar o recibir en el chat original."
+      "note": "Solo suenan dentro de una llamada de voz; no hay sonido al enviar o recibir en el chat original. Es platform.voice-sound-effects: SoundPlayer de Bloom con los mp3 de la app."
     },
     {
       "id": "chat.conversation-menu",
@@ -2651,7 +2652,7 @@
       "title": "Sin reproductor de audio en la std",
       "needs": "AudioPlayer en la biblioteca estándar (URL o archivo local, play/pausa/posición) para leer en voz alta, notas de voz y sonidos",
       "origin": "packages/sdk/src/hooks/useTTS.ts#useTTS",
-      "items": ["chat.voice-notes", "chat.read-aloud", "chat.sounds"],
+      "items": ["chat.voice-notes", "chat.read-aloud"],
       "existing": ""
     },
     {

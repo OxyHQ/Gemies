@@ -364,7 +364,7 @@
       "id": "platform.voice-audio-engine",
       "item": "Motor de audio de la llamada: micrófono (eco, ruido, ganancia) a PCM16 24 kHz y reproducción con colchón",
       "ref": "packages/sdk/src/lib/voice-audio-engine.ts#AudioContext",
-      "status": "partial",
+      "status": "done",
       "covers": [
         "packages/sdk/src/lib/voice-audio-engine.native.ts",
         "packages/sdk/src/lib/voice-audio-engine-types.ts",
@@ -374,7 +374,7 @@
         "packages/sdk/src/lib/deferred/expo-audio.web.ts"
       ],
       "size": "XL",
-      "blocker": ["bloom:platform-audio-stream-events"],
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 4,
@@ -385,8 +385,11 @@
         "Equivalente web (AudioWorklet desde un fichero propio con hash)",
         "Selección de salida: altavoz o auricular"
       ],
-      "note": "VoiceDevice pone la costura VoiceAudio sobre el AudioStream de Bloom (ADR 0017 de Bloom): micrófono por la vía de voz (cancelación de eco, ruido, ganancia; AudioRecord VOICE_COMMUNICATION en Android, worklets en la web), reproducción con colchón, barge-in con lo oído (interrupt), silencio del micrófono y altavoz/auricular (setRoute, solo donde el dispositivo dice la salida). Falta que la llamada sepa que el micrófono se fue a mitad (AudioStream solo lo dice en su state observado, sin aviso fuera de una vista) y silenciar la respuesta en la web (el original: «Silenciar audio de la llamada»). iOS en pausa. Sin probar con micrófono.",
-      "native": ["packages/sdk/bloom/lib/voice/VoiceDevice.bloom#VoiceDevice"]
+      "note": "VoiceDevice pone la costura VoiceAudio sobre el AudioStream de Bloom (ADR 0017 de Bloom): micrófono por la vía de voz (cancelación de eco, ruido, ganancia; AudioRecord VOICE_COMMUNICATION en Android, worklets en la web), reproducción con colchón, barge-in con lo oído (interrupt), silencio del micrófono, altavoz/auricular (setRoute, solo donde el dispositivo dice la salida) y silencio de la respuesta (setOutputMuted, el «Silenciar audio de la llamada» del original). Una parada que nadie pidió (onStopped, Bloom #2231) termina la llamada: micrófono o altavoz perdidos o fallo del audio, con mic-unavailable como el original; otra llamada que se queda el audio la cuelga. iOS en pausa. Sin probar con micrófono.",
+      "native": [
+        "packages/sdk/bloom/lib/voice/VoiceDevice.bloom#VoiceDevice",
+        "packages/sdk/bloom/lib/voice/VoiceDevice.bloom#voiceAudioStopOf"
+      ]
     },
     {
       "id": "platform.voice-room-state",
@@ -433,7 +436,7 @@
       "id": "platform.voice-call-screen",
       "item": "Pantalla de llamada a pantalla completa: marcando, temporizador, silenciar, salida de audio, minimizar y restaurar",
       "ref": "packages/sdk/src/components/voice/GemieCallScreen.tsx#GemieCallScreen",
-      "status": "partial",
+      "status": "done",
       "covers": [
         "packages/sdk/src/components/voice/call-backdrop-context.ts",
         "packages/sdk/src/components/voice/CallPresentation.web.tsx",
@@ -442,12 +445,12 @@
         "packages/sdk/src/components/voice/compiled-call-body.web.tsx"
       ],
       "size": "M",
-      "blocker": ["bloom:platform-call-dock-tabs"],
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 4,
       "wave": 3,
-      "note": "CallScreen de BloomUI presentado sobre toda la app mientras la pantalla de la llamada está arriba (CallDock.screenShows(): una hoja a pantalla completa, BottomSheet.sizing(.fullScreen), sin ruta), para Alia y cada gemie: la cara del gemie (GemieMark; la de Alia, su fila o su preset en orquídea) y su color de cuenta sembrando el escenario (callColor, las muestras del creador), marcando hasta que contesta, reloj mm:ss, reconectando, halo con el nivel de la voz, silenciar desactivado hasta que contesta (como el original), altavoz/auricular donde el dispositivo enruta y, donde no, el sonido de la llamada (aparece cuando AudioStream pueda silenciarlo: setOutputMuted, Bloom #2231), colgar y minimizar (también arrastrar abajo o atrás); minimizada sigue y la píldora del CallDock la devuelve o cuelga. Falta la píldora sobre la barra de pestañas de la app (NavigationStack no tiene accesorio): va sobre el compositor de los chats del SDK.",
+      "note": "CallScreen de BloomUI presentado sobre toda la app mientras la pantalla de la llamada está arriba (CallDock.screenShows(): una hoja a pantalla completa, BottomSheet.sizing(.fullScreen), sin ruta), para Alia y cada gemie: la cara del gemie (GemieMark; la de Alia, su fila o su preset en orquídea) y su color de cuenta sembrando el escenario (callColor, las muestras del creador), marcando hasta que contesta, reloj mm:ss, reconectando, halo con el nivel de la voz, silenciar desactivado hasta que contesta (como el original), altavoz/auricular donde el dispositivo enruta y, donde no, el sonido de la llamada (setOutputMuted del AudioStream, Bloom #2231), colgar y minimizar (también arrastrar abajo o atrás); minimizada sigue, la de Alia y la de cada gemie, y la píldora del CallDock la devuelve o cuelga: la pone el propio shell sobre la barra de pestañas en todas las pantallas (BottomAccessory, Bloom #2243), con sus textos en el idioma de la app (pillStatusLabels, pillLabels); el chat ya no dibuja la suya. El fondo ambiental de la llamada es platform.voice-levels-wave.",
       "native": [
         "packages/sdk/bloom/components/gemie-call/GemieCallScreen.bloom#GemieCallScreen",
         "packages/sdk/bloom/components/gemie-call/GemieCallScreen.bloom#GemieCallPresentation",
@@ -489,28 +492,37 @@
       "id": "platform.voice-ringback",
       "item": "Tono de llamada saliente (425 Hz, un segundo y cuatro de silencio) mientras marca",
       "ref": "packages/sdk/src/lib/gemie-ringback.ts#425",
-      "status": "missing",
+      "status": "done",
       "covers": ["packages/app/src/features/voice/model/voice-sounds.ts"],
+      "native": [
+        "packages/sdk/bloom/components/gemie-call/GemieCalls.bloom#ringback",
+        "packages/native/app/_layout.bloom#gemiesCallHost"
+      ],
       "size": "S",
-      "blocker": "bloom:platform-audio-playback",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "Fichero gemie-ringback.wav del SDK. La std no tiene reproductor de audio."
+      "note": "El gemie-ringback.wav del SDK, empaquetado en assets/sounds/ de la app, con SoundPlayer de Bloom (#2266) en bucle y use .callTone (sale por donde sale la voz de la llamada): suena mientras la llamada marca y para al contestar o al terminar. Una sola conducta: también en la de Alia, que en Bloom es la misma llamada con su «Llamando». Sin probar en el dispositivo."
     },
     {
       "id": "platform.voice-sound-effects",
       "item": "Sonidos de la voz: pensando, herramienta, conectar y desconectar",
       "ref": "packages/sdk/src/hooks/useSoundEffects.ts#useSoundEffects",
-      "status": "missing",
+      "status": "done",
+      "native": [
+        "packages/sdk/bloom/components/gemie-call/GemieCalls.bloom#played",
+        "packages/sdk/bloom/components/gemie-call/GemieCalls.bloom#CallSounds",
+        "packages/native/app/_layout.bloom#gemiesCallHost"
+      ],
       "size": "S",
-      "blocker": "bloom:platform-audio-playback",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "Cuatro mp3 que la app entrega al SDK; el nativo no los empaqueta."
+      "note": "Los mp3 de la app en assets/sounds/, que la app da a GemieCalls por nombre (CallSounds, como VOICE_SOUNDS) y suenan con SoundPlayer de Bloom (#2266) como .effect, que nunca baja la llamada: conectar al quedar conectada (y tras reconectar), desconectar al dejar de estarlo, pensando al empezar a pensar (useVoiceSoundEffects). tool-call.mp3 no se empaqueta: el original nunca lo reproduce. Sin probar en el dispositivo."
     },
     {
       "id": "platform.voice-levels-wave",
@@ -524,12 +536,12 @@
         "packages/sdk/src/lib/audio-level.ts"
       ],
       "size": "M",
-      "blocker": ["bloom:platform-ambient-wave"],
+      "blocker": ["bloom:platform-call-backdrop"],
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "Los niveles vienen del AudioStream (inputLevel/outputLevel, ~25 por segundo) y mueven el halo de CallScreen (la voz que suena: la respuesta mientras habla, el micrófono si no). Falta la onda ambiente del fondo: AmbientField de Bloom no recibe nivel ni estado.",
+      "note": "Los niveles vienen del AudioStream (inputLevel/outputLevel, ~25 por segundo) y mueven el halo de CallScreen (la voz que suena: la respuesta mientras habla, el micrófono si no). Falta la onda ambiente del fondo: AmbientField ya sigue la voz (input/output, Bloom #2234), pero CallScreen pinta su propio fondo opaco y no tiene dónde ponerla.",
       "native": ["packages/sdk/bloom/lib/voice/VoiceDevice.bloom#voiceHaloLevel"]
     },
     {
@@ -1505,14 +1517,10 @@
     {
       "id": "platform-audio-playback",
       "title": "Reproductor de audio",
-      "needs": "Un AudioPlayer en la std para sonidos de la interfaz, el tono de llamada y los clips de lectura en voz alta (TTS).",
+      "needs": "Un reproductor en la std para los clips de lectura en voz alta (TTS). Los sonidos de la interfaz y el tono de llamada ya van con SoundPlayer.",
       "origin": "packages/sdk/src/hooks/useSoundEffects.ts#useSoundEffects",
-      "items": [
-        "platform.voice-ringback",
-        "platform.voice-sound-effects",
-        "platform.speech-synthesis"
-      ],
-      "existing": ""
+      "items": ["platform.speech-synthesis"],
+      "existing": "SoundPlayer de la std (Bloom #2266, en el pin): sonidos que la app empaqueta o una dirección"
     },
     {
       "id": "platform-oxy-web-session",
@@ -1571,28 +1579,12 @@
       "existing": ""
     },
     {
-      "id": "platform-audio-stream-events",
-      "title": "Un AudioStream que avisa cuando se detiene solo",
-      "needs": "AudioStream solo dice que el micrófono se fue (`state` a `.stopped` sin que se pidiera) como estado observado de una vista; la llamada (VoiceCall, fuera de las vistas) no se entera y no termina con mic-unavailable. Hace falta un aviso (onState o similar) en su init. Y silenciar la salida (setOutputMuted) para el control de audio de la web.",
-      "origin": "packages/sdk/src/lib/voice-audio-engine.ts#AudioContext",
-      "items": ["platform.voice-audio-engine"],
-      "existing": ""
-    },
-    {
-      "id": "platform-call-dock-tabs",
-      "title": "La píldora de la llamada sobre la barra de pestañas de NavigationStack",
-      "needs": "CallDockPill va en `BottomBar(…).accessory { }`; una app con la barra de pestañas de NavigationStack(tabs:) (Gemies) no dibuja BottomBar y NavigationStack no tiene accesorio, así que la llamada minimizada no se ve en toda la app: Gemies la pone sobre el compositor de sus chats.",
-      "origin": "packages/sdk/src/components/voice/GemieCallScreen.tsx#CallMinimisedPill",
-      "items": ["platform.voice-call-screen"],
-      "existing": ""
-    },
-    {
-      "id": "platform-ambient-wave",
-      "title": "AmbientField que sigue la voz",
-      "needs": "AmbientField de Bloom solo toma intensity y paused; la onda del original (useAmbientWave, AmbientField con waveAmplitude y agentState) necesita el nivel y quién habla.",
-      "origin": "packages/sdk/src/hooks/useAmbientWave.ts#useAmbientWave",
+      "id": "platform-call-backdrop",
+      "title": "El fondo ambiental de CallScreen",
+      "needs": "CallScreen pinta su escenario con `.background(.background)` opaco y no tiene fondo propio, así que un `AmbientField({ input:, output: })` en `.underlay` queda tapado. Hace falta que CallScreen dibuje el campo tras su escenario (un `backdrop:` o el AmbientField sembrado con `color` en lugar de su fondo liso), como el GemieCallScreen original.",
+      "origin": "packages/sdk/src/components/voice/GemieCallScreen.tsx#AmbientField",
       "items": ["platform.voice-levels-wave"],
-      "existing": ""
+      "existing": "AmbientField({ input:, output: }) de Bloom #2234 (en el pin)"
     }
   ],
   "ignorePrefixes": [

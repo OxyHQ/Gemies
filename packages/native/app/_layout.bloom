@@ -26,6 +26,7 @@ import SettingsDialog
 import SettingsPages
 import Shell
 import ShellKit
+import Sidebar
 import Voice
 
 struct RootLayout: View {
@@ -55,8 +56,14 @@ struct RootLayout: View {
       ZStack {
         // The sidebar in the form each width needs: docked from 768 (folding to its rail), the reveal drawer's below it. The room around it is the shell's.
         AiChatShell(
-          // A call's screen over the app while it is in front, the call going on under the pill once it is minimised (the SDK's).
-          GemieCallPresentation(content: AppStack()),
+          // A call's screen over the app while it is in front, the call going on under the pill once it is minimised (the SDK's). Every
+          // root screen's top toolbar leads with the shell's menu button, which opens the reveal drawer below 768 (Bloom's `.rootToolbarLeading`);
+          // a pushed screen has Back there instead.
+          GemieCallPresentation(
+            content: AppStack().rootToolbarLeading {
+              SidebarMenuButton(label: shellText(prefs.locale).openMenu, onPress: { MenuState.shared.show() })
+            },
+          ),
           {
             sidebar: GemiesSidebar(form: .docked),
             mobileSidebar: GemiesSidebar(form: .drawer),
@@ -248,7 +255,7 @@ func gemiesChatAccount() -> ChatAccount {
 
 /// How the SDK's voice calls (`GemieCalls`) reach the person in Gemies (the original's `useAppVoiceOptions`): the session's token, the
 /// app's language, the gate (an account, a plan with `voice-mode`, credits) and where it sends the person when it refuses (Oxy's sign-in,
-/// the plans), the toast for its notices, and the credits read again once a call used them.
+/// the plans), the toast for its notices, the credits read again once a call used them, and its sounds.
 @MainActor
 func gemiesCallHost() -> GemieCallHost {
   let session = Session.shared
@@ -285,6 +292,13 @@ func gemiesCallHost() -> GemieCallHost {
     }
   }
   host.onCallEnded = { Task { await loadAccount() } }
+  // The call's sounds, packed from assets/sounds/ (the original's `VOICE_SOUNDS` and the SDK's ringback).
+  var sounds = CallSounds()
+  sounds.ringback = "gemie-ringback"
+  sounds.connect = "voice-connect"
+  sounds.disconnect = "voice-disconnect"
+  sounds.thinking = "thinking"
+  host.sounds = sounds
   return host
 }
 

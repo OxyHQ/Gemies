@@ -5,8 +5,10 @@
 //
 // Every call, Alia's and any gemie's, is one behaviour: BloomUI's `CallScreen` presented over the whole app while its screen is up
 // (`CallDock.screenShows()`, `GemieCallPresentation`: a full-screen sheet with no route), and it keeps going while the person does something else: minimised,
-// the call dock's pill takes it (`CallDock`, `CallDockPill` where the app placed it) and its press brings the screen back. What the
-// call says joins the conversation it lives in (`callThread`), whichever screen shows it.
+// the call dock's pill takes it, which the shell keeps above the bottom toolbar on every screen (`CallDock`, `BottomAccessory`), and its
+// press brings the screen back. What the call says joins the conversation it lives in (`callThread`), whichever screen shows it. Its
+// sounds are the original's (`useVoiceLauncher`'s ringback, `useVoiceSoundEffects`): the ringback while it rings, a tone as it connects
+// and as it drops, a cue as the gemie starts to think.
 //
 // The app configures it once (`configure`): where the API is, the person's token, the language, the gate before a call (sign-in, a
 // plan with `voice-mode`, credits) and what to do when it refuses, and where notices go.
@@ -42,6 +44,26 @@ public func callColor(_ peer: CallPeer?) -> String? {
   return none
 }
 
+/// The names of the sounds a call plays, as the app packs them (`SoundPlayer`, its `assets/`; the original's `GemieVoiceOptions.sounds`). An
+/// empty name plays nothing.
+public struct CallSounds {
+  /// The tone the person hears while the call rings, until it is answered.
+  public var ringback: String = ""
+  /// As the call is through, and again after it reconnected.
+  public var connect: String = ""
+  /// As the call stops being through: it dropped, or it ended.
+  public var disconnect: String = ""
+  /// As the gemie starts to think.
+  public var thinking: String = ""
+
+  public init() {}
+}
+
+/// A packed sound by its name, none for an empty one.
+func callSound(_ name: String, use: SoundUse = .effect, loops: Bool = false) -> SoundPlayer? {
+  name.isEmpty ? none : SoundPlayer(name, use: use, loops: loops)
+}
+
 /// What the app gives every call.
 public struct GemieCallHost {
   /// The Gemies API the account talks to.
@@ -61,6 +83,8 @@ public struct GemieCallHost {
   public var notify: (VoiceNotice) -> Void = { _ in }
   /// A call is over, however it ended: refresh the credits…
   public var onCallEnded: () -> Void = {}
+  /// The call's sounds.
+  public var sounds: CallSounds = CallSounds()
 
   public init() {}
 }
@@ -122,11 +146,23 @@ public final class GemieCalls {
   var clock: Task<Unit>? = none
   var answeredAt: Double? = none
   var warned = false
+  /// The call's sounds (`host.sounds`). The ringback is the call's own signal, where its voice comes out; the others are effects, which
+  /// never duck the call.
+  var ringback: SoundPlayer? = none
+  var connectTone: SoundPlayer? = none
+  var disconnectTone: SoundPlayer? = none
+  var thinkingCue: SoundPlayer? = none
+  /// The call's state as last heard: its sounds play on the moves between states.
+  var heard: VoiceCallState = VoiceCallState.idle
 
   public init() {}
 
   public func configure(_ given: GemieCallHost) {
     host = given
+    ringback = callSound(given.sounds.ringback, use: .callTone, loops: true)
+    connectTone = callSound(given.sounds.connect)
+    disconnectTone = callSound(given.sounds.disconnect)
+    thinkingCue = callSound(given.sounds.thinking)
     configured = true
   }
 
@@ -190,13 +226,18 @@ public final class GemieCalls {
     seconds = 0
     answeredAt = none
     warned = false
+    heard = VoiceCallState.idle
     onSaved = saved
+    // The pill's words, in the app's language: the dock shows the pill above the bottom toolbar itself.
+    CallDock.shared.pillStatusLabels = callStatusLabels(host.locale())
+    CallDock.shared.pillLabels = callControlLabels(host.locale())
     CallDock.shared.begin(
       name: who.name,
       onEndCall: { self.hangUp() },
       onMutedChange: { on in self.setMuted(on) },
     )
     updateDock()
+    ringback?.play()
     var home = conversation
     if home == none { home = await resolve() }
     // Hung up while the conversation was being made.
@@ -245,6 +286,7 @@ public final class GemieCalls {
 
   func answered() {
     if answeredAt != none { return }
+    ringback?.stop()
     let start = Date().millisecondsSince1970
     answeredAt = start
     clock?.cancel()
@@ -268,12 +310,29 @@ public final class GemieCalls {
   }
 
   func changed(_ state: VoiceCallState) {
+    played(from: heard, to: state)
+    heard = state
     if state.isOver {
       if let told = voiceEndNotice(state, host.locale()) { host.notify(told) }
       finish()
       return
     }
     updateDock()
+  }
+
+  /// The original's cues (`useVoiceSoundEffects`): connect as the call is through, disconnect as it stops being through, and the
+  /// thinking cue as the gemie starts to think.
+  func played(from before: VoiceCallState, to now: VoiceCallState) {
+    let through = voiceRoomStateOf(now) == VoiceRoomState.connected
+    let wasThrough = voiceRoomStateOf(before) == VoiceRoomState.connected
+    if through && !wasThrough {
+      connectTone?.play()
+    } else if !through && wasThrough {
+      disconnectTone?.play()
+    }
+    if voiceAgentStateOf(now) == VoiceAgentState.thinking && voiceAgentStateOf(before) != VoiceAgentState.thinking {
+      thinkingCue?.play()
+    }
   }
 
   func updateDock() {
@@ -289,6 +348,7 @@ public final class GemieCalls {
   func finish() {
     let ended = conversationId
     let hadCall = call != none
+    ringback?.stop()
     clock?.cancel()
     clock = none
     if peer != none { CallDock.shared.end() }

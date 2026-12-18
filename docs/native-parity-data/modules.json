@@ -203,11 +203,11 @@
     {
       "name": "expo-audio",
       "kind": "extern-native",
-      "replacement": "AudioPlayer: sound effects, TTS playback and ringback. Std has AudioRecorder only",
-      "status": "missing",
+      "replacement": "SoundPlayer (std, Bloom #2266): sound effects and ringback. TTS playback still needs a player",
+      "status": "partial",
       "size": "M",
       "blocker": "bloom:chat-audio-playback",
-      "note": "Sonidos de la UI, TTS (useTTS) y tono de llamada."
+      "note": "Los sonidos de la llamada y su tono ya van con SoundPlayer; falta TTS (useTTS)."
     },
     {
       "name": "expo-blur",

@@ -1077,6 +1077,13 @@ test("the device's audio: AudioStream's start as the call reads it, and the halo
   #expect(!device.canRoute)
 }
 
+test("a stream's stop nobody asked for: the device gone fails the call, another call taking the audio hangs it up") {
+  #expect(voiceAudioStopOf(AudioStreamStopReason.requested) == VoiceAudioStop.ignore)
+  #expect(voiceAudioStopOf(AudioStreamStopReason.interrupted) == VoiceAudioStop.hangUp)
+  #expect(voiceAudioStopOf(AudioStreamStopReason.routeLost) == VoiceAudioStop.failed(VoiceErrorCode.micUnavailable))
+  #expect(voiceAudioStopOf(AudioStreamStopReason.failed) == VoiceAudioStop.failed(VoiceErrorCode.micUnavailable))
+}
+
 test("the call's language: the app's, as a regional tag when the device speaks it") {
   #expect(speechLocale("es", device: "es_MX") == "es-MX")
   #expect(speechLocale("es", device: "en-US") == "es")

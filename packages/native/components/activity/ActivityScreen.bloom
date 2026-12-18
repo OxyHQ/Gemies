@@ -9,7 +9,6 @@ import Notifications
 import QueryContent
 import Session
 import Settings
-import Shell
 import ShellKit
 
 let ACTIVITY_PAGE = 30
@@ -144,7 +143,6 @@ public struct ActivityScreen: View {
     )
     .topToolbar(
       TopToolbar(text.title)
-        .toolbarLeading(MenuButton())
         .search(
           Search(Binding(get: store.query, set: { value in store.setQuery(value) }))
             .collapsible()

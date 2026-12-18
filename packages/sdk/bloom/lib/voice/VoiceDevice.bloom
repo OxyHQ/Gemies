@@ -20,6 +20,26 @@ public func voiceAudioStartOf(_ start: AudioStreamStart) -> VoiceAudioStart {
   }
 }
 
+/// What a stream's stop nobody asked for does to the call (`AudioStream.onStopped`): the microphone or the speaker gone, or the audio
+/// failed, fails it as `mic-unavailable`, as the original's engine did when its microphone track ended; another call that took the audio
+/// for good (a phone call answered over it) hangs it up, the person's choice, with nothing to tell them. The program's own stop is no news.
+public enum VoiceAudioStop: Equatable {
+  case ignore
+  case hangUp
+  case failed(VoiceErrorCode)
+}
+
+public func voiceAudioStopOf(_ reason: AudioStreamStopReason) -> VoiceAudioStop {
+  switch reason {
+  case .requested:
+    return .ignore
+  case .interrupted:
+    return .hangUp
+  case .routeLost, .failed:
+    return .failed(VoiceErrorCode.micUnavailable)
+  }
+}
+
 /// The halo's level of a call: the voice heard now, the answer's while it speaks and the person's while they do (the original's
 /// `useAudioLevels`, which followed the playback while the agent spoke and the microphone otherwise).
 public func voiceHaloLevel(input: Double, output: Double, speaking: Bool) -> Double {
@@ -42,6 +62,17 @@ public final class VoiceDevice {
       onFrame: { frame in handlers.onFrame(frame) },
       onPlaybackStarted: { item in handlers.onPlaybackStarted(item) },
       onPlaybackIdle: { handlers.onPlaybackIdle() },
+      onStopped: {
+        why in
+        switch voiceAudioStopOf(why) {
+        case .ignore:
+          break
+        case .hangUp:
+          handlers.onTakenOver()
+        case let .failed(code):
+          handlers.onError(code)
+        }
+      },
     )
     stream = made
     var audio = VoiceAudio(
@@ -54,6 +85,9 @@ public final class VoiceDevice {
       stop: { made.stop() },
     )
     audio.setInputMuted = { muted in made.setInputMuted(muted) }
+    // The answer silenced at the stream's gain while its queue plays on (a barge-in still says what was heard).
+    audio.canMuteOutput = true
+    audio.setOutputMuted = { muted in made.setOutputMuted(muted) }
     // The stream routes where the device can (Android); on the web the browser chooses and `setRoute` changes nothing.
     audio.canRoute = true
     audio.startsOnSpeaker = made.route == .speaker
