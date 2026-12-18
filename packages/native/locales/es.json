@@ -1476,7 +1476,8 @@
       "cyan": "Cian"
     },
     "projectOptions": "Opciones de {{name}}",
-    "folderOptions": "Opciones de {{name}}"
+    "folderOptions": "Opciones de {{name}}",
+    "defaultGemieFailed": "No se pudo guardar tu Gemie predeterminado"
   },
   "dialogs": {
     "invite": {
@@ -1572,5 +1573,12 @@
     "full": "Un espacio admite hasta {{count}} Gemies.",
     "inOtherSpace": "Ese Gemie ya está en otro espacio.",
     "saveFailed": "No se pudo guardar el espacio. Inténtalo de nuevo."
+  },
+  "profile": {
+    "kind": {
+      "organization": "Organización",
+      "project": "Proyecto",
+      "channel": "Canal"
+    }
   }
 }

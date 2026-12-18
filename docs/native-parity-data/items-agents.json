@@ -233,19 +233,20 @@
       "id": "agents.default-gemie-choice",
       "item": "Elegir el gemie predeterminado (se guarda en la cuenta, igual en todos los dispositivos)",
       "ref": "packages/app/src/features/agents/runtime/use-default-gemie.ts#useSetDefaultGemie",
-      "status": "partial",
-      "blocker": ["oxy:core-app-data"],
+      "status": "done",
+      "blocker": "none",
       "noSession": false,
-      "verified": "preview",
+      "verified": "code",
       "impact": 2,
       "covers": ["packages/app/src/features/agents/runtime/default-gemie-preference.ts"],
       "native": [
-        "packages/native/components/catalog/CatalogScreens.bloom#AgentDetailScreen",
-        "packages/native/state/catalog-kit/DefaultGemie.bloom#saveDefaultGemie"
+        "packages/native/components/catalog/GemieActions.bloom#makeDefaultGemie",
+        "packages/native/components/catalog/CatalogScreens.bloom#loadDefaultGemieChoice",
+        "packages/native/state/catalog-kit/DefaultGemie.bloom#savedDefaultGemie"
       ],
       "size": "M",
       "wave": 3,
-      "note": "Se elige en la ficha («Hacer predeterminado») y se guarda por dispositivo (KeyValueStore); el original lo guarda en Oxy appData (gemies/default-gemie, /users/me/app-data) y el menú de la fila. OxyCore .bloom (pin de oxy) no tiene cliente de appData."
+      "note": "Se elige en la ficha («Hacer predeterminado») y en el menú de la fila del cajón, y se guarda en la cuenta como el original: Oxy appData gemies/default-gemie (OxyAccount.appDataSet; se lee con appDataGet al cambiar la cuenta), igual en todos los dispositivos. Sin copia en el dispositivo (el original no la tiene). Un guardado que falla lo dice (sidebar.defaultGemieFailed) y no cambia nada; con más de un gemie la pestaña espera a la elección con su esqueleto (preference.isLoading de gemies.tsx). Sin probar en el dispositivo."
     },
     {
       "id": "agents.my-gemies-load",
@@ -511,32 +512,39 @@
       "id": "agents.username-resolution",
       "item": "/@nombre decide entre gemie (bot) y perfil de persona; /@@x y /x son lo mismo",
       "ref": "packages/app/app/(app)/(own-toolbar)/[username]/index.tsx#AgentThreadPage",
-      "status": "partial",
+      "status": "done",
       "blocker": "none",
       "noSession": true,
-      "verified": "web",
+      "verified": "code",
       "impact": 2,
       "native": [
         "packages/native/components/catalog/GemieByHandle.bloom#GemieByHandle",
-        "packages/native/state/catalog-kit/DefaultGemie.bloom#agentIdForHandle"
+        "packages/native/components/catalog/GemieByHandle.bloom#personHandle",
+        "packages/native/state/catalog-kit/DefaultGemie.bloom#agentIdForHandle",
+        "packages/native/state/catalog-kit/DefaultGemie.bloom#handleName"
       ],
       "size": "S",
       "wave": 3,
-      "note": "Resuelve @handle y handle entre los gemies que conoce, sin mayúsculas; si no hay gemie dice «no está aquí» (nunca mira si es una persona)."
+      "note": "Resuelve @handle entre los gemies que conoce, sin mayúsculas y con cualquier número de @ (handleName); mientras ninguno lo tiene lee a la vez la cuenta de Oxy del handle (userByUsernameQuery) y una cuenta que no es bot abre el perfil de la persona; si no es ninguna, el único «no está aquí». ?threadId= y /details son de un gemie y nunca buscan persona. Alia se decide por su reach, nunca por su handle. Sin @ (/pepe) es 404 (route:/:username)."
     },
     {
       "id": "agents.person-profile",
       "item": "Perfil público de una persona en /@usuario (portada, foto, nombre, handle, insignia, bio)",
       "ref": "packages/app/src/features/profile/ui/user-profile.tsx#UserProfile",
-      "status": "missing",
-      "blocker": ["oxy:core-profile-by-username"],
+      "status": "done",
+      "blocker": "none",
       "noSession": true,
       "verified": "code",
       "impact": 2,
       "covers": ["packages/app/src/features/profile/runtime/use-person-profile.ts"],
+      "native": [
+        "packages/native/components/profile/PersonProfile.bloom#PersonProfile",
+        "packages/native/components/profile/PersonProfile.bloom#personOf",
+        "packages/native/components/catalog/GemieByHandle.bloom#GemieByHandle"
+      ],
       "size": "M",
       "wave": 3,
-      "note": "Usa la cuenta pública de Oxy (useUserByUsername: GET /profiles/username/:u, kind distinto de bot) y AiProfileCard de Bloom. Falta en OxyCore .bloom (pin de oxy) la lectura tipada de un perfil por username (y kind/bio/description en OxyUser); sin ella no se porta."
+      "note": "La cuenta pública de Oxy por username (OxyAccount.userByUsernameQuery: GET /profiles/username/:u, también sin sesión), mostrada si no es un bot (personOf). La tarjeta del original (AiProfileCard, que Bloom no dibuja en ningún runtime) se compone con CoverHeader de BloomUI: banda de 165 sin foto, avatar de 80 sobre su borde, nombre, @handle e insignia de organización/proyecto/canal (profile.kind.*), y debajo la bio o la descripción; sin números ni mapa de actividad, como el original. Solo datos públicos. Sin probar en el dispositivo."
     },
     {
       "id": "agents.detail-page",

@@ -4,6 +4,7 @@
 import Api
 import CatalogKit
 import Navigation
+import OxyHost
 import Routes
 import Session
 
@@ -40,11 +41,22 @@ public func setGemiePaused(_ agentId: String, _ paused: Bool, locale: String) {
   }
 }
 
-/// Makes a gemie the person's default (kept on this device by account), and reads its conversation for the middle tab.
+/// Makes a gemie the person's default (`useSetDefaultGemie`): stored on their account (`appDataSet`), then held and its conversation read for
+/// the middle tab. A failed write says so and changes nothing; another account in front by then is left alone.
 @MainActor
-public func makeDefaultGemie(_ agentId: String) {
-  if let account = Session.shared.accountId { saveDefaultGemie(agentId, account) }
-  Task { await loadDefaultGemie() }
+public func makeDefaultGemie(_ agentId: String, locale: String) {
+  let session = Session.shared
+  guard let account = session.accountId else { return }
+  Task {
+    do {
+      _ = try await session.account.appDataSet(DEFAULT_GEMIE_NAMESPACE, DEFAULT_GEMIE_KEY, String.encode(agentId))
+      if session.accountId != account { return }
+      CatalogStore.shared.holdDefaultChoice(agentId, account: account)
+      await loadDefaultGemie()
+    } catch {
+      if session.accountId == account { toast.error(String(localized: "sidebar.defaultGemieFailed", locale: locale)) }
+    }
+  }
 }
 
 /// Whether `pathname` is one of this gemie's screens (`isGemiePath`): its chat, its page or its editor.

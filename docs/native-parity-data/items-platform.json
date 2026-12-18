@@ -522,7 +522,7 @@
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "Los mp3 de la app en assets/sounds/, que la app da a GemieCalls por nombre (CallSounds, como VOICE_SOUNDS) y suenan con SoundPlayer de Bloom (#2266) como .effect, que nunca baja la llamada: conectar al quedar conectada (y tras reconectar), desconectar al dejar de estarlo, pensando al empezar a pensar (useVoiceSoundEffects). tool-call.mp3 no se empaqueta: el original nunca lo reproduce. Sin probar en el dispositivo."
+      "note": "Los mp3 de la app en assets/sounds/, que la app da a GemieCalls por nombre (CallSounds, como VOICE_SOUNDS) y suenan con SoundPlayer de Bloom (#2266): conectar al quedar conectada (y tras reconectar) y desconectar al dejar de estarlo como .callTone, por la salida de la llamada; pensando al empezar a pensar (useVoiceSoundEffects) como .effect, que nunca baja la llamada. tool-call.mp3 no se empaqueta: el original nunca lo reproduce. Sin probar en el dispositivo."
     },
     {
       "id": "platform.voice-levels-wave",

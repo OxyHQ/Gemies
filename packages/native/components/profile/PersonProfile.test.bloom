@@ -1,0 +1,31 @@
+import OxyClient
+import Profile
+
+// FIXTURE accounts: invented people to exercise what `/@username` shows. Never shown by the app.
+func fixtureAccount(_ json: String) -> OxyUser {
+  do {
+    guard let user = readUser(try JSON.parse(json)) else { fatal("fixture") }
+    return user
+  } catch { fatal("fixture") }
+}
+
+test("a person's or an organization's account is shown, a bot's (a gemie) never") {
+  #expect(personOf(fixtureAccount("{\"id\":\"p1\",\"username\":\"maya\",\"kind\":\"personal\"}"))?.id == "p1")
+  #expect(personOf(fixtureAccount("{\"id\":\"o1\",\"username\":\"oxy\",\"kind\":\"organization\"}"))?.id == "o1")
+  #expect(personOf(fixtureAccount("{\"id\":\"p2\",\"username\":\"nokind\"}"))?.id == "p2")
+  #expect(personOf(fixtureAccount("{\"id\":\"b1\",\"username\":\"pepe\",\"kind\":\"bot\"}")) == none)
+  #expect(personOf(none) == none)
+}
+
+test("the card names the account, else its username, and says what it is only when it is not a person") {
+  let maya = fixtureAccount("{\"id\":\"p1\",\"username\":\"maya\",\"name\":{\"full\":\"Maya Collins\"},\"bio\":\" Designer \"}")
+  #expect(personName(maya) == "Maya Collins")
+  #expect(personBadgeKind(maya) == none)
+  #expect(personAbout(maya) == "Designer")
+  let bare = fixtureAccount("{\"id\":\"p2\",\"username\":\"maya\"}")
+  #expect(personName(bare) == "maya")
+  #expect(personAbout(bare) == none)
+  let oxy = fixtureAccount("{\"id\":\"o1\",\"username\":\"oxy\",\"kind\":\"organization\",\"description\":\"The company\"}")
+  #expect(personBadgeKind(oxy) == "organization")
+  #expect(personAbout(oxy) == "The company")
+}

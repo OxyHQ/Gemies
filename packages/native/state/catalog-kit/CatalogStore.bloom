@@ -16,6 +16,10 @@ public final class CatalogStore {
   public private(set) var category: String? = none
   public private(set) var query: String = ""
 
+  /// The gemie the person chose as their default (`DefaultGemie.bloom`), and the account it was read for: none until it is.
+  public private(set) var defaultChoice: String? = none
+  public private(set) var defaultChoiceAccount: String? = none
+
   /// Counts the times a gemie's stored conversation was emptied or deleted from the gemie's page: the chats that show it read it again.
   public private(set) var threadEpoch: Int = 0
 
@@ -39,9 +43,17 @@ public final class CatalogStore {
   public func clearAccount() {
     mine = initialMyAgents()
     mineState = .loading
+    defaultChoice = none
+    defaultChoiceAccount = none
   }
 
   public func showMine(_ next: CatalogState) { mineState = next }
+
+  /// The default `account` chose, as its app data holds it (none: none chosen).
+  public func holdDefaultChoice(_ id: String?, account: String) {
+    defaultChoice = id
+    defaultChoiceAccount = account
+  }
 
   /// A gemie read again (its status changed): it takes the place of the one held in the catalogue and in the person's own.
   public func replace(_ agent: ApiAgent) {

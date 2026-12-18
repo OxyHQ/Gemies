@@ -18,6 +18,7 @@ import GemieChat
 import GemieMark
 import GemieSidebar
 import Navigation
+import OxyHost
 import Routes
 import Session
 import Settings
@@ -66,14 +67,29 @@ public func loadMyGemies() async {
   }
 }
 
-/// The person's own gemies, the default among them and its conversation, into the stores.
+/// The default gemie the account chose (`defaultGemiePreference`: its app data, `gemies/default-gemie`) into the store. A read that fails
+/// holds none, as the original's unanswered preference: the first gemie created is the default.
+@MainActor
+public func loadDefaultGemieChoice() async {
+  let session = Session.shared
+  guard let account = session.accountId else { return }
+  var choice: String? = none
+  do {
+    choice = defaultGemieChoice(try await session.account.appDataGet(DEFAULT_GEMIE_NAMESPACE, DEFAULT_GEMIE_KEY))
+  } catch { choice = none }
+  if session.accountId == account { CatalogStore.shared.holdDefaultChoice(choice, account: account) }
+}
+
+/// The person's own gemies, the default among them and its conversation, into the stores. The choice is read first when it is not held for
+/// the account yet, so the tab never opens another gemie's conversation on the way.
 @MainActor
 func loadDefaultGemie() async {
   let session = Session.shared
   guard let account = session.accountId else { return }
+  let store = CatalogStore.shared
+  if store.defaultChoiceAccount != account { await loadDefaultGemieChoice() }
   do {
     let page = try await session.api().myAgents()
-    let store = CatalogStore.shared
     store.loadMine(page.agents)
     guard let gemie = defaultGemie(page.agents, savedDefaultGemie(account)) else { return }
     let list = try await session.api().conversations(agent: gemie.id, limit: 1)
@@ -262,7 +278,9 @@ struct GemiesContent: View {
 
   public var body: some View {
     let text = catalogText(prefs.locale)
-    let chosen = session.signedIn ? defaultGemie(
+    // With more than one gemie the choice decides which: the page waits for it (`gemies.tsx`'s `preference.isLoading`).
+    let choosing = session.signedIn && store.mine.count > 1 && store.defaultChoiceAccount != session.accountId
+    let chosen = session.signedIn && !choosing ? defaultGemie(
       store.mine,
       session.accountId.flatMap { id in savedDefaultGemie(id) },
     ) : none
@@ -275,7 +293,7 @@ struct GemiesContent: View {
       )
       // The gemie's page emptied or deleted its conversation: the tab reads it again.
       .task(id: store.threadEpoch) { if store.threadEpoch > 0 { await loadDefaultGemie() } }
-    } else if session.resolving || (session.signedIn && store.mineState == .loading) {
+    } else if session.resolving || choosing || (session.signedIn && store.mineState == .loading) {
       GemiesTabSkeleton(title: text.title)
     } else if session.signedIn && store.mineState == .failed {
       ScrollView {
@@ -477,11 +495,6 @@ public struct AgentDetailScreen: View {
     }
   }
 
-  func makeDefault(_ gemie: String) {
-    if let account = session.accountId { saveDefaultGemie(gemie, account) }
-    Task { await loadDefaultGemie() }
-  }
-
   public var body: some View {
     let text = catalogText(prefs.locale)
     ScrollView {
@@ -504,7 +517,7 @@ public struct AgentDetailScreen: View {
           onCall: { callGemie(gemie, conversation: none) },
           onPin: { togglePin() },
           onShare: { shareGemie(gemie, locale: prefs.locale) },
-          onMakeDefault: { makeDefault(gemie.id) },
+          onMakeDefault: { makeDefaultGemie(gemie.id, locale: prefs.locale) },
           onSignIn: { session.signIn() },
           onEdit: { edit() },
           onStatus: { on in setStatus(gemie.id, on, text) },

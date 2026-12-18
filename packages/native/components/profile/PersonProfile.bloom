@@ -1,0 +1,85 @@
+// `/@username` for a person (main's `features/profile`): what their public Oxy account says of them, read by username
+// (`OxyAccount.userByUsernameQuery`, `GET /profiles/username/:u`, the same read Oxy's own apps make). An agent is a `kind: "bot"`
+// account in Oxy and opens its thread, so a bot is never shown here. The card shows an identity and nothing else: Gemies has no
+// activity of a person that is theirs to publish, so no number or heatmap is invented for it (main's `UserProfile`).
+
+import CoverHeader
+import OxyClient
+import Settings
+
+/// The card's cover band (the original `AiProfileCard`'s 165) and how far the identity rises into it (41: the 80 avatar over its edge).
+let PERSON_COVER_HEIGHT = 165.0
+let PERSON_COVER_OVERLAP = 41.0
+let PERSON_AVATAR = 80.0
+/// The page's column (the original's `maxWidth: 640`).
+let PERSON_COLUMN = 640.0
+
+/// The account `/@username` names when it is a person to show (main's `usePersonProfile`): any account but a bot, which is what a
+/// gemie is in Oxy. None for nobody, or for a gemie's account.
+public func personOf(_ account: OxyUser?) -> OxyUser? {
+  guard let found = account else { return none }
+  return found.kind == "bot" ? none : found
+}
+
+/// The labels a non-personal account's badge may carry (`KIND_BADGE`): an organization, a project or a channel; a person has none.
+public func personBadgeKind(_ user: OxyUser) -> String? {
+  guard let kind = user.kind else { return none }
+  return ["organization", "project", "channel"].contains(kind) ? kind : none
+}
+
+/// The name on the card: the account's name (`getAccountDisplayName`), else its username.
+public func personName(_ user: OxyUser) -> String {
+  accountDisplayName(user) ?? user.username ?? ""
+}
+
+/// What the account says about itself under the card: its bio, else its description; none when it says nothing.
+public func personAbout(_ user: OxyUser) -> String? {
+  let bio = (user.bio ?? "").trimmed()
+  if !bio.isEmpty { return bio }
+  let description = (user.raw["description"]?.string ?? "").trimmed()
+  return description.isEmpty ? none : description
+}
+
+/// A person's profile: the cover band, the picture over its edge, the name, the handle beside what the account is, then its bio.
+public struct PersonProfile: View {
+  let user: OxyUser
+  private let prefs = Preferences.shared
+
+  public var body: some View {
+    let locale = prefs.locale
+    let name = personName(user)
+    ScrollView {
+      // The column centred on a wide screen.
+      VStack(alignment: .center, spacing: .none) {
+        VStack(alignment: .leading, spacing: .lg) {
+          CoverHeader(height: PERSON_COVER_HEIGHT, overlap: PERSON_COVER_OVERLAP) {
+            VStack(alignment: .leading, spacing: .md) {
+              Avatar(avatarURL(user), { name: name }).size(PERSON_AVATAR)
+              VStack(alignment: .leading, spacing: .xs) {
+                Text(name).font(.title2).weight(.medium).lines(1)
+                HStack(alignment: .center, spacing: .sm) {
+                  if let username = user.username {
+                    Text("@\(username)").font(.headline).foregroundStyle(.muted).lines(1)
+                  }
+                  if let kind = personBadgeKind(user) {
+                    Badge(String(localized: "profile.kind.\(kind)", locale: locale)).style(.subtle)
+                  }
+                }
+              }
+            }
+            .padding(.horizontal, .lg)
+            .padding(.bottom, .lg)
+          }
+          .corner("2xl")
+          .border(.border, .thin)
+          .clipped()
+          if let about = personAbout(user) { Text(about).font(.body) }
+        }
+        .frame(width: .full, maxWidth: PERSON_COLUMN)
+      }
+      .padding(.lg)
+    }
+    .topToolbar(TopToolbar(String(localized: "gemies.title", locale: locale)))
+    .scrollEdge(.soft)
+  }
+}
