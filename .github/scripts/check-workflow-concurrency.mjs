@@ -64,6 +64,8 @@ const EXPECTED = {
   // unit on the older digest pair.
   'deploy-gemies-os.yml': 'serialised',
   'refresh-build-cache.yml': 'serialised',
+  // One signed internal build of the Bloom app at a time (oxy's release job also queues per app).
+  'android-internal-bloom.yml': 'serialised',
   // One npm release at a time: two dispatches of the same version would both
   // pass the registry preflight and race to publish.
   'release-packages.yml': 'serialised',

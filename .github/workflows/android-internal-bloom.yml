@@ -1,0 +1,106 @@
+name: Android internal (bloom)
+
+# The Bloom app (`bloom`'s packages/native) on Google Play's internal testing track, before the cutover, so the owner
+# installs the signed build from Play and checks it on his phone. Dispatched by hand from main; nothing else starts it.
+#
+# It builds the head of `bloom` through oxy's android-release.yml with its guarded `ref` (oxy PR #2769): oxy accepts only
+# an allowlisted branch, only for `internal` or `none`, only from a caller on main, and only at the head the caller names.
+# Signing (the ecosystem key on seldon) and the Play upload are production's. Before calling it, `verify` reads that head,
+# checks that the pull request that put it on `bloom` passed every check `bloom`'s ruleset requires, and reads the app's
+# Bloom and oxy pins at that commit, so the build lays out exactly what the commit names.
+#
+# Its identity is `bloom`'s bloom.json `app`: ai.gemies.app 2.0.0 (versionCode 2000000, above every Expo upload). The
+# release tag `android-native-v2.0.0` (a prerelease) marks it done; at the cutover that same versionCode is promoted to
+# production, never rebuilt. `play-track: none` builds, checks and archives on seldon (with the AAB and APKs as the run's
+# artifact for three days) without uploading anything.
+
+on:
+  workflow_dispatch:
+    inputs:
+      play-track:
+        description: '`none` builds and archives only (first run); `internal` uploads to Play''s internal testing track.'
+        type: choice
+        options: [none, internal]
+        default: none
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-internal-bloom
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: bloom's head passed its required checks
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      checks: read
+      pull-requests: read
+    outputs:
+      head: ${{ steps.head.outputs.head }}
+      bloom-refs: ${{ steps.head.outputs.bloom-refs }}
+    steps:
+      - name: The head, its pull request's checks and its pins
+        id: head
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          head="$(gh api "repos/$GH_REPO/branches/bloom" --jq .commit.sha)"
+          contexts="$(gh api "repos/$GH_REPO/rules/branches/bloom" --jq '[.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context] | join("\n")')"
+          [ -n "$contexts" ] || { echo "::error::bloom has no required status checks"; exit 1; }
+          pr="$(gh api "repos/$GH_REPO/commits/$head/pulls" --jq '[.[] | select(.base.ref == "bloom" and .merged_at != null)][0] | "\(.number) \(.head.sha)"')"
+          [ -n "$pr" ] && [ "$pr" != "null null" ] || { echo "::error::$head reached bloom through no merged pull request"; exit 1; }
+          read -r number pr_head <<<"$pr"
+          while IFS= read -r context; do
+            conclusion="$(gh api "repos/$GH_REPO/commits/$pr_head/check-runs?check_name=$(jq -rn --arg c "$context" '$c|@uri')" |
+              jq -r --arg c "$context" '[.check_runs[] | select(.name == $c)] | sort_by(.completed_at) | last | .conclusion // "missing"')"
+            [ "$conclusion" = success ] || { echo "::error::#$number ($pr_head): required check '$context' is $conclusion"; exit 1; }
+            echo "#$number: $context passed"
+          done <<<"$contexts"
+          pin() {
+            local sha
+            sha="$(gh api "repos/$GH_REPO/contents/packages/native/pins/$1.pin?ref=$head" --jq .content | base64 -d | tr -d '[:space:]')"
+            [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::packages/native/pins/$1.pin at $head holds no commit" >&2; exit 1; }
+            echo "$sha"
+          }
+          bloom="$(pin Bloom)"
+          oxy="$(pin oxy)"
+          echo "head=$head" >>"$GITHUB_OUTPUT"
+          echo "bloom-refs=Bloom=$bloom oxy=$oxy" >>"$GITHUB_OUTPUT"
+          {
+            echo "### Gemies Bloom app, internal track"
+            echo
+            echo "| repository | commit |"
+            echo "| --- | --- |"
+            echo "| OxyHQ/Gemies bloom (#$number) | \`$head\` |"
+            echo "| OxyHQ/Bloom (pin) | \`$bloom\` |"
+            echo "| OxyHQ/oxy (pin) | \`$oxy\` |"
+          } >>"$GITHUB_STEP_SUMMARY"
+
+  release:
+    needs: verify
+    permissions:
+      contents: write
+    uses: OxyHQ/oxy/.github/workflows/android-release.yml@main
+    with:
+      ref: bloom
+      ref-head: ${{ needs.verify.outputs.head }}
+      app-dir: packages/native
+      # bloom.json's `../../../Bloom/ui` and `../../../oxy` reach the repositories laid out beside the checkout.
+      checkout-path: Gemies
+      bloom-refs: ${{ needs.verify.outputs.bloom-refs }}
+      builder: bloom-native
+      tag-prefix: android-native
+      play-track: ${{ inputs.play-track }}
+      public-apks: false
+      expect-package: ai.gemies.app
+      upload-artifacts: true
+      release-notes: >-
+        [{"language":"en-US","text":"The new Gemies, built on Bloom: faster, a fresh design, live updates and calls with your gemies."},
+        {"language":"es-ES","text":"El nuevo Gemies, hecho con Bloom: más rápido, nuevo diseño, novedades al momento y llamadas con tus gemies."}]
