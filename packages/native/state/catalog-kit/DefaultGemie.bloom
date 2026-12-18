@@ -1,29 +1,41 @@
 import Api
 
-// The gemie a person chose as their default, kept on the device by account (the React Native app keeps
-// it in Oxy's app data, which the native session does not reach yet: docs/native-migration.md). None
-// means they chose none, so the first they created is the default.
+// The gemie a person chose as their default, kept on their Oxy account (app data `gemies/default-gemie`, main's
+// `default-gemie-preference.ts`), so it is the same on every device. The store holds it for the account it was read for; none means
+// they chose none (or it could not be read), so the first they created is the default.
 
-let defaultGemieStore = KeyValueStore(name: "gemies.default-gemie")
+/// Where the choice lives in the account's app data (`oxyServices.appData`).
+public let DEFAULT_GEMIE_NAMESPACE = "gemies"
+public let DEFAULT_GEMIE_KEY = "default-gemie"
 
-public func savedDefaultGemie(_ account: String) -> String? {
-  defaultGemieStore.string("default.\(account)")
+/// The chosen gemie's id out of the stored value: a non-empty string, else none.
+public func defaultGemieChoice(_ stored: JSONValue?) -> String? {
+  guard let id = stored?.string else { return none }
+  return id.isEmpty ? none : id
 }
 
-public func saveDefaultGemie(_ id: String, _ account: String) {
-  defaultGemieStore.set(id, for: "default.\(account)")
+/// The default `account` chose, once it has been read for that account.
+public func savedDefaultGemie(_ account: String) -> String? {
+  let store = CatalogStore.shared
+  return store.defaultChoiceAccount == account ? store.defaultChoice : none
 }
 
 /// Whether a gemie is the person's own assistant (`reach` `person`, Alia's): the app opens it as its home, `"alia"`, never as a
 /// gemie's thread. Decided by what the gemie is, never by its handle or id.
 public func isPersonsAssistant(_ agent: ApiAgent) -> Bool { agent.reach == "person" }
 
+/// A handle as Oxy knows it: lowercase, without the sigil. Any number of `@` is the same handle (`/@pepe`, `/pepe` and `/@@pepe` are one
+/// account, as the original's [username]/index.tsx strips them).
+public func handleName(_ handle: String) -> String {
+  var name = handle.lowercased()
+  while name.hasPrefix("@") { name = String(name.dropFirst(1)) }
+  return name
+}
+
 /// The id of the gemie a handle names (`@pepe` or `pepe`, any case) among `agents`, as Oxy gives it (`@alia` is Alia's own
 /// account); the person's own assistant is `"alia"`, the app's key for her home. None when no gemie has it.
 public func agentIdForHandle(_ handle: String, _ agents: [ApiAgent]) -> String? {
-  // Any number of `@` is the same handle (`@pepe` and `@@pepe` are one gemie, as the original's [username]/index.tsx strips them).
-  var name = handle.lowercased()
-  while name.hasPrefix("@") { name = String(name.dropFirst(1)) }
+  let name = handleName(handle)
   for agent in agents {
     if let own = agent.handle { if own.lowercased() == name { return isPersonsAssistant(agent) ? "alia" : agent.id } }
   }

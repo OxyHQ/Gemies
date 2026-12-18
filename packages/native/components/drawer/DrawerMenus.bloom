@@ -91,7 +91,7 @@ struct GemieRowMenu: View {
         } else if key == "default" {
           Item(String(localized: current ? "sidebar.defaultGemie" : "sidebar.setDefaultGemie", locale: locale))
           .disabled(current)
-          .onPress { makeDefaultGemie(agent.id) }
+          .onPress { makeDefaultGemie(agent.id, locale: locale) }
         } else if key == "pause" || key == "resume" {
           Item(String(localized: paused ? "agents.resume" : "agents.pause", locale: locale))
           .onPress { setGemiePaused(agent.id, !paused, locale: locale) }

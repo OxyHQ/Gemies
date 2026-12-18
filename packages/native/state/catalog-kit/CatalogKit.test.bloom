@@ -398,3 +398,21 @@ test("the space dialog saves only what its mode asks for and something new") {
   #expect(dialog.chosen == ["x"])
   #expect(dialog.savable)
 }
+
+test("a handle is the same with any number of @ and in any case") {
+  #expect(handleName("@@Pepe") == "pepe")
+  #expect(handleName("pepe") == "pepe")
+}
+
+test("the default chosen on the account is a non-empty id, held only for the account it was read for") {
+  #expect(defaultGemieChoice(String.encode("b")) == "b")
+  #expect(defaultGemieChoice(String.encode("")) == none)
+  #expect(defaultGemieChoice(JSONValue.null) == none)
+  #expect(defaultGemieChoice(none) == none)
+  let store = CatalogStore.shared
+  store.holdDefaultChoice("b", account: "acct-1")
+  #expect(savedDefaultGemie("acct-1") == "b")
+  #expect(savedDefaultGemie("acct-2") == none)
+  store.clearAccount()
+  #expect(savedDefaultGemie("acct-1") == none)
+}

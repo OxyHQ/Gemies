@@ -101,9 +101,13 @@ struct RootLayout: View {
       GemieCalls.shared.configure(gemiesCallHost())
       await Session.shared.start()
     }
-    // The person's own gemies, for the drawer, from the first screen (not only once the middle tab has opened).
+    // The person's own gemies and the default they chose, for the drawer and the colour the app wears, from the first screen (not only
+    // once the middle tab has opened).
     .task(id: Session.shared.accountId ?? "") {
       await loadMyGemies()
+    }
+    .task(id: Session.shared.accountId ?? "") {
+      await loadDefaultGemieChoice()
     }
     // The person's spaces, for the drawer's sections (ADR 0028), with which of them they folded on this device.
     .task(id: Session.shared.accountId ?? "") {

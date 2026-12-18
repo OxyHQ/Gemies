@@ -56,7 +56,7 @@
       "noSession": true,
       "verified": "crawl",
       "impact": 4,
-      "note": "Beta lo dibuja con el compositor. Perfil de persona (features/profile) no existe en el nativo. Sin @ (/pepe) es 404, como responde gemies.ai: el comodín de una sola parte del original solo existía en el cliente. /@alia es la cuenta de Oxy de Alia (@alia): se resuelve como cualquier gemie y abre su inicio por su reach.",
+      "note": "Beta lo dibuja con el compositor; un @handle que es una persona abre su perfil (agents.person-profile). Falta en la web que el documento de /@persona responda 200 como el Worker del original: el origen de documentos (packages/api webDocuments.ts de main) lo contesta 404 y noindex, porque solo conoce gemies. Sin @ (/pepe) es 404, como responde gemies.ai: el comodín de una sola parte del original solo existía en el cliente. /@alia es la cuenta de Oxy de Alia (@alia): se resuelve como cualquier gemie y abre su inicio por su reach.",
       "size": "M",
       "blocker": "session",
       "native": ["packages/native/app/@[handle]/index.bloom#GemieByHandle("],

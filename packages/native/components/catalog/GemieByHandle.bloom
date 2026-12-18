@@ -1,12 +1,36 @@
 // A gemie's screen reached by its handle (`/@handle`, `/@handle/details`): the lists are read first if the link is a cold start, so the screen shows the
-// skeleton while they are (the chat's own frame for `/@handle`), and says "not here" only when no gemie has the handle. The person's own assistant (`reach` `person`, Alia at
-// `@alia`) is `"alia"`: her chat is her home, her page the official one.
+// skeleton while they are (the chat's own frame for `/@handle`). The person's own assistant (`reach` `person`, Alia at `@alia`) is `"alia"`: her chat is
+// her home, her page the official one.
+//
+// `/@handle` is also a person's address (main's `[username]/index.tsx`): what it names is decided by the account. While no gemie has the handle its
+// Oxy account is read at the same time (`userByUsernameQuery`), and an account that is not a bot (a gemie is a bot in Oxy) opens that person's profile.
+// A handle that is neither (no such account, a gemie nobody may reach) is the one "not here", the same answer whatever the reason. A stretch of a thread
+// (`?threadId=`) and a gemie's page (`/details`) are a gemie's by construction: they never look for a person.
 
 import Alia
 import Api
 import CatalogKit
+import OxyClient
+import OxyHost
+import Profile
+import Session
 import Settings
 import Shell
+
+/// The gemies the app holds: the person's own and the catalogue's.
+func knownGemies() -> [ApiAgent] {
+  let catalogue = CatalogStore.shared
+  var out: [ApiAgent] = []
+  for agent in catalogue.mine { out.append(agent) }
+  for agent in catalogue.agents { out.append(agent) }
+  return out
+}
+
+/// The handle to look a person up by: none (empty) for a gemie's page, a stretch of a thread or a gemie the lists already hold.
+func personHandle(_ handle: String, detail: Bool, threadId: String?) -> String {
+  if detail || threadId != none || agentIdForHandle(handle, knownGemies()) != none { return "" }
+  return handleName(handle)
+}
 
 public struct GemieByHandle: View {
   public let handle: String
@@ -19,12 +43,17 @@ public struct GemieByHandle: View {
   public let onChat: (String) -> Void
   @State private var missing: Bool = false
   private let catalogue = CatalogStore.shared
+  /// The Oxy account of the handle, read while no gemie the app knows has it; an empty handle reads nothing.
+  @Query private var account: OxyUser? = Session.shared.account.userByUsernameQuery(
+    personHandle(handle, detail: detail, threadId: threadId),
+  )
 
-  func known() -> [ApiAgent] {
-    var out: [ApiAgent] = []
-    for agent in catalogue.mine { out.append(agent) }
-    for agent in catalogue.agents { out.append(agent) }
-    return out
+  func known() -> [ApiAgent] { knownGemies() }
+
+  /// The person `/@handle` names, once their account is read.
+  func person() -> OxyUser? {
+    guard let read = account.value else { return none }
+    return personOf(read)
   }
 
   public var body: some View {
@@ -37,7 +66,9 @@ public struct GemieByHandle: View {
         } else {
           GemieChatScreen(id: target, threadId: threadId, onDetail: onDetail, onOpen: onOpen)
         }
-      } else if detail || missing {
+      } else if let someone = person() {
+        PersonProfile(user: someone)
+      } else if detail || (missing && !(account.value == none && account.isFetching)) {
         GemieMissingScreen(missing: missing)
       } else {
         // The thread is drawn at once while the handle is looked up: its frame, and the skeleton where its turns go.
