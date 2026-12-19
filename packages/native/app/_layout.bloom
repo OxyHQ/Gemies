@@ -241,6 +241,10 @@ private struct AppStack: View {
           icon: "notification3",
         ).badge(ActivityStore.shared.unread > 0 ? TabBadge.dot : none),
       ],
+      // A gemie's editor opens beside the screen that opened it (its chat, its page, the drawer), as the original's right panel: no
+      // scrim, that screen shrinking and keeping its state; on a phone or a narrow column it is its own pushed screen (Bloom's
+      // `beside:`, the shell's trailing panel). Its address stays `/@handle/edit` (or `/agents/edit/<id>`).
+      beside: [Route.gemieEdit(handle: "", mode: none), Route.agentEdit(id: "", mode: none)],
     ) { route in
       // Each screen is drawn for the account in front (Bloom's `PerAccount`): another account in front draws it again as that account
       // (its threads, the SDK's stores of that account), while the stack keeps its place.
