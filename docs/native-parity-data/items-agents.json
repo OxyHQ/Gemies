@@ -723,14 +723,19 @@
       "id": "agents.detail-reviews-write",
       "item": "Escribir, reescribir y borrar mi reseña (estrellas + comentario; el dueño no puede)",
       "ref": "packages/app/src/features/agents/ui/detail/agent-reviews-section.tsx#AgentReviewsSection",
-      "status": "missing",
-      "blocker": ["bloom:ag-rating", "session"],
+      "status": "done",
+      "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 1,
       "size": "M",
       "wave": 4,
-      "note": "POST/DELETE /agents/:id/reviews con confirmación al borrar. RatingInput existe como nodo del lenguaje; sin probar en Kotlin."
+      "note": "Con sesión y sin ser el dueño, «Escribir una reseña» («Editar reseña» si ya escribió una) al final de la sección abre la tarjeta: RatingInput de BloomUI (Ratings, Bloom #2302) y el texto, sembrados una vez con su reseña (userReview, leída con su token); Enviar (POST /agents/:id/reviews) se apaga sin estrellas, avisa y vuelve a leer las reseñas y el gemie (su media y recuento). Su propia reseña en la lista lleva la papelera, que pregunta antes de borrarla (DELETE). Un fallo al enviar dice un texto fijo, no el del servidor. Sin probar con cuenta real.",
+      "native": [
+        "packages/native/components/catalog/AgentReviews.bloom#AgentReviewsSection",
+        "packages/sdk/bloom/lib/api/Client.bloom#submitAgentReview",
+        "packages/sdk/bloom/lib/api/Client.bloom#deleteAgentReview"
+      ]
     },
     {
       "id": "agents.detail-status-toggle",
@@ -1902,14 +1907,6 @@
       "origin": "packages/sdk/src/lib/agent-character.ts#readAgentCharacter",
       "items": ["agents.avatar-custom-character"],
       "existing": "hueco 34; Bloom #2159 (en el pin 338736bd) dibuja en Android todo personaje por partes: falta abrirlo en la app para cerrarlo"
-    },
-    {
-      "id": "ag-rating",
-      "title": "RatingInput en la web y en Kotlin",
-      "needs": "Nodo RatingInput dibujado por el DOM y por Compose (existe en el lenguaje; el allowlist de cobertura de Bloom lo da por ausente en web, android e ios)",
-      "origin": "packages/app/src/features/agents/ui/detail/agent-reviews-section.tsx#AgentReviewsSection",
-      "items": ["agents.detail-reviews-write"],
-      "existing": "Rating ya se dibuja en Android e iOS (Bloom #2222): la app lo usa en la ficha y en las reseñas"
     },
     {
       "id": "ag-avatar-flight",

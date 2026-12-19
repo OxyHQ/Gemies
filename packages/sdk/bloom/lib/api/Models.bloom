@@ -892,6 +892,21 @@ public struct ApiAgentReview: Codable, Equatable, Identifiable {
 public struct ApiAgentReviewPage: Codable, Equatable {
   public let reviews: [ApiAgentReview]
   public let total: Int?
+  /// The signed-in reader's own review of the gemie, if they wrote one (none when read signed out).
+  public let userReview: ApiOwnReview?
+}
+
+/// The reader's own review (`userReview`): its author is the bare account id, so only what the form is seeded with is read.
+public struct ApiOwnReview: Codable, Equatable {
+  public let _id: String
+  public let rating: Double?
+  public let comment: String?
+}
+
+/// What writing a review answers (`POST /agents/:id/reviews`): the gemie's rating and count it changed.
+public struct ApiAgentReviewWritten: Codable, Equatable {
+  public let rating: Double?
+  public let reviewCount: Int?
 }
 
 /// A gemie's interactions per day (`GET /agents/:id/activity-grid`): the days that had any, oldest first, and the busiest day's count.
