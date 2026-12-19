@@ -63,6 +63,8 @@ public final class ChatStore {
   /// The plan the reply showed before it worked, and whether it reasoned, while it arrives; the finished message carries them.
   public private(set) var livePlan: [PlanStep] = []
   public private(set) var liveReasoned: Bool = false
+  /// A deep research's progress while the reply arrives (`researchProgress`): its step in the trail before the answer is stored.
+  public private(set) var liveResearch: LiveResearch? = none
   /// A coding CLI's questions to its own user in this conversation (`approvals`, ADR 0043 §5): this turn's and any still waiting, and what is
   /// happening to the answers (`useApprovalActions`): on their way, carrying words for the agent (a reply steering the turn), or not sent.
   public private(set) var approvals: [ApprovalEntry] = []
@@ -391,6 +393,7 @@ public final class ChatStore {
     pending = ""
     liveTools = []
     livePlan = []
+    liveResearch = none
     liveReasoned = false
   }
 
@@ -435,6 +438,8 @@ public final class ChatStore {
   public func setLiveTools(_ tools: [ChatTool]) { liveTools = tools }
 
   /// The reply's plan and whether it reasoned, as the stream has them.
+  public func setLiveResearch(_ progress: LiveResearch) { if liveResearch != progress { liveResearch = progress } }
+
   public func setLiveWork(plan: [PlanStep], reasoned: Bool) {
     if plan != livePlan { livePlan = plan }
     if reasoned != liveReasoned { liveReasoned = reasoned }
@@ -584,6 +589,7 @@ public final class ChatStore {
     pending = ""
     liveTools = []
     livePlan = []
+    liveResearch = none
     liveReasoned = false
     working = false
     thinking = false
@@ -607,6 +613,7 @@ public final class ChatStore {
     pending = ""
     liveTools = []
     livePlan = []
+    liveResearch = none
     liveReasoned = false
     // The stream can no longer say how a question ended: nobody is waiting on it now.
     approvals = settlePendingApprovals(approvals, "ended")
@@ -625,6 +632,7 @@ public final class ChatStore {
   public func dismiss() {
     liveTools = []
     livePlan = []
+    liveResearch = none
     liveReasoned = false
     approvals = settlePendingApprovals(approvals, "ended")
     working = false
@@ -713,6 +721,7 @@ public final class ChatStore {
     pending = ""
     liveTools = []
     livePlan = []
+    liveResearch = none
     liveReasoned = false
     clearApprovals()
     endAgentRun()

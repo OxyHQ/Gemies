@@ -1,0 +1,208 @@
+// What a coding agent did in a turn, as ONE row (`components/thread/AgentWork.tsx`): "Worked for 12s · 5 steps", closed until it is pressed. Open,
+// each step is a line: its glyph, what it is (the command, the path), where it stands and how long it took; a command's line opens to its output
+// (`CommandOutput.tsx`). A running command's output is followed live on its realtime topic only while its line is open (`useStepOutput`); a
+// finished one shows what was stored with it, so it reads the same after a reload. An edit's line says what it changed (+N −M); the viewer it
+// opens in the original waits for Bloom's patch view (gap chat-patch-view).
+
+import ChatKit
+import Code
+import Realtime
+
+/// How tall a command's output stands before it scrolls (`MAX_HEIGHT`).
+let COMMAND_OUTPUT_MAX_HEIGHT = 240.0
+
+func workWord(_ key: String, _ values: [String: String] = [:]) -> String {
+  fillCardWords(String.localized(key, locale: ChatHost.shared.locale), values)
+}
+
+/// The glyph of a kind of step (`KIND_ICONS`).
+func stepGlyph(_ kind: String) -> Glyph {
+  switch kind {
+  case "command": return .terminalBox
+  case "read": return .fileText
+  case "edit": return .edit
+  case "search": return .search
+  case "web": return .global
+  default: return .tools
+  }
+}
+
+/// The row's line (`AgentWork`'s `title`): working or worked, for how long when the server stamped it, and how many steps.
+func agentWorkTitle(_ work: AgentWorkLog, now: Double) -> String {
+  let steps = workCount("work.steps", work.steps.count, { key in String.localized(key, locale: ChatHost.shared.locale) })
+  let running = work.running > 0
+  guard let elapsed = workElapsedMs(work, now: now) else { return workWord(running ? "work.working" : "work.worked", ["steps": steps]) }
+  return workWord(running ? "work.workingFor" : "work.workedFor", ["elapsed": formatElapsed(Int(elapsed)), "steps": steps])
+}
+
+struct ChatAgentWork: View {
+  let work: AgentWorkLog
+  /// The conversation the turn is in: a running step's output is followed on its topic. None for a stored turn, whose steps all finished.
+  var conversationId: String? = none
+  @State private var open: Bool = false
+  @State private var openSteps: [String] = []
+  /// The clock ticks once a second while something runs.
+  @State private var now: Double = Date.now.millisecondsSince1970
+
+  func tick() async {
+    while true {
+      now = Date.now.millisecondsSince1970
+      do { try await sleep(for: .seconds(1)) } catch { return }
+    }
+  }
+
+  func toggle(_ id: String) {
+    openSteps = openSteps.contains(id) ? openSteps.filter { held in held != id } : openSteps + [id]
+  }
+
+  var body: some View {
+    let running = work.running > 0
+    let title = agentWorkTitle(work, now: now)
+    VStack(alignment: .leading, spacing: .none) {
+      ListItem(title)
+      .prefix(
+        running
+          ? SpinnerIcon()
+          : Icon(work.failed > 0 ? .closeCircle : .checkboxCircle).size(.sm).foreground(work.failed > 0 ? .errorText : .successText),
+      )
+      .trailing(
+        HStack(alignment: .center, spacing: .xs) {
+          if work.failed > 0 { Text(workCount("work.failedCount", work.failed, { key in String.localized(key, locale: ChatHost.shared.locale) })).font(.sm).foreground(.muted) }
+          Icon(open ? .arrowDownS : .arrowRightS).size(.sm).foreground(.muted)
+        },
+      )
+      .density(.compact)
+      .onPress { open = !open }
+      if open {
+        VStack(alignment: .leading, spacing: .none) {
+          for step in work.steps {
+            ChatAgentStepRow(
+              step: step,
+              conversationId: conversationId,
+              now: now,
+              expanded: openSteps.contains(step.id),
+              onToggle: { toggle(step.id) },
+            )
+            .id(step.id)
+          }
+        }
+        .padding(.leading, .md)
+      }
+    }
+    .frame(width: .full)
+    .task(id: running) { if running { await tick() } }
+  }
+}
+
+/// One step (`AgentStepRow`): a command's line opens its output.
+struct ChatAgentStepRow: View {
+  let step: AgentWorkStep
+  let conversationId: String?
+  let now: Double
+  let expanded: Bool
+  let onToggle: () -> Void
+
+  var body: some View {
+    let failed = step.status == "failed"
+    let word: String? = failed
+      ? workWord("work.failed")
+      : step.status == "declined" ? workWord("work.declined") : step.status == "interrupted" ? workWord("work.interrupted") : none
+    let duration: String? = step.durationMs.map { ms in formatStepDuration(ms) }
+      ?? (step.status == "running" ? step.startedAt.map { start in formatStepDuration(now - start) } : none)
+    let title = step.target ?? step.tool
+    let opens = step.hasOutput && step.changes == none
+    VStack(alignment: .leading, spacing: .none) {
+      ListItem(title)
+      .supporting(step.target == none ? "" : step.tool)
+      .prefix(
+        step.status == "running"
+          ? SpinnerIcon()
+          : step.status == "declined" || step.status == "interrupted"
+            ? Icon(.forbid).size(.sm).foreground(.muted)
+            : Icon(stepGlyph(step.kind)).size(.sm).foreground(failed ? .errorText : .foreground),
+      )
+      .trailing(
+        HStack(alignment: .center, spacing: .xs) {
+          if let said = word { Text(said).font(.sm).foreground(.muted) }
+          if let totals = step.changes { Text("+\(totals.additions) −\(totals.deletions)").font(.sm).foreground(.muted) }
+          if let took = duration { Text(took).font(.sm).foreground(.muted) }
+          if opens { Icon(expanded ? .arrowDownS : .arrowRightS).size(.sm).foreground(.muted) }
+        },
+      )
+      .density(.compact)
+      .onPress { if opens { onToggle() } }
+      if opens && expanded {
+        ChatStepOutput(step: step, conversationId: conversationId).padding(.leading, .md).padding(.bottom, .sm)
+      }
+    }
+  }
+}
+
+/// An open command's output (`StepOutputPanel`): mounted only while its line is open, so the topic it follows is released when it closes.
+struct ChatStepOutput: View {
+  let step: AgentWorkStep
+  let conversationId: String?
+  @State private var live: String? = none
+  @State private var liveTruncated: Bool = false
+  private let host = ChatHost.shared
+
+  /// Follow the step's topic while it runs: each frame is the tail of the output so far, whole. Answers what stops following it.
+  func follow(_ conversation: String) -> () -> Void {
+    let realtime = GemiesRealtime.shared(host.apiURL)
+    guard let account = realtime.account else { return {} }
+    let stopTopic = realtime.follow(topic: stepOutputTopic(conversation, step.id))
+    let stopFrames = realtime.on("step.output", account: account) {
+      frame in
+      if frame.data["toolCallId"]?.string != step.id { return }
+      guard let text = frame.data["text"]?.string else { return }
+      live = text
+      liveTruncated = frame.data["truncated"]?.bool == true
+    }
+    return {
+      stopFrames()
+      stopTopic()
+    }
+  }
+
+  var body: some View {
+    let running = step.status == "running"
+    let shown = running ? (live ?? step.output) : step.output
+    let truncated = running && live != none ? liveTruncated : step.truncated
+    VStack(alignment: .leading, spacing: .xs) {
+      ChatCommandOutput(raw: shown ?? "", truncated: truncated, running: running)
+      if let code = step.exitCode, code != 0 { Text(workWord("work.exitCode", ["code": "\(code)"])).font(.sm).foreground(.muted) }
+    }
+    .frame(width: .full)
+    .task(id: running ? "\(conversationId ?? "")" : "") {
+      guard running, let conversation = conversationId else { return }
+      let stop = follow(conversation)
+      defer { stop() }
+      await Task.cancellation
+    }
+  }
+}
+
+/// What one command printed (`CommandOutput`): monospace, escapes removed, its tail, with Copy; a note when its start was dropped.
+struct ChatCommandOutput: View {
+  let raw: String
+  let truncated: Bool
+  let running: Bool
+
+  var body: some View {
+    let text = displayOutput(raw)
+    if text.isEmpty {
+      Text(workWord(running ? "work.waitingOutput" : "work.noOutput")).font(.sm).foreground(.muted)
+    } else {
+      VStack(alignment: .leading, spacing: .xs) {
+        HStack(alignment: .center, spacing: .sm) {
+          if truncated { Text(workWord("work.outputTruncated")).font(.sm).foreground(.muted).grow().shrink(.normal) }
+          Button(workWord("work.copy")).style(.plain).tint(.neutral).size(.xs).onPress { Task { await Pasteboard.general.setString(text) } }
+        }
+        .justify(.end)
+        .frame(width: .full)
+        ScrollArea { Pre(code: text) }.frame(width: .full, maxHeight: COMMAND_OUTPUT_MAX_HEIGHT)
+      }
+      .frame(width: .full)
+    }
+  }
+}

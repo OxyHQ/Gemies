@@ -155,3 +155,41 @@ public func imageParts(_ content: JSONValue?) -> [String] {
   }
   return out
 }
+
+/// A file a message carries in Oxy Files (`getAttachmentsFromContent`'s `file`): attached in the app, or media that arrived on a channel, which
+/// says what it was there (`kind`: a sticker, a voice note…). Its URL is private to the person: the host answers it (`ChatHost.fileURL`).
+public struct ChatFile: Equatable, Identifiable {
+  /// Its Oxy Files id.
+  public let id: String
+  public let filename: String
+  /// Lower-cased; `application/octet-stream` when the part named none.
+  public let mime: String
+  public var kind: String = ""
+  public var description: String = ""
+}
+
+/// The Oxy Files parts of a message, in order (`{type: "file", file: {file_id, filename, mime, kind, description}}`); a part with no id is left out.
+public func fileParts(_ content: JSONValue?) -> [ChatFile] {
+  var out: [ChatFile] = []
+  for part in content?.array ?? [] {
+    if part["type"]?.string != "file" { continue }
+    guard let file = part["file"] else { continue }
+    guard let id = file["file_id"]?.string else { continue }
+    if id.isEmpty { continue }
+    out
+    .append(
+      ChatFile(
+        id: id,
+        filename: file["filename"]?.string ?? id,
+        mime: (file["mime"]?.string ?? "application/octet-stream").lowercased(),
+        kind: file["kind"]?.string ?? "",
+        description: file["description"]?.string ?? "",
+      ),
+    )
+  }
+  return out
+}
+
+/// The files the thread draws: pictures that are not a channel's sticker. A sticker and any other file wait for Bloom's `StickerMessage` and
+/// `FileMessage` on the DOM and Compose, a voice note for audio playback.
+public func storedPictures(_ files: [ChatFile]) -> [ChatFile] { files.filter { file in file.mime.hasPrefix("image/") && file.kind != "sticker" } }

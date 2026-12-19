@@ -17,6 +17,7 @@ import GemieCall
 import GemieChat
 import LocalModelsKit
 import Navigation
+import OxyAccountCenter
 import OxyAccountSheet
 import Routes
 import Session
@@ -289,6 +290,7 @@ func gemiesChatAccount() -> ChatAccount {
     onUsage: { usage in noteTurnUsage(usage) },
     onCreditsFallback: { CreditNotices.shared.setFallback(true) },
     composerNotice: { creditsFallbackNotice() },
+    fileURL: { id in await oxyFileURL(session.account, id) },
   )
 }
 

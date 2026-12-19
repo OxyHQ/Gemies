@@ -163,6 +163,8 @@ public func chatTail(
     // "Craft is typing" with the dots after it (the ellipsis of the string is the dots' job in `GemieWorking`).
     workingLabel: lead.isEmpty ? "" : "\(lead) \(text.typingSuffix.replacingOccurrences(of: "…", with: ""))".trimmed(),
     tools: store.liveTools,
+    conversationId: store.conversationId,
+    research: store.liveResearch,
     agent: store.agentRun == none ? none : store.agentActivity,
     plan: store.livePlan,
     approvals: store.approvals.isEmpty && store.approvalGrants.isEmpty

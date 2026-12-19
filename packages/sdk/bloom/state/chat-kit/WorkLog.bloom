@@ -5,6 +5,8 @@
 // sources are a unit that exists only once its result carried them. Pure: the views map it onto BloomUI's `WebSearch` and `TaskList`, the
 // tests run it. `t` is the catalog's template for a key.
 
+import Api
+
 /// Tools whose calls are a place the turn went, not a task it did (`WEB_TOOLS`).
 public let WEB_TOOL_NAMES: [String] = ["webSearch", "browse", "webScraper", "deepResearch"]
 
@@ -52,7 +54,7 @@ func workText(_ value: JSONValue?) -> String? {
 }
 
 /// `%{count}` in the key's `.one` or `.other` form.
-func workCount(_ key: String, _ count: Int, _ t: (String) -> String) -> String {
+public func workCount(_ key: String, _ count: Int, _ t: (String) -> String) -> String {
   fillCardWords(t(count == 1 ? "\(key).one" : "\(key).other"), ["count": "\(count)"])
 }
 
@@ -64,9 +66,14 @@ func workSource(_ url: String, title: String?, faviconUrl: String? = none) -> Wo
 /// The sources a finished research run cited (`extractCitationSources`): by their number, each once, a title or the site's name.
 public func citedSources(_ tool: ChatTool) -> [WorkSource] {
   if tool.name != "deepResearch" || tool.state != "result" { return [] }
+  return citedFrom(tool.result?["sources"]?.array ?? [])
+}
+
+/// Research sources (`{ id, url, title }`) in the order of their citation numbers, each once; one without a number or an address is left out.
+func citedFrom(_ list: [JSONValue]) -> [WorkSource] {
   var seen: [Int] = []
   var cited: [(Int, WorkSource)] = []
-  for raw in tool.result?["sources"]?.array ?? [] {
+  for raw in list {
     let id = raw["id"]?.number.map { Int($0) } ?? (raw["id"]?.string.flatMap { Int($0) } ?? 0)
     let url = raw["url"]?.string ?? ""
     if id < 1 || url.isEmpty || seen.contains(id) { continue }
@@ -147,9 +154,24 @@ public func webWorkStep(_ tool: ChatTool, _ t: (String) -> String) -> WorkWebSte
 }
 
 /// The trail of a reply (`webSearchLog`): one step per search, page read or research run.
-public func webWork(_ tools: [ChatTool], _ t: (String) -> String) -> [WorkWebStep] {
+public func webWork(_ tools: [ChatTool], _ t: (String) -> String, research: LiveResearch? = none) -> [WorkWebStep] {
   var out: [WorkWebStep] = []
   for tool in tools { if isWebTool(tool) { out.append(webWorkStep(tool, t)) } }
+  // A research on its way has no `deepResearch` call until its answer is stored: its progress is the step (`webSearchLog`'s `research`).
+  if let live = research, !tools.contains(where: { $0.name == "deepResearch" }) {
+    let cited = citedFrom(live.sources)
+    let found = live.sourcesFound ?? cited.count
+    out
+    .append(
+      WorkWebStep(
+        kind: .research,
+        label: t(live.isComplete ? "chat.bloom.researched" : "chat.bloom.researching"),
+        query: workText(live.currentQuery.map { query in String.encode(query) }),
+        meta: found > 0 ? workCount("chat.bloom.sourceCount", found, t) : none,
+        sources: cited,
+      ),
+    )
+  }
   return out
 }
 

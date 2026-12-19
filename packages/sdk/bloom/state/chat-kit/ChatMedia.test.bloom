@@ -1,0 +1,15 @@
+import Api
+import ChatKit
+
+test("a message's Oxy Files parts are read in order, and the thread keeps the pictures that are no sticker") {
+  let content = try! JSON.decode(
+    JSONValue.self,
+    from: "[{\"type\":\"text\",\"text\":\"look\"},{\"type\":\"file\",\"file\":{\"file_id\":\"f1\",\"filename\":\"cat.png\",\"mime\":\"IMAGE/PNG\"}},{\"type\":\"file\",\"file\":{\"file_id\":\"f2\",\"mime\":\"image/webp\",\"kind\":\"sticker\"}},{\"type\":\"file\",\"file\":{\"file_id\":\"f3\",\"filename\":\"a.pdf\"}},{\"type\":\"file\",\"file\":{\"file_id\":\"\"}}]",
+  )
+  let files = fileParts(content)
+  #expect(files.map { $0.id } == ["f1", "f2", "f3"])
+  #expect(files[0].mime == "image/png")
+  #expect(files[1].filename == "f2")
+  #expect(files[2].mime == "application/octet-stream")
+  #expect(storedPictures(files).map { $0.id } == ["f1"])
+}

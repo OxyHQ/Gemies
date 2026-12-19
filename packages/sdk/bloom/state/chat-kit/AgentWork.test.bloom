@@ -1,0 +1,62 @@
+import Api
+import ChatKit
+
+func stepCalls(_ calls: [String]) -> [ChatTool] { readTools(calls.map { json in try! JSON.decode(ApiToolInvocation.self, from: json) }) }
+
+test("a CLI's tool name is a kind of work, whatever its spelling") {
+  #expect(stepKind("Bash") == "command")
+  #expect(stepKind("exec_command") == "command")
+  #expect(stepKind("MultiEdit") == "edit")
+  #expect(stepKind("Read") == "read")
+  #expect(stepKind("Glob") == "search")
+  #expect(stepKind("WebFetch") == "web")
+  #expect(stepKind("TodoWrite") == "tool")
+}
+
+test("a turn's log is its external steps in order, without its checkpoint, each where it stands") {
+  let tools = stepCalls(
+    [
+      "{\"toolCallId\":\"ext_1\",\"toolName\":\"Bash\",\"state\":\"result\",\"args\":{\"summary\":\"npm test\",\"startedAt\":\"2026-12-19T10:00:00Z\"},\"result\":{\"exitCode\":1,\"durationMs\":2400,\"output\":\"fail\"}}",
+      "{\"toolCallId\":\"ext_2\",\"toolName\":\"Edit\",\"state\":\"result\",\"args\":{\"summary\":\"a.ts\",\"startedAt\":\"2026-12-19T10:00:03Z\"},\"result\":{\"durationMs\":1000,\"changes\":[{\"path\":\"a.ts\",\"operation\":\"update\",\"additions\":3,\"deletions\":1},{\"path\":\"a.ts\",\"operation\":\"update\",\"additions\":1},{\"path\":\"\",\"operation\":\"add\"}]}}",
+      "{\"toolCallId\":\"ext_3\",\"toolName\":\"Read\",\"state\":\"result\",\"result\":{\"status\":\"declined\"}}",
+      "{\"toolCallId\":\"ext_4\",\"toolName\":\"Bash\",\"state\":\"call\"}",
+      "{\"toolCallId\":\"ext_checkpoint_9\",\"toolName\":\"checkpoint\",\"state\":\"result\",\"result\":{}}",
+      "{\"toolCallId\":\"w\",\"toolName\":\"webSearch\",\"state\":\"result\",\"result\":{}}",
+    ],
+  )
+  guard let stored = agentWorkLog(tools, live: false) else {
+    #expect(false)
+    return
+  }
+  #expect(stored.steps.map { $0.id } == ["ext_1", "ext_2", "ext_3", "ext_4"])
+  #expect(stored.steps.map { $0.status } == ["failed", "ok", "declined", "interrupted"])
+  #expect(stored.steps[0].target == "npm test")
+  #expect(stored.steps[0].hasOutput)
+  #expect(stored.steps[0].output == "fail")
+  #expect(stored.steps[1].changes == FileChangeTotals(files: 1, additions: 4, deletions: 1))
+  #expect(stored.failed == 1)
+  #expect(stored.running == 0)
+  #expect(workElapsedMs(stored, now: 0.0) == 4000.0)
+  #expect(agentWorkLog(tools, live: true)?.running == 1)
+  #expect(workTools(tools).map { $0.id } == ["w"])
+  #expect(agentWorkLog(stepCalls(["{\"toolCallId\":\"x\",\"toolName\":\"Bash\",\"state\":\"result\"}"]), live: false) == none)
+}
+
+test("a step's duration reads as its row prints it") {
+  #expect(formatStepDuration(340.0) == "340ms")
+  #expect(formatStepDuration(2400.0) == "2.4s")
+  #expect(formatStepDuration(65000.0) == "1m 5s")
+  #expect(formatStepDuration(3720000.0) == "1h 2m")
+  #expect(formatStepDuration(12000.0) == "12s")
+}
+
+test("a command's output loses its escapes and keeps what a progress bar drew last") {
+  let esc = "\u{1B}"
+  #expect(stripAnsi("\(esc)[31mred\(esc)[0m ok") == "red ok")
+  #expect(stripAnsi("\(esc)]0;title\u{07}done") == "done")
+  #expect(stripAnsi("a\u{07}b\tc") == "ab\tc")
+  #expect(displayOutput("10%\u{0D}50%\u{0D}100%\u{0D}\nnext") == "100%\nnext")
+  var long = "x"
+  while long.count <= COMMAND_OUTPUT_VIEW_CHARS { long += long }
+  #expect(displayOutput(long).count == COMMAND_OUTPUT_VIEW_CHARS)
+}

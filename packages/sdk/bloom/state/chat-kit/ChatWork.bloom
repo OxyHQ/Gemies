@@ -125,10 +125,11 @@ public func toolStatus(_ tool: ChatTool, live: Bool) -> String {
   return tool.failed ? "error" : "done"
 }
 
-/// The calls a reply's work summary lists: every one that is not a question and drew no card of its own (`workInvocations`).
+/// The calls a reply's work summary lists: every one that is not a question, drew no card of its own and is no external agent's step, which are
+/// their own work log (`workInvocations`, `AgentWork`).
 public func workTools(_ tools: [ChatTool]) -> [ChatTool] {
   var out: [ChatTool] = []
-  for tool in tools { if tool.name != ASK_USER_QUESTION && !tool.card { out.append(tool) } }
+  for tool in tools { if tool.name != ASK_USER_QUESTION && !tool.card && !isExternalStep(tool) { out.append(tool) } }
   return out
 }
 

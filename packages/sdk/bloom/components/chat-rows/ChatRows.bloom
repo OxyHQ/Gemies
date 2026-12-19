@@ -51,10 +51,11 @@ public func chatRows(
     if showTime &&
       message.text.trimmed().isEmpty &&
       message.pictures.isEmpty &&
+      message.files.isEmpty &&
       message.media.isEmpty &&
       message.plan.isEmpty &&
       message.canvases.isEmpty &&
-      !message.tools.contains(where: { tool in tool.card }) {
+      !message.tools.contains(where: { tool in tool.card || isExternalStep(tool) }) {
       continue
     }
     let dayStart = days[message.id]
@@ -98,6 +99,7 @@ public func chatRows(
           segment: index,
           quote: index == 0 ? message.quote : none,
           pictures: index == 0 ? message.pictures : [],
+          files: index == 0 ? message.files : [],
           quoteSender: index == 0 && message.quote != none ? quoted[0] : "",
           quotePreview: index == 0 && message.quote != none ? quoted[1] : "",
           reactions: index == bubbles.count - 1 ? message.reactions : [],

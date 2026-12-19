@@ -157,6 +157,8 @@ public struct TurnEvents {
   public var onCreditsFallback: () -> Void = {}
   /// The reply's plan (`alia.plan_preview`) and whether it has reasoned, each time either changes.
   public var onWork: ([PlanStep], Bool) -> Void = { _, _ in }
+  /// A deep research's progress (`alia.research_progress`), each time it changes.
+  public var onResearch: (LiveResearch) -> Void = { _ in }
 
   public init() {}
 
@@ -193,6 +195,7 @@ public final class StreamSink {
   var calls: [ApiToolInvocation] = []
   var plan: [PlanStep] = []
   var reasoned = false
+  var research: LiveResearch? = none
   var agentTurn: String? = none
   /// The number of the newest numbered frame applied: a frame at or below it (a replay that overlaps, the same frame on two connections) is dropped, so a delta is applied once.
   public private(set) var cursor = 0
@@ -262,6 +265,10 @@ public final class StreamSink {
       plan = state.plan
       reasoned = state.reasoned
       events.onWork(plan, reasoned)
+    }
+    if let progress = state.research, progress != research {
+      research = progress
+      events.onResearch(progress)
     }
     if let run = state.agentTurnId, run != (agentTurn ?? "") {
       agentTurn = run
