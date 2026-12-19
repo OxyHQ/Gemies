@@ -557,11 +557,14 @@ public struct ChatThread: View {
   var loading: Bool = false
   /// Opens a gemie's context (its instructions, memory and skills) from the menu (`onOpenAgentContext`); none leaves it out.
   var onAgentContext: ((String) -> Void)? = none
+  /// The thread's search and the stretch of its past it opened (a gemie's permanent thread); none leaves Search out of the menu.
+  var search: ThreadSearchAccess? = none
   /// The bubbles chosen (their row ids): with any, the thread is choosing.
   @State private var chosen: [String] = []
-  /// What is over the thread (`useThreadNavigation`'s `panel`): find in it, or the list of its turns.
+  /// What is over the thread (`useThreadNavigation`'s `panel`, `useThreadView`'s `searchOpen`): find in it, the list of its turns, or its search.
   @State private var finding: Bool = false
   @State private var listing: Bool = false
+  @State private var searching: Bool = false
   /// Find's words, and the match the reader is on (a line's id: ids survive the lines changing around it).
   @State private var findQuery: String = ""
   @State private var findActive: String? = none
@@ -597,6 +600,7 @@ public struct ChatThread: View {
   /// Find, opened over the thread (the menu's "Find in conversation", or Cmd/Ctrl+F); the list of turns gives way.
   func openFind() {
     listing = false
+    searching = false
     finding = true
   }
 
@@ -642,10 +646,25 @@ public struct ChatThread: View {
   /// The list of turns, opened over the thread; find gives way.
   func openTurns() {
     closeFind()
+    searching = false
     listing = true
   }
 
-  /// What is open over the thread, in the row under the conversation's toolbar (`ThreadPanel`): find's bar, or the list of turns; none.
+  /// The thread's search, opened over it (the menu's "Search this thread"); find and the list of turns give way.
+  func openSearch() {
+    closeFind()
+    listing = false
+    searching = true
+  }
+
+  /// The hit's message of a stretch of the past just read, brought into view and marked a moment (`focusCursor`).
+  func showFocus() {
+    guard let id = search?.focus else { return }
+    if let row = rows.first(where: { row in row.messageId == id }) { show(row.id, held: false) }
+  }
+
+  /// What is open over the thread, in the row under the conversation's toolbar (`ThreadPanel`): find's bar, the list of turns or the thread's search;
+  /// in a stretch of the past with none of them, the way back to the present; none.
   func threadPanel() -> View? {
     let locale = ChatHost.shared.locale
     if finding {
@@ -664,6 +683,23 @@ public struct ChatThread: View {
     }
     if listing {
       return ThreadTurnList(turns: turns(), onJump: { id in jumpToTurn(id) }, onClose: { listing = false }, locale: locale)
+    }
+    if searching, let reach = search {
+      return ThreadSearch(
+        thread: reach.thread,
+        onJump: { cursor in
+          searching = false
+          reach.onJump(cursor)
+        },
+        onClose: { searching = false },
+        locale: locale,
+      )
+    }
+    // A stretch of the past: the way back to the present (`backToLatest`), the only way, since it pages backwards only.
+    if let latest = search?.onLatest {
+      return VStack(alignment: .center, spacing: .none) {
+        Button(String(localized: "chat.search.backToLatest", locale: locale)).size(.sm).style(.outline).tint(.neutral).onPress { latest() }
+      }
     }
     return none
   }
@@ -702,6 +738,9 @@ public struct ChatThread: View {
       loading: loading,
       reveal: reveal,
     )
+    // The present and a stretch of the past are two lists, not one scrolled: each opens at its newest line.
+    .id(search?.onLatest == none ? "present" : "past")
+    .task(id: search?.focus ?? "") { showFocus() }
     // Cmd/Ctrl+F finds in the conversation, in the composer too, instead of the browser's own find (`useFindShortcut`).
     .keyboardShortcut("f", .command, .textFields) { if !findable().isEmpty { openFind() } }
     .topToolbar(
@@ -751,9 +790,10 @@ public struct ChatThread: View {
           onRename: onRename,
           title: title,
           onAgentContext: onAgentContext,
+          onSearch: search == none ? none : { openSearch() },
           onFind: findable().isEmpty ? none : { openFind() },
           onTurns: turns().isEmpty ? none : { openTurns() },
-          longThread: turns().count >= LONG_THREAD_TURNS && !finding && !listing,
+          longThread: turns().count >= LONG_THREAD_TURNS && !finding && !listing && !searching,
         ),
         // The whole title (portraits, capsule and name) is one button: the gemie's page. Groups and Alia have none: the press does nothing.
         titleLabel: detailLabel,
@@ -1105,7 +1145,8 @@ struct ChatToolbarButtons: View {
   var title: String = ""
   /// Opens a gemie's context (its instructions, memory and skills) from the menu (`onOpenAgentContext`); none leaves it out.
   var onAgentContext: ((String) -> Void)? = none
-  /// Find in the conversation and its list of turns, from the menu; none leaves each out. A long thread also shows the list's button.
+  /// The thread's search, find in the conversation and its list of turns, from the menu; none leaves each out. A long thread also shows the list's button.
+  var onSearch: (() -> Void)? = none
   var onFind: (() -> Void)? = none
   var onTurns: (() -> Void)? = none
   var longThread: Bool = false
@@ -1152,6 +1193,7 @@ struct ChatToolbarButtons: View {
           editAgents: editAgents,
           onEditAgent: onEditAgent,
           onAgentContext: onAgentContext,
+          onSearch: onSearch,
           onFind: onFind,
           onTurns: onTurns,
         )

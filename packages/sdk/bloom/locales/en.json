@@ -260,6 +260,7 @@
       "more": "Conversation actions",
       "newChat": "New Chat",
       "rename": "Rename",
+      "search": "Search this thread",
       "share": "Share link",
       "shareCopiedDescription": "Anyone with the link can read this conversation and the reports, decks and dashboards Alia made in it for 24 hours. Other tool results are never included.",
       "shareDeliverFailed": "Couldn't share the link.",
@@ -292,6 +293,16 @@
     "retry": "Retry",
     "richBlocks": {
       "source": "Source: %{source}"
+    },
+    "search": {
+      "backToLatest": "Back to the latest",
+      "empty": "Nothing matched.",
+      "failed": "The search could not be run.",
+      "gemie": "Gemie",
+      "hint": "Search everything you have said to this Gemie, across every conversation.",
+      "placeholder": "Search this thread",
+      "searching": "Searching…",
+      "you": "You"
     },
     "selected": {
       "one": "%{count} selected",

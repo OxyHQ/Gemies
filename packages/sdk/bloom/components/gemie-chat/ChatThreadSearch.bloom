@@ -1,0 +1,99 @@
+// Searching what was said in a gemie's thread, across every conversation in it (`ThreadSearch`, `useThreadSearch`): not find, which looks at
+// the lines loaded, and not the app's search of chats, which finds a chat. This finds a SENTENCE, however many conversations back, and each
+// hit carries the cursor that opens the stretch of the thread around it (`useThreadView`'s `jump`): a hit that could be read and not
+// reached would be a wall.
+
+import Api
+import ChatKit
+
+/// How many hits a search asks for (`HIT_LIMIT`).
+let THREAD_SEARCH_HITS = 30
+/// The results' height before they scroll (`results`' `maxHeight`).
+let THREAD_SEARCH_HEIGHT = 384.0
+
+/// A gemie's thread searched on the server and the stretch of its past a hit opens (`useThreadView`): what the conversation's toolbar needs.
+public struct ThreadSearchAccess {
+  /// The thread searched.
+  let thread: ThreadAddress
+  /// A hit chosen, by its cursor: the stretch around it opens.
+  let onJump: (String) -> Void
+  /// The hit's message the stretch shows, by id, once read: brought into view.
+  let focus: String?
+  /// Back to the present from a stretch of the past (`backToLatest`); none at the present.
+  let onLatest: (() -> Void)?
+}
+
+/// Who said a hit, and the day it was said in the reader's own locale and time zone (`hitDay`): "You · 12 Dec 2026".
+func threadHitLine(_ hit: ApiThreadSearchHit, _ locale: String) -> String {
+  let who = String(localized: hit.role == "user" ? "chat.search.you" : "chat.search.gemie", locale: locale)
+  guard let at = Date.parse(iso8601: hit.createdAt) else { return who }
+  return "\(who) · \(at.formatted(DateFormat.dateTime.day().month().year(), locale: locale))"
+}
+
+/// The thread's search, under the conversation's toolbar (`ThreadSearch` on `ThreadPanel`): the words, then what they found. Nothing typed is
+/// not a search that found nothing: one invites, the other answers.
+struct ThreadSearch: View {
+  let thread: ThreadAddress
+  let onJump: (String) -> Void
+  let onClose: () -> Void
+  let locale: String
+  @State private var query: String = ""
+  /// The words the hits answer, and the hits; a search that could not be run.
+  @State private var answered: String = ""
+  @State private var hits: [ApiThreadSearchHit] = []
+  @State private var failed: Bool = false
+
+  /// Asks the thread for the words, unless they are none: an empty query is not a search.
+  func search(_ words: String) async {
+    if words.isEmpty { return }
+    do {
+      let found = try await ChatHost.shared.api().threadSearch(thread, query: words, limit: THREAD_SEARCH_HITS)
+      hits = found
+      failed = false
+    } catch {
+      if isCancelled(error) { return }
+      hits = []
+      failed = true
+    }
+    answered = words
+  }
+
+  /// What stands under the words while there are no hits to list.
+  func hint(_ words: String) -> String {
+    if words.isEmpty { return String(localized: "chat.search.hint", locale: locale) }
+    if answered != words { return String(localized: "chat.search.searching", locale: locale) }
+    return String(localized: failed ? "chat.search.failed" : "chat.search.empty", locale: locale)
+  }
+
+  var body: some View {
+    let words = query.trimmed()
+    VStack(alignment: .leading, spacing: .sm) {
+      HStack(alignment: .center, spacing: .sm) {
+        Search(Binding(get: query, set: { value in query = value }))
+        .placeholder(String(localized: "chat.search.placeholder", locale: locale))
+        .autoFocus()
+        .keyboardShortcut("Escape", .textFields, .scoped) { onClose() }
+        .grow()
+        Button(Icon(.close)).size(.sm).style(.plain).tint(.neutral).label(String.common(.close)).onPress { onClose() }
+      }
+      if words.isEmpty || answered != words || hits.isEmpty {
+        Text(hint(words)).foregroundStyle(.muted).liveRegion(.polite)
+      } else {
+        ScrollView {
+          GroupedSection {
+            // The cursor keys a hit, never `messageId`: a message the server wrote has none.
+            for hit in hits {
+              GroupedSectionItem(hit.snippet)
+              .lines(2)
+              .description(threadHitLine(hit, locale))
+              .id(hit.cursor)
+              .onPress { onJump(hit.cursor) }
+            }
+          }
+        }
+        .frame(maxHeight: THREAD_SEARCH_HEIGHT)
+      }
+    }
+    .task(id: words) { await search(words) }
+  }
+}

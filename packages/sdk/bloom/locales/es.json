@@ -260,6 +260,7 @@
       "more": "Acciones de la conversación",
       "newChat": "Nueva conversación",
       "rename": "Cambiar nombre",
+      "search": "Buscar en este hilo",
       "share": "Compartir enlace",
       "shareCopiedDescription": "Cualquiera con el enlace puede leer esta conversación y los informes, presentaciones y paneles que Alia creó en ella durante 24 horas. Nunca incluye otros resultados de herramientas.",
       "shareDeliverFailed": "No se pudo compartir el enlace.",
@@ -292,6 +293,16 @@
     "retry": "Reintentar",
     "richBlocks": {
       "source": "Fuente: %{source}"
+    },
+    "search": {
+      "backToLatest": "Volver a lo último",
+      "empty": "No hay coincidencias.",
+      "failed": "No se pudo buscar.",
+      "gemie": "Gemie",
+      "hint": "Busca todo lo que le has dicho a este Gemie, en todas las conversaciones.",
+      "placeholder": "Buscar en este hilo",
+      "searching": "Buscando…",
+      "you": "Tú"
     },
     "selected": {
       "one": "%{count} seleccionado",

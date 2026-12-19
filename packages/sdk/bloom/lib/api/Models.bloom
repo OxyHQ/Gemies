@@ -402,6 +402,22 @@ public struct ApiThreadPage: Codable, Equatable {
   public let nextCursor: String?
 }
 
+/// A message of a thread that holds a search's words (`GET …/search?q=`): what it says and when, and the cursor that opens the stretch around it (`?at=`).
+/// `messageId` is the client's, none for a message the server wrote: the cursor is what tells hits apart.
+public struct ApiThreadSearchHit: Codable, Equatable {
+  public let messageId: String?
+  public let conversationId: String
+  public let role: String
+  public let snippet: String
+  public let createdAt: String
+  public let cursor: String
+}
+
+/// What a thread's search answers: its hits, the newest first.
+public struct ApiThreadSearch: Codable, Equatable {
+  public let hits: [ApiThreadSearchHit]
+}
+
 /// Which thread a person holds with a gemie: by its Oxy handle, or by its id (a gemie with no handle: no Oxy account). The two address the same routes
 /// (`GemieThreadAddress`).
 public struct ThreadAddress: Equatable {

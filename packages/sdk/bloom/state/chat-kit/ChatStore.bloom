@@ -13,6 +13,30 @@ public enum TurnPhase: String {
 
 /// How many messages a page of a thread's history carries (the SDK's `PAGE_SIZE`).
 public let THREAD_PAGE = 50
+/// How many messages the stretch around a search hit carries, and each page above it (the SDK's `WINDOW_SIZE`).
+public let THREAD_WINDOW = 40
+
+/// A stretch of a thread's past around one message, opened from a search hit (`useThreadWindow`): drawn instead of the present, with nothing
+/// live under it. It pages backwards only; the way back to the present is leaving it, not walking to it.
+public struct ThreadPast: Equatable {
+  /// The hit's cursor, which the stretch was asked for.
+  public let at: String
+  /// Its messages, oldest first. None is dropped: the open conversation is not on screen under it.
+  public var messages: [ChatMessage] = []
+  /// Where the page above begins; none when nothing older remains.
+  public var cursor: String? = none
+  /// The hit's own message, by id, once the stretch is read.
+  public var focus: String? = none
+  /// The stretch is on its way, and a page above it.
+  public var loading: Bool = true
+  public var loadingMore: Bool = false
+}
+
+/// The message of a stretch a cursor addresses, by the id it is drawn with.
+public func pastFocus(_ page: ApiThreadPage, at: String) -> String? {
+  for entry in page.messages { if entry.cursor == at { return entry.message.id } }
+  return none
+}
 
 /// One conversation's thread. The app has one for Alia's tab (`ChatStore.alia`) and one for each
 /// conversation opened by its id (the screen holds it); the screens read it and it never asks the network by itself.
@@ -48,6 +72,8 @@ public final class ChatStore {
   public private(set) var earlierCursor: String? = none
   /// A page of it is on its way.
   public private(set) var earlierLoading: Bool = false
+  /// The stretch of the thread's past the thread shows instead of the present (a search hit's); none at the present.
+  public private(set) var past: ThreadPast? = none
 
   /// The conversation this thread is: none until there is one (a new chat's first turn starts it).
   public private(set) var conversationId: String? = none
@@ -172,6 +198,7 @@ public final class ChatStore {
 
   /// A conversation read from the API, made the open one: its messages as the thread draws them, and as the server holds them.
   public func open(_ conversation: ApiConversation) {
+    past = none
     setConversation(conversation.id)
     load(chatMessages(conversation))
     adoptHistory(conversationHistory(conversation))
@@ -247,6 +274,40 @@ public final class ChatStore {
     } catch { earlierLoading = false }
   }
 
+  /// The stretch of the thread at `address` around the message `at` addresses, as `api` reads it (`useThreadView`'s `jump`): shown instead of the
+  /// present until the person leaves it. Reading it changes nothing of the conversation. One that cannot be read stays empty, with the way back.
+  public func openPast(_ api: AuthedAPI, _ address: ThreadAddress, at: String) async {
+    past = ThreadPast(at: at)
+    do {
+      let page = try await api.threadWindow(address, at: at, limit: THREAD_WINDOW)
+      if past?.at != at { return }
+      past = ThreadPast(at: at, messages: threadEarlier(page, active: ""), cursor: page.nextCursor, focus: pastFocus(page, at: at), loading: false)
+    } catch {
+      if past?.at == at { past = ThreadPast(at: at, loading: false) }
+    }
+  }
+
+  /// The page above the stretch shown, put in front of it; nothing while one is on its way or none remains.
+  public func readMorePast(_ api: AuthedAPI, _ address: ThreadAddress) async {
+    guard let held = past, let cursor = held.cursor else { return }
+    if held.loading || held.loadingMore { return }
+    var shown = held
+    shown.loadingMore = true
+    past = shown
+    do {
+      let page = try await api.threadMessages(address, limit: THREAD_WINDOW, before: cursor)
+      if past?.at != shown.at { return }
+      shown.messages = threadEarlier(page, active: "") + shown.messages
+      shown.cursor = page.nextCursor
+    } catch {}
+    if past?.at != shown.at { return }
+    shown.loadingMore = false
+    past = shown
+  }
+
+  /// Back to the present (`backToLatest`): the stretch goes, the conversation is as it was.
+  public func leavePast() { past = none }
+
   /// Whether there is a page above to ask for.
   public var hasEarlier: Bool {
     earlierCursor != none
@@ -254,7 +315,7 @@ public final class ChatStore {
 
   /// The conversation that holds a message: its own for one of the history, else the open one (a vote or a reaction addresses the message's own).
   public func conversation(of messageId: String) -> String? {
-    for message in earlier { if message.id == messageId { return message.conversationId } }
+    for message in (past?.messages ?? []) + earlier { if message.id == messageId { return message.conversationId } }
     return conversationId
   }
 
@@ -363,6 +424,8 @@ public final class ChatStore {
     content: JSONValue? = none,
     options: TurnOptions = TurnOptions(),
   ) {
+    // What the person sends is said at the present (`onWrite`): a stretch of the past shown gives way to it.
+    past = none
     messages = messages + [questionMessage(id: messageId, text: text, reply: reply, images: images, pictures: pictures, content: content)]
     lastReply = reply
     lastOptions = options
@@ -433,7 +496,10 @@ public final class ChatStore {
   }
 
   /// The person sent `waiting` while a turn is on its way: it waits at the end of the thread for its turn.
-  public func enqueue(_ waiting: WaitingTurn) { outbox = outbox + [waiting] }
+  public func enqueue(_ waiting: WaitingTurn) {
+    past = none
+    outbox = outbox + [waiting]
+  }
 
   /// The next message waiting, taken out to be sent now: none while a turn is on its way or failed (its Retry goes first, then
   /// what waits), while a usage limit stands, or when nothing waits.

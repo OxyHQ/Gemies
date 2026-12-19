@@ -179,6 +179,8 @@ struct ChatBody: View {
   var seams: [String] = []
   /// A gemie's permanent thread is its thread in every state: its header stands over no lines while they load.
   var always: Bool = false
+  /// The thread's search and the stretch of its past it opened; none: no thread behind the conversation.
+  var search: ThreadSearchAccess? = none
   /// A direct gemie's call in the toolbar.
   var callLabel: String = ""
   var onCall: (() -> Void)? = none
@@ -238,6 +240,7 @@ struct ChatBody: View {
         onRename: onRename,
         loading: state == .loading,
         onAgentContext: onAgentContext,
+        search: search,
       )
     } else {
       ScrollView {

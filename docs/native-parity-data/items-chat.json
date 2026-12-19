@@ -1514,7 +1514,7 @@
       "id": "chat.search-thread",
       "item": "Buscar en todo el hilo de un gemie (mensajes de conversaciones anteriores) y saltar al resultado",
       "ref": "packages/sdk/src/components/thread/ThreadSearch.tsx#ThreadSearch",
-      "status": "missing",
+      "status": "done",
       "covers": ["packages/sdk/src/runtime/use-thread-search.ts"],
       "size": "M",
       "blocker": ["session"],
@@ -1522,7 +1522,15 @@
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "El hilo agrupa varias conversaciones; saltar a un resultado lee la ventana que lo contiene (at=<cursor>) y la lleva a la vista. Llevarla a la vista ya lo da ConversationLines(reveal:) (Bloom #2303); falta en la app la búsqueda en el servidor, su panel y la ventana del pasado con «Volver a lo último» (useThreadWindow)."
+      "note": "«Buscar en este hilo» del menú de la conversación abre bajo la barra superior (su accessory) el campo y los resultados: GET …/search?q=&limit=30, cada uno con lo dicho, «Tú/Gemie · día» y el cursor; sin palabras, la pista; buscando, «Buscando…»; sin nada, «No hay coincidencias»; si falla, lo dice. Elegir uno cierra el panel y abre el tramo del pasado que lo contiene (GET …/messages?at=<cursor>&limit=40, ChatStore.openPast) en lugar del presente, sin nada en vivo debajo, con sus páginas anteriores (before=) y el resultado llevado a la vista y marcado un momento (ConversationLines(reveal:)). «Volver a lo último» en el mismo sitio, o enviar algo, vuelve al presente; leer el pasado no cambia la conversación. Sin dirección propia, como el original. El hilo de un gemie lleva en su barra el menú de la conversación, como el original (ConversationScreen y su ConversationActions): buscar en el hilo, buscar en la conversación, ir a un turno, el editor y el contexto del gemie, exportar, vaciar y borrar (vaciado o borrado, el hilo se vuelve a leer). No visto con cuenta.",
+      "native": [
+        "packages/sdk/bloom/components/gemie-chat/ChatThreadSearch.bloom#ThreadSearch",
+        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#openSearch",
+        "packages/sdk/bloom/components/gemie-chat/GemieChat.bloom#threadSearch",
+        "packages/sdk/bloom/state/chat-kit/ChatStore.bloom#openPast",
+        "packages/sdk/bloom/lib/api/Client.bloom#threadWindow",
+        "packages/native/components/catalog/CatalogScreens.bloom#GemieThreadChat"
+      ]
     },
     {
       "id": "chat.turn-list",
@@ -1561,7 +1569,7 @@
       "noSession": false,
       "native": [
         "packages/native/components/catalog/CatalogScreens.bloom#GemieChatScreen",
-        "packages/sdk/bloom/components/gemie-chat/GemieChat.bloom#onLoadEarlier"
+        "packages/sdk/bloom/components/gemie-chat/GemieChat.bloom#earlierPages"
       ],
       "verified": "code",
       "impact": 4,
