@@ -4,7 +4,7 @@
  */
 
 import assert from 'node:assert/strict';
-import { buildChecks, pushedRefs, reachesAndroid } from './pre-push.mjs';
+import { BIOME, buildChecks, pushedRefs, reachesAndroid, unmet } from './pre-push.mjs';
 
 const SHA = 'a'.repeat(40);
 const OTHER = 'b'.repeat(40);
@@ -66,8 +66,6 @@ assert.match(
   bloomApp.title(['packages/native/lib/x/X.web.bloom']),
   /\(web only: no Android source changed\)/,
 );
-// It never reads as a missing tool: `bloom` exits 2 on a compile error whose text can say "not found".
-assert.equal(bloomApp.missingTool, undefined);
 // The parity matrix is checked where its script exists, when the push reaches the app, the SDK's Bloom package or the matrix.
 const PARITY = ['scripts/native-parity/check.sh'];
 assert.deepEqual(names({}, PARITY), ['Biome (changed files)', 'Native parity matrix']);
@@ -87,9 +85,27 @@ assert.ok(!reachesAndroid('packages/api/src/index.ts'));
 const biome = buildChecks({})[0];
 assert.ok(biome.when(['a.ts']));
 assert.ok(!biome.when(['README.md']));
-const [, args] = biome.command(['a.ts', 'b.md', 'c.json', 'd.png']);
+const [cmd, args] = biome.command(['a.ts', 'b.md', 'c.json', 'd.png']);
 assert.deepEqual(args.slice(-2), ['a.ts', 'c.json']);
-// Only Biome (bunx --no-install, no node_modules) may read as a tool not installed here.
-assert.ok(biome.missingTool.test('could not determine executable to run'));
+// The repo's own Biome, never `bunx biome` (an unrelated npm package where node_modules has none).
+assert.equal(cmd, 'node_modules/.bin/biome');
+assert.equal(BIOME, 'node_modules/.bin/biome');
+// Without node_modules the Biome check fails with the command that fixes it; it never skips.
+assert.match(
+  unmet(biome, () => false),
+  /bun install --frozen-lockfile/,
+);
+assert.equal(
+  unmet(biome, () => true),
+  null,
+);
+assert.equal(
+  unmet(bloomApp, () => false),
+  null,
+);
+// No check skips because its tool reads as missing: that class is gone (a failing `bloom` once
+// printed "not found" and read as missing; `bunx biome` once ran a stranger's package).
+const every = buildChecks({ 'verify:fast': 'x' }, () => true);
+assert.ok(every.every((c) => !('missingTool' in c)));
 
 console.log('pre-push: all fixture tests passed');

@@ -2,7 +2,8 @@ name: Locales
 # The string catalogs (packages/native/locales, packages/sdk/bloom/locales) are sorted by key at every level (biome.jsonc's
 # `useSortedKeys` override), so a pull request's new keys land in their own place instead of all at the end of the file,
 # where any two open pull requests conflicted. `ci.yml` (Biome for everything) runs on main only, so this is the check on
-# `bloom`. A failure prints the object with the key's sorted place; `bunx biome check --write <file>` moves it there.
+# `bloom`. A failure prints the object with the key's sorted place; `./node_modules/.bin/biome check --write <file>` (after
+# `bun install --frozen-lockfile`) moves it there.
 on:
   pull_request:
     branches: [bloom]
@@ -30,4 +31,5 @@ jobs:
           bun-version-file: package.json
       # Biome and the shared base it extends (@oxy.so/doctor/biome), nothing else runs.
       - run: bun install --frozen-lockfile --ignore-scripts
-      - run: bunx --no-install biome check packages/native/locales packages/sdk/bloom/locales
+      # The repo's own Biome (never `bunx biome`, which can resolve an unrelated npm package).
+      - run: ./node_modules/.bin/biome check packages/native/locales packages/sdk/bloom/locales

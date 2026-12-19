@@ -24,6 +24,8 @@ Este repo nació el 2026-11-12 de `OxyHQ/Alia`, con todo su historial y sin ser 
 | `bun run test` | Tests. |
 | `bun run check` | What CI runs: lint, typecheck and test together, never modifying files. |
 
+Biome es siempre el del repo (`@biomejs/biome`, fijado en el `package.json` raíz): `bun run lint` / `bun run format`, o `./node_modules/.bin/biome check <archivos>` para unos archivos, tras `bun install --frozen-lockfile` en ese worktree. Nunca `bunx biome` ni `npx biome`: sin `node_modules` ejecutan un paquete npm ajeno llamado `biome`. Sin `node_modules`, el hook de pre-push falla y lo dice.
+
 ```bash
 bun install
 bun run --filter @alia/api typecheck && bun run --filter @alia/api test   # un solo paquete

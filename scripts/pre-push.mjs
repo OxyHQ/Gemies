@@ -16,9 +16,9 @@
  * `verify:fast` package script when it defines one (put the repo's fast guards
  * there), then the secret scan when the repo has `scripts/check-secret-scan.mjs`.
  *
- * It FAILS CLOSED only when a check fails. A missing tool (only for a check that
- * names how its tool's absence reads, `missingTool`), an unreachable base or an
- * unexpected error lets the push through with a warning.
+ * It FAILS CLOSED when a check fails, and when this worktree has no Biome of its
+ * own (`bun install --frozen-lockfile` was never run here). An unreachable base or
+ * an unexpected error lets the push through with a warning.
  */
 
 import { spawnSync } from 'node:child_process';
@@ -26,6 +26,14 @@ import { existsSync, readFileSync } from 'node:fs';
 
 const ZERO = /^0+$/;
 const BIOME_FILES = /\.(m?[jt]sx?|jsonc?|css)$/;
+/**
+ * The repo's own Biome: the `@biomejs/biome` the root package.json pins, as `bun install` puts it
+ * in node_modules. Never `bunx biome`: where node_modules has no Biome, bunx runs an unrelated npm
+ * package named `biome`. Nor is there a fallback: the real Biome cannot check this repo without
+ * node_modules either (biome.jsonc extends `@oxy.so/doctor/biome`).
+ */
+export const BIOME = 'node_modules/.bin/biome';
+export const INSTALL = 'bun install --frozen-lockfile';
 const run = (cmd, args, opts = {}) =>
   spawnSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], ...opts });
 const git = (...args) => run('git', args);
@@ -43,14 +51,12 @@ export function buildChecks(scripts, hasFile = existsSync) {
   const checks = [
     {
       name: 'Biome (changed files)',
-      // `bunx --no-install` where node_modules has no Biome (a worktree that never ran `bun install`).
-      missingTool: /could not determine executable|not found|ENOENT/i,
+      // Without it the check fails, never skips (`unmet`).
+      requires: BIOME,
       when: (files) => files.some((f) => BIOME_FILES.test(f)),
       command: (files) => [
-        'bunx',
+        BIOME,
         [
-          '--no-install',
-          'biome',
           'check',
           '--no-errors-on-unmatched',
           '--files-ignore-unknown=true',
@@ -77,8 +83,7 @@ export function buildChecks(scripts, hasFile = existsSync) {
   // (deploy-web-beta.yml), never against the shared checkouts beside this one or node_modules. When
   // the push changes what the Android app is built from, its Kotlin is compiled too (`--android`,
   // where the Android toolchain is installed), as android-kotlin-bloom.yml does, and the line it
-  // prints says so. It has no `missingTool`: the script never skips (a missing toolchain fails it),
-  // and a compile error of `bloom` exits 2 with text like "not found", which once read as a missing tool.
+  // prints says so. The script never skips: a missing toolchain fails it.
   if (hasFile('scripts/check-bloom-against-origin.sh') && hasFile('packages/native/bloom.json')) {
     checks.push({
       name: 'Bloom app against its Bloom pin and origin',
@@ -126,6 +131,12 @@ export function reachesAndroid(file) {
   if (/\.(web|test)\.bloom$/.test(file)) return false;
   if (/\.mdx?$/.test(file)) return false;
   return true;
+}
+
+/** Why a check cannot run in this worktree, or null when it can. */
+export function unmet(check, hasFile = existsSync) {
+  if (!check.requires || hasFile(check.requires)) return null;
+  return `${check.requires} is missing: this worktree has no node_modules. Run \`${INSTALL}\` here.`;
 }
 
 /** `[{ localSha, remoteSha }]` for the branches this push updates. */
@@ -196,19 +207,30 @@ function main() {
   const failed = [];
   for (const check of buildChecks(packageScripts())) {
     if (!check.when(list)) continue;
-    const [cmd, cmdArgs] = check.command(list);
     const name = check.title?.(list) ?? check.name;
+    const missing = unmet(check);
+    if (missing) {
+      failed.push(name);
+      console.error(`  FAIL ${name}: ${missing}`);
+      continue;
+    }
+    const [cmd, cmdArgs] = check.command(list);
     const started = Date.now();
     const result = run(cmd, cmdArgs);
     const seconds = ((Date.now() - started) / 1000).toFixed(1);
+    if (result.error && check.requires) {
+      failed.push(name);
+      console.error(
+        `  FAIL ${name}: cannot run ${cmd} (${result.error.code}); run \`${INSTALL}\` here.`,
+      );
+      continue;
+    }
     if (result.error) {
       console.warn(`pre-push: ${name}: cannot run ${cmd} (${result.error.code}); skipped.`);
       continue;
     }
     if (result.status === 0) {
       console.log(`  ok   ${name} (${seconds}s)`);
-    } else if (check.missingTool?.test(result.stderr) && result.status !== 1) {
-      console.warn(`pre-push: ${name}: tool not installed here; skipped (run bun install).`);
     } else {
       failed.push(name);
       console.error(`  FAIL ${name} (${seconds}s)`);
