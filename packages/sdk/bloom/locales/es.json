@@ -332,6 +332,28 @@
     },
     "volume": "Volumen (24 h)"
   },
+  "panel": {
+    "code": "Canvas",
+    "emptyCanvas": "// Los archivos que Alia escriba en este chat aparecerán aquí."
+  },
+  "panels": {
+    "canvas": {
+      "image": "Imagen",
+      "unsupported": "Tipo de componente no compatible: %{type}"
+    },
+    "chart": {
+      "share": "Porcentaje",
+      "value": "Valor"
+    },
+    "code": {
+      "copied": "Código copiado",
+      "copy": "Copiar código"
+    },
+    "form": {
+      "enter": "Escribe %{field}",
+      "select": "Selecciona…"
+    }
+  },
   "planCard": {
     "collapse": "Contraer el plan",
     "copy": "Copiar el plan",
@@ -540,28 +562,6 @@
         "prompt": "Ayúdame a repasar cómo repartí mi semana entre reuniones, trabajo sin interrupciones y compromisos personales.",
         "title": "Repasa tu semana"
       }
-    }
-  },
-  "panel": {
-    "code": "Canvas",
-    "emptyCanvas": "// Los archivos que Alia escriba en este chat aparecerán aquí."
-  },
-  "panels": {
-    "canvas": {
-      "image": "Imagen",
-      "unsupported": "Tipo de componente no compatible: %{type}"
-    },
-    "chart": {
-      "share": "Porcentaje",
-      "value": "Valor"
-    },
-    "code": {
-      "copy": "Copiar código",
-      "copied": "Código copiado"
-    },
-    "form": {
-      "enter": "Escribe %{field}",
-      "select": "Selecciona…"
     }
   }
 }
