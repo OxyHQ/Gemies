@@ -64,6 +64,8 @@ public struct GemieChat: View {
   var onAgentContext: ((String) -> Void)? = none
   /// What an empty conversation shows instead of its state (Alia's welcome); none shows the state.
   var empty: (() -> View)? = none
+  /// Under an empty chat's greeting (the original's `welcomeAccessory`): a sheet's recent conversations with its gemie.
+  var welcomeAccessory: (() -> View)? = none
   /// The bubble the next message replies to.
   @State private var reply: ChatReply? = none
   /// The line over the composer: why a send or a stop did not go through.
@@ -271,6 +273,8 @@ public struct GemieChat: View {
           { placement: "overlay", scrollEdge: "none", keyboard: "follow", tabs: true },
         )
         .toastHost()
+        // A call of this conversation, minimised, keeps moving behind it (`GemieConversationFrame`'s call backdrop).
+        .underlay(GemieCallBackdrop(conversation: store.conversationId))
       } else {
         content(text, thread)
         .bottomToolbar(
@@ -282,6 +286,7 @@ public struct GemieChat: View {
           { placement: "overlay", scrollEdge: "none", keyboard: "follow", tabs: true },
         )
         .toastHost()
+        .underlay(GemieCallBackdrop(conversation: store.conversationId))
       }
     }
     .task(id: host.signedIn) {
@@ -367,6 +372,7 @@ public struct GemieChat: View {
       onRename: onRename,
       onAgentContext: onAgentContext,
       onSignIn: { host.signIn() },
+      welcomeAccessory: welcomeAccessory,
     )
   }
 

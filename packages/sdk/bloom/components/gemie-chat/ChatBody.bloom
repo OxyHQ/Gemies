@@ -194,6 +194,8 @@ struct ChatBody: View {
   /// Opens a gemie's context (its instructions, memory and skills) from the menu (`onOpenAgentContext`); none leaves it out.
   var onAgentContext: ((String) -> Void)? = none
   let onSignIn: () -> Void
+  /// Under an empty chat's greeting (`welcomeAccessory`): a sheet's recent conversations with its gemie.
+  var welcomeAccessory: (() -> View)? = none
   private let prefs = ChatHost.shared
 
   /// Whose portraits and name the header shows: the group's members, or in a conversation with one gemie, that gemie.
@@ -261,11 +263,15 @@ struct ChatBody: View {
           )
           .padding(.top, .xl)
         } else if state == .empty {
-          // An empty chat greets the person (`GemieWelcomeMessage`): a gemie's portrait over "Hi Nate, what's on your mind?" in two lines.
-          GroupWelcome(
-            heading: greetingLines(chatGreeting(text, name: prefs.personName)).joined(separator: "\n"),
-            portraits: lead.map { gemie in GemieMark(agent: gemie, size: WELCOME_MARK) },
-          )
+          // An empty chat greets the person (`GemieWelcomeMessage`): a gemie's portrait over "Hi Nate, what's on your mind?" in two lines,
+          // and under it what the host puts there (`welcomeAccessory`).
+          VStack(alignment: .center, spacing: "2xl") {
+            GroupWelcome(
+              heading: greetingLines(chatGreeting(text, name: prefs.personName)).joined(separator: "\n"),
+              portraits: lead.map { gemie in GemieMark(agent: gemie, size: WELCOME_MARK) },
+            )
+            if let accessory = welcomeAccessory { accessory() }
+          }
           .padding(.top, .xl)
         } else if missing {
           EmptyState(text.notFoundTitle).icon(.link).description(text.notFoundMessage)

@@ -13,7 +13,29 @@ struct AskGemieChat: View {
   let agent: String
   /// The gemie as the API reads it, once read: its name and portrait.
   @State private var lead: ApiAgent? = none
+  /// The person's latest conversations with the gemie, newest first (`useRecentConversations(agentId)`); none while they are read.
+  @State private var recent: [ApiConversationSummary] = []
   private let host = ChatHost.shared
+
+  /// Reads the person's latest conversations with the gemie. Nothing when signed out or when it fails: the greeting stands alone.
+  func loadRecent() async {
+    if !host.signedIn { return }
+    do { recent = try await host.api().conversations(agent: agent, limit: RECENT_SHOWN).conversations } catch { recent = [] }
+  }
+
+  /// Picks up a stored conversation where the person left it, in place of the sheet's empty one.
+  func resume(_ id: String) async {
+    let chat = AskAlia.shared.thread(of: agent)
+    if chat.busy { return }
+    do {
+      let conversation = try await host.api().conversation(id)
+      chat.reset()
+      chat.open(conversation)
+    } catch {
+
+      // The empty conversation stays: the other could not be read.
+    }
+  }
 
   var body: some View {
     let ask = AskAlia.shared
@@ -36,7 +58,43 @@ struct AskGemieChat: View {
           }
         }
       },
+      // Under its greeting, the latest conversations with the gemie to pick up again (`GemieRecentConversations`).
+      welcomeAccessory: { GemieRecentConversations(conversations: recent, onOpen: { id in Task { await resume(id) } }) },
     )
     .task(id: agent) { lead = await ask.loadGemie(agent) }
+    .task(id: "\(agent)-\(host.accountId ?? "")") { await loadRecent() }
   }
 }
+
+/// The person's latest conversations with a gemie, under its sheet's greeting (`GemieRecentConversations`): up to three, each with the day it
+/// last moved, so asking again picks up where it was left instead of every opening being a blank page. Nothing when there are none.
+struct GemieRecentConversations: View {
+  let conversations: [ApiConversationSummary]
+  let onOpen: (String) -> Void
+  private let host = ChatHost.shared
+
+  /// The day a conversation last moved, short ("Nov 26"), in the reader's language; empty when it has no readable date.
+  func day(_ conversation: ApiConversationSummary) -> String {
+    guard let iso = conversation.updatedAt, let date = Date.parse(iso8601: iso) else { return "" }
+    return date.formatted(DateFormat.dateTime.month(.abbreviated).day(), locale: host.locale)
+  }
+
+  var body: some View {
+    let locale = host.locale
+    if !conversations.isEmpty {
+      VStack(alignment: .leading, spacing: .xs) {
+        Text(String(localized: "chat.recent", locale: locale)).font("14").leading("20px").foregroundStyle(.muted).padding(.horizontal, .md)
+        for conversation in conversations.prefix(RECENT_SHOWN) {
+          ListItem((conversation.title ?? "").isEmpty ? String(localized: "chat.newChat", locale: locale) : conversation.title ?? "")
+          .trailing(Text(day(conversation)).font(.caption1).foregroundStyle(.muted))
+          .onPress { onOpen(conversation.id) }
+          .id(conversation.id)
+        }
+      }
+      .frame(width: .full, maxWidth: RECENT_WIDTH)
+    }
+  }
+}
+
+/// The widest the recent conversations grow under the greeting (the original's 480).
+let RECENT_WIDTH = 480.0

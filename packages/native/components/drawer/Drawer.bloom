@@ -522,6 +522,10 @@ public struct GemiesSidebar: View {
       content: { lists(text) },
       form: form,
     )
+    // A pin of a gemie the person no longer has goes once their gemies are read (`prunePinnedGemies`).
+    .task(id: catalogue.mineState == .ready ? catalogue.mine.map { agent in agent.id }.joined(separator: ",") : "") {
+      if catalogue.mineState == .ready { selection.prune(catalogue.mine.map { agent in agent.id }) }
+    }
   }
 
   /// The tools under the header (`ConversationSidebar`'s toolbar): the search field while searching, and the three buttons. The rail has no room for them.
@@ -542,6 +546,7 @@ public struct GemiesSidebar: View {
         }
         DrawerActions(
           text: text,
+          gemies: catalogue.mine,
           onSearch: { menu.toggleSearch() },
           onCatalogue: { go(Route.agents(id: none, threadId: none)) },
           onNewChat: { newChat() },
@@ -611,7 +616,8 @@ public struct GemiesSidebar: View {
           title: groupTitle(group, text),
           description: groupDescription(group, text),
           time: "",
-          active: false,
+          // The open group is the row in front, as the original's `row(conv)` marks the open chat.
+          active: pathname == href(Route.conversation(id: group.id)),
           selecting: selection.selecting,
           checked: selection.chosen.contains("group:\(group.id)"),
           hasActions: true,
@@ -742,6 +748,7 @@ public struct GemiesSidebar: View {
 /// Search, the catalogue and the lime "+" that opens the create menu: the sidebar's three buttons of the same height.
 struct DrawerActions: View {
   let text: ShellText
+  let gemies: [ApiAgent]
   let onSearch: () -> Void
   let onCatalogue: () -> Void
   let onNewChat: () -> Void
@@ -767,7 +774,7 @@ struct DrawerActions: View {
       .label(text.catalogue)
       .grow()
       .onPress { onCatalogue() }
-      DrawerCreateMenu(text: text, onNewChat: onNewChat, onNewGemie: onNewGemie, onNewGroup: onNewGroup, onNewSpace: onNewSpace)
+      DrawerCreateMenu(text: text, gemies: gemies, onNewChat: onNewChat, onNewGemie: onNewGemie, onNewGroup: onNewGroup, onNewSpace: onNewSpace)
       .grow()
     }
   }

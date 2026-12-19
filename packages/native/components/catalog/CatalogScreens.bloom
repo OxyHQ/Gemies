@@ -26,7 +26,8 @@ import Shell
 import ShellKit
 
 let CAT_AVATAR = 36.0
-let DETAIL_COLUMN = 560.0
+/// The widest the gemie's page grows: three sections of a readable width, never stretched wider (`PAGE_MAX_WIDTH`).
+let DETAIL_PAGE = 1120.0
 let DETAIL_ACTION_WIDTH = 72.0
 let DETAIL_ROW_MARK = 36.0
 /// The activity's shape while its days are read: the height of the original's skeleton.
@@ -259,6 +260,8 @@ struct GemieThreadChat: View {
   var onOpen: ((String) -> Void)? = none
   /// One stretch of the thread, shown alone: no earlier pages behind it, nothing to search.
   var stretch: Bool = false
+  /// The screen's own actions at the start of the toolbar's (the Gemies tab's catalogue button).
+  var actions: (() -> View)? = none
   private let prefs = Preferences.shared
   private let session = Session.shared
 
@@ -283,6 +286,8 @@ struct GemieThreadChat: View {
       // A gemie's chat has its call in the toolbar (the SDK's `GemieVoiceButton`).
       callLabel: text.callLabel,
       onCall: { callGemie(gemie, conversation: chat.conversationId) },
+      // The screen's own actions (the Gemies tab's catalogue button).
+      actions: actions,
       // The gemie's editor from the conversation's menu (`useOpenAgentEditor`).
       editAgents: [(gemie.id, agentName(gemie), gemie)],
       onEditAgent: { id in push(gemieEditRoute(id)) },
@@ -318,18 +323,19 @@ struct GemiesContent: View {
         gemie: gemie,
         onDetail: { onDetail(gemie.id) },
         onOpen: onOpen,
+        actions: { GemieCatalogueAction(label: text.explore) },
       )
       // The gemie's page emptied or deleted its conversation: the tab reads it again.
       .task(id: store.threadEpoch) { if store.threadEpoch > 0 { await loadDefaultGemie() } }
     } else if session.resolving || choosing || (session.signedIn && store.mineState == .loading) {
-      GemiesTabSkeleton(title: text.title)
+      GemiesTabSkeleton(title: text.title, explore: text.explore)
     } else if session.signedIn && store.mineState == .failed {
       ScrollView {
         EmptyState(text.tabLoadFailed)
         .icon(.alert)
         .action(Button(text.tabRetry).onPress { Task { await loadMyGemies() } })
       }
-      .topToolbar(TopToolbar(text.title))
+      .topToolbar(TopToolbar(text.title).toolbar(GemieCatalogueAction(label: text.explore)))
     } else {
       CatalogueScreen(onOpen: { gemie in onDetail(gemie) }, onChat: onChat, onCreate: onCreate)
     }
@@ -350,9 +356,21 @@ struct GemieThreadSkeleton: View {
 /// The tab's page while it does not know yet which gemie to open: its toolbar and the shapes of a thread, no spinner.
 struct GemiesTabSkeleton: View {
   let title: String
+  let explore: String
 
   var body: some View {
-    ScrollView { CatalogSkeletonRows() }.topToolbar(TopToolbar(title)).scrollEdge(.soft)
+    ScrollView { CatalogSkeletonRows() }.topToolbar(TopToolbar(title).toolbar(GemieCatalogueAction(label: explore))).scrollEdge(.soft)
+  }
+}
+
+/// The Gemies tab's way to the catalogue (`GemieCatalogueAction`): the store's icon in the toolbar, on the tab's every state.
+struct GemieCatalogueAction: View {
+  let label: String
+
+  var body: some View {
+    ButtonGroup {
+      Button(Icon(.store2).label(label)).shape(.circle).label(label).onPress { push(Route.agents(id: none, threadId: none)) }
+    }
   }
 }
 
@@ -737,7 +755,9 @@ struct AgentDetail: View {
             .frame(width: DETAIL_ACTION_WIDTH)
           }
         }
-        VStack(alignment: .leading, spacing: .lg) {
+        // The page's sections, each a cell of a grid whose columns follow the room (`agent-detail.tsx`'s `ResponsiveGrid`): as many as fit at a
+        // readable width, up to three, one on a phone; `.columns` flow stacks each column, so a tall section (the reviews) leaves no gap under a short one.
+        Grid {
           // The owner's switch: whether the gemie accepts tasks (`PATCH /agents/:id/status`).
           if mine {
             GroupedSection {
@@ -820,9 +840,13 @@ struct AgentDetail: View {
             .separator(.line)
           }
         }
+        .columns(3)
+        .minCellWidth("320")
+        .flow(.columns)
+        .spacing("2xl")
         .frame(width: .full)
       }
-      .frame(maxWidth: DETAIL_COLUMN)
+      .frame(maxWidth: DETAIL_PAGE)
       .padding(.horizontal, .md)
       .padding(.bottom, .xl)
     }

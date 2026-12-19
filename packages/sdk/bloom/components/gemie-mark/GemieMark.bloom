@@ -45,7 +45,7 @@ public func gemieFace(_ agent: ApiAgent) -> GemieFace {
   )
 }
 
-private let markSizes = defineTokens({ avatarSize: { row: 36, header: 80 } })
+private let markSizes = defineTokens({ avatarSize: { menu: 32, row: 36, header: 80 } })
 
 /// A gemie's picture (the original's `AgentAvatar character={readAgentCharacter(agent.character, agent.color)}`): its look in its
 /// account's colour, alive (`AgentAvatar`: it idles, it plays a clip when `working` or `reaction` change and, `interactive`, when it is
@@ -85,6 +85,8 @@ public enum GemieGroupSize {
   case row
   /// In the header of its chat (`GemieParticipantsVisual`): 80.
   case header
+  /// Beside a menu's option (the create menu's Group): 32.
+  case menu
 }
 
 /// A group's picture: its gemies in one avatar, a diagonal, a triangle or a square by how many (`AvatarGroup`, `conversation`).
@@ -95,7 +97,7 @@ public struct GemieGroupMark: View {
   public var body: some View {
     AvatarGroup(faces())
     .layout(.conversation)
-    .size(size == .header ? markSizes.avatarSize.header : markSizes.avatarSize.row)
+    .size(size == .header ? markSizes.avatarSize.header : size == .menu ? markSizes.avatarSize.menu : markSizes.avatarSize.row)
     .label(groupLabel())
   }
 

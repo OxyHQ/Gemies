@@ -5,7 +5,7 @@ import Api
 import ChatKit
 
 /// How many of Alia's conversations Recent offers (`RECENT_CONVERSATIONS_SHOWN`).
-let RECENT_SHOWN = 3
+public let RECENT_SHOWN = 3
 
 /// One of Alia's own conversations: it belongs to no gemie, and is not one between gemies.
 func isAliaConversation(_ conversation: ApiConversationSummary) -> Bool {
