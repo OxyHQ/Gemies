@@ -2124,9 +2124,7 @@
         "packages/app/src/shared/platform/use-document-picker.ts"
       ],
       "size": "M",
-      "blocker": [
-        "bloom:chat-file-message"
-      ],
+      "blocker": ["bloom:chat-file-messages"],
       "noSession": false,
       "native": [
         "packages/sdk/bloom/components/gemie-chat/AttachPick.bloom#pickFiles",
@@ -2137,7 +2135,7 @@
       "verified": "code",
       "impact": 4,
       "wave": 2,
-      "note": "«Archivos» abre el selector (varios, cualquier tipo); un archivo vacío o de más de 20 MiB se dice con un toast; el resto espera en el compositor (también al soltarlo o pegarlo) y al enviar se sube a Oxy Files, privado, y viaja como parte file. Falta dibujarlo en la burbuja enviada: Bloom declara FileMessage pero no lo dibuja en la web ni en Android. Sin probar en dispositivo."
+      "note": "«Archivos» abre el selector (varios, cualquier tipo); un archivo vacío o de más de 20 MiB se dice con un toast; el resto espera en el compositor (también al soltarlo o pegarlo) y al enviar se sube a Oxy Files, privado, y viaja como parte file. Falta dibujarlo en la burbuja enviada: FileMessage no se dibuja en el DOM ni en Compose (gap chat-file-messages). Sin probar en dispositivo."
     },
     {
       "id": "chat.attachment-tiles",
@@ -2694,16 +2692,6 @@
   ],
   "gaps": [
     {
-      "id": "chat-file-message",
-      "title": "FileMessage sin dibujar en la web ni en Android",
-      "needs": "Que FileMessage (declarado en el spec, solo en SwiftUI) se dibuje en el DOM y en Compose: la ficha de un documento en una burbuja (icono, nombre) con .tint(.outgoing)",
-      "origin": "packages/sdk/src/components/thread/TurnAttachments.tsx#TurnAttachments",
-      "items": [
-        "chat.attach-files"
-      ],
-      "existing": ""
-    },
-    {
       "id": "chat-markdown-extend",
       "title": "Markdown de Bloom sin extensiones",
       "needs": "Un gancho para bloques con valla propia (```compactlist), enlazar [n] de citas, resaltado y botón de copiar en el bloque de código de Markdown(...) (las tablas GFM ya las dibuja, Bloom #2250)",
@@ -2825,7 +2813,7 @@
       "title": "FileMessage y StickerMessage sin dibujar",
       "needs": "FileMessage (ficha de archivo con su tipo, que se pulsa) y StickerMessage en el DOM y en Compose: hoy el DOM da B0960 y Kotlin dice «not supported by this backend yet».",
       "origin": "packages/sdk/src/components/thread/TurnAttachments.tsx#TurnAttachments",
-      "items": ["chat.message-files", "chat.message-images"],
+      "items": ["chat.message-files", "chat.message-images", "chat.attach-files"],
       "existing": ""
     },
     {
