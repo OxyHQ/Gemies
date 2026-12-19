@@ -4,7 +4,6 @@
  * re-reads the one list it names, once — never on a timer.
  */
 
-import { publicAgentId } from '../../domain/alia-gemie.js';
 import { publishAccountEvent } from './publish.js';
 
 export type GemieChange = 'created' | 'updated' | 'deleted';
@@ -15,7 +14,7 @@ export async function publishGemieChanged(
   agentId: string,
   change: GemieChange,
 ): Promise<void> {
-  await publishAccountEvent(oxyUserId, 'gemies', { agentId: publicAgentId(agentId), change });
+  await publishAccountEvent(oxyUserId, 'gemies', { agentId, change });
 }
 
 /** The account's credit balance moved: `credits` is the new balance when the writer knows it. */

@@ -186,7 +186,7 @@ describe('her loose chats stay apart', () => {
   it('reads and searches only the thread, never a loose chat', async () => {
     const ana = person();
     const loose = await call(ana, 'POST', '/conversations/new', {});
-    expect(loose.body.agentId).toBeNull();
+    expect(loose.body.agentId).toBe(ALIA_GEMIE_ID);
     expect(loose.body.threadId).toBeNull();
     const opened = await openAlia(ana);
 
@@ -205,8 +205,8 @@ describe('her loose chats stay apart', () => {
     const byId = new Map((list.body.conversations as Body[]).map((c) => [c.id, c]));
     expect(byId.get(loose.body.id)?.threadId).toBeNull();
     expect(byId.get(opened.body.conversationId)?.threadId).toBe(opened.body.threadId);
-    // Both are Alia's on the wire, as a chat with her always was.
-    expect(byId.get(opened.body.conversationId)?.agentId).toBeNull();
+    // Both name her gemie on the wire, like any gemie's conversation.
+    expect(byId.get(opened.body.conversationId)?.agentId).toBe(ALIA_GEMIE_ID);
   });
 
   it('has nothing in a thread never opened, however many loose chats there are', async () => {
@@ -232,7 +232,7 @@ describe('the thread’s next stretch', () => {
     const next = await call(ana, 'POST', '/conversations/new', { threadId: opened.body.threadId });
     expect(next.status).toBe(200);
     expect(next.body.threadId).toBe(opened.body.threadId);
-    expect(next.body.agentId).toBeNull();
+    expect(next.body.agentId).toBe(ALIA_GEMIE_ID);
     await say(ana, String(next.body.id), 'second stretch', '2026-11-12T12:05:00Z');
 
     const reopened = await openAlia(ana);

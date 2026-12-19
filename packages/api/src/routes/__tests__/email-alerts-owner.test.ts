@@ -1,5 +1,4 @@
 import express, { type NextFunction, type Request, type Response } from 'express';
-import { ALIA_GEMIE_ID } from '../../domain/alia-gemie.js';
 import type { Server } from 'node:http';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -10,9 +9,11 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
  */
 const fixture = vi.hoisted(() => ({
   agents: [
-    { _id: 'agent-a', ownerOxyAccountId: 'account-a', name: 'A' },
-    { _id: 'agent-b', ownerOxyAccountId: 'account-b', name: 'B' },
+    { _id: 'agent-a', ownerOxyAccountId: 'account-a', name: 'A', reach: 'grants' },
+    { _id: 'agent-b', ownerOxyAccountId: 'account-b', name: 'B', reach: 'grants' },
   ],
+  /** Alia's row: nobody's, `reach` `person` (the person's own assistant). */
+  assistant: { _id: 'alia-row', ownerOxyAccountId: 'oxy', name: 'Alia', reach: 'person' },
   preferences: new Map<string, Map<string | null, boolean>>(),
   writes: vi.fn(),
 }));
@@ -39,9 +40,10 @@ vi.mock('../../db/schema/notifications.js', () => ({
   PUSH_TOKEN_SERVICES: [],
 }));
 vi.mock('../../lib/notification-service.js', () => ({}));
+vi.mock('../../lib/alia-gemie.js', () => ({ loadAliaGemie: async () => fixture.assistant }));
 vi.mock('../../db/agents/agentRepository.js', () => ({
   findAgentById: async (_db: unknown, id: string) =>
-    fixture.agents.find((agent) => agent._id === id) ?? null,
+    [...fixture.agents, fixture.assistant].find((agent) => agent._id === id) ?? null,
   listAgentsOwnedBy: async (_db: unknown, id: string) =>
     fixture.agents.filter((agent) => agent.ownerOxyAccountId === id),
 }));
@@ -106,9 +108,20 @@ describe('email alert ownership over HTTP', () => {
     expect((await put('a', { agentId: null, enabled: false })).status).toBe(200);
     expect(fixture.writes.mock.calls.map(([value]) => value)).toEqual([
       { oxyUserId: 'account-a', agentId: 'agent-a', enabled: false },
-      // Alia is `null` on the wire and her gemie's id in the store.
-      { oxyUserId: 'account-a', agentId: ALIA_GEMIE_ID, enabled: false },
+      // None named is the default gemie's switch, stored under her row's id.
+      { oxyUserId: 'account-a', agentId: 'alia-row', enabled: false },
     ]);
+  });
+
+  it('lets anyone set their own switch for the person’s assistant by its id: decided by its row (`reach` `person`), not an owner', async () => {
+    const response = await put('b', { agentId: 'alia-row', enabled: false });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ agentId: 'alia-row', enabled: false });
+    expect(fixture.writes).toHaveBeenCalledWith({
+      oxyUserId: 'account-b',
+      agentId: 'alia-row',
+      enabled: false,
+    });
   });
 
   it('returns the same 404 for an agent belonging to another account and an unknown agent without writing', async () => {

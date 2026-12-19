@@ -75,7 +75,7 @@ export interface ActivitySignal {
   readonly conversationId: string | null;
   /** The agent session, for a run (`alia-task`, a gemie's own work). */
   readonly sessionId?: string;
-  /** Who: a gemie by its public id (`publicAgentId`), with its name when known. */
+  /** Who: a gemie by its id (Alia's included), with its name when known. */
   readonly actor: { readonly agentId: string | null; readonly name?: string | null };
   readonly state: ActivityState;
   /** The tool being used, while `state` is `tool`. */

@@ -292,7 +292,7 @@ connected account's session that moved.
 | `POST /notifications/web-push-subscription` | Register a browser subscription. Body `{ endpoint, keys: { p256dh, auth } }` |
 | `DELETE /notifications/web-push-subscription` | Deactivate one. Body `{ endpoint }` |
 | `GET /notifications/email-alerts` | "Avísame de emails importantes", per actor (Alia and each owned agent) |
-| `PUT /notifications/email-alerts` | Body `{ agentId: string \| null, enabled: boolean }`; `null` is Alia; an agent's switch is its owner's alone |
+| `PUT /notifications/email-alerts` | Body `{ agentId: string \| null, enabled: boolean }`; `null` names no gemie, so it is the default gemie's (Alia's); the answer names the gemie by its id; an agent's switch is its owner's alone |
 
 **Socket.IO.** One connection per signed-in client at the API origin, authenticated with the
 person's token: it is joined to the account's room on connect and every change arrives as `rt`
