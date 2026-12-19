@@ -315,6 +315,7 @@
     "richBlocks": {
       "source": "Source: %{source}"
     },
+    "scrollToLatest": "Scroll to latest messages",
     "search": {
       "backToLatest": "Back to the latest",
       "empty": "Nothing matched.",
