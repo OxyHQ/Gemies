@@ -14,10 +14,15 @@ agent. It does nothing, and never fails the install, in CI, in a Docker build or
 
 ## What it runs
 
-`scripts/pre-push.mjs`, on the files this push changes (against the remote branch, or
-against the default branch for a new one): Biome on the changed files; then this repo's
+`scripts/pre-push.mjs`, on the files this push changes: against the remote branch when it
+exists (only the new commits), else against the merge-base with the branch's real base, which
+is detected and never assumed to be `main`: the branch's upstream, else the base of its open
+pull request (`gh pr view`, skipped without `gh` or network), else the nearest of the
+long-lived lines (`origin/HEAD`, `main`, `master`, `bloom`, `release/*`). A new branch cut
+from `bloom` is compared with `bloom`, never with `main`. Never create the remote branch first
+to dodge the comparison. Biome on the changed files; then this repo's
 `verify:fast` package script when it defines one (put the fast guards there); then
-`scripts/check-secret-scan.mjs` when the repo has it. Seconds, no network, no database.
+`scripts/check-secret-scan.mjs` when the repo has it. Seconds, no database.
 `bun run verify` runs the same checks by hand.
 
 It is a cheaper subset of `bun run check` (what CI runs) on purpose: `check` typechecks

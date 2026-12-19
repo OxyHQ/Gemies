@@ -4,7 +4,11 @@
  */
 
 import assert from 'node:assert/strict';
-import { BIOME, buildChecks, pushedRefs, unmet } from './pre-push.mjs';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { BIOME, baseFor, buildChecks, pushedRefs, unmet } from './pre-push.mjs';
 
 const SHA = 'a'.repeat(40);
 const OTHER = 'b'.repeat(40);
@@ -55,5 +59,92 @@ assert.equal(
   unmet({ name: 'x' }, () => false),
   null,
 );
+
+// The base a push is compared with, in a throwaway repo whose `origin/*` refs are set by hand
+// (no remote, no network): main, and bloom cut from it, each with commits the other lacks.
+const repo = mkdtempSync(join(tmpdir(), 'pre-push-base-'));
+const sh = (...args) => {
+  const r = spawnSync(
+    'git',
+    ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args],
+    {
+      cwd: repo,
+      encoding: 'utf8',
+    },
+  );
+  assert.equal(r.status, 0, r.stderr);
+  return r.stdout.trim();
+};
+const commit = (file) => {
+  writeFileSync(join(repo, file), file);
+  sh('add', file);
+  sh('commit', '-qm', file);
+  return sh('rev-parse', 'HEAD');
+};
+const diff = (base, head) => sh('diff', '--name-only', base, head).split('\n').filter(Boolean);
+const noPr = () => null;
+try {
+  sh('init', '-q', '-b', 'main');
+  sh('remote', 'add', 'origin', join(repo, 'nowhere'));
+  commit('main-a.ts');
+  sh('checkout', '-q', '-b', 'bloom');
+  commit('bloom-a.bloom');
+  const bloomTip = commit('bloom-b.bloom');
+  sh('update-ref', 'refs/remotes/origin/bloom', bloomTip);
+  sh('checkout', '-q', 'main');
+  const mainTip = commit('main-b.ts');
+  sh('update-ref', 'refs/remotes/origin/main', mainTip);
+  sh('symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main');
+
+  // A new branch cut from bloom (no upstream, no pull request) is compared with bloom, never main:
+  // only its own file, none of bloom's.
+  sh('checkout', '-q', '--no-track', '-b', 'off-bloom', 'origin/bloom');
+  const offBloom = commit('mine.bloom');
+  const fromBloom = baseFor({ localSha: offBloom, remoteSha: ZERO }, { cwd: repo, prBase: noPr });
+  assert.equal(fromBloom, bloomTip);
+  assert.deepEqual(diff(fromBloom, offBloom), ['mine.bloom']);
+
+  // A new branch cut from main is compared with main.
+  sh('checkout', '-q', '--no-track', '-b', 'off-main', 'origin/main');
+  const offMain = commit('mine.ts');
+  const fromMain = baseFor({ localSha: offMain, remoteSha: ZERO }, { cwd: repo, prBase: noPr });
+  assert.equal(fromMain, mainTip);
+  assert.deepEqual(diff(fromMain, offMain), ['mine.ts']);
+
+  // A branch that tracks an upstream (here a stacked branch, no long-lived line) is compared with
+  // it, though main is the nearest line.
+  sh('checkout', '-q', '--no-track', '-b', 'feature', 'origin/main');
+  const featureTip = commit('feature.ts');
+  sh('update-ref', 'refs/remotes/origin/feature', featureTip);
+  sh('checkout', '-q', '--track', '-b', 'stacked', 'origin/feature');
+  const stacked = commit('stacked.ts');
+  assert.equal(
+    baseFor({ localSha: stacked, remoteSha: ZERO }, { cwd: repo, prBase: noPr }),
+    featureTip,
+  );
+
+  // Without an upstream, the open pull request's base decides.
+  sh('branch', '--unset-upstream');
+  const asked = [];
+  const prBase = (branch) => {
+    asked.push(branch);
+    return 'origin/feature';
+  };
+  assert.equal(baseFor({ localSha: stacked, remoteSha: ZERO }, { cwd: repo, prBase }), featureTip);
+  assert.deepEqual(asked, ['stacked']);
+  // With neither, the nearest line: main.
+  assert.equal(
+    baseFor({ localSha: stacked, remoteSha: ZERO }, { cwd: repo, prBase: noPr }),
+    mainTip,
+  );
+
+  // A branch the remote already has is compared with its remote sha: only the new commits.
+  assert.equal(
+    baseFor({ localSha: stacked, remoteSha: featureTip }, { cwd: repo, prBase: noPr }),
+    featureTip,
+  );
+} finally {
+  rmSync(repo, { recursive: true, force: true });
+}
 
 console.log('pre-push: all fixture tests passed');
