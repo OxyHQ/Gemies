@@ -5,7 +5,9 @@
 // The original app is no longer on the `bloom` branch, which deleted it: `packages/app/**` is read from a
 // checkout of d0aad64c1, the last `bloom` commit that holds it (the data cites that tree, which had moved
 // on from main's), at `NATIVE_PARITY_ORIGINAL` or by default `.worktrees/parity-original`
-// (`git worktree add --detach .worktrees/parity-original d0aad64c1`). Every other path is this checkout's.
+// (`git worktree add --detach .worktrees/parity-original d0aad64c1`). The original's React SDK (`packages/sdk` outside
+// `packages/sdk/bloom`) is read from there too: `bloom` now carries main's frozen tree in its place (ADR 0054), which is not
+// the SDK the data cites. Every other path, the Bloom SDK included, is this checkout's.
 //
 // Used by scripts/native-parity.mjs (the generator of the parity report) and by
 // scripts/native-parity-crawl.mjs (the route list the crawl visits).
@@ -43,7 +45,10 @@ if (!existsSync(join(ORIGINAL, P.app, 'app'))) {
   );
 }
 
-const isOriginal = (rel) => rel === P.app || rel.startsWith(`${P.app}/`);
+const isOriginal = (rel) =>
+  rel === P.app ||
+  rel.startsWith(`${P.app}/`) ||
+  (rel.startsWith(`${P.sdk}/`) && rel !== `${P.sdk}/bloom` && !rel.startsWith(`${P.sdk}/bloom/`));
 export const abs = (rel) => join(isOriginal(rel) ? ORIGINAL : REPO, rel);
 export const read = (rel) => (existsSync(abs(rel)) ? readFileSync(abs(rel), 'utf8') : '');
 export const lines = (rel) => read(rel).split('\n').length;
