@@ -1787,12 +1787,13 @@
       "native": [
         "packages/sdk/bloom/state/exchange-kit/ExchangeRows.bloom#exchangeLines",
         "packages/sdk/bloom/components/gemie-chat/ChatBody.bloom#ExchangeChat",
+        "packages/sdk/bloom/components/gemie-exchange/GemieExchange.bloom#GemieExchangeScreen",
         "packages/native/components/chat/ChatScreen.bloom#ChatScreen"
       ],
       "verified": "preview",
       "impact": 2,
       "wave": 3,
-      "note": "Visto /c/preview-exchange con «Read only»; cada turno bajo la marca de su gemie (GemieAuthorMark: la de un gemie conocido, si no sus iniciales). Abierta, sigue en vivo lo que los gemies añaden y los turnos de su sala (followOpenThread). Lo en vivo sin probar con sesión."
+      "note": "Visto /c/preview-exchange con «Read only»; cada turno bajo la marca de su gemie (GemieAuthorMark: la de un gemie conocido, si no sus iniciales). Abierta, sigue en vivo lo que los gemies añaden y los turnos de su sala (followOpenThread). Lo en vivo sin probar con sesión. Las acciones de una línea («⋯» y la pulsación larga de su burbuja) abren el desplegable de Bloom anclado al «⋯» (Menu con .menuStyle(.dropdown)), como el DropdownMenu de ExchangeRowDOM, no una hoja."
     },
     {
       "id": "chat.header-status-line",

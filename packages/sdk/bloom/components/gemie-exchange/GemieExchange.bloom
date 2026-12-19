@@ -50,7 +50,9 @@ public struct GemieExchangeScreen: View {
   public let onAuthor: (String) -> Void
   public let onCopy: (String) -> Void
   @State private var selection: [String] = []
-  @State private var action: ExchangeRow? = none
+  /// The row whose actions are open: its "⋯" and a long press on its bubble open the same dropdown, anchored at the "⋯"
+  /// (`ExchangeRowDOM`'s `DropdownMenu`).
+  @State private var menu: String? = none
   @State private var position: String? = none
 
   var body: some View {
@@ -70,10 +72,16 @@ public struct GemieExchangeScreen: View {
           )
         },
         actionsControl: {
-          ExchangeActionsButton(label: labels.more, onOpen: { action = row })
+          Menu(ExchangeActionsButton(label: labels.more, onOpen: { menu = row.id })) {
+            if row.canCopy { Item(labels.copy).onPress { onCopy(row.text) } }
+            Item(labels.select).onPress { selection = toggleExchangeSelection(selection, row.id) }
+          }
+          .menuStyle(.dropdown)
+          .presented(Binding(get: menu == row.id, set: { on in menu = on ? row.id : none }))
+          .label(labels.more)
         },
         onAuthor: { onAuthor(row.authorId) },
-        onActions: { action = row },
+        onActions: { menu = row.id },
         onSelect: { selection = toggleExchangeSelection(selection, row.id) },
         onQuote: { position = row.quoteId },
       )
@@ -96,20 +104,5 @@ public struct GemieExchangeScreen: View {
           }
         },
     )
-    .sheet(action != none, {
-      BottomSheet(VStack(alignment: .leading, spacing: .sm) {
-        if let row = action {
-            if row.canCopy {
-              Button(labels.copy).onPress { onCopy(row.text); action = none }
-            }
-            Button(labels.select).onPress {
-              selection = toggleExchangeSelection(selection, row.id)
-              action = none
-            }
-        }
-      }
-      .padding(.all, .lg))
-      .label(labels.more)
-    }, { onDismiss: { action = none } })
   }
 }
