@@ -4,7 +4,7 @@
  */
 
 import assert from 'node:assert/strict';
-import { buildChecks, pushedRefs } from './pre-push.mjs';
+import { BIOME, buildChecks, pushedRefs, unmet } from './pre-push.mjs';
 
 const SHA = 'a'.repeat(40);
 const OTHER = 'b'.repeat(40);
@@ -37,7 +37,23 @@ assert.deepEqual(names({}, ['scripts/check-secret-scan.mjs']), [
 const biome = buildChecks({})[0];
 assert.ok(biome.when(['a.ts']));
 assert.ok(!biome.when(['README.md']));
-const [, args] = biome.command(['a.ts', 'b.md', 'c.json', 'd.png']);
+const [cmd, args] = biome.command(['a.ts', 'b.md', 'c.json', 'd.png']);
 assert.deepEqual(args.slice(-2), ['a.ts', 'c.json']);
+// The repo's own Biome, never `bunx biome` (an unrelated npm package where node_modules has none).
+assert.equal(cmd, 'node_modules/.bin/biome');
+assert.equal(BIOME, 'node_modules/.bin/biome');
+// Without node_modules the Biome check fails with the command that fixes it; it never skips.
+assert.match(
+  unmet(biome, () => false),
+  /bun install --frozen-lockfile/,
+);
+assert.equal(
+  unmet(biome, () => true),
+  null,
+);
+assert.equal(
+  unmet({ name: 'x' }, () => false),
+  null,
+);
 
 console.log('pre-push: all fixture tests passed');
