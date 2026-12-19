@@ -1,0 +1,65 @@
+// The gemies the person's conversations name, by id, as their rows say what they are: how a client tells whose a conversation is. Alia's
+// own conversations name her gemie like any gemie's; what makes one hers is her row (`reach` `person`, `isPersonsAssistant`), never an id,
+// and a conversation that names no gemie (a room) is no gemie's.
+//
+// The app's own rows first (`known`: the Gemies app's catalogue and the person's gemies); a gemie it does not hold is read once per
+// account (`GET /agents/:id`, with the person's bearer) and kept in the account's offline copy, so the next launch knows it from its first frame.
+
+import Api
+
+/// One account's gemie rows (Bloom's `AccountScoped`).
+@Observable
+@MainActor
+public final class GemieRows {
+  static let copies = AccountScoped { account in GemieRows(account: account) }
+  /// The account in front's.
+  public static var shared: GemieRows {
+    GemieRows.copies.current
+  }
+
+  /// The gemies the app holds itself, by id; none by default (an Oxy app's Alia holds none).
+  static var known: (String) -> ApiAgent? = { _ in none }
+
+  /// The app gives the gemies it holds (the Gemies app: its catalogue and the person's own), read before any other.
+  public static func hold(_ rows: (String) -> ApiAgent?) { known = rows }
+
+  let account: String
+  var read: [String: ApiAgent] = [:]
+  var asked: Set<String> = []
+
+  public init(account: String) {
+    self.account = account
+  }
+
+  /// The gemie with this id, as the app, a read or the offline copy has it; none while it is unknown.
+  public func row(_ id: String) -> ApiAgent? {
+    if let held = GemieRows.known(id) { return held }
+    if let got = read[id] { return got }
+    return OfflineConversations.of(account).gemie(id)
+  }
+
+  /// Whether a conversation is the person's assistant's own (Alia's): not a room, and its gemie's row is hers.
+  public func isAssistants(_ conversation: ApiConversationSummary) -> Bool {
+    isAssistantConversation(conversation, gemie: { id in row(id) })
+  }
+
+  /// Reads the rows of the gemies these ids name that are not known yet: once per gemie and account, whatever the answer.
+  public func resolve(_ ids: [String?], _ api: AuthedAPI) async {
+    for name in ids {
+      guard let id = name, !id.isEmpty, row(id) == none, !asked.contains(id) else { continue }
+      asked.insert(id)
+      if let agent = try? await api.ownAgent(id: id) {
+        read[id] = agent
+        OfflineConversations.of(account).keepGemie(agent)
+      }
+    }
+  }
+}
+
+/// Whether a conversation is the person's assistant's own (Alia's): not a room (a group, a space's room, a conversation between gemies),
+/// and the gemie it names is, by its row, the person's assistant. One that names no gemie, or a gemie not known yet, is not.
+public func isAssistantConversation(_ conversation: ApiConversationSummary, gemie: (String) -> ApiAgent?) -> Bool {
+  if conversation.kind == "gemies" || isGroupChat(conversation) || !(conversation.spaceId ?? "").isEmpty { return false }
+  guard let id = conversation.agentId, let agent = gemie(id) else { return false }
+  return isPersonsAssistant(agent)
+}

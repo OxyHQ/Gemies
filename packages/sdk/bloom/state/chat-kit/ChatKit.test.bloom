@@ -658,11 +658,19 @@ test("what was typed signed out carries over to the account that signs in, and s
 
 // The drawer's chat history (ChatHistory.bloom, ChatHistoryStore.bloom).
 
+/// The gemie rows the history tells whose a chat is by: `assistant` is the person's own (`reach` `person`, Alia's), `g1` an ordinary gemie.
+let ASSISTANT = "assistant-row"
+func rows(_ id: String) -> ApiAgent? {
+  if id == ASSISTANT { return try? JSON.decode(ApiAgent.self, from: "{\"id\":\"\(ASSISTANT)\",\"reach\":\"person\"}") }
+  if id == "g1" { return try? JSON.decode(ApiAgent.self, from: "{\"id\":\"g1\",\"reach\":\"grants\"}") }
+  return none
+}
+
 func summary(
   _ id: String,
   _ title: String,
   _ updatedAt: String,
-  agent: String? = none,
+  agent: String? = ASSISTANT,
   unread: Int? = none,
   kind: String? = none,
   members: [String]? = none,
@@ -707,7 +715,7 @@ test("the chats are listed by recency, the newest first, whatever order the page
     summary("new", "New", "2026-12-05T10:00:00Z"),
     summary("mid", "Mid", "2026-12-03T10:00:00Z"),
   ]
-  #expect(ids(historyConversations(list, none)) == ["new", "mid", "old"])
+  #expect(ids(historyConversations(list, none, gemie: rows)) == ["new", "mid", "old"])
 }
 
 test("pinned chats come first, then favourites, then the rest, each by recency") {
@@ -718,11 +726,11 @@ test("pinned chats come first, then favourites, then the rest, each by recency")
     summary("d", "D", "2026-12-02T10:00:00Z"),
     summary("e", "E", "2026-12-01T10:00:00Z"),
   ]
-  let order = ids(historyConversations(list, filing(pinned: ["e", "c"], favorites: ["d"])))
+  let order = ids(historyConversations(list, filing(pinned: ["e", "c"], favorites: ["d"]), gemie: rows))
   #expect(order == ["c", "e", "d", "a", "b"])
 }
 
-test("a gemie's thread, a group, a space's room and a chat between gemies are not chats") {
+test("a chat is Alia's by her gemie's row; a gemie's thread, a group, a space's room and a chat between gemies are not chats") {
   let list = [
     summary("chat", "Chat", "2026-12-05T10:00:00Z"),
     summary("thread", "Thread", "2026-12-05T09:00:00Z", agent: "g1"),
@@ -730,8 +738,15 @@ test("a gemie's thread, a group, a space's room and a chat between gemies are no
     summary("room", "Room", "2026-12-05T07:00:00Z", space: "s1"),
     summary("between", "Between", "2026-12-05T06:00:00Z", kind: "gemies"),
     summary("blank", "Blank", "2026-12-05T05:00:00Z", agent: ""),
+    summary("unknown", "Unknown", "2026-12-05T04:00:00Z", agent: "not-read-yet"),
   ]
-  #expect(ids(historyConversations(list, none)) == ["chat", "blank"])
+  #expect(ids(historyConversations(list, none, gemie: rows)) == ["chat"])
+}
+
+test("a conversation that names no gemie is no gemie's, never Alia's") {
+  let list = [summary("room", "Room", "2026-12-05T10:00:00Z", agent: none)]
+  #expect(ids(historyConversations(list, none, gemie: rows)) == [])
+  #expect(isAssistantConversation(list[0], gemie: rows) == false)
 }
 
 test("a chat filed in a project or a folder is listed there, not in the flat history, even when pinned") {
@@ -739,7 +754,7 @@ test("a chat filed in a project or a folder is listed there, not in the flat his
     summary("free", "Free", "2026-12-05T10:00:00Z"),
     summary("filed", "Filed", "2026-12-06T10:00:00Z"),
   ]
-  let order = ids(historyConversations(list, filing(pinned: ["filed"], filed: ["filed"])))
+  let order = ids(historyConversations(list, filing(pinned: ["filed"], filed: ["filed"]), gemie: rows))
   #expect(order == ["free"])
 }
 
@@ -749,7 +764,7 @@ test("equal times keep the order the page came in and an unreadable date goes la
     summary("a", "A", "2026-12-05T10:00:00Z"),
     summary("b", "B", "2026-12-05T10:00:00Z"),
   ]
-  #expect(ids(historyConversations(list, none)) == ["a", "b", "x"])
+  #expect(ids(historyConversations(list, none, gemie: rows)) == ["a", "b", "x"])
 }
 
 test("the time chip is now, minutes, hours, days, weeks and past a year the days ago") {
@@ -770,7 +785,7 @@ test("a row carries its title, time, pin and unread count, and the search keeps 
     summary("a", "Travel plans", "2026-12-06T10:00:00Z", unread: 3),
     summary("b", "Recipe ideas", "2026-12-05T10:00:00Z"),
   ]
-  let all = historyRows(list, filing(pinned: ["b"]), query: "", now: now)
+  let all = historyRows(list, filing(pinned: ["b"]), query: "", now: now, gemie: rows)
   #expect(all.count == 2)
   #expect(all[0].id == "b")
   #expect(all[0].pinned == true)
@@ -778,10 +793,10 @@ test("a row carries its title, time, pin and unread count, and the search keeps 
   #expect(all[0].unread == 0)
   #expect(all[1].unread == 3)
   #expect(all[1].time == "2h")
-  let found = historyRows(list, filing(), query: "  TRAVEL ", now: now)
+  let found = historyRows(list, filing(), query: "  TRAVEL ", now: now, gemie: rows)
   #expect(found.count == 1)
   #expect(found[0].title == "Travel plans")
-  #expect(historyRows(list, filing(), query: "zzz", now: now).count == 0)
+  #expect(historyRows(list, filing(), query: "zzz", now: now, gemie: rows).count == 0)
 }
 
 func page(
@@ -1487,7 +1502,7 @@ test("projects come before folders, a folder leaves out what a project holds and
     pinned: [],
     favorites: ["a"],
   )
-  let sections = collectionSections(list, filed)
+  let sections = collectionSections(list, filed, gemie: rows)
   #expect(sections.map { s in s.collection.id } == ["p1", "f1"])
   #expect(ids(sections[0].conversations) == ["a", "b"])
   #expect(ids(sections[1].conversations) == [])
