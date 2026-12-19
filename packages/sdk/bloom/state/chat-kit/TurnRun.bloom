@@ -161,6 +161,7 @@ func runHostedTurn(
     replySegment: store.lastReply?.segment ?? 0,
     assistantMessageId: store.replyId,
     images: store.lastImages,
+    content: store.lastContent,
     clientContext: clientContext,
     history: store.turnHistory,
     truncateFrom: store.cutFrom,

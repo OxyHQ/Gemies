@@ -29,8 +29,28 @@
     "location": "Ubicación",
     "photos": "Fotos",
     "poll": "Encuesta",
-    "soon": "Los archivos, las encuestas, los contactos y las ubicaciones aún no están disponibles en la app.",
-    "unreadable": "No se pudo leer %{name} y no se envió"
+    "unreadable": "No se pudo leer %{name} y no se envió",
+    "notSent": "No se envió %{name}: solo se pueden enviar fotos",
+    "fileEmpty": "%{name} está vacío: no se pueden adjuntar carpetas",
+    "fileTooLarge": "%{name} supera %{limit} y no se ha adjuntado",
+    "pickFailed": "No se ha podido elegir el documento. Inténtalo de nuevo.",
+    "others": "%{name} no es una foto y no se ha adjuntado",
+    "rich": {
+      "question": "Pregunta",
+      "option": "Opción %{count}",
+      "removeOption": "Quitar la opción %{count}",
+      "addOption": "Añadir opción",
+      "name": "Nombre",
+      "phone": "Número de teléfono",
+      "email": "Correo electrónico",
+      "contactHint": "Introduce un teléfono, un correo electrónico o ambos.",
+      "latitude": "Latitud",
+      "longitude": "Longitud",
+      "title": "Nombre del lugar (opcional)",
+      "address": "Dirección (opcional)",
+      "locationHint": "Introduce una latitud entre −90 y 90 y una longitud entre −180 y 180.",
+      "sendFailed": "No se pudo enviar el mensaje. Vuelve a intentarlo."
+    }
   },
   "automations": {
     "cron": {

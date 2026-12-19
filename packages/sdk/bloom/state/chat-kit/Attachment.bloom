@@ -1,9 +1,9 @@
 // What the composer holds to send with the next message: the draft's attachments, and the gate each one passes (ported from
-// `packages/sdk/src/lib/attachment-intake.ts`: `classifyIntake`, `intakeKind`, `MAX_ATTACHMENT_BYTES`). Pure. The native turn does not carry
-// them yet (docs/native-migration.md, "Adjuntos"): the model is here so the composer, the camera and the pickers have one thing to fill.
+// `packages/sdk/src/lib/attachment-intake.ts`: `classifyIntake`, `intakeKind`, `MAX_ATTACHMENT_BYTES`). Pure: the composer, the camera and the
+// pickers fill one thing, and the turn sends a picture inline and a document as the Oxy Files id it was uploaded to.
 
 /// A file or a picture waiting in the composer. `uri` is where its bytes are; the SDK's request inlines an image as a `data:` URL
-/// (`image_url` part), so no upload route is involved.
+/// (`image_url` part), and puts a document in the person's Oxy Files to name it by its id (`file` part).
 public struct ChatAttachment: Equatable, Identifiable {
   public let id: String
   public let name: String
@@ -14,6 +14,8 @@ public struct ChatAttachment: Equatable, Identifiable {
   public let uri: String
   /// The picture as a `data:` URL, scaled down, as the request carries it (`image_url`). Never drawn as text: it is megabytes long.
   public var dataURL: String = ""
+  /// The picked file a `document` is uploaded from when its turn is sent.
+  public var file: PickedDocument? = none
 }
 
 /// How a picture is scaled before the turn carries it as a `data:` URL: its longer side at most this many pixels, written as a JPEG at this quality.
@@ -34,10 +36,12 @@ public func attachmentKind(name: String, mimeType: String) -> String {
   return imageExtensions.contains(extensionName) ? "image" : "document"
 }
 
-/// The gate: `empty` for a zero-byte file (a dropped folder is one), `too-large` over the limit, else the kind it is (`image`/`document`).
-public func attachmentVerdict(name: String, mimeType: String, size: Int) -> String {
-  if size <= 0 { return "empty" }
-  if size > MAX_ATTACHMENT_BYTES { return "too-large" }
+/// The gate: `empty` for a zero-byte file (a dropped folder is one), `too-large` over the limit, else the kind it is (`image`/`document`). A size the
+/// platform does not know (a phone's picker may not say) passes the gate, as the original lets a native picker's 0 through.
+public func attachmentVerdict(name: String, mimeType: String, size: Int?) -> String {
+  guard let bytes = size else { return attachmentKind(name: name, mimeType: mimeType) }
+  if bytes <= 0 { return "empty" }
+  if bytes > MAX_ATTACHMENT_BYTES { return "too-large" }
   return attachmentKind(name: name, mimeType: mimeType)
 }
 

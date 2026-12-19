@@ -29,8 +29,28 @@
     "location": "Location",
     "photos": "Photos",
     "poll": "Poll",
-    "soon": "Files, polls, contacts and locations are not available in the app yet.",
-    "unreadable": "%{name} couldn't be read and wasn't sent"
+    "unreadable": "%{name} couldn't be read and wasn't sent",
+    "notSent": "%{name} wasn't sent — only photos can be sent",
+    "fileEmpty": "%{name} is empty — folders can't be attached",
+    "fileTooLarge": "%{name} is larger than %{limit} and was not attached",
+    "pickFailed": "Could not pick the document. Please try again.",
+    "others": "%{name} is not a photo and was not attached",
+    "rich": {
+      "question": "Question",
+      "option": "Option %{count}",
+      "removeOption": "Remove option %{count}",
+      "addOption": "Add option",
+      "name": "Name",
+      "phone": "Phone number",
+      "email": "Email",
+      "contactHint": "Enter a phone number, an email address, or both.",
+      "latitude": "Latitude",
+      "longitude": "Longitude",
+      "title": "Place name (optional)",
+      "address": "Address (optional)",
+      "locationHint": "Enter latitude from −90 to 90 and longitude from −180 to 180.",
+      "sendFailed": "Couldn’t send this message. Try again."
+    }
   },
   "automations": {
     "cron": {

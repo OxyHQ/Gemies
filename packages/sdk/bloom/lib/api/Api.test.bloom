@@ -600,6 +600,23 @@ test("a question's content is its words, or with pictures its parts") {
   #expect(parts[1]?["image_url"]?["url"]?.string == "data:image/png;base64,AA")
 }
 
+test("a question's documents are file parts that name their Oxy Files id") {
+  let parts = questionContent("Read this", files: [TurnFile(id: "f1", name: "notes.pdf", mime: "application/pdf")])
+  #expect(parts[0]?["text"]?.string == "Read this")
+  #expect(parts[1]?["type"]?.string == "file")
+  #expect(parts[1]?["file"]?["file_id"]?.string == "f1")
+  #expect(parts[1]?["file"]?["filename"]?.string == "notes.pdf")
+  #expect(parts[1]?["file"]?["mime"]?.string == "application/pdf")
+}
+
+test("a turn whose question has its own content sends that content") {
+  var request = TurnRequest(conversationId: "c1", agentId: none, messageId: "m1", text: "", turnId: "t1", model: none)
+  request.content = JSON.parse("[{\"type\":\"contact\",\"name\":\"Ada\",\"phone\":\"123\"}]")
+  let body = turnBody(request)
+  #expect(body["messages"]?[0]?["content"]?[0]?["type"]?.string == "contact")
+  #expect(body["messages"]?[0]?["content"]?[0]?["name"]?.string == "Ada")
+}
+
 test("asking an answer again names the question the conversation is cut back from") {
   let body = turnBody(
     TurnRequest(conversationId: "c1", agentId: none, messageId: "m2", text: "Q", turnId: "t2", model: none, truncateFrom: "m1"),

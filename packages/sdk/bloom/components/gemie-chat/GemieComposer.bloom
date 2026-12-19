@@ -45,7 +45,9 @@ public struct GemieComposer: View {
   var promptOnly: Bool = false
   /// Opens the conversation's canvas sheet from the "+" (`onOpenCanvas`); none where there is no conversation to hold one.
   var onCanvas: (() -> Void)? = none
-  /// The line the "+" menu leaves when an item is chosen: the app sends text only for now.
+  /// Opens the share form of a card (`poll`, `contact`, `location`) the chat sends as its own message (`onSendRichMessage`). None: the chat shares none.
+  var onShare: ((String) -> Void)? = none
+  /// The line the "+" menu leaves: a picture that could not be read, a file the photo picker gave that is no picture.
   @State private var attached: String? = none
   /// The camera panel the add menu's Camera opens (`CameraSheet`).
   @State private var cameraOpen: Bool = false
@@ -99,7 +101,7 @@ public struct GemieComposer: View {
   }
 
   /// What a pick, a drop or a paste gave: the photos join the draft's tiles; one that could not be read is said, as the original does for a picture
-  /// it cannot send, and a file that is no picture says files are not there yet, as the add menu's Files does.
+  /// it cannot send, and a file that is no picture (a video the photo picker offered) is said and left out.
   func attachPicked(_ picked: PickedPhotos) {
     for item in picked.attachments { ChatDraft.shared.add(item) }
     if let name = picked.unreadable.first {
@@ -108,7 +110,16 @@ public struct GemieComposer: View {
         with: name,
       )
     } else if !picked.others.isEmpty {
-      attached = attachText(prefs.locale).soon
+      attached = attachText(prefs.locale).others.replacingOccurrences(of: "%{name}", with: picked.others[0])
+    }
+  }
+
+  /// The document picker's answer: the files join the draft as documents, and each the gate refused is said (`useComposerFiles`'s toast).
+  func addFiles() {
+    Task {
+      let picked = await pickFiles(prefs.locale)
+      for item in picked.attachments { ChatDraft.shared.add(item) }
+      for line in picked.refused { toast.error(line) }
     }
   }
 
@@ -117,31 +128,53 @@ public struct GemieComposer: View {
     Task { attachPicked(await pickPhotos()) }
   }
 
-  /// Whether files given to the composer now are taken (`acceptsFiles`): it is open, takes pictures, and no turn holds it.
+  /// Whether files given to the composer now are taken (`acceptsFiles`): it is open, takes pictures or documents, and no turn holds it.
   func acceptsFiles() -> Bool {
-    !disabled && images == .available && !(busy && mode == .attached)
+    !disabled && (images == .available || documents == .available) && !(busy && mode == .attached)
   }
 
-  /// Files dropped on the composer or pasted into it (`useComposerDropTarget`, `useComposerPasteTarget`): taken as the picker's photos while the
-  /// composer takes files, and swallowed otherwise, so the browser neither opens them nor writes them into the draft.
+  /// Files dropped on the composer or pasted into it (`useComposerDropTarget`, `useComposerPasteTarget`): the pictures taken as the picker's photos
+  /// and the rest as the picker's files, each while the lead offers it, and the files swallowed otherwise, so the browser neither opens them nor writes
+  /// them into the draft.
   func receive(_ files: [PickedDocument]) {
-    if !acceptsFiles() {
-      for file in files { file.release() }
-      return
+    var pictures: [PickedDocument] = []
+    var others: [PickedDocument] = []
+    let open = acceptsFiles()
+    for file in files {
+      let picture = attachmentKind(name: file.name, mimeType: file.mimeType ?? "") == "image"
+      if open && picture && images == .available {
+        pictures.append(file)
+      } else if open && !picture && documents == .available {
+        others.append(file)
+      } else {
+        file.release()
+      }
     }
-    Task { attachPicked(await photoAttachments(files)) }
+    if !others.isEmpty {
+      let taken = fileAttachments(others, prefs.locale)
+      for item in taken.attachments { ChatDraft.shared.add(item) }
+      for line in taken.refused { toast.error(line) }
+    }
+    if !pictures.isEmpty { Task { attachPicked(await photoAttachments(pictures)) } }
   }
 
-  /// The "+": Camera and Photos are the app's; Files and what is shared (poll, contact, location) still say they are not there.
+  /// What opens the share form from the "+": nothing while the composer is closed; none when the chat shares no cards.
+  func shareOpener() -> ((String) -> Void)? {
+    guard let share = onShare else { return none }
+    return { kind in if !disabled { share(kind) } }
+  }
+
+  /// The "+": Camera, Photos and Files, and Share's cards where the chat sends them (none while the composer is closed).
   func addMenu() -> some View {
     AddMenu(
-      onPick: { attached = attachText(prefs.locale).soon },
+      onFiles: { addFiles() },
       onPhotos: { addPhotos() },
       onCamera: { cameraOpen = true },
       images: images,
       documents: documents,
       onLocked: { key in GemieHost.shared.featureLocked(key) },
       onCanvas: onCanvas,
+      onShare: shareOpener(),
     )
   }
 
@@ -306,7 +339,7 @@ public struct GemieComposer: View {
         ) {
           field()
           .disabled(disabled)
-          .overlay(ComposerDropHint(shown: dropping && images != .absent, accepts: acceptsFiles(), words: attachText(prefs.locale)))
+          .overlay(ComposerDropHint(shown: dropping && (images != .absent || documents != .absent), accepts: acceptsFiles(), words: attachText(prefs.locale)))
         }
       },
     )

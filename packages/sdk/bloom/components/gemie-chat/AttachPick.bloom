@@ -1,3 +1,6 @@
+// The add menu's "Files": the system's document picker (`useComposerFiles`: any type, several at once), each file through the gate a drop or a paste
+// passes (`classifyIntake`), the refused ones said; a file that passes waits in the composer as a document, uploaded to Oxy Files when it is sent.
+//
 // The add menu's "Photos": the system's photo picker (Android's `PickVisualMedia`, which needs no permission; the web's file input for images) as
 // `useAttachMenu` uses it (`useImagePicker.pickImage`: several at once, each an attachment with its name, size and type). A picked photo becomes a
 // `ChatAttachment` the composer holds, as a photo of the camera does; so does a picture dropped on the composer or pasted into it (`FileDrop`).
@@ -55,4 +58,52 @@ public func photoAttachments(_ files: [PickedDocument]) async -> PickedPhotos {
     index += 1
   }
   return PickedPhotos(attachments: attachments, unreadable: unreadable, others: others)
+}
+
+/// What the document picker gave: the files that joined, as documents, and the line for each one the gate refused (empty, or over the limit).
+public struct PickedFiles {
+  public let attachments: [ChatAttachment]
+  public let refused: [String]
+}
+
+/// Shows the document picker (several at once, any type); nothing when the person cancels. A picker the platform cannot show is said as the original's
+/// `pickDocumentFailed`.
+public func pickFiles(_ locale: String) async -> PickedFiles {
+  do {
+    return fileAttachments(try await DocumentPicker.pick([.item], allowsMultiple: true), locale)
+  } catch {
+    return PickedFiles(attachments: [], refused: [attachText(locale).pickFailed])
+  }
+}
+
+/// The picked `files` through the gate (`attachmentVerdict`): each that passes is a document of the draft, whatever its type, as the original's Files
+/// row attaches it; an empty one or one over `MAX_ATTACHMENT_BYTES` is refused with its line and let go.
+public func fileAttachments(_ files: [PickedDocument], _ locale: String) -> PickedFiles {
+  let words = attachText(locale)
+  var attachments: [ChatAttachment] = []
+  var refused: [String] = []
+  let stamp = Int(Date.now.millisecondsSince1970)
+  for file in files {
+    let mime = file.mimeType ?? "application/octet-stream"
+    let verdict = attachmentVerdict(name: file.name, mimeType: mime, size: file.size)
+    if verdict == "empty" || verdict == "too-large" {
+      let line = verdict == "empty" ? words.fileEmpty : words.fileTooLarge
+      refused.append(line.replacingOccurrences(of: "%{name}", with: file.name).replacingOccurrences(of: "%{limit}", with: "\(MAX_ATTACHMENT_BYTES / (1024 * 1024)) MB"))
+      file.release()
+      continue
+    }
+    attachments
+    .append(
+      ChatAttachment(
+        id: "doc-\(stamp)-\(attachments.count)",
+        name: file.name,
+        kind: "document",
+        mimeType: mime,
+        size: file.size ?? 0,
+        uri: file.url.absoluteString,
+        file: file,
+      ),
+    )
+  }
+  return PickedFiles(attachments: attachments, refused: refused)
 }
