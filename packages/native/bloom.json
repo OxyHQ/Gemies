@@ -36,6 +36,8 @@
       "monochrome": "assets/images/adaptive-icon-monochrome.png",
     },
     "splash": "#004403",
+    "splashImage": "assets/images/adaptive-icon-foreground.png",
+    "splashImageWidth": 212,
     // The Oxy session (docs/native-migration.md, "Sesión de Oxy"): the two signature permissions the other Oxy apps'
     // providers check, and the provider authorities this app may see on Android 11+ (`withOxySharedPermissions` of
     // @oxy.so/services lists the same). Declaring the permissions themselves waits for the ecosystem's signing key:

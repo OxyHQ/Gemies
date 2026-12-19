@@ -876,7 +876,7 @@
         "packages/native/components/assistant/StoragePage.bloom#libraryShown"
       ],
       "size": "L",
-      "blocker": ["bloom:settings-window-width"],
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 2,
@@ -886,7 +886,7 @@
         "Filtro por tipo y orden",
         "Menú por archivo: abrir, copiar enlace, borrar"
       ],
-      "note": "DataTable de Bloom como SettingsStoragePage: «Guardado en» y el recuento, tipo, orden y búsqueda; casillas, columnas que ordenan (nombre, fecha, tamaño), 6 por página, borrar y menú. En ventana estrecha se desplaza de lado en vez de quitar fecha y tamaño (falta el ancho); sin la animación de filas."
+      "note": "DataTable de Bloom como SettingsStoragePage: «Guardado en» y el recuento, tipo, orden y búsqueda; casillas, columnas que ordenan (nombre, fecha, tamaño), 6 por página, borrar y menú. Una tabla de menos de 480 puntos quita la fecha y el tamaño como el original (DataColumn.hiddenBelow). Falta la animación de filas (DataTable(animatesRows:), Bloom #2340)."
     },
     {
       "id": "settings.storage-file-actions",
@@ -1855,7 +1855,7 @@
       "title": "Leer el ancho de la ventana",
       "needs": "Un modificador o entorno de Bloom con el ancho/clase de tamaño de la ventana (breakpoints) para elegir rejilla de dos columnas o el carril lateral de Ajustes.",
       "origin": "packages/app/src/features/settings/ui/settings-dialog.tsx#SettingsModal",
-      "items": ["settings.modal-presentation", "settings.subscribe-wide-grid", "settings.storage"],
+      "items": ["settings.modal-presentation", "settings.subscribe-wide-grid"],
       "existing": ""
     },
     {

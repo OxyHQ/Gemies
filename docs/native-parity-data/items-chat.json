@@ -2333,10 +2333,10 @@
       "id": "chat.dictation-stream",
       "item": "Dictado en directo: segmentos interim y finales mientras se habla (socket)",
       "ref": "packages/sdk/src/lib/dictation-stream.ts",
-      "status": "partial",
+      "status": "done",
       "covers": ["packages/sdk/src/lib/dictation-protocol.ts"],
       "size": "M",
-      "blocker": "bloom:composer-live-transcript",
+      "blocker": "none",
       "native": [
         "packages/sdk/bloom/lib/voice/DictationStream.bloom#DictationStream",
         "packages/sdk/bloom/state/chat-kit/DictationSession.bloom#startLive"
@@ -2345,7 +2345,7 @@
       "verified": "code",
       "impact": 2,
       "wave": 4,
-      "note": "El compositor dicta por el socket (AudioStream a 24 kHz): los finales llegan mientras se habla y están en el borrador al pulsar ■, sin subir el clip. Falta verlos mientras se habla: la fila de grabación del Composer de Bloom no tiene sitio para texto en vivo."
+      "note": "El original no muestra texto en vivo: su compositor dicta con useDictation y las palabras llegan al parar. El nuevo dicta por el socket (AudioStream a 24 kHz, con la transcripción por lotes de respaldo): los finales llegan mientras se habla y están en el borrador al pulsar ■, sin subir el clip."
     },
     {
       "id": "chat.voice-launcher-button",
@@ -2868,14 +2868,6 @@
       "needs": "La marca de cada fuente en WebSearch de BloomUI (WebSearchBrand del kit: github, gitlab, bitbucket…, por dominio registrable), en lugar del punto.",
       "origin": "packages/sdk/src/lib/work-log.ts#webSearchLog",
       "items": ["chat.work-summary"],
-      "existing": ""
-    },
-    {
-      "id": "composer-live-transcript",
-      "title": "El texto dictado en vivo dentro del Composer mientras graba",
-      "needs": "Mientras graba, la fila de grabación del Composer (recordingRow de PortableComposer, ComposerRecordingRow de composer-states.ts) ocupa el sitio del campo: onda, cancelar, parar y enviar. No tiene opción para el texto que el dictado en directo ya oyó. Hace falta una opción del Composer, p. ej. `transcript: String` (los finales en el color del texto y lo provisional atenuado, anunciado con liveRegion polite), que la fila dibuje junto a la onda en web y Android.",
-      "origin": "packages/sdk/src/lib/dictation-stream.ts",
-      "items": ["chat.dictation-stream"],
       "existing": ""
     }
   ],

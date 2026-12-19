@@ -52,14 +52,6 @@
       "existing": ""
     },
     {
-      "id": "bloom-splash",
-      "title": "La ventana de arranque de Android con el color y la imagen del splash",
-      "needs": "La compilación Android (compiler/crates/native/src/android.rs, styles.xml) escribe android:windowBackground fijo (@android:color/white; negro en TV) e ignora app.splash y app.splashImage de bloom.json, que solo usa la web. Hace falta el tema de arranque de Android 12+ (windowSplashScreenBackground con splash, windowSplashScreenAnimatedIcon con splashImage, y su equivalente antes de 31) para que Gemies declare su verde y su logo. Splash.preventAutoHide/hide ya están en Kotlin (BloomSplashModule.kt).",
-      "origin": "packages/app/app.config.ts#oxySplashScreenPlugin",
-      "items": ["platform.splash"],
-      "existing": ""
-    },
-    {
       "id": "bloom-updates",
       "title": "Bloom Updates (OTA)",
       "needs": "Actualización del IR/VM sin pasar por Play (ADR 0004 D4). Es lo mismo que platform-ota.",

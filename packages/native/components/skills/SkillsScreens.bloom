@@ -579,7 +579,8 @@ struct SkillDetail: View {
           }
         }
         .columns(2)
-        .minCellWidth("320")
+        .flow(.columns)
+        .minCellWidth("340")
         .spacing("2xl")
       }
       .frame(maxWidth: SKILL_PAGE_WIDTH)

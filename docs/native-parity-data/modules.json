@@ -399,10 +399,8 @@
       "name": "expo-splash-screen",
       "kind": "std",
       "replacement": "Splash.preventAutoHide/hide",
-      "status": "partial",
-      "size": "S",
-      "blocker": "bloom:bloom-splash",
-      "note": "Sin Kotlin enlazado según Bloom 2026-12-04; comprobar."
+      "status": "done",
+      "note": "Splash.preventAutoHide/hide en Kotlin (BloomSplashModule.kt); la ventana de arranque de Android lleva el splash de bloom.json (Bloom #2328)."
     },
     {
       "name": "expo-sqlite",
