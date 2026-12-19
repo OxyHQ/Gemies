@@ -168,6 +168,17 @@ public struct AuthedAPI {
     return try await decode("\(address.path)/messages", query, ApiThreadPage.self)
   }
 
+  /// The stretch of the thread around one message (`GET …/messages?limit=&at=`), the message in it: what a search hit opens. The page above it is
+  /// asked for as any other (`threadMessages`' `before`); there is none below, the way back to the present is leaving it.
+  public func threadWindow(_ address: ThreadAddress, at: String, limit: Int) async throws -> ApiThreadPage {
+    try await decode("\(address.path)/messages", ["limit": "\(limit)", "at": at], ApiThreadPage.self)
+  }
+
+  /// Everything said in the thread that holds `query`, across every conversation in it (`GET …/search?q=&limit=`).
+  public func threadSearch(_ address: ThreadAddress, query: String, limit: Int) async throws -> [ApiThreadSearchHit] {
+    try await decode("\(address.path)/search", ["q": query, "limit": "\(limit)"], ApiThreadSearch.self).hits
+  }
+
   /// The person's threads with one gemie (`GET /agents/:id/threads`), the most recent first.
   public func agentThreads(id: String) async throws -> ApiAgentThreadPage {
     try await decode("agents/\(id)/threads", [:], ApiAgentThreadPage.self)

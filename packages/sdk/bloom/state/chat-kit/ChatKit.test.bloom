@@ -901,6 +901,61 @@ test("the history of a thread leaves out the open conversation's own messages an
   #expect(threadSeamIds([], live) == [])
 }
 
+test("a search hit opens the stretch around it by its cursor, pages back from there, and what is sent returns to the present") {
+  var asked: [[String: String]] = []
+  let api = AuthedAPI(
+    fetch: { path, query in
+      #expect(path == "agents/thread/mira/messages")
+      asked.append(query)
+      if query["at"] != none {
+        return try JSON.parse("{\"messages\":[{\"conversationId\":\"c1\",\"cursor\":\"k1\",\"role\":\"user\",\"content\":\"Before\"},{\"id\":\"m2\",\"conversationId\":\"c2\",\"cursor\":\"k2\",\"role\":\"user\",\"content\":\"The hit\"}],\"nextCursor\":\"k1\"}")
+      }
+      return try JSON.parse("{\"messages\":[{\"conversationId\":\"c1\",\"cursor\":\"k0\",\"role\":\"assistant\",\"content\":\"Older\"}],\"nextCursor\":null}")
+    },
+    write: { _, _ in none },
+    put: { _, _ in none },
+    patch: { _, _ in none },
+    remove: { _ in none },
+  )
+  let address = ThreadAddress(handle: "mira", gemieId: "g1")
+  let store = ChatStore()
+  store.setConversation("c2")
+  store.load([ChatMessage(id: "live", role: "user", text: "Now")])
+  await store.openPast(api, address, at: "k2")
+  #expect(asked[0]["at"] == "k2")
+  #expect(asked[0]["limit"] == "\(THREAD_WINDOW)")
+  // Nothing of the window is dropped, the open conversation's own included, and the hit is known by the id it is drawn with.
+  #expect(store.past?.messages.map { $0.id } == ["k1", "m2"])
+  #expect(store.past?.focus == "m2")
+  #expect(store.past?.loading == false)
+  #expect(store.conversation(of: "k1") == "c1")
+  await store.readMorePast(api, address)
+  #expect(asked[1]["before"] == "k1")
+  #expect(asked[1]["at"] == none)
+  #expect(store.past?.messages.map { $0.id } == ["k0", "k1", "m2"])
+  #expect(store.past?.cursor == none)
+  // The conversation is as it was: reading the past rewrites nothing.
+  #expect(store.messages.map { $0.id } == ["live"])
+  store.begin(text: "hi", messageId: "m9", turnId: "t9")
+  #expect(store.past == none)
+}
+
+test("a stretch that cannot be read stays empty with the way back, and leaving it shows the present") {
+  let broken = AuthedAPI(
+    fetch: { _, _ in throw ApiError.noSession },
+    write: { _, _ in none },
+    put: { _, _ in none },
+    patch: { _, _ in none },
+    remove: { _ in none },
+  )
+  let store = ChatStore()
+  await store.openPast(broken, ThreadAddress(handle: none, gemieId: "g1"), at: "k2")
+  #expect(store.past?.messages.isEmpty == true)
+  #expect(store.past?.loading == false)
+  store.leavePast()
+  #expect(store.past == none)
+}
+
 test("an earlier page goes in front of the ones held, and a reaction reaches a message of the history") {
   let store = ChatStore()
   store.setConversation("c3")

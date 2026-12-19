@@ -44,9 +44,11 @@ public struct GemieChat: View {
   /// Opens a conversation by id (the link under a message to its gemies' own conversation), and a gemie's page by id.
   var onOpen: ((String) -> Void)? = none
   var onDetail: ((String) -> Void)? = none
-  /// A gemie's permanent thread: drawn in every state, with its earlier pages a line at its top asks for.
+  /// A gemie's permanent thread: drawn in every state.
   var always: Bool = false
-  var onLoadEarlier: (() -> Void)? = none
+  /// The thread behind the conversation, by its address (`GemieThreadAddress`): its earlier pages a line at its top asks for, its search, and the
+  /// stretch of its past a search hit opens. None: one conversation with nothing behind it.
+  var thread: ThreadAddress? = none
   /// A direct gemie's call in the toolbar.
   var callLabel: String = ""
   var onCall: (() -> Void)? = none
@@ -251,20 +253,7 @@ public struct GemieChat: View {
     let spoken = calls.open(in: store.conversationId)?.messages ?? []
     // What the thread and the composer draw is read here, in the body, so a change of the store or of the screen's state draws
     // them again (a view function is drawn from what it is given).
-    let thread = ChatThreadState(
-      state: !spoken.isEmpty ? .ready : shownState(),
-      messages: callThread(always ? store.earlier + store.messages : store.messages, spoken),
-      tail: chatTail(
-        store,
-        host.locale,
-        lead: leadName,
-        retry: { retry() },
-        dismiss: { dismiss() },
-      ),
-      regenerateId: store.regenerable,
-      seams: always ? threadSeamIds(store.earlier, store.messages) : [],
-      pages: earlierPages(store.hasEarlier, store.earlierLoading),
-    )
+    let thread = shownThread(leadName, spoken)
     let foot = ChatFootState(
       busy: store.busy,
       draft: typed(),
@@ -369,6 +358,7 @@ public struct GemieChat: View {
       history: thread.pages,
       seams: thread.seams,
       always: always,
+      search: thread.search,
       callLabel: callLabel,
       onCall: onCall,
       actions: actions,
@@ -382,12 +372,66 @@ public struct GemieChat: View {
 
   /// The earlier pages of a gemie's permanent thread: a line at the top asks for the next one.
   func earlierPages(_ more: Bool, _ loading: Bool) -> ConversationHistory {
-    guard let load = onLoadEarlier else { return ConversationHistory() }
+    guard let address = thread else { return ConversationHistory() }
     return ConversationHistory(
       more: more,
       loading: loading,
       label: loadEarlierLabel(host.locale),
-      onLoad: { load() },
+      onLoad: { Task { await store.readMoreEarlier(host.api(), address) } },
+    )
+  }
+
+  /// The pages above a stretch of the past, asked for the same way.
+  func pastPages(_ past: ThreadPast) -> ConversationHistory {
+    guard let address = thread else { return ConversationHistory() }
+    return ConversationHistory(
+      more: past.cursor != none,
+      loading: past.loadingMore,
+      label: loadEarlierLabel(host.locale),
+      onLoad: { Task { await store.readMorePast(host.api(), address) } },
+    )
+  }
+
+  /// The thread's search (`useThreadView`): a hit opens the stretch around it, and from a stretch of the past (`past`) the way back to the present.
+  /// None for a conversation with no thread behind it.
+  func threadSearch(_ past: ThreadPast?) -> ThreadSearchAccess? {
+    guard let address = thread else { return none }
+    return ThreadSearchAccess(
+      thread: address,
+      onJump: { cursor in Task { await store.openPast(host.api(), address, at: cursor) } },
+      focus: past?.focus,
+      onLatest: past == none ? none : { store.leavePast() },
+    )
+  }
+
+  /// What the thread draws: the present (its history, the open conversation and the reply on its way), or a stretch of its past a search hit
+  /// opened, drawn instead of it with nothing live under it (`showsPast`).
+  func shownThread(_ leadName: String, _ spoken: [VoiceMessage]) -> ChatThreadState {
+    if let past = store.past {
+      return ChatThreadState(
+        state: past.loading ? .loading : .ready,
+        messages: past.messages,
+        tail: ChatTail(),
+        regenerateId: "",
+        seams: threadSeamIds(past.messages, []),
+        pages: pastPages(past),
+        search: threadSearch(past),
+      )
+    }
+    return ChatThreadState(
+      state: !spoken.isEmpty ? .ready : shownState(),
+      messages: callThread(always ? store.earlier + store.messages : store.messages, spoken),
+      tail: chatTail(
+        store,
+        host.locale,
+        lead: leadName,
+        retry: { retry() },
+        dismiss: { dismiss() },
+      ),
+      regenerateId: store.regenerable,
+      seams: always ? threadSeamIds(store.earlier, store.messages) : [],
+      pages: earlierPages(store.hasEarlier, store.earlierLoading),
+      search: threadSearch(none),
     )
   }
 
@@ -468,6 +512,7 @@ struct ChatThreadState {
   let regenerateId: String
   let seams: [String]
   let pages: ConversationHistory
+  let search: ThreadSearchAccess?
 }
 
 /// What the foot draws: the composer's turn, what it holds and says, and the questions docked over it.

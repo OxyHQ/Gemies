@@ -139,7 +139,9 @@ public struct ConversationMenu: View {
   var onEditAgent: ((String) -> Void)? = none
   /// Opens a gemie's context (its instructions, memory and skills) from the menu (`onOpenAgentContext`); none leaves it out.
   var onAgentContext: ((String) -> Void)? = none
-  /// Finds words in the conversation on screen, and lists its turns to jump to one (`onFind`, `onJumpToTurn`); none leaves each out.
+  /// Searches the whole thread on the server, finds words in the conversation on screen, and lists its turns to jump to one (`onSearch`, `onFind`,
+  /// `onJumpToTurn`); none leaves each out.
+  var onSearch: (() -> Void)? = none
   var onFind: (() -> Void)? = none
   var onTurns: (() -> Void)? = none
   private let prefs = ChatHost.shared
@@ -225,6 +227,9 @@ public struct ConversationMenu: View {
           }
         }
         .title(String(localized: "chat.menu.inThisConversation", locale: prefs.locale))
+      }
+      if let search = onSearch {
+        Item(String(localized: "chat.menu.search", locale: prefs.locale)).icon(.search).onPress { search() }
       }
       if let find = onFind {
         Item(String(localized: "chat.menu.find", locale: prefs.locale)).icon(.search).onPress { find() }
