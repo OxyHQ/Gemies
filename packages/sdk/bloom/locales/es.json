@@ -123,6 +123,7 @@
       "createdFile": "Creó",
       "noResults": "Sin resultados",
       "researched": "Investigó",
+      "researching": "Investigando",
       "resultCount": {
         "one": "1 resultado",
         "other": "%{count} resultados"
@@ -133,16 +134,15 @@
       },
       "searchedWeb": "Buscó en la web",
       "searchFailed": "La búsqueda falló",
+      "sourceCount": {
+        "one": "1 fuente",
+        "other": "%{count} fuentes"
+      },
       "taskFailed": "Devolvió un error",
       "taskInput": "Con",
       "taskStopped": "No terminó",
       "visited": "Visitó",
-      "writingFile": "Escribiendo",
-      "researching": "Investigando",
-      "sourceCount": {
-        "one": "1 fuente",
-        "other": "%{count} fuentes"
-      }
+      "writingFile": "Escribiendo"
     },
     "cancelSelection": "Cancelar la selección",
     "choose": "Seleccionar mensaje",
