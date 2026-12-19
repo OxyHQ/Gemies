@@ -551,6 +551,7 @@
     },
     "microphone": "El dictado necesita el permiso del micrófono.",
     "openSettings": "Abrir ajustes",
+    "remaining": "Quedan %{seconds} s de dictado",
     "soon": "El dictado y la voz aún no están disponibles en la app.",
     "start": "Iniciar el modo de voz",
     "transcribing": "Transcribiendo…"

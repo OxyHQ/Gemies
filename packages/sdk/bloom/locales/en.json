@@ -551,6 +551,7 @@
     },
     "microphone": "Dictation needs the microphone permission.",
     "openSettings": "Open settings",
+    "remaining": "%{seconds}s of dictation left",
     "soon": "Dictation and voice are not available in the app yet.",
     "start": "Start voice mode",
     "transcribing": "Transcribing…"

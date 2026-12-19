@@ -1091,3 +1091,102 @@ test("the call's language: the app's, as a regional tag when the device speaks i
   #expect(speechLocale("en", device: "en") == "en")
   #expect(speechLocale("", device: "fr-FR") == "en-US")
 }
+
+// Streaming dictation (DictationStream.bloom), after the original's `tests/lib/dictation-stream.test.ts`.
+
+/// One dictation on a fake socket: the socket it opened and the events it reported, in order.
+final class DictationRig {
+  var socket: FakeSocket? = none
+  var events: [DictationEvent] = []
+  var token: String? = "oxy-session"
+  var stream: DictationStream? = none
+
+  func open(language: String? = "es") -> DictationStream {
+    let made = DictationStream(
+      apiUrl: "https://api.gemies.test/",
+      language: language,
+      getToken: { self.token },
+      onEvent: { event in self.events.append(event) },
+      transport: VoiceTransport(
+        open: { url, handlers in
+          let fake = FakeSocket(url: url, handlers: handlers)
+          self.socket = fake
+          return fake.link()
+        },
+      ),
+    )
+    stream = made
+    return made
+  }
+}
+
+test("a dictation opens the API's stream, authenticates as the person and starts protocol 1, sending what was spoken before") {
+  let rig = DictationRig()
+  let stream = rig.open()
+  #expect(rig.socket?.url == "wss://api.gemies.test/v1/audio/transcriptions/stream")
+  stream.append([1, 2])
+  rig.socket?.accept()
+  await settle()
+  #expect(rig.socket?.types() == ["auth", "dictation.start"])
+  #expect(JSON.parse(rig.socket?.sent[0] ?? "")["token"]?.string == "oxy-session")
+  let start = JSON.parse(rig.socket?.sent[1] ?? "")
+  #expect(start["protocol"]?.int == 1)
+  #expect(start["sampleRate"]?.int == 24000)
+  #expect(start["language"]?.string == "es")
+  stream.append([3, 4])
+  #expect(rig.socket?.audio == [[1, 2], [3, 4]])
+}
+
+test("only the finals are kept, in the order they were spoken, never the interim or delta text") {
+  var transcript = DictationTranscript()
+  transcript.apply(.ready(maxDurationMs: 300000))
+  transcript.apply(.interim(segment: 0, text: "hola qu"))
+  transcript.apply(.delta(segment: 1, text: "y"))
+  #expect(transcript.ready)
+  #expect(transcript.text == "")
+  transcript.apply(.final(segment: 1, text: "y mañana"))
+  transcript.apply(.final(segment: 0, text: "Hola, qué tal"))
+  transcript.apply(.interim(segment: 0, text: "late"))
+  #expect(transcript.text == "Hola, qué tal y mañana")
+}
+
+test("ending a dictation asks Alia to flush, and it returns once she closed it") {
+  let rig = DictationRig()
+  let stream = rig.open()
+  rig.socket?.accept()
+  await settle()
+  let ending = Task.run { _ in await stream.end() }
+  await settle()
+  #expect(rig.socket?.types() == ["auth", "dictation.start", "dictation.end"])
+  rig.socket?.receive("{\"type\":\"transcript.final\",\"segment\":0,\"text\":\"Hola\"}")
+  rig.socket?.receive("{\"type\":\"dictation.closed\",\"reason\":\"ended\"}")
+  #expect((try? await ending.value()) == "ended")
+  #expect(rig.events == [DictationEvent.final(segment: 0, text: "Hola"), DictationEvent.closed(reason: "ended")])
+  #expect(rig.socket?.closed == true)
+}
+
+test("a dropped connection is a retryable failure, and a dictation without the person's token never starts") {
+  let rig = DictationRig()
+  _ = rig.open()
+  rig.socket?.accept()
+  await settle()
+  rig.socket?.drop()
+  #expect(rig.events == [DictationEvent.error(code: "TRANSCRIPTION_FAILED", retryable: true), DictationEvent.closed(reason: "error")])
+  let signedOut = DictationRig()
+  signedOut.token = none
+  _ = signedOut.open()
+  signedOut.socket?.accept()
+  await settle()
+  #expect(signedOut.socket?.types() == [])
+  #expect(signedOut.events == [DictationEvent.error(code: "NOT_AUTHENTICATED", retryable: false), DictationEvent.closed(reason: "error")])
+}
+
+test("only protocol 1's events are read") {
+  #expect(parseDictationEvent("{\"type\":\"dictation.ready\",\"maxDurationMs\":300000}") == DictationEvent.ready(maxDurationMs: 300000))
+  #expect(parseDictationEvent("{\"type\":\"error\",\"code\":\"TRANSCRIPTION_UNAVAILABLE\",\"message\":\"no\",\"retryable\":false}") ==
+    DictationEvent.error(code: "TRANSCRIPTION_UNAVAILABLE", retryable: false))
+  #expect(parseDictationEvent("{\"type\":\"error\",\"code\":\"SOMETHING_ELSE\",\"message\":\"no\"}") == none)
+  #expect(parseDictationEvent("{\"type\":\"transcript.final\",\"segment\":-1,\"text\":\"x\"}") == none)
+  #expect(parseDictationEvent("{\"type\":\"dictation.closed\",\"reason\":\"whatever\"}") == none)
+  #expect(parseDictationEvent("not json") == none)
+}

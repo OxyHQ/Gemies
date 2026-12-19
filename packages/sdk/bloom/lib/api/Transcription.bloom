@@ -17,27 +17,31 @@ public struct Transcription: Equatable {
   public let model: String?
 }
 
-/// The code of a refused transcription: the route's `{error: {code}}` as the app's voice code, else what the status says (the SDK's
-/// `dictationFailureCode`). `INVALID_REQUEST` is a rejected recording; the unknown ones are a failed transcription.
-public func transcriptionCode(status: Int, body: String) -> String {
-  if let parsed = try? JSON.parse(body) {
-    if let code = parsed["error"]?["code"]?.string {
-      switch code {
-      case "TRANSCRIPTION_UNAVAILABLE":
-        return "transcription-unavailable"
-      case "TRANSCRIPTION_LIMITED":
-        return "transcription-limited"
-      case "TRANSCRIPTION_REJECTED", "INVALID_REQUEST":
-        return "transcription-rejected"
-      case "CLIP_TOO_LONG":
-        return "too-long"
-      case "NOT_AUTHENTICATED", "CREDENTIAL_NOT_SUPPORTED":
-        return "not-authenticated"
-      default:
-        break
-      }
-    }
+/// The app's voice code for one of the API's transcription codes (the batch route's `{error: {code}}`, the stream's `error` event), none for one it
+/// does not name. `INVALID_REQUEST` is a rejected recording.
+public func transcriptionCodeOf(_ code: String) -> String? {
+  switch code {
+  case "TRANSCRIPTION_UNAVAILABLE":
+    return "transcription-unavailable"
+  case "TRANSCRIPTION_LIMITED":
+    return "transcription-limited"
+  case "TRANSCRIPTION_REJECTED", "INVALID_REQUEST":
+    return "transcription-rejected"
+  case "CLIP_TOO_LONG":
+    return "too-long"
+  case "NOT_AUTHENTICATED", "CREDENTIAL_NOT_SUPPORTED":
+    return "not-authenticated"
+  case "TRANSCRIPTION_FAILED":
+    return "transcription-failed"
+  default:
+    return none
   }
+}
+
+/// The code of a refused transcription: the route's `{error: {code}}` as the app's voice code, else what the status says (the SDK's
+/// `dictationFailureCode`). The unknown ones are a failed transcription.
+public func transcriptionCode(status: Int, body: String) -> String {
+  if let parsed = try? JSON.parse(body), let code = parsed["error"]?["code"]?.string, let known = transcriptionCodeOf(code) { return known }
   if status == 401 { return "not-authenticated" }
   if status == 413 { return "too-long" }
   return "transcription-failed"

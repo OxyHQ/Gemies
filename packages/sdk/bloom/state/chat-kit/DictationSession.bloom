@@ -1,10 +1,32 @@
-// The composer's dictation, the recording half (the SDK's `useDictation`, `lib/dictation.ts`): the microphone records with Bloom's
-// `AudioRecorder` (its level drawn in the pill's wave), the square stops it, the clip goes to the app's `transcribe` (the Gemies API's
-// `POST /v1/audio/transcriptions` with the person's bearer, `transcribeAuthorized`) and the text comes back once, never partial. A failure is
-// typed (`transcription-unavailable`, `-limited`, `-rejected`, `-failed`, `too-long`, `not-authenticated`, `mic-*`) and keeps the clip for a
-// retry. At five minutes the recording stops by itself. Every app's composer shares it: the Gemies app's chats and any app's Alia (`AskAlia`).
+// The composer's dictation, the recording half (the SDK's `useDictation`, `lib/dictation.ts`, and ADR 0024's streaming dictation). Live: the
+// microphone's PCM16 goes out as it is captured (Bloom's `AudioStream`, its level drawn in the pill's wave) on the API's transcription stream
+// (`DictationStream`), whose final segments arrive while the person speaks; the square ends it and the words are in once the last finals
+// have come. Batch, the fallback while the API grants no live transcription (`TRANSCRIPTION_UNAVAILABLE` at open): Bloom's `AudioRecorder` records,
+// the square stops it and the clip goes to the app's `transcribe` (`POST /v1/audio/transcriptions`), the text coming back once. A failure is typed
+// (`transcription-unavailable`, `-limited`, `-rejected`, `-failed`, `too-long`, `not-authenticated`, `mic-*`); the finals a live dictation already
+// had stay, and a failed clip is kept for a retry. At five minutes the recording stops by itself. The only prompt is the system's microphone
+// permission, at the moment of use. Every app's composer shares it: the Gemies app's chats and any app's Alia (`AskAlia`).
 
 import Api
+import Voice
+
+/// The longest dictation: five minutes, the API's own limit for a clip and for a stream.
+public let DICTATION_MAX_SECONDS = 300
+/// The seconds left are said from here on (`COUNTDOWN_FROM_MS`).
+public let DICTATION_COUNTDOWN_SECONDS = 30
+
+/// How a composer's dictation reaches the API live: its origin, the person's Oxy token (the bearer without `Bearer `) and the language spoken.
+public struct LiveDictation {
+  public let apiUrl: String
+  public let getToken: () async -> String?
+  public let language: String?
+
+  public init(apiUrl: String, getToken: () async -> String?, language: String?) {
+    self.apiUrl = apiUrl
+    self.getToken = getToken
+    self.language = language
+  }
+}
 
 /// One composer's dictation: what it is doing, the voice's levels, and the last failure with the clip kept for a retry.
 @Observable
@@ -19,8 +41,15 @@ public final class Dictation {
   public var blocked: Bool = false
   /// The clip a failed transcription leaves, for one retry.
   public var kept: RecordedAudio? = none
+  /// The seconds of dictation left, in its last 30; none before.
+  public var remaining: Int? = none
   var recorder: AudioRecorder? = none
   var limit: Task<Unit>? = none
+  /// A live dictation: its socket, its microphone, what it heard, and the clock that reads the microphone's level into the wave.
+  var stream: DictationStream? = none
+  var audio: AudioStream? = none
+  var transcript: DictationTranscript = DictationTranscript()
+  var meter: Task<Unit>? = none
 
   public func hear(_ level: Double) { levels = pushLevel(levels, level) }
 
@@ -30,33 +59,151 @@ public final class Dictation {
     failure = none
     blocked = false
     kept = none
+    stopLimit()
+    recorder = none
+    dropLive()
+  }
+
+  /// The five minutes run: the seconds left are said in the last 30, and `onLimit` runs at the end.
+  func startLimit(_ onLimit: () -> Void) {
+    limit = Task.run { signal in
+      try await sleep(for: .seconds(Double(DICTATION_MAX_SECONDS - DICTATION_COUNTDOWN_SECONDS)), cancellation: signal)
+      var left = DICTATION_COUNTDOWN_SECONDS
+      while left > 0 {
+        self.remaining = left
+        try await sleep(for: .seconds(1), cancellation: signal)
+        left -= 1
+      }
+      self.remaining = none
+      onLimit()
+    }
+  }
+
+  func stopLimit() {
     limit?.cancel()
     limit = none
-    recorder = none
+    remaining = none
+  }
+
+  /// The live dictation let go: its microphone stopped, its socket closed, what it heard forgotten.
+  func dropLive() {
+    meter?.cancel()
+    meter = none
+    audio?.stop()
+    audio = none
+    stream?.close()
+    stream = none
+    transcript = DictationTranscript()
   }
 }
 
-/// Starts recording: the permission when it can still be asked, then the microphone. `onLimit` runs at five minutes.
-public func startDictation(_ d: Dictation, onLimit: () -> Void) async {
+/// Starts recording: the permission when it can still be asked, then the microphone. With `live`, on the API's transcription stream; without it,
+/// or when the stream says live transcription is not there, a clip for the batch route. `onText` hears the finals a live dictation the API ended
+/// (its limit, a failure) had; `onLimit` runs at five minutes.
+public func startDictation(_ d: Dictation, live: LiveDictation? = none, onText: (String) -> Void = { _ in }, onLimit: () -> Void) async {
   if d.phase != "idle" { return }
   d.clear()
-  let recorder = AudioRecorder(onLevel: { level in d.hear(level) }, maxDuration: 300)
+  if let way = live {
+    await startLive(d, way, onText: onText, onLimit: onLimit)
+  } else {
+    await startRecorder(d, onLimit: onLimit)
+  }
+}
+
+/// The batch recording: `AudioRecorder`, whose clip the square transcribes.
+func startRecorder(_ d: Dictation, onLimit: () -> Void) async {
+  let recorder = AudioRecorder(onLevel: { level in d.hear(level) }, maxDuration: DICTATION_MAX_SECONDS)
   let started = await recorder.start()
   if started == .started {
     d.recorder = recorder
     d.phase = "recording"
-    d.limit = Task.run { _ in
-      try? await sleep(for: .seconds(300))
-      onLimit()
-    }
-  } else if started == .blocked {
+    d.startLimit(onLimit)
+  } else {
+    micRefused(d, started == .blocked, started == .denied)
+  }
+}
+
+/// Why the microphone did not open.
+func micRefused(_ d: Dictation, _ blocked: Bool, _ denied: Bool) {
+  if blocked {
     d.blocked = true
     d.failure = "mic-blocked"
-  } else if started == .denied {
+  } else if denied {
     d.failure = "mic-denied"
   } else {
     d.failure = "mic-unavailable"
   }
+}
+
+/// The live recording: the socket opens at once and holds what the microphone hears until the API is told to start; the microphone's level is read
+/// into the wave as the stream measures it.
+func startLive(_ d: Dictation, _ live: LiveDictation, onText: (String) -> Void, onLimit: () -> Void) async {
+  let stream = DictationStream(
+    apiUrl: live.apiUrl,
+    language: live.language,
+    getToken: live.getToken,
+    onEvent: { event in heardLive(d, event, onText: onText, onLimit: onLimit) },
+  )
+  let audio = AudioStream(
+    sampleRate: DICTATION_SAMPLE_RATE,
+    onFrame: { frame in stream.append(frame) },
+    onStopped: {
+      why in
+      // The microphone went away (unplugged, revoked, another call took it): what was heard is kept.
+      if why != .requested && d.stream === stream {
+        d.failure = "mic-unavailable"
+        endLive(d, onText: onText)
+      }
+    },
+  )
+  d.stream = stream
+  d.audio = audio
+  let started = await audio.start()
+  if d.stream !== stream { return }
+  if started != .started {
+    d.dropLive()
+    micRefused(d, started == .blocked, started == .denied)
+    return
+  }
+  d.phase = "recording"
+  d.meter = Task.run { signal in
+    while true {
+      try await sleep(for: .milliseconds(40), cancellation: signal)
+      d.hear(audio.inputLevel)
+    }
+  }
+  d.startLimit(onLimit)
+}
+
+/// One of the stream's events: the transcript takes it; a refusal at open while live transcription is not there turns the recording into a clip for
+/// the batch route; any other failure is said; the API's close of a dictation still recording ends it with what it heard.
+func heardLive(_ d: Dictation, _ event: DictationEvent, onText: (String) -> Void, onLimit: () -> Void) {
+  d.transcript.apply(event)
+  switch event {
+  case let .error(code, _):
+    if code == "TRANSCRIPTION_UNAVAILABLE" && !d.transcript.ready && d.phase != "transcribing" {
+      d.stopLimit()
+      d.dropLive()
+      d.phase = "idle"
+      Task { await startRecorder(d, onLimit: onLimit) }
+      return
+    }
+    d.failure = transcriptionCodeOf(code) ?? "transcription-failed"
+  case .closed:
+    if d.phase == "recording" { endLive(d, onText: onText) }
+  default:
+    break
+  }
+}
+
+/// A live dictation over before the square: the microphone stops, and the finals it had join the draft.
+func endLive(_ d: Dictation, onText: (String) -> Void) {
+  let text = d.transcript.text
+  d.stopLimit()
+  d.dropLive()
+  d.levels = []
+  d.phase = "idle"
+  if !text.isEmpty { onText(text) }
 }
 
 /// Throws the recording away.
@@ -72,9 +219,26 @@ public func finishDictation(
   transcribe: (RecordedAudio, String) async throws -> String,
   onText: (String) -> Void,
 ) async -> Bool {
+  if d.phase == "recording", let stream = d.stream {
+    // Live: the microphone stops and the stream ends; the words are in once the last finals have come.
+    d.stopLimit()
+    d.meter?.cancel()
+    d.meter = none
+    d.audio?.stop()
+    d.audio = none
+    d.phase = "transcribing"
+    d.levels = []
+    _ = await stream.end()
+    if d.stream !== stream { return false }
+    let text = d.transcript.text
+    d.dropLive()
+    d.phase = "idle"
+    if text.isEmpty { return false }
+    onText(text)
+    return true
+  }
   guard d.phase == "recording", let recorder = d.recorder else { return false }
-  d.limit?.cancel()
-  d.limit = none
+  d.stopLimit()
   d.phase = "transcribing"
   d.levels = []
   guard let clip = await recorder.stop() else {
