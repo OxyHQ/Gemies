@@ -108,3 +108,5 @@ jobs:
       release-notes: >-
         [{"language":"en-US","text":"The new Gemies, built on Bloom: faster, a fresh design, live updates and calls with your gemies."},
         {"language":"es-ES","text":"El nuevo Gemies, hecho con Bloom: más rápido, nuevo diseño, novedades al momento y llamadas con tus gemies."}]
+    secrets:
+      OXY_TEST_ACCOUNT_PASSWORD: ${{ secrets.OXY_TEST_ACCOUNT_PASSWORD }}
