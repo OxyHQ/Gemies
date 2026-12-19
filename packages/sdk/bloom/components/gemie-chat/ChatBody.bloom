@@ -384,6 +384,9 @@ struct AttachWords {
   let location: String
   let soon: String
   let unreadable: String
+  /// Over the composer while files are dragged onto it: they will be attached, or they cannot be now (`dropHint`, `dropUnavailable`).
+  let dropHint: String
+  let dropUnavailable: String
 }
 
 func attachText(_ locale: String) -> AttachWords {
@@ -399,6 +402,8 @@ func attachText(_ locale: String) -> AttachWords {
     location: String(localized: "attach.location", locale: locale),
     soon: String(localized: "attach.soon", locale: locale),
     unreadable: String(localized: "attach.unreadable", locale: locale),
+    dropHint: String(localized: "attach.dropHint", locale: locale),
+    dropUnavailable: String(localized: "attach.dropUnavailable", locale: locale),
   )
 }
 

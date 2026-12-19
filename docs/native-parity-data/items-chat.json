@@ -2344,15 +2344,18 @@
       "id": "chat.drop-zone",
       "item": "Soltar archivos sobre el compositor (arrastrar y soltar en web) con aviso de zona",
       "ref": "packages/sdk/src/components/ComposerDropZone.tsx#useComposerDropTarget",
-      "status": "partial",
+      "status": "done",
       "size": "S",
-      "blocker": "bloom:chat-drop-paste",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "wave": 4,
-      "native": ["packages/sdk/bloom/components/gemie-chat/GemieComposer.bloom#receive"],
-      "note": "FileDrop de Bloom alrededor del compositor: una imagen soltada se adjunta como las de Fotos, otro archivo dice que Archivos aún no está, y con el compositor cerrado se descarta sin que el navegador lo abra. Falta el aviso de zona mientras se arrastra: FileDrop no dice cuándo hay un arrastre encima (chat-drop-paste)."
+      "native": [
+        "packages/sdk/bloom/components/gemie-chat/GemieComposer.bloom#receive",
+        "packages/sdk/bloom/components/gemie-chat/GemieComposer.bloom#ComposerDropHint"
+      ],
+      "note": "FileDrop de Bloom alrededor del compositor: una imagen soltada se adjunta como las de Fotos, otro archivo dice que Archivos aún no está, y con el compositor cerrado se descarta sin que el navegador lo abra. Mientras se arrastran archivos encima (onTargetChange, Bloom #2301), el aviso de zona con borde discontinuo dice si se adjuntarán o no se puede ahora. Solo web: en el teléfono nada se arrastra."
     },
     {
       "id": "chat.paste-files",
@@ -2725,14 +2728,6 @@
       "origin": "packages/sdk/src/components/ConversationInput.tsx#ConversationInput",
       "items": ["chat.composer-enter-key", "chat.keyboard-shortcuts"],
       "existing": ""
-    },
-    {
-      "id": "chat-drop-paste",
-      "title": "FileDrop no dice cuándo hay un arrastre encima",
-      "needs": "Un estado de FileDrop mientras un arrastre de archivos está sobre su contenido (como isTargeted de SwiftUI), para el aviso de zona de soltar del compositor (ComposerDropOverlay)",
-      "origin": "packages/sdk/src/components/ComposerDropZone.tsx#useComposerDropTarget",
-      "items": ["chat.drop-zone"],
-      "existing": "FileDrop(onDrop:onPaste:) (Bloom #2255): la app ya toma lo soltado y lo pegado"
     },
     {
       "id": "chat-webview",

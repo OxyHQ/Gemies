@@ -485,7 +485,7 @@
       ],
       "size": "S",
       "wave": 4,
-      "note": "Logo, nombre, insignia de confianza con su icono, «Sin inicio de sesión», «N cuentas conectadas» o la categoría, descripción en dos líneas, Conectar (sólido) o Añadir cuenta (contorno) y «Más información» a docsUrl. La insignia sin inicio de sesión va sin candado: Bloom no tiene el glifo lockUnlock."
+      "note": "Logo, nombre, insignia de confianza con su icono, «Sin inicio de sesión», «N cuentas conectadas» o la categoría, descripción en dos líneas, Conectar (sólido) o Añadir cuenta (contorno) y «Más información» a docsUrl. La insignia sin inicio de sesión lleva el candado abierto (Icon .lockUnlock, Bloom #2298)."
     },
     {
       "id": "connectors.category-counts",

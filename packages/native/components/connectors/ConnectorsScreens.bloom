@@ -189,7 +189,7 @@ struct StoreCard: View {
           HStack(alignment: .center, spacing: .xs) {
             trustBadge(entry.trust ?? "community", locale)
             if entry.signIn == "none" {
-              Badge(connectorWord("store.filter.noSignIn", locale)).style(.subtle).tint(.success)
+              Badge(connectorWord("store.filter.noSignIn", locale)).style(.subtle).tint(.success).icon(.lockUnlock)
             }
             Text(accounts > 0 ? countedWord("store.connectedCount", accounts, locale) : categoryName(entry.category ?? "other", locale))
             .font(.sm)

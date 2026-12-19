@@ -607,7 +607,14 @@ public struct AgentDetailScreen: View {
         .titleAppearance(agent == none ? .plain : .capsule)
         // The handle under the name, in the capsule itself (the conversation shows the live state there).
         .subtitle(agent.flatMap { a in a.handle.map { h in "@\(h)" } ?? a.tagline })
-        .titleVisual { ChatHeaderVisual(members: agent.map { a in [a] } ?? []) },
+        // Its portrait carries its status as a dot on the corner (`AgentIdentitySummary`'s `Badge dot … placement="bottom-right"`).
+        .titleVisual {
+          if let shown = agent, let status = gemieStatus(shown) {
+            ChatHeaderVisual(members: [shown]).badge(Badge().dot().tint(gemieStatusTone(status)).placement(.bottomRight))
+          } else {
+            ChatHeaderVisual(members: agent.map { a in [a] } ?? [])
+          }
+        },
     )
     .scrollEdge(.soft)
     .underlay(AppBackground())

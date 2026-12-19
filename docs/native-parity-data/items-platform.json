@@ -536,7 +536,7 @@
       "id": "platform.voice-levels-wave",
       "item": "Niveles de audio en vivo y onda ambiente del fondo de la llamada",
       "ref": "packages/sdk/src/hooks/useAudioLevelMonitor.ts#useAudioLevelMonitor",
-      "status": "partial",
+      "status": "done",
       "covers": [
         "packages/sdk/src/hooks/useAudioLevels.ts",
         "packages/sdk/src/hooks/useAmbientWave.ts",
@@ -544,13 +544,16 @@
         "packages/sdk/src/lib/audio-level.ts"
       ],
       "size": "M",
-      "blocker": ["bloom:platform-call-backdrop"],
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "Los niveles vienen del AudioStream (inputLevel/outputLevel, ~25 por segundo) y mueven el halo de CallScreen (la voz que suena: la respuesta mientras habla, el micrófono si no). Falta la onda ambiente del fondo: AmbientField ya sigue la voz (input/output, Bloom #2234), pero CallScreen pinta su propio fondo opaco y no tiene dónde ponerla.",
-      "native": ["packages/sdk/bloom/lib/voice/VoiceDevice.bloom#voiceHaloLevel"]
+      "note": "Los niveles vienen del AudioStream (inputLevel/outputLevel, ~25 por segundo) y mueven el halo de CallScreen (la voz que suena: la respuesta mientras habla, el micrófono si no) y la onda ambiente del fondo: AmbientField({ input:, output: }) es el backdrop de CallScreen (Bloom #2292), tras el gemie y los controles.",
+      "native": [
+        "packages/sdk/bloom/lib/voice/VoiceDevice.bloom#voiceHaloLevel",
+        "packages/sdk/bloom/components/gemie-call/GemieCallScreen.bloom#GemieCallScreen"
+      ]
     },
     {
       "id": "platform.speech-synthesis",
@@ -1587,14 +1590,6 @@
       "origin": "packages/app/worker/index.js#REDIRECT_HOSTS",
       "items": ["platform.web-worker-routing"],
       "existing": ""
-    },
-    {
-      "id": "platform-call-backdrop",
-      "title": "El fondo ambiental de CallScreen",
-      "needs": "CallScreen pinta su escenario con `.background(.background)` opaco y no tiene fondo propio, así que un `AmbientField({ input:, output: })` en `.underlay` queda tapado. Hace falta que CallScreen dibuje el campo tras su escenario (un `backdrop:` o el AmbientField sembrado con `color` en lugar de su fondo liso), como el GemieCallScreen original.",
-      "origin": "packages/sdk/src/components/voice/GemieCallScreen.tsx#AmbientField",
-      "items": ["platform.voice-levels-wave"],
-      "existing": "AmbientField({ input:, output: }) de Bloom #2234 (en el pin)"
     }
   ],
   "ignorePrefixes": [

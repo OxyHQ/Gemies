@@ -589,10 +589,10 @@
       "id": "agents.detail-identity",
       "item": "Cabecera de la ficha: retrato, nombre, @handle y autor",
       "ref": "packages/app/src/features/agents/ui/detail/agent-identity-summary.tsx#AgentIdentitySummary",
-      "status": "partial",
-      "blocker": ["bloom:ag-badge-attach"],
+      "status": "done",
+      "blocker": "none",
       "noSession": true,
-      "verified": "web",
+      "verified": "code",
       "impact": 2,
       "native": [
         "packages/native/components/catalog/CatalogScreens.bloom#AgentDetail",
@@ -600,7 +600,7 @@
       ],
       "size": "S",
       "wave": 3,
-      "note": "Retrato, nombre, @handle y tagline en la cápsula; autor en «Owner»; valoración (Rating de Bloom); la insignia de estado (activo, inactivo, desconectado) en su tono. Falta el punto de estado sobre el retrato: .badge no lo dibujan ni el DOM ni Compose."
+      "note": "Retrato, nombre, @handle y tagline en la cápsula; autor en «Owner»; valoración (Rating de Bloom); la insignia de estado (activo, inactivo, desconectado) en su tono, y el punto de estado en ese tono sobre el retrato (.badge(Badge().dot()…placement(.bottomRight)), Bloom #2282). El punto, sin ver aún en pantalla."
     },
     {
       "id": "agents.detail-stats",
@@ -1901,14 +1901,6 @@
       "origin": "packages/app/src/features/agents/ui/detail/agent-reviews-section.tsx#AgentReviewsSection",
       "items": ["agents.detail-reviews-write"],
       "existing": "Rating ya se dibuja en Android e iOS (Bloom #2222): la app lo usa en la ficha y en las reseñas"
-    },
-    {
-      "id": "ag-badge-attach",
-      "title": "Badge sobre una vista (punto de estado)",
-      "needs": ".badge(Badge().dot()…placement(.bottomRight)) dibujado por el DOM y por Compose (hoy B0960 y «the runtime has no bloomBadge»)",
-      "origin": "packages/app/src/features/agents/ui/detail/agent-identity-summary.tsx#AgentIdentitySummary",
-      "items": ["agents.detail-identity"],
-      "existing": ""
     },
     {
       "id": "ag-browser-view",
