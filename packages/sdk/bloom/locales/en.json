@@ -141,6 +141,10 @@
       "title": "%{agent} wants to run %{tool}"
     },
     "askLead": "Ask %{name}...",
+    "attachment": {
+      "file": "Attachment",
+      "photo": "Photo"
+    },
     "blockFailed": "This part of the answer couldn't be shown.",
     "bloom": {
       "createdFile": "Created",
@@ -177,6 +181,10 @@
     "copiedToClipboard": "Copied to clipboard",
     "dislike": "Dislike",
     "dismiss": "Dismiss",
+    "empty": {
+      "message": "Write the first message below.",
+      "title": "Nothing said yet"
+    },
     "exchange": {
       "group": "%{count} Gemies",
       "one": "%{count} message",
@@ -287,15 +295,7 @@
     "typingSuffix": "is typing…",
     "working": "Working",
     "yesterday": "Yesterday",
-    "you": "You",
-    "attachment": {
-      "file": "Attachment",
-      "photo": "Photo"
-    },
-    "empty": {
-      "message": "Write the first message below.",
-      "title": "Nothing said yet"
-    }
+    "you": "You"
   },
   "composer": {
     "canvas": "Canvas",
