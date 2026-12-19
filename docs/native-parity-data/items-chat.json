@@ -2254,9 +2254,7 @@
       "item": "Elegir skills y conectores para el turno desde «+» (con logo y número de herramientas)",
       "ref": "packages/app/src/features/chat/model/turn-selection.ts",
       "status": "done",
-      "covers": [
-        "packages/app/src/features/chat/ui/composer/add-menu.tsx"
-      ],
+      "covers": ["packages/app/src/features/chat/ui/composer/add-menu.tsx"],
       "size": "M",
       "blocker": "none",
       "noSession": false,
@@ -2305,9 +2303,7 @@
       "item": "Dictado en directo: segmentos interim y finales mientras se habla (socket)",
       "ref": "packages/sdk/src/lib/dictation-stream.ts",
       "status": "missing",
-      "covers": [
-        "packages/sdk/src/lib/dictation-protocol.ts"
-      ],
+      "covers": ["packages/sdk/src/lib/dictation-protocol.ts"],
       "size": "M",
       "blocker": "none",
       "noSession": false,
