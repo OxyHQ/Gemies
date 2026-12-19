@@ -3,7 +3,7 @@ import Settings
 import ShellKit
 
 /// The welcome of the Gemies home without a session (the web's `WelcomeIntro` for the `gemies` brand, welcome-intro.tsx): the clover,
-/// the frog and the paperclip, the headline that types itself behind a blinking caret, the line under it and "Get started", which signs in
+/// the frog and the paperclip (animated on the web, `WelcomeArt`), the headline that types itself behind a blinking caret, the line under it and "Get started", which signs in
 /// with Oxy, over the ambient field. The geometry is the original's `useStyles`: the stage centres a column (640 at most, 12 between the
 /// lead and the body) in 28 by 24 of padding; the lead puts the art (180, 240 once the stage is 768 wide) 16 over the headline (36 on 40, 48
 /// on 48 from `md`); the body puts the line 24 over the button. Its entrance is the original's: the art and the headline rise 10 and grow
@@ -150,7 +150,7 @@ public struct WelcomeHome: View {
       VStack(alignment: .center, spacing: .md) {
         VStack(alignment: .center, spacing: .lg) {
           WelcomeFalling(fall: FALL_MARK, leaving: leaving) {
-            Image("gemies-welcome", "")
+            WelcomeArt()
             .frame(width: WELCOME_ART_SIZE, height: WELCOME_ART_SIZE)
             .when(.lg) { v in v.frame(width: WELCOME_ART_WIDE, height: WELCOME_ART_WIDE) }
             .keyframes(LEAD_FADE, shown)

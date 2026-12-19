@@ -19,7 +19,6 @@ public struct ChatScreen: View {
   /// Opens a gemie's page by id (the avatar button of the toolbar, in a conversation with one gemie).
   var onDetail: ((String) -> Void)? = none
   @State private var store: ChatStore = ChatStore()
-  @State private var draft: String = ""
   @State private var agent: String? = none
   /// A conversation between two gemies (`kind: "gemies"`): the person reads it and never writes in it.
   @State private var exchange: Bool = false
@@ -90,7 +89,6 @@ public struct ChatScreen: View {
       } else {
         GemieChat(
           store: store,
-          draft: $draft,
           agent: agent,
           lead: lead(),
           members: members,

@@ -1695,15 +1695,18 @@
       "id": "chat.welcome-intro-signed-out",
       "item": "Intro de bienvenida sin sesión: animación, titular, «Get started» y «Skip»",
       "ref": "packages/app/src/features/chat/ui/welcome-intro.tsx",
-      "status": "partial",
+      "status": "done",
       "size": "S",
       "blocker": "none",
       "noSession": true,
-      "native": ["packages/native/components/shell/WelcomeHome.bloom#WelcomeHome"],
-      "verified": "web",
+      "native": [
+        "packages/native/components/shell/WelcomeHome.bloom#WelcomeHome",
+        "packages/native/components/shell/WelcomeArt.web.bloom#WelcomeArt"
+      ],
+      "verified": "code",
       "impact": 3,
       "wave": 2,
-      "note": "Titular, subtítulo y «Get started» (visto en localhost y beta); imagen fija en lugar de la animación y sin «Skip»."
+      "note": "La web anima el arte (WebP animado del original); el teléfono, su primer fotograma como el original nativo. «Skip» es solo de la marca alia, que la portada gemies no usa."
     },
     {
       "id": "chat.group-conversation",
@@ -2026,7 +2029,7 @@
       "id": "chat.draft-persistence",
       "item": "Borrador del compositor conservado por cuenta y conversación (texto, adjuntos y opciones del turno)",
       "ref": "packages/sdk/src/runtime/composer-draft-store.ts#useComposerDraftStore",
-      "status": "missing",
+      "status": "done",
       "covers": [
         "packages/sdk/src/runtime/conversation-store.ts",
         "packages/app/src/features/chat/runtime/global-store.ts",
@@ -2036,11 +2039,15 @@
       ],
       "size": "M",
       "blocker": "none",
+      "native": [
+        "packages/sdk/bloom/state/chat-kit/ChatDraft.bloom#ChatDraft",
+        "packages/sdk/bloom/state/chat-kit/ChatDraft.bloom#draftTarget"
+      ],
       "noSession": false,
       "verified": "code",
       "impact": 4,
       "wave": 2,
-      "note": "El texto es @State de la pantalla (se pierde al salir); ChatDraft solo guarda adjuntos y es global, no por conversación."
+      "note": "Un borrador por conversación (texto, adjuntos, skills y conector del turno) y por cuenta; lo escrito sin sesión pasa a la cuenta que entra. Pruebas en ChatKit.test."
     },
     {
       "id": "chat.power-selector",

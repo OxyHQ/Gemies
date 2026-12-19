@@ -1,24 +1,22 @@
-// The attachments the next message carries: what the camera and the pickers put in, what the composer shows as thumbnails and what the next turn sends
-// (and empties). One draft for the app, as the composer has one.
+// What each composer holds before it is sent (the SDK's `composer-draft-store.ts`): its words, its attachments and the turn's own choices (the
+// skills and the connector its "+" chose). One draft per conversation, named by its target (`draftTarget`), so what is written or attached in one
+// chat stays there and is found again on coming back, and never shows in the composer of the next. One set of drafts per account (Bloom's
+// `AccountScoped`): another account's are its own, kept as it left them, and what was typed signed out carries over to the account that signs in
+// (the original's `bindAccount`). Not persisted: a picture is a local file or a `data:` URL, megabytes not worth writing on every keystroke.
 
-@Observable
-public final class ChatDraft {
-  static let copies = AccountScoped { _ in ChatDraft() }
-  /// The draft of the account in front: another account's attachments are its own, kept as it left them.
-  public static var shared: ChatDraft {
-    ChatDraft.copies.current
-  }
+/// One composer's draft: its words, the files and pictures waiting, and the skills and connector the next message names.
+public struct ComposerDraft {
+  public var text: String = ""
+  public var attachments: [ChatAttachment] = []
+  public var skillNames: [String] = []
+  /// The connector chosen for the next message; none: the account's default.
+  public var connectorId: String? = none
 
   public init() {}
 
-  public private(set) var attachments: [ChatAttachment] = []
-
-  public func add(_ item: ChatAttachment) { attachments = withAttachment(attachments, item) }
-
-  /// The thumbnail's ✕: the attachment leaves the draft, and what the platform held for a document is let go.
-  public func remove(_ id: String) {
-    for item in attachments { if item.id == id { item.file?.release() } }
-    attachments = withoutAttachment(attachments, id)
+  /// Nothing is held: the draft can be let go.
+  public var isEmpty: Bool {
+    text.isEmpty && attachments.isEmpty && skillNames.isEmpty && connectorId == none
   }
 
   /// The draft's documents, in order: each goes to the person's Oxy Files when its turn is sent (`file` parts).
@@ -39,6 +37,108 @@ public final class ChatDraft {
     for item in attachments { if item.kind == "image" { out.append(item.uri) } }
     return out
   }
+}
 
-  public func clear() { attachments = [] }
+/// Which composer a draft is (the original's `DraftTarget`): the conversation's id; before there is one, the gemie's (its chat not started yet),
+/// else `""`, Alia's new chat.
+public func draftTarget(conversation: String?, agent: String?) -> String {
+  if let id = conversation { return id }
+  if let gemie = agent { return "gemie:\(gemie)" }
+  return ""
+}
+
+/// The drafts of one account, by target.
+@Observable
+public final class ChatDraft {
+  /// What was typed signed out carries over to the first account that signs in after it: the same person, finishing what they wrote.
+  static let copies = AccountScoped { account in ChatDraft.made(for: account) }
+  /// The drafts of the account in front.
+  public static var shared: ChatDraft {
+    ChatDraft.copies.current
+  }
+
+  /// The drafts of `account` (a turn's, whoever is in front when it ends).
+  public static func of(_ account: String) -> ChatDraft { ChatDraft.copies.of(account) }
+
+  static func made(for account: String) -> ChatDraft {
+    let made = ChatDraft()
+    if !account.isEmpty { made.adopt(ChatDraft.copies.of("")) }
+    return made
+  }
+
+  public init() {}
+
+  public private(set) var drafts: [String: ComposerDraft] = [:]
+
+  /// The draft of `target`.
+  public func of(_ target: String) -> ComposerDraft { drafts[target] ?? ComposerDraft() }
+
+  func put(_ target: String, _ draft: ComposerDraft) {
+    if draft.isEmpty { drafts.removeValue(forKey: target) } else { drafts[target] = draft }
+  }
+
+  /// Takes the signed-out drafts over, leaving `other` empty.
+  func adopt(_ other: ChatDraft) {
+    for (target, draft) in other.drafts { put(target, draft) }
+    other.drafts = [:]
+  }
+
+  public func text(_ target: String) -> String { of(target).text }
+
+  public func setText(_ target: String, _ text: String) {
+    var draft = of(target)
+    draft.text = text
+    put(target, draft)
+  }
+
+  /// Words the composer was given back (a send a gate refused): they return unless the composer already holds newer ones, which win
+  /// (`restoreFailed`).
+  public func giveBack(_ target: String, _ text: String) {
+    if !of(target).text.trimmed().isEmpty { return }
+    setText(target, text)
+  }
+
+  public func attachments(_ target: String) -> [ChatAttachment] { of(target).attachments }
+
+  public func add(_ item: ChatAttachment, to target: String) {
+    var draft = of(target)
+    draft.attachments = withAttachment(draft.attachments, item)
+    put(target, draft)
+  }
+
+  /// The thumbnail's ✕: the attachment leaves the draft, and what the platform held for a document is let go.
+  public func remove(_ id: String, from target: String) {
+    var draft = of(target)
+    for item in draft.attachments { if item.id == id { item.file?.release() } }
+    draft.attachments = withoutAttachment(draft.attachments, id)
+    put(target, draft)
+  }
+
+  /// A skill named for the next message, or taken back (`toggleSkillName`).
+  public func toggleSkill(_ name: String, in target: String) {
+    var draft = of(target)
+    draft.skillNames = toggledSkill(draft.skillNames, name)
+    put(target, draft)
+  }
+
+  /// The connector of the next message, or none when the one chosen is pressed again (`toggleConnectorId`).
+  public func toggleConnector(_ id: String, in target: String) {
+    var draft = of(target)
+    draft.connectorId = toggledConnector(draft.connectorId, id)
+    put(target, draft)
+  }
+
+  /// Empties the draft for a send and says what it held: the turn takes its words, attachments and choices with it (the attachments are not let go:
+  /// the send still needs them).
+  public func take(_ target: String) -> ComposerDraft {
+    let held = of(target)
+    drafts.removeValue(forKey: target)
+    return held
+  }
+
+  /// Empties the draft, letting go of what its documents held (a new chat started over it).
+  public func discard(_ target: String) {
+    for item in of(target).attachments { item.file?.release() }
+    drafts.removeValue(forKey: target)
+  }
 }

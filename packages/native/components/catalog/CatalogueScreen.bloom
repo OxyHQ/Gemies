@@ -28,7 +28,7 @@ public func startNewGemie(_ locale: String) async {
   ChatStore.alia.startNew()
   // The message is the app's own: the composer's pictures stay where they are. It is sent in Alia's own chat, at its choice of power
   // (`useStartConversation` hands it to the conversation screen, whose turns carry the selector's `model`).
-  await startTurn(ChatStore.alia, catalogText(locale).newGemieMessage, agent: none, draft: false, power: true)
+  await startTurn(ChatStore.alia, catalogText(locale).newGemieMessage, agent: none, power: true)
 }
 
 /// A gemie's row: its mark, its name with «by author» after it, its tagline, and Chat at the end. The row opens the gemie's page; Chat its thread.

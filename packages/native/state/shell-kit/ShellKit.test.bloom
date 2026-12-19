@@ -94,3 +94,12 @@ test("a drawer row says who is busy there: the row's own name, else the frame's,
   #expect(drawerActivityLine(alia, name: none, shellText("es")) == "Alia está trabajando…")
   #expect(drawerActivityLine(none, name: "Craft", text) == "")
 }
+
+test("a press on a gemie's row makes only that gemie's avatar react, once more each time") {
+  let reactions = RowReactions()
+  #expect(reactions.of("g1") == 0)
+  reactions.react("g1")
+  reactions.react("g1")
+  #expect(reactions.of("g1") == 2)
+  #expect(reactions.of("g2") == 0)
+}

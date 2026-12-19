@@ -259,7 +259,6 @@ struct GemieThreadChat: View {
   var onOpen: ((String) -> Void)? = none
   /// One stretch of the thread, shown alone: no earlier pages behind it.
   var stretch: Bool = false
-  @State private var draft: String = ""
   private let prefs = Preferences.shared
   private let session = Session.shared
 
@@ -273,7 +272,6 @@ struct GemieThreadChat: View {
     let text = catalogText(prefs.locale)
     GemieChat(
       store: chat,
-      draft: $draft,
       agent: gemie.id,
       lead: gemie,
       title: agentName(gemie),
@@ -343,11 +341,10 @@ struct GemiesContent: View {
 /// composer, with the thread's skeleton where the turns will be (main's `AgentThreadScreen` drawing `ConversationScreen loading`).
 struct GemieThreadSkeleton: View {
   @State private var store: ChatStore = ChatStore()
-  @State private var draft: String = ""
 
   var body: some View {
     // A store not read yet is loading for a signed-in reader (`GemieChat`): the skeleton, the composer held until there is a thread.
-    GemieChat(store: store, draft: $draft, always: true)
+    GemieChat(store: store, always: true)
   }
 }
 

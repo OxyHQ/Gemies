@@ -5,13 +5,13 @@
 import ChatKit
 import GemieChat
 
-/// What the sheet holds: the conversation screen of the gemie it is open on, with the composer's draft a launcher fills.
+/// What the sheet holds: the conversation screen of the gemie it is open on, its composer's draft the conversation's (which a launcher fills).
 struct AskAliaScreen: View {
   var body: some View {
     if let gemie = AskAlia.shared.gemie {
-      AskGemieChat(agent: gemie, draft: Binding(get: AskAlia.shared.draftOf(gemie), set: { text in AskAlia.shared.keepDraft(text, of: gemie) }))
+      AskGemieChat(agent: gemie)
     } else {
-      AliaChat(draft: Binding(get: AskAlia.shared.draft, set: { text in AskAlia.shared.setDraft(text) }))
+      AliaChat()
       .task(id: AskAlia.shared.account) { await AskAlia.shared.loadCurrent() }
     }
   }

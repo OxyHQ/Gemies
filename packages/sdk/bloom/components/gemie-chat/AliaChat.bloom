@@ -14,8 +14,6 @@ import WelcomeSuggestions
 
 /// Alia's conversation screen.
 public struct AliaChat: View {
-  /// What the composer holds: the screen's own, or the host's (Alia's sheet, which a launcher fills).
-  @Binding var draft: String
   /// The welcome's title: "Alia", as her sheet's toolbar (`AliaSheetTopToolbar`) has it in every Oxy app; none on the Gemies app's home, where the
   /// original's welcome toolbar had none (the greeting is the mark).
   var welcomeTitle: String = "Alia"
@@ -33,16 +31,11 @@ public struct AliaChat: View {
     let recent = aliaRecentItems(AliaChats.shared.recent, words.newChat)
     let open: (String) -> Void = {
       id in
-      draft = ""
       Task { await AliaChats.shared.resume(id) }
     }
-    let startNew: () -> Void = {
-      AliaChats.shared.startNew()
-      draft = ""
-    }
+    let startNew: () -> Void = { AliaChats.shared.startNew() }
     GemieChat(
       store: ChatStore.alia,
-      draft: $draft,
       title: "Alia",
       plain: true,
       placeholder: chatText(host.locale).placeholder,
@@ -58,7 +51,6 @@ public struct AliaChat: View {
       onAgentContext: onAgentContext,
       empty: {
         AliaWelcome(
-          draft: $draft,
           title: welcomeTitle,
           actions: { AliaToolbarActions(recent: recent, talking: talking, words: words, onOpen: open, onNewChat: startNew) },
         )
@@ -113,7 +105,6 @@ struct AliaToolbarActions: View {
 /// (`AliaWelcomeTopToolbar`): the host's title (her sheet's "Alia"; none on the Gemies home, whose greeting is the mark) and Alia's actions,
 /// and while the cards are read (the first one has scrolled away) a close in their place, which folds the deck back to its top.
 struct AliaWelcome: View {
-  @Binding var draft: String
   let title: String
   let actions: () -> View
   @State private var reading: Bool = false
@@ -121,7 +112,7 @@ struct AliaWelcome: View {
   @State private var folds: Int = 0
 
   var body: some View {
-    AliaWelcomeDeck(draft: $draft, reading: $reading, folds: folds)
+    AliaWelcomeDeck(reading: $reading, folds: folds)
     .topToolbar(
       TopToolbar(title)
         .toolbarLeading {
@@ -141,7 +132,6 @@ struct AliaWelcome: View {
 
 /// The deck itself, over the chat's ambient field.
 struct AliaWelcomeDeck: View {
-  @Binding var draft: String
   @Binding var reading: Bool
   let folds: Int
   private let host = ChatHost.shared
@@ -154,7 +144,11 @@ struct AliaWelcomeDeck: View {
       {
         greeting: feed.greeting,
         subtitle: feed.subtitle,
-        onSelect: { id in draft = welcomePrompt(id, locale) },
+        // A card's action writes its prompt in the composer of Alia's empty chat (her new chat's draft).
+        onSelect: {
+          id in
+          ChatDraft.of(ChatStore.alia.account).setText(draftTarget(conversation: ChatStore.alia.conversationId, agent: none), welcomePrompt(id, locale))
+        },
         onReadingChange: { now in reading = now },
         foldRequest: folds,
         // Codex's own parts of the deck (`WelcomeDeck`), not Bloom's defaults.

@@ -327,8 +327,8 @@ test("the draft's attachments keep their order, never repeat one and lose the on
 }
 
 test("the draft hands its pictures to the turn in order and a retry keeps them") {
-  let draft = ChatDraft()
-  draft
+  let drafts = ChatDraft()
+  drafts
   .add(
     ChatAttachment(
       id: "a",
@@ -339,8 +339,9 @@ test("the draft hands its pictures to the turn in order and a retry keeps them")
       uri: "file:///a",
       dataURL: "data:image/jpeg;base64,AA",
     ),
+    to: "c1",
   )
-  draft
+  drafts
   .add(
     ChatAttachment(
       id: "b",
@@ -350,13 +351,51 @@ test("the draft hands its pictures to the turn in order and a retry keeps them")
       size: 1,
       uri: "file:///b",
     ),
+    to: "c1",
   )
-  #expect(draft.images() == ["data:image/jpeg;base64,AA"])
+  #expect(drafts.of("c1").images() == ["data:image/jpeg;base64,AA"])
+  let held = drafts.take("c1")
   let store = ChatStore()
-  store.begin(text: "Look", messageId: "u1", turnId: "t1", images: draft.images())
-  draft.clear()
-  #expect(draft.attachments.count == 0)
+  store.begin(text: "Look", messageId: "u1", turnId: "t1", images: held.images())
+  #expect(drafts.attachments("c1").count == 0)
   #expect(store.lastImages.count == 1)
+}
+
+test("each conversation keeps its own draft: words, files and the turn's choices, found again on coming back") {
+  let drafts = ChatDraft()
+  drafts.setText("c1", "Half a thought")
+  drafts.add(ChatAttachment(id: "p", name: "p.png", kind: "image", mimeType: "image/png", size: 1, uri: "file:///p.png"), to: "c1")
+  drafts.toggleSkill("summarise", in: "c1")
+  drafts.toggleConnector("notion", in: "c1")
+  drafts.setText("", "Alia's new chat")
+  #expect(drafts.text("c2") == "")
+  #expect(drafts.attachments("c2").isEmpty)
+  #expect(drafts.text("") == "Alia's new chat")
+  #expect(drafts.text("c1") == "Half a thought")
+  #expect(drafts.of("c1").skillNames == ["summarise"])
+  #expect(drafts.of("c1").connectorId == "notion")
+  drafts.toggleConnector("notion", in: "c1")
+  #expect(drafts.of("c1").connectorId == none)
+  let held = drafts.take("c1")
+  #expect(held.text == "Half a thought")
+  #expect(held.attachments.count == 1)
+  #expect(drafts.text("c1") == "")
+  #expect(drafts.text("") == "Alia's new chat")
+}
+
+test("words a gate gave back return to their composer, unless it already holds newer ones") {
+  let drafts = ChatDraft()
+  drafts.giveBack("c1", "First try")
+  #expect(drafts.text("c1") == "First try")
+  drafts.setText("c1", "Something newer")
+  drafts.giveBack("c1", "First try")
+  #expect(drafts.text("c1") == "Something newer")
+}
+
+test("a draft is named by its conversation, else its gemie before there is one, else Alia's new chat") {
+  #expect(draftTarget(conversation: "c1", agent: "g1") == "c1")
+  #expect(draftTarget(conversation: none, agent: "g1") == "gemie:g1")
+  #expect(draftTarget(conversation: none, agent: none) == "")
 }
 
 test("a message sent with pictures keeps their local files for its bubble, never the data urls") {
@@ -599,23 +638,11 @@ test("a thread of the previous account is gone after reset: its conversation, me
   #expect(store.turnId == "")
 }
 
-test("what was attached for the previous account's next message is dropped") {
-  let draft = ChatDraft()
-  draft
-  .add(
-    ChatAttachment(
-      id: "a",
-      name: "x.png",
-      kind: "image",
-      mimeType: "image/png",
-      size: 2,
-      uri: "file:///x.png",
-      dataURL: "data:image/png;base64,AA",
-    ),
-  )
-  #expect(draft.attachments.count == 1)
-  draft.clear()
-  #expect(draft.attachments.count == 0)
+test("what was typed signed out carries over to the account that signs in, and stays its own") {
+  ChatDraft.of("").setText("", "Typed before signing in")
+  #expect(ChatDraft.of("draft-carry").text("") == "Typed before signing in")
+  #expect(ChatDraft.of("").text("") == "")
+  #expect(ChatDraft.of("draft-other").text("") == "")
 }
 
 // The drawer's chat history (ChatHistory.bloom, ChatHistoryStore.bloom).
@@ -1122,15 +1149,15 @@ test("each account has its own Alia thread, draft and replies on their way, kept
   let front = ChatFront()
   AccountScope.shared.follow { front.account }
   ChatStore.alia.setConversation("a-1")
-  ChatDraft.shared.add(ChatAttachment(id: "pic-a", name: "a.png", kind: "image", mimeType: "image/png", size: 1, uri: "file:///a.png"))
+  ChatDraft.shared.add(ChatAttachment(id: "pic-a", name: "a.png", kind: "image", mimeType: "image/png", size: 1, uri: "file:///a.png"), to: "a-1")
   ChatActivity.shared.set("a-1", true)
   front.account = "b"
   #expect(ChatStore.alia.conversationId == none)
-  #expect(ChatDraft.shared.attachments.isEmpty)
+  #expect(ChatDraft.shared.attachments("a-1").isEmpty)
   #expect(!ChatActivity.shared.isStreaming("a-1"))
   front.account = "a"
   #expect(ChatStore.alia.conversationId == "a-1")
-  #expect(ChatDraft.shared.attachments.count == 1)
+  #expect(ChatDraft.shared.attachments("a-1").count == 1)
   #expect(ChatActivity.shared.isStreaming("a-1"))
   front.account = ""
   AccountScope.shared.follow { "" }
@@ -1522,22 +1549,20 @@ test("the skills the composer offers are the installed ones that are on, and the
   #expect(connectors[0].toolCount == 1)
 }
 
-test("a message's skills and app are its own, and deep research stays for the next") {
+test("a message's skills and app are its draft's, and deep research stays for the next") {
   let choices = TurnChoices()
-  choices.toggleSkill("summarise")
-  choices.toggleConnector("c1")
+  let drafts = ChatDraft()
+  drafts.toggleSkill("summarise", in: "c1")
+  drafts.toggleConnector("c1", in: "c1")
   choices.setDeepResearch(true)
-  let options = choices.options()
+  let options = choices.options(drafts.take("c1"))
   #expect(options.skillNames == ["summarise"])
   #expect(options.mcpServerId == "c1")
   #expect(options.deepResearch)
-  choices.spend()
-  #expect(choices.options().skillNames.isEmpty)
-  #expect(choices.options().mcpServerId == none)
-  #expect(choices.options().deepResearch)
-  choices.toggleConnector("c1")
-  choices.toggleConnector("c1")
-  #expect(choices.connectorId == none)
+  let next = choices.options(drafts.of("c1"))
+  #expect(next.skillNames.isEmpty)
+  #expect(next.mcpServerId == none)
+  #expect(next.deepResearch)
 }
 
 test("ghost mode is chosen only before anything of the thread is stored, and a new thread starts saved") {

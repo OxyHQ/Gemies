@@ -1,0 +1,8 @@
+// The welcome's art on a phone (the original's `gemies-welcome-art.tsx`): the clover, the frog and the paperclip, the first frame of the
+// animation the web plays (`WelcomeArt.web.bloom`), square at the size the welcome gives it.
+
+struct WelcomeArt: View {
+  var body: some View {
+    Image("gemies-welcome", "").contentFit(.contain)
+  }
+}
