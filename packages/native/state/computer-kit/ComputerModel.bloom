@@ -1,5 +1,6 @@
 // The pure rules of a gemie's computer screen (main's `features/agents/model/computer.ts`): where its workspace starts, the folder above
-// one, a file's size in words, and whether the gemie's page offers the computer at all (`agent-detail.tsx`'s `hasComputer`).
+// one, a file's size in words, whether the gemie's page offers the computer at all (`agent-detail.tsx`'s `hasComputer`), and what the
+// person does in its live browser (`BrowserInput`, `viewportPoint`).
 
 import Api
 
@@ -28,4 +29,54 @@ public func formatBytes(_ bytes: Int) -> String {
 /// own). The view only ever shows the person's own computer with the gemie.
 public func offersComputer(_ agent: ApiAgent, mine: Bool) -> Bool {
   (agent.access == "public" || mine) && (agent.capabilityGrants ?? []).contains("computer")
+}
+
+/// The browser's page, in its own pixels (`BROWSER_VIEWPORT`): a tap on its picture is a click at the same point of this page.
+public let BROWSER_VIEWPORT_WIDTH = 1280.0
+public let BROWSER_VIEWPORT_HEIGHT = 800.0
+
+/// The keys the live view offers (`LIVE_VIEW_KEYS`), a few of those the host takes.
+public let LIVE_VIEW_KEYS = ["Enter", "Tab", "Backspace", "Escape"]
+
+/// How far a scroll button moves the page (the original's `deltaY: ±600`).
+public let BROWSER_SCROLL_STEP = 600
+
+/// A tap on the picture drawn `width` by `height`, in the page's own 1280×800 pixels (`viewportPoint`): clamped, so a tap on an edge is
+/// still on the page; none before the picture has a size.
+public func viewportPoint(x: Double, y: Double, width: Double, height: Double) -> (x: Int, y: Int)? {
+  if width <= 0 || height <= 0 { return none }
+  // Truncation is the floor here: the value is never below 0.
+  func clamp(_ value: Double, _ most: Double) -> Int { Int(min(most - 1.0, max(0.0, value))) }
+  return (
+    x: clamp(x * BROWSER_VIEWPORT_WIDTH / width, BROWSER_VIEWPORT_WIDTH),
+    y: clamp(y * BROWSER_VIEWPORT_HEIGHT / height, BROWSER_VIEWPORT_HEIGHT),
+  )
+}
+
+/// What the address field asks for: its words trimmed, `https://` before them unless they name `http(s)://` already; none when empty.
+public func browserAddress(_ typed: String) -> String? {
+  let url = typed.trimmed()
+  if url.isEmpty { return none }
+  let lower = url.lowercased()
+  return lower.hasPrefix("http://") || lower.hasPrefix("https://") ? url : "https://\(url)"
+}
+
+/// A click at a point of the page (`{ type: "click", x, y }`).
+public func browserClick(x: Int, y: Int) -> JSONValue {
+  jsonObject(["type": String.encode("click"), "x": Int.encode(x), "y": Int.encode(y)])
+}
+
+/// Text typed into the page's focused field (`{ type: "type", text }`).
+public func browserType(_ text: String) -> JSONValue {
+  jsonObject(["type": String.encode("type"), "text": String.encode(text)])
+}
+
+/// One key pressed (`{ type: "key", key }`), one of `LIVE_VIEW_KEYS`.
+public func browserKey(_ key: String) -> JSONValue {
+  jsonObject(["type": String.encode("key"), "key": String.encode(key)])
+}
+
+/// The page scrolled by `deltaY` pixels, down when positive (`{ type: "scroll", deltaY }`).
+public func browserScroll(_ deltaY: Int) -> JSONValue {
+  jsonObject(["type": String.encode("scroll"), "deltaY": Int.encode(deltaY)])
 }

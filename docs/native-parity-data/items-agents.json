@@ -686,7 +686,7 @@
         "packages/native/state/catalog-kit/ActivityWindow.bloom#activityWeeksThatFit",
         "packages/sdk/bloom/lib/api/Client.bloom#agentActivity"
       ],
-      "note": "GET /agents/:id/activity-grid (con sesión si la hay). ActivityHeatmap de Bloom, en la web y en Android (Bloom #2264): las semanas que caben en la sección (onLayout), terminando hoy, con los niveles del día más activo y la frase de cuántas interacciones; esqueleto mientras se lee. Pulsar un día da un aviso. No visto en dispositivo."
+      "note": "GET /agents/:id/activity-grid (con sesión si la hay). ActivityHeatmap de Bloom, en la web y en Android (Bloom #2264): las semanas que caben en la sección (onLayout), terminando hoy, con los niveles del día más activo y la frase de cuántas interacciones; esqueleto mientras se lee. Pulsar un día da un aviso con su fecha y su cuenta (el ActivityHeatmapDay de .onPressDay, Bloom #2304). No visto en dispositivo."
     },
     {
       "id": "agents.detail-threads-list",
@@ -1741,8 +1741,8 @@
       "id": "agents.computer-page",
       "item": "Pantalla «Ordenador del gemie»: estado, aviso de sin permiso, y las tres secciones",
       "ref": "packages/app/src/features/agents/ui/computer/agent-computer.tsx#AgentComputer",
-      "status": "partial",
-      "blocker": ["bloom:ag-browser-view", "session"],
+      "status": "done",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 2,
@@ -1754,7 +1754,8 @@
       "native": [
         "packages/native/components/computer/AgentComputer.bloom#AgentComputer",
         "packages/native/app/agents/computer/[id].bloom#AgentComputerScreen",
-        "packages/sdk/bloom/lib/api/Computer.bloom#agentComputer"
+        "packages/sdk/bloom/lib/api/Computer.bloom#agentComputer",
+        "packages/native/components/computer/AgentComputer.bloom#BrowserLiveView"
       ],
       "size": "L",
       "wave": 3,
@@ -1764,14 +1765,14 @@
         "Sección de actividad",
         "Navegador en vivo"
       ],
-      "note": "Estado, aviso sin permiso, archivos y actividad portados; se relee cada 5 s (recibos 10 s) solo con la pantalla delante (onScreenFocus/onScreenBlur). Falta la sección del navegador en vivo (agents.computer-browser). Sin probar con cuenta real."
+      "note": "Estado, aviso sin permiso, navegador en vivo, archivos y actividad portados; se relee cada 5 s (recibos 10 s, la captura del navegador 1,5 s mientras está abierto) solo con la pantalla delante (onScreenFocus/onScreenBlur). Sin probar con cuenta real."
     },
     {
       "id": "agents.computer-browser",
       "item": "Navegador en vivo del gemie: captura cada 1-2 s, clic en el punto, texto, teclas, scroll, tomar o devolver el control, barra de dirección",
       "ref": "packages/app/src/features/agents/ui/computer/browser-live-view.tsx#BrowserLiveView",
-      "status": "missing",
-      "blocker": ["bloom:ag-browser-view", "session"],
+      "status": "done",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 2,
@@ -1783,7 +1784,12 @@
         "Campo de texto, teclas y botones de scroll",
         "Tomar y devolver el control, abrir y navegar por URL"
       ],
-      "note": "Necesita un Image desde bytes/base64 que se recarga y la posición del toque dentro de la vista; Bloom no ofrece ninguno hoy."
+      "note": "La captura JPEG del API dibujada con Image(imageSource(base64:mimeType:)) (Bloom #2283) a la forma de la página 1280×800; un toque en ella (.onTap { point in … }, Bloom #2258) es un clic en el mismo punto (viewportPoint, con el tamaño dibujado); dirección, texto, teclas, scroll, tomar y devolver el control, abrir el navegador; las acciones esperan hasta 90 s. Sin probar con cuenta real.",
+      "native": [
+        "packages/native/components/computer/AgentComputer.bloom#BrowserLiveView",
+        "packages/native/state/computer-kit/ComputerModel.bloom#viewportPoint",
+        "packages/sdk/bloom/lib/api/Computer.bloom#browserScreenshot"
+      ]
     },
     {
       "id": "agents.computer-files",
@@ -1904,14 +1910,6 @@
       "origin": "packages/app/src/features/agents/ui/detail/agent-reviews-section.tsx#AgentReviewsSection",
       "items": ["agents.detail-reviews-write"],
       "existing": "Rating ya se dibuja en Android e iOS (Bloom #2222): la app lo usa en la ficha y en las reseñas"
-    },
-    {
-      "id": "ag-browser-view",
-      "title": "Imagen desde bytes y toque con coordenadas",
-      "needs": "Image(data/base64) que se recarga y un modificador que dé la posición del toque dentro de la vista",
-      "origin": "packages/app/src/features/agents/ui/computer/browser-live-view.tsx#BrowserLiveView",
-      "items": ["agents.computer-browser", "agents.computer-page", "route:/agents/computer/:id"],
-      "existing": ""
     },
     {
       "id": "ag-avatar-flight",

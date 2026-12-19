@@ -7,6 +7,7 @@ import Api
 import AgentTurn
 import ChatKit
 import ChatRows
+import ChatTimeline
 import Conversation
 import GemieMark
 import GemieThread
@@ -556,6 +557,14 @@ public struct ChatThread: View {
   var onAgentContext: ((String) -> Void)? = none
   /// The bubbles chosen (their row ids): with any, the thread is choosing.
   @State private var chosen: [String] = []
+  /// What is over the thread (`useThreadNavigation`'s `panel`): find in it, or the list of its turns.
+  @State private var finding: Bool = false
+  @State private var listing: Bool = false
+  /// Find's words, and the match the reader is on (a line's id: ids survive the lines changing around it).
+  @State private var findQuery: String = ""
+  @State private var findActive: String? = none
+  /// The line the lines are asked to bring into view and mark (`jumpTo`, `highlightedId`): find's match, held while find is open, or a turn.
+  @State private var reveal: ConversationReveal? = none
 
   func author(_ row: ChatRow, _ words: ChatActionWords) -> String {
     if row.role == "user" { return words.you }
@@ -563,6 +572,100 @@ public struct ChatThread: View {
   }
 
   func copy(_ text: String) { Task { await Pasteboard.general.setString(text) } }
+
+  /// The bubbles find reads, in reading order.
+  func findable() -> [ChatRow] { rows.filter { row in row.kind == "bubble" } }
+
+  /// The ids of the bubbles holding find's words, in reading order (`findMatches`).
+  func findMatches() -> [String] {
+    let shown = findable()
+    return matchingMessages(shown.map { row in FindMessage(id: row.id, role: row.role) }, findQuery.trimmed()) { index in shown[index].text }
+  }
+
+  /// The match the reader is on, counted from 0 in reading order: the newest until they move (`current`); -1 with none.
+  func findCurrent(_ matches: [String]) -> Int {
+    findActive.flatMap { id in matches.firstIndex(of: id) } ?? matches.count - 1
+  }
+
+  /// Brings a line into view and marks it: held while find is on it, else for a moment. A new token shows the same line again.
+  func show(_ id: String, held: Bool) {
+    reveal = ConversationReveal(id: id, token: (reveal?.token ?? 0) + 1, held: held)
+  }
+
+  /// Find, opened over the thread (the menu's "Find in conversation", or Cmd/Ctrl+F); the list of turns gives way.
+  func openFind() {
+    listing = false
+    finding = true
+  }
+
+  /// New words: the newest match is the one shown (`setQuery`).
+  func setFindQuery(_ query: String) {
+    findQuery = query
+    let matches = findMatches()
+    findActive = matches.last
+    if let newest = matches.last { show(newest, held: true) }
+  }
+
+  /// The match above (`-1`, older) or below (`1`, newer), round the ends.
+  func stepFind(_ delta: Int) {
+    let matches = findMatches()
+    let next = stepMatch(findCurrent(matches), delta, matches.count)
+    if next < 0 { return }
+    findActive = matches[next]
+    show(matches[next], held: true)
+  }
+
+  /// Find closed: its words and its mark go.
+  func closeFind() {
+    finding = false
+    findQuery = ""
+    findActive = none
+    reveal = none
+  }
+
+  /// The thread's turns, each the first bubble of a question (`threadTurns`), in reading order.
+  func turns() -> [ThreadTurn] {
+    let firsts = rows.filter { row in row.kind == "bubble" && row.first }
+    return threadTurnPreviews(firsts.map { row in FindMessage(id: row.id, role: row.role) }) { index in
+      firsts[index].text.replacingOccurrences(of: "\n", with: " ").trimmed()
+    }
+  }
+
+  /// A turn chosen from the list: the list closes over it and the thread lands there (`jumpToTurn`).
+  func jumpToTurn(_ id: String) {
+    listing = false
+    show(id, held: false)
+  }
+
+  /// The list of turns, opened over the thread; find gives way.
+  func openTurns() {
+    closeFind()
+    listing = true
+  }
+
+  /// What is open over the thread, in the row under the conversation's toolbar (`ThreadPanel`): find's bar, or the list of turns; none.
+  func threadPanel() -> View? {
+    let locale = ChatHost.shared.locale
+    if finding {
+      let matches = findMatches()
+      return ThreadFindBar(
+        query: findQuery,
+        onQuery: { query in setFindQuery(query) },
+        current: findCurrent(matches),
+        total: matches.count,
+        partial: history.more,
+        onOlder: { stepFind(-1) },
+        onNewer: { stepFind(1) },
+        onClose: { closeFind() },
+        locale: locale,
+      )
+    }
+    if listing {
+      return ThreadTurnList(turns: turns(), onJump: { id in jumpToTurn(id) }, onClose: { listing = false }, locale: locale)
+    }
+    return none
+  }
+
 
   public var body: some View {
     let words = chatActionWords(ChatHost.shared.locale)
@@ -595,7 +698,10 @@ public struct ChatThread: View {
       onOpen: onOpen,
       handlers: handlers,
       loading: loading,
+      reveal: reveal,
     )
+    // Cmd/Ctrl+F finds in the conversation, in the composer too, instead of the browser's own find (`useFindShortcut`).
+    .keyboardShortcut("f", .command, .textFields) { if !findable().isEmpty { openFind() } }
     .topToolbar(
       conversationToolbar(
         picked.count > 0 ? selectedLabel(picked.count, words) : (members.isEmpty && !plain ? "" : title),
@@ -643,10 +749,14 @@ public struct ChatThread: View {
           onRename: onRename,
           title: title,
           onAgentContext: onAgentContext,
+          onFind: findable().isEmpty ? none : { openFind() },
+          onTurns: turns().isEmpty ? none : { openTurns() },
+          longThread: turns().count >= LONG_THREAD_TURNS && !finding && !listing,
         ),
         // The whole title (portraits, capsule and name) is one button: the gemie's page. Groups and Alia have none: the press does nothing.
         titleLabel: detailLabel,
         onTitle: { onDetail?.() },
+        accessory: threadPanel(),
       ),
     )
     // The edge is the toolbar's, declared with it: on the lines (a view with no toolbar of its own) it would make a second, empty toolbar.
@@ -667,6 +777,8 @@ struct ChatLines: View {
   let onOpen: ((String) -> Void)?
   let handlers: ChatHandlers
   var loading: Bool = false
+  /// The line to bring into view and mark (find's match, a turn); none: nothing is revealed.
+  var reveal: ConversationReveal? = none
 
   /// The handlers of a bubble still waiting for its turn: it can be copied and replied to; nothing is stored under it yet to react to,
   /// vote on or choose.
@@ -691,6 +803,7 @@ struct ChatLines: View {
     let waiting = chatRows(tail.waiting, ChatHost.shared.locale, !plain)
     ConversationLines(
       ids: rows.map { $0.id },
+      reveal: reveal,
       line: {
         index in
         ChatLine(
@@ -990,10 +1103,23 @@ struct ChatToolbarButtons: View {
   var title: String = ""
   /// Opens a gemie's context (its instructions, memory and skills) from the menu (`onOpenAgentContext`); none leaves it out.
   var onAgentContext: ((String) -> Void)? = none
+  /// Find in the conversation and its list of turns, from the menu; none leaves each out. A long thread also shows the list's button.
+  var onFind: (() -> Void)? = none
+  var onTurns: (() -> Void)? = none
+  var longThread: Bool = false
   private let prefs = ChatHost.shared
 
   var body: some View {
     HStack(alignment: .center, spacing: .sm) {
+      // A long thread's way to its list of turns (`ThreadTurnsButton`, from `LONG_THREAD_TURNS`).
+      if let list = onTurns, longThread, !choosing {
+        Button(Icon(.listUnordered))
+        .shape(.circle)
+        .style(.subtle)
+        .tint(.neutral)
+        .label(String(localized: "chat.turns.title", locale: prefs.locale))
+        .onPress { list() }
+      }
       if choosing {
         Button(Icon(.fileText))
         .shape(.circle)
@@ -1024,6 +1150,8 @@ struct ChatToolbarButtons: View {
           editAgents: editAgents,
           onEditAgent: onEditAgent,
           onAgentContext: onAgentContext,
+          onFind: onFind,
+          onTurns: onTurns,
         )
       }
     }
@@ -1087,4 +1215,94 @@ func newStretchLabel(_ locale: String) -> String {
 /// The line at the top of a thread that has earlier pages (`chat.turns.loadEarlier`).
 public func loadEarlierLabel(_ locale: String) -> String {
   String(localized: "chat.turns.loadEarlier", locale: locale)
+}
+
+/// From how many turns a thread shows its list's button without being asked (`LONG_THREAD_TURNS`).
+let LONG_THREAD_TURNS = 6
+/// The list of turns' height before it scrolls (`turns`' `maxHeight`).
+let THREAD_TURNS_HEIGHT = 384.0
+
+/// Find in the open conversation (`ThreadFindBar`): the words, which match of how many, and the way to the others. Enter goes to the
+/// match above (older), Shift+Enter to the one below, Escape closes. Only what the thread has loaded is searched, and it says so.
+struct ThreadFindBar: View {
+  let query: String
+  let onQuery: (String) -> Void
+  let current: Int
+  let total: Int
+  /// There is history the thread has not loaded, which find cannot see.
+  let partial: Bool
+  let onOlder: () -> Void
+  let onNewer: () -> Void
+  let onClose: () -> Void
+  let locale: String
+
+  var body: some View {
+    let empty = total == 0
+    VStack(alignment: .leading, spacing: .sm) {
+      HStack(alignment: .center, spacing: .sm) {
+        Search(Binding(get: query, set: { value in onQuery(value) }))
+        .placeholder(String(localized: "chat.find.placeholder", locale: locale))
+        .autoFocus()
+        .onSubmit { onOlder() }
+        .keyboardShortcut("Shift+Enter", .textFields, .scoped) { onNewer() }
+        .keyboardShortcut("Escape", .textFields, .scoped) { onClose() }
+        .grow()
+        if !query.trimmed().isEmpty {
+          Text(
+            empty
+              ? String(localized: "chat.find.none", locale: locale)
+              : String(localized: "chat.find.count", args: ["current": "\(current + 1)", "total": "\(total)"], locale: locale),
+          )
+          .foregroundStyle(.muted)
+          .lines(1)
+          .liveRegion(.polite)
+        }
+        Button(Icon(.arrowUpS))
+        .size(.sm)
+        .style(.plain)
+        .tint(.neutral)
+        .label(String(localized: "chat.find.older", locale: locale))
+        .disabled(empty)
+        .onPress { onOlder() }
+        Button(Icon(.arrowDownS))
+        .size(.sm)
+        .style(.plain)
+        .tint(.neutral)
+        .label(String(localized: "chat.find.newer", locale: locale))
+        .disabled(empty)
+        .onPress { onNewer() }
+        Button(Icon(.close)).size(.sm).style(.plain).tint(.neutral).label(String.common(.close)).onPress { onClose() }
+      }
+      if partial { Text(String(localized: "chat.find.loadedOnly", locale: locale)).foregroundStyle(.muted) }
+    }
+  }
+}
+
+/// The thread's turns, newest first, each named by the question that opened it: a press lands there (`ThreadTurnList`). A list, not a
+/// drawn minimap: the lines mount only a window of the thread, so there are no heights to draw the rest from.
+struct ThreadTurnList: View {
+  let turns: [ThreadTurn]
+  let onJump: (String) -> Void
+  let onClose: () -> Void
+  let locale: String
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .sm) {
+      HStack(alignment: .center, spacing: .sm) {
+        Text(String(localized: "chat.turns.title", locale: locale)).foregroundStyle(.muted).lines(1).grow()
+        Button(Icon(.close)).size(.sm).style(.plain).tint(.neutral).label(String.common(.close)).onPress { onClose() }
+      }
+      ScrollView {
+        GroupedSection {
+          for turn in turns.reversed() {
+            GroupedSectionItem(turn.preview.isEmpty ? String(localized: "chat.turns.attachment", locale: locale) : turn.preview)
+            .lines(1)
+            .id(turn.id)
+            .onPress { onJump(turn.id) }
+          }
+        }
+      }
+      .frame(maxHeight: THREAD_TURNS_HEIGHT)
+    }
+  }
 }

@@ -452,8 +452,6 @@ test("a gemie's activity draws the weeks that fit its column, ending today, and 
   ]
   #expect(activityInteractions(grid, endDate: "2026-12-18", weeks: 1) == 5)
   #expect(activityInteractions(grid, endDate: "2026-12-18", weeks: 8) == 9)
-  #expect(activityCountOn(grid, "2026-12-12") == 2)
-  #expect(activityCountOn(grid, "2026-12-13") == 0)
   #expect(activityLevels(3) == [3.0, 6.0, 10.0])
   #expect(activityLevels(4) == [2.0, 3.0, 4.0])
   #expect(activityLevels(20) == [6.0, 11.0, 16.0])

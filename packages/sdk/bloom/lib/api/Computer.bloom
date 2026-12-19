@@ -67,6 +67,15 @@ public struct ApiBrowserActionReceipt: Codable, Equatable {
   public let at: String
 }
 
+/// A frame of its browser (`BrowserScreenshot`, `GET /agents/:id/computer/browser/screenshot`): the page's picture as standard base64 of
+/// `mimeType` (a JPEG), at the browser's own size.
+public struct ApiBrowserScreenshot: Codable, Equatable {
+  public let mimeType: String
+  public let width: Int
+  public let height: Int
+  public let data: String
+}
+
 /// `GET /agents/:id/computer/receipts` (`ComputerReceipts`): the host's latest receipts, read-only.
 public struct ApiComputerReceipts: Codable, Equatable {
   public let commands: [ApiCommandReceipt]
@@ -93,5 +102,39 @@ extension AuthedAPI {
   /// What the computer recently ran and did in its browser (`GET /agents/:id/computer/receipts`).
   public func agentComputerReceipts(id: String) async throws -> ApiComputerReceipts {
     try await decode("agents/\(id)/computer/receipts", [:], ApiComputerReceipts.self)
+  }
+
+  /// The browser's latest frame (`GET /agents/:id/computer/browser/screenshot`).
+  public func browserScreenshot(id: String) async throws -> ApiBrowserScreenshot {
+    try await decode("agents/\(id)/computer/browser/screenshot", [:], ApiBrowserScreenshot.self)
+  }
+
+  /// Something the person does in the browser (`POST …/browser/input` with `{ input }`: a click, text, a key or a scroll), as its owner;
+  /// the browser as it is after.
+  public func browserInput(id: String, input: JSONValue) async throws -> ApiBrowserStatus {
+    try await browserAction(id, "input", jsonObject(["input": input]))
+  }
+
+  /// Hands the browser to `controller` (`POST …/browser/control`): `owner` takes it for a sign-in, `agent` gives it back.
+  public func browserControl(id: String, controller: String) async throws -> ApiBrowserStatus {
+    try await browserAction(id, "control", jsonObject(["controller": String.encode(controller)]))
+  }
+
+  /// Goes to `url` in the open browser (`POST …/browser/navigate`).
+  public func browserNavigate(id: String, url: String) async throws -> ApiBrowserStatus {
+    try await browserAction(id, "navigate", jsonObject(["url": String.encode(url)]))
+  }
+
+  /// Opens the browser (`POST …/browser/open`), at `url` when one is given.
+  public func browserOpen(id: String, url: String?) async throws -> ApiBrowserStatus {
+    var fields: [String: JSONValue] = [:]
+    if let address = url { fields["url"] = String.encode(address) }
+    return try await browserAction(id, "open", jsonObject(fields))
+  }
+
+  /// One of the browser's actions (`POST /agents/:id/computer/browser/<action>`): the browser's status it answers.
+  func browserAction(_ id: String, _ action: String, _ body: JSONValue) async throws -> ApiBrowserStatus {
+    guard let answer = try await write("agents/\(id)/computer/browser/\(action)", body) else { throw ApiError.noSession }
+    return try JSON.decode(ApiBrowserStatus.self, from: JSON.stringify(answer))
   }
 }

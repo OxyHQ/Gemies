@@ -1477,7 +1477,7 @@
       "id": "chat.find-in-thread",
       "item": "Buscar en la conversación abierta: barra con contador, anterior y siguiente, y resaltado",
       "ref": "packages/sdk/src/components/thread/ThreadFindBar.tsx#ThreadFindBar",
-      "status": "missing",
+      "status": "done",
       "covers": [
         "packages/sdk/src/runtime/thread/thread-find.ts",
         "packages/sdk/src/hooks/useFindShortcut.ts",
@@ -1485,12 +1485,17 @@
         "packages/sdk/bloom/components/chat-timeline/ThreadFind.bloom"
       ],
       "size": "M",
-      "blocker": ["bloom:chat-lines-reveal"],
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 3,
       "wave": 3,
-      "note": "ThreadFind.bloom del SDK (matchingMessages, stepMatch) ya compila; la barra no sirve sin llevar la lista al resultado (jumpTo de GemieThread) y ConversationLines no deja que nada la desplace salvo su botón (hueco chat-lines-reveal)."
+      "note": "«Buscar en la conversación» del menú, o Cmd/Ctrl+F: la barra bajo la barra superior (su accessory) con las palabras, «n de N», anterior y siguiente (Intro y Mayús+Intro), cerrar (Escape) y el aviso de que solo busca lo cargado. matchingMessages de ThreadFind.bloom (sin mayúsculas ni acentos, localizedStandardContains); la coincidencia actual se lleva a la vista y queda marcada mientras la barra está abierta (ConversationLines(reveal:) con held, Bloom #2303). No visto en dispositivo.",
+      "native": [
+        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ThreadFindBar",
+        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#setFindQuery",
+        "packages/sdk/bloom/components/chat-timeline/ThreadFind.bloom#matchingMessages"
+      ]
     },
     {
       "id": "chat.search-thread",
@@ -1499,25 +1504,29 @@
       "status": "missing",
       "covers": ["packages/sdk/src/runtime/use-thread-search.ts"],
       "size": "M",
-      "blocker": ["session", "bloom:chat-lines-reveal"],
+      "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "El hilo agrupa varias conversaciones; saltar a un resultado lee la ventana que lo contiene (at=<cursor>) y la lleva a la vista: lo segundo necesita el hueco chat-lines-reveal."
+      "note": "El hilo agrupa varias conversaciones; saltar a un resultado lee la ventana que lo contiene (at=<cursor>) y la lleva a la vista. Llevarla a la vista ya lo da ConversationLines(reveal:) (Bloom #2303); falta en la app la búsqueda en el servidor, su panel y la ventana del pasado con «Volver a lo último» (useThreadWindow)."
     },
     {
       "id": "chat.turn-list",
       "item": "Lista de turnos de la conversación para saltar a uno",
       "ref": "packages/sdk/src/components/thread/ThreadTurns.tsx#ThreadTurnList",
-      "status": "missing",
+      "status": "done",
       "size": "S",
-      "blocker": ["bloom:chat-lines-reveal"],
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "wave": 4,
-      "note": "Aparece desde 6 turnos; threadTurnPreviews del SDK Bloom ya existe. Saltar al turno elegido necesita pedir a ConversationLines que muestre una línea (hueco chat-lines-reveal)."
+      "note": "«Ir a un turno» del menú, y desde 6 turnos su botón en la barra superior: la lista (threadTurnPreviews, el más nuevo arriba) bajo la barra; elegir uno la cierra y lleva ese turno a la vista, marcado un momento (ConversationLines(reveal:), Bloom #2303). No visto en dispositivo.",
+      "native": [
+        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ThreadTurnList",
+        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#jumpToTurn"
+      ]
     },
     {
       "id": "chat.history-pagination",
@@ -2822,14 +2831,6 @@
       "needs": "Una fuente mono para Text (fontFamily monospace del original) para el comando que un CLI quiere ejecutar",
       "origin": "packages/sdk/src/components/ApprovalBar.tsx#ApprovalBar",
       "items": ["chat.approval-cards", "chat.approval-bar"],
-      "existing": ""
-    },
-    {
-      "id": "chat-lines-reveal",
-      "title": "ConversationLines no deja pedir que se muestre una línea",
-      "needs": "Un parámetro de ConversationLines (BloomUI) con la línea que se pide mostrar (un id que la lista lleva a la vista y devuelve como none, como hace con su botón «Nuevos mensajes» por .scrollPosition), y el resalte de esa línea: buscar en la conversación, la lista de turnos y la búsqueda en el hilo saltan a un mensaje",
-      "origin": "packages/sdk/src/components/thread/GemieThread.tsx#GemieThread",
-      "items": ["chat.find-in-thread", "chat.turn-list", "chat.search-thread"],
       "existing": ""
     },
     {

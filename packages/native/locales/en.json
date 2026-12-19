@@ -40,6 +40,34 @@
         },
         "title": "Recent activity"
       },
+      "browser": {
+        "actionFailed": "That did not work: %{reason}",
+        "agentInControl": "The Gemie is in control",
+        "closed": "The Gemie's browser is closed.",
+        "closedHint": "It opens when the Gemie browses, or you can open it to sign in to a site for it.",
+        "disconnected": "The screen is not updating. It will retry.",
+        "go": "Go",
+        "handBack": "Hand back to the Gemie",
+        "keys": {
+          "Backspace": "Delete",
+          "Enter": "Enter",
+          "Escape": "Esc",
+          "Tab": "Tab"
+        },
+        "openButton": "Open browser",
+        "screenLabel": "The Gemie's browser. Tap to click.",
+        "scrollDown": "Scroll down",
+        "scrollUp": "Scroll up",
+        "send": "Send",
+        "takeControl": "Take control",
+        "takeControlHint": "Take control to sign in or solve a captcha. Your clicks and typing go to the page; nothing you type is stored.",
+        "title": "Browser",
+        "typeLabel": "Text to type",
+        "typePlaceholder": "Type into the selected field",
+        "urlLabel": "Address",
+        "urlPlaceholder": "Page address",
+        "youInControl": "You are in control — the Gemie waits"
+      },
       "files": {
         "empty": "This folder is empty.",
         "off": "The computer is off. Turn it on to see its files.",

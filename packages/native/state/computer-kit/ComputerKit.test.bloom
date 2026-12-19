@@ -29,3 +29,30 @@ test("the computer is offered for a public gemie that holds the grant, or the pe
   #expect(offersComputer(fixtureComputerAgent("private", "\"computer\""), mine: true))
   #expect(!offersComputer(fixtureComputerAgent("public", "\"web\""), mine: true))
 }
+
+test("a tap on the picture is a click at the same point of the 1280x800 page, clamped") {
+  let half = viewportPoint(x: 320.0, y: 200.0, width: 640.0, height: 400.0)
+  #expect(half?.x == 640)
+  #expect(half?.y == 400)
+  let edge = viewportPoint(x: 640.0, y: 400.0, width: 640.0, height: 400.0)
+  #expect(edge?.x == 1279)
+  #expect(edge?.y == 799)
+  let before = viewportPoint(x: -3.0, y: 0.4, width: 640.0, height: 400.0)
+  #expect(before?.x == 0)
+  #expect(before?.y == 0)
+  #expect(viewportPoint(x: 1.0, y: 1.0, width: 0.0, height: 400.0) == none)
+}
+
+test("the address field adds https:// unless the address names its scheme") {
+  #expect(browserAddress("  example.com ") == "https://example.com")
+  #expect(browserAddress("http://example.com") == "http://example.com")
+  #expect(browserAddress("HTTPS://example.com") == "HTTPS://example.com")
+  #expect(browserAddress("   ") == none)
+}
+
+test("the live view's inputs are the shapes the API takes") {
+  #expect(JSON.stringify(browserClick(x: 3, y: 4)).contains("\"click\""))
+  #expect(JSON.stringify(browserKey("Enter")).contains("\"key\":\"Enter\""))
+  #expect(JSON.stringify(browserScroll(-600)).contains("-600"))
+  #expect(JSON.stringify(browserType("hi")).contains("\"text\":\"hi\""))
+}
