@@ -5,3 +5,4 @@
 libandroidx.graphics.path.so  # androidx.graphics:graphics-path, pulled in by Compose UI (path math for Canvas); C++ with no JS
 libimage_processing_util_jni.so  # androidx.camera:camera-core, behind the camera sheet's capture (image format conversion); C++ with no JS
 libsurface_util_jni.so  # androidx.camera:camera-core, behind the camera sheet's preview (surface copy); C++ with no JS
+libdatastore_shared_counter.so  # androidx.datastore:datastore-core, pulled in by com.google.firebase:firebase-messaging (firebase-common 23 and firebase-installations 20 keep their heartbeat and ids in DataStore): its multi-process counter; C++ with no JS
