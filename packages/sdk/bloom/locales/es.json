@@ -299,7 +299,9 @@
       "title": "Este enlace ya no funciona"
     },
     "poll": {
+      "removeVote": "Retirar mi voto",
       "selectOne": "Elige una",
+      "voteFailed": "No se ha podido guardar tu voto. Inténtalo de nuevo.",
       "votes": {
         "one": "%{count} voto",
         "other": "%{count} votos"

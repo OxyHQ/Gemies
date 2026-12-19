@@ -668,6 +668,9 @@ test("a turn carries the skills, the connector and deep research the person chos
   let bare = turnBody(request)
   #expect(bare["skillIds"] == none)
   #expect(bare["deepResearch"] == none)
+  #expect(bare["pairedPhones"] == none)
+  request.pairedPhones = true
+  #expect(turnBody(request)["pairedPhones"]?.bool == true)
 }
 
 test("a CLI's question is read strictly, offers a way to say no, and lays out no on the left") {
@@ -729,4 +732,51 @@ test("a limit is told apart as the original does: the window and a stream's rate
   #expect(isUsageLimit(credits))
   #expect(limitOffersUpgrade(credits))
   #expect(isUsageLimit(failureInfo(status: 500, body: "{\"error\":{\"code\":\"turn_failed\",\"reference\":\"r\"}}")) == false)
+}
+
+test("a poll vote posts the option, or null to take it back, and answers the message's poll") {
+  var sent: [String] = []
+  let api = AuthedAPI(
+    fetch: { _, _ in none },
+    write: { path, body in
+      sent.append("\(path) \(JSON.stringify(body ?? JSONValue.null))")
+      return JSON.parse("{\"messageId\":\"m1\",\"poll\":{\"type\":\"poll\",\"question\":\"Q\",\"options\":[]}}")
+    },
+    put: { _, _ in none },
+    patch: { _, _ in none },
+    remove: { _ in none },
+  )
+  let poll = try await api.votePoll("c1", "m1", optionId: "o2")
+  #expect(poll["question"]?.string == "Q")
+  let _ = try await api.votePoll("c1", "m1", optionId: none)
+  #expect(sent == ["v1/conversations/c1/messages/m1/poll-vote {\"optionId\":\"o2\"}", "v1/conversations/c1/messages/m1/poll-vote {\"optionId\":null}"])
+  var refused = false
+  do { let _ = try await api.votePoll("c1", "other", optionId: "o2") } catch { refused = true }
+  #expect(refused)
+}
+
+test("an exchange between gemies is read by its chain, its count or its page, and another conversation is no exchange") {
+  var asked: [[String: String]] = []
+  let api = AuthedAPI(
+    fetch: { path, query in
+      asked.append(query)
+      if path == "v1/conversations/plain" { return JSON.parse("{\"id\":\"plain\",\"kind\":\"chat\"}") }
+      return JSON.parse("{\"id\":\"g1\",\"kind\":\"gemies\",\"memberAgentIds\":[\"a\",\"b\"],\"chainId\":\"k1\",\"messageCount\":3,\"nextCursor\":\"cur\"}")
+    },
+    write: { _, _ in none },
+    put: { _, _ in none },
+    patch: { _, _ in none },
+    remove: { _ in none },
+  )
+  let summary = try await api.gemieExchange("g1", chain: "k1", summary: true)
+  #expect(summary.messageCount == 3)
+  #expect(summary.memberAgentIds == ["a", "b"])
+  #expect(asked[0] == ["summary": "1", "chainId": "k1"])
+  let page = try await api.gemieExchange("g1", chain: "k1", limit: 50, before: "cur")
+  #expect(page.nextCursor == "cur")
+  #expect(asked[1] == ["chainId": "k1", "exchangeLimit": "50", "before": "cur"])
+  var refused = 0
+  do { let _ = try await api.gemieExchange("g1", chain: "k9", summary: true) } catch { refused += 1 }
+  do { let _ = try await api.gemieExchange("plain", summary: true) } catch { refused += 1 }
+  #expect(refused == 2)
 }

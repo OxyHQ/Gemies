@@ -1,5 +1,7 @@
 // The link under a message to the conversation its gemie had with others (the SDK's `GemieConversationLink`): the words
-// of "2 messages with Mira" or "3 messages with 2 Gemies", and the row that carries them in the thread. Pure.
+// of "2 messages with Mira" or "3 messages with 2 Gemies", and the row that carries them in the thread. A gemie writes to another
+// with `sendMessage` (ADR 0042): the call's result names the conversation of the two, the exchange it started (`chainId`) and both
+// gemies (`gemie-conversations.ts` of the SDK). Pure.
 
 public struct ExchangeLinkWords: Equatable {
   /// "%{count} message" and "%{count} messages".
@@ -57,4 +59,82 @@ public func exchangeRow(_ message: ChatMessage) -> ChatRow? {
     count: message.exchangeCount,
     link: id,
   )
+}
+
+/// The messaging tool a gemie writes to another with (`SEND_MESSAGE_TOOL`, `lib/tools/send-message.ts`).
+public let SEND_MESSAGE_TOOL = "sendMessage"
+
+/// What a `sendMessage` call says of the conversation it wrote in (`gemieConversationOf`): the conversation of the two gemies, the exchange it
+/// started (none: an older call, which links the whole pair) and the ids of the gemie that wrote and the one written to.
+public struct GemieExchangeCall: Equatable {
+  public let conversationId: String
+  public let chainId: String?
+  public let from: String?
+  public let to: String?
+}
+
+/// The exchanges a reply's `sendMessage` calls opened, one per distinct exchange (`distinctGemieExchanges`): a call still running, or one whose
+/// result is an error, opened none; a call that links the whole pair takes in every exchange of that pair.
+public func gemieExchangeCalls(_ tools: [ChatTool]) -> [GemieExchangeCall] {
+  var calls: [GemieExchangeCall] = []
+  for tool in tools {
+    if tool.name != SEND_MESSAGE_TOOL || tool.state != "result" { continue }
+    guard let result = tool.result, result["error"]?.string == none, let id = result["conversationId"]?.string, !id.isEmpty else { continue }
+    let chain = result["chainId"]?.string
+    calls.append(
+      GemieExchangeCall(
+        conversationId: id,
+        chainId: chain.flatMap { value in value.isEmpty ? none : value },
+        from: result["from"]?["id"]?.string,
+        to: result["to"]?["id"]?.string,
+      ),
+    )
+  }
+  let wholePairs = calls.filter { call in call.chainId == none }.map { call in call.conversationId }
+  var seen: [String] = []
+  var out: [GemieExchangeCall] = []
+  for call in calls {
+    if call.chainId != none && wholePairs.contains(call.conversationId) { continue }
+    let key = "\(call.conversationId) \(call.chainId ?? "")"
+    if seen.contains(key) { continue }
+    seen.append(key)
+    out.append(call)
+  }
+  return out
+}
+
+/// The rows under `message` that link to the exchanges its `sendMessage` calls opened (`GemieConversationCard`): each its conversation, its exchange
+/// and the gemie written to; the count is the link's to read (`gemieExchange` with `summary`).
+public func exchangeCallRows(_ message: ChatMessage) -> [ChatRow] {
+  var rows: [ChatRow] = []
+  for call in gemieExchangeCalls(message.tools) {
+    rows.append(
+      ChatRow(
+        id: "exchange-\(message.id)-\(rows.count)",
+        kind: "exchange",
+        role: "assistant",
+        text: "",
+        authorId: call.from,
+        members: call.to.map { id in [id] } ?? [],
+        link: call.conversationId,
+        chain: call.chainId,
+      ),
+    )
+  }
+  return rows
+}
+
+/// Whether the gemies of an exchange are talking, after one of its room's events (`foldGemieConversationEvent`): a member starting to answer starts
+/// it, the room going idle ends it.
+public func exchangeTalking(_ talking: Bool, _ event: String) -> Bool {
+  if event == "alia.agent_start" { return true }
+  if event == "group.idle" { return false }
+  return talking
+}
+
+/// A room event of the exchange a link shows: its conversation, and its own exchange when the link knows one (the card's `useRealtimeEvent('room')`).
+public func isExchangeEvent(_ event: RoomEvent, conversationId: String, chain: String?) -> Bool {
+  if event.conversationId != conversationId { return false }
+  if let own = chain { return event.chainId == own }
+  return true
 }

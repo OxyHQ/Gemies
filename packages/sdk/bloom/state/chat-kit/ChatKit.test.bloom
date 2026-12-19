@@ -1651,3 +1651,58 @@ test("A bubble's selection circle is named by its first 120 characters, or as an
   #expect(selectionLabel(template, text: head + "bcdefghijk", attachment: "Attachment") == "Select message: \(head)")
   #expect(selectionLabel(template, text: "", attachment: "Attachment") == "Select message: Attachment")
 }
+
+test("a reply's sendMessage calls link one row per exchange, and a pair-wide link takes in that pair's exchanges") {
+  let calls = [
+    ChatTool(id: "1", name: "sendMessage", state: "result", result: JSON.parse("{\"conversationId\":\"g1\",\"chainId\":\"k1\",\"from\":{\"id\":\"a\",\"name\":\"Ada\"},\"to\":{\"id\":\"b\",\"name\":\"Bo\"}}")),
+    ChatTool(id: "2", name: "sendMessage", state: "result", result: JSON.parse("{\"conversationId\":\"g1\",\"chainId\":\"k1\"}")),
+    ChatTool(id: "3", name: "sendMessage", state: "result", result: JSON.parse("{\"conversationId\":\"g2\",\"chainId\":\"k2\"}")),
+    ChatTool(id: "4", name: "sendMessage", state: "result", result: JSON.parse("{\"conversationId\":\"g2\"}")),
+    ChatTool(id: "5", name: "sendMessage", state: "call"),
+    ChatTool(id: "6", name: "sendMessage", state: "result", result: JSON.parse("{\"error\":\"Not allowed\"}")),
+    ChatTool(id: "7", name: "webSearch", state: "result", result: JSON.parse("{\"conversationId\":\"x\"}")),
+  ]
+  let exchanges = gemieExchangeCalls(calls)
+  #expect(exchanges.map { call in call.conversationId } == ["g1", "g2"])
+  #expect(exchanges[0].chainId == "k1")
+  #expect(exchanges[0].to == "b")
+  #expect(exchanges[1].chainId == none)
+  let rows = exchangeCallRows(ChatMessage(id: "m", role: "assistant", text: "Asked", tools: calls))
+  #expect(rows.count == 2)
+  #expect(rows[0].kind == "exchange")
+  #expect(rows[0].link == "g1")
+  #expect(rows[0].chain == "k1")
+  #expect(rows[0].members == ["b"])
+  #expect(rows[0].authorId == "a")
+  #expect(rows[1].members == [])
+}
+
+test("an exchange's link hears only its own exchange, talks from a start to the room going idle") {
+  let start = RoomEvent(conversationId: "g1", chainId: "k1", event: "alia.agent_start", data: JSON.parse("{}"))
+  #expect(isExchangeEvent(start, conversationId: "g1", chain: "k1"))
+  #expect(isExchangeEvent(start, conversationId: "g1", chain: none))
+  #expect(!isExchangeEvent(start, conversationId: "g1", chain: "k2"))
+  #expect(!isExchangeEvent(start, conversationId: "g2", chain: none))
+  #expect(exchangeTalking(false, "alia.agent_start"))
+  #expect(exchangeTalking(true, "alia.agent_end"))
+  #expect(!exchangeTalking(true, "group.idle"))
+}
+
+test("a vote's answer is the message's poll: its counts and the reader's choice, under the card's own id") {
+  let text = "{\"id\":\"c1\",\"messages\":[{\"id\":\"m1\",\"role\":\"user\",\"content\":[{\"type\":\"poll\",\"question\":\"Lunch?\",\"options\":[{\"id\":\"1\",\"label\":\"Pizza\"},{\"id\":\"2\",\"label\":\"Salad\"}]}]}]}"
+  let store = ChatStore()
+  store.open(try JSON.decode(ApiConversation.self, from: text))
+  let held = store.messages[0].media[0]
+  #expect(!pollVoted(held))
+  store.setPoll("m1", JSON.parse("{\"type\":\"poll\",\"question\":\"Lunch?\",\"options\":[{\"id\":\"1\",\"label\":\"Pizza\",\"votes\":1,\"selected\":true},{\"id\":\"2\",\"label\":\"Salad\",\"votes\":0}]}"))
+  let voted = store.messages[0].media[0]
+  #expect(voted.id == held.id)
+  #expect(pollVoted(voted))
+  #expect(pollVotes(voted) == 1)
+  store.setPoll("m1", JSON.parse("{\"type\":\"contact\",\"name\":\"Ada\",\"phone\":\"123\"}"))
+  #expect(store.messages[0].media[0] == voted)
+  #expect(store.beginPollVote("m1"))
+  #expect(!store.beginPollVote("m1"))
+  store.endPollVote("m1")
+  #expect(store.pollsInFlight.isEmpty)
+}

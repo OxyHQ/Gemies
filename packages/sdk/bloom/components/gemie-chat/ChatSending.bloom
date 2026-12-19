@@ -189,6 +189,24 @@ public func voteOn(_ store: ChatStore, _ messageId: String, _ tapped: String) as
   store.endVote(messageId)
 }
 
+/// Votes in a message's poll, or takes the vote back with none (`usePollVote` and `MessagePoll` of the SDK): the server answers the poll as it now holds
+/// it for this reader, and the thread draws that. A press while the poll's vote is on its way does nothing; a refusal leaves the poll as it was and says so.
+public func votePoll(_ store: ChatStore, _ messageId: String, _ optionId: String?) async {
+  let failed = String(localized: "chat.poll.voteFailed", locale: ChatHost.shared.locale)
+  guard let conversation = store.conversation(of: messageId) else {
+    toast.error(failed)
+    return
+  }
+  if !store.beginPollVote(messageId) { return }
+  do {
+    let poll = try await ChatHost.shared.api().votePoll(conversation, messageId, optionId: optionId)
+    store.setPoll(messageId, poll)
+  } catch {
+    toast.error(failed)
+  }
+  store.endPollVote(messageId)
+}
+
 /// Sends the turn that failed again: the thread is cut back to the person's words and the turn goes under a new turn id (`retryFailedTurn`: the API keeps
 /// a receipt of the one that failed and would answer it with the same failure). Returns the words a gate refused, as `startTurn` does.
 public func retryTurn(_ store: ChatStore, agent: String?, power: Bool = false) async -> String? {
@@ -229,6 +247,7 @@ func runTurn(_ store: ChatStore, _ agent: String?, power: Bool) async -> String?
     access: host.access(),
     clientContext: host.context,
     hooks: host.turnHooks(),
+    pairedPhones: host.pairedPhones,
   )
 }
 

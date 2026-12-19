@@ -638,13 +638,14 @@
         "Comprobar permisos actuales del sistema (systemAccess) y concesiones por gemie (mayExecute)",
         "Emparejar el teléfono y guardar la clave en el almacén seguro"
       ],
-      "note": "Con sesión, en Android e iOS y con la app al frente, el teléfono pide la siguiente acción por HTTP (POST /devices/:id/next, cada 2,5 a 12 s; tras un fallo hasta 30 s) solo si la persona dejó algún gemie y alguna capacidad, la hace una sola vez y la contesta (…/actions/:id/result). Contactos (DeviceContacts), calendario (DeviceCalendar, una semana como máximo) y ubicación (Geolocation) solo con el permiso del sistema ya dado; llamada y mensaje abren tel: y sms: con Browser.open. Cada acción se comprueba contra los interruptores antes de hacerse y antes de salir su respuesta. En Android, Browser.open da tel: al marcador (ACTION_DIAL) y sms: al redactor (ACTION_SENDTO), como Linking.openURL (Bloom #2356). Falta verlo con cuenta en un dispositivo: sin probar en uno.",
+      "note": "Con sesión, en Android e iOS y con la app al frente, el teléfono pide la siguiente acción por HTTP (POST /devices/:id/next, cada 2,5 a 12 s; tras un fallo hasta 30 s) solo si la persona dejó algún gemie y alguna capacidad, la hace una sola vez y la contesta (…/actions/:id/result). Contactos (DeviceContacts), calendario (DeviceCalendar, una semana como máximo) y ubicación (Geolocation) solo con el permiso del sistema ya dado; llamada y mensaje abren tel: y sms: con Browser.open. Cada acción se comprueba contra los interruptores antes de hacerse y antes de salir su respuesta. En Android, Browser.open da tel: al marcador (ACTION_DIAL) y sms: al redactor (ACTION_SENDTO), como Linking.openURL (Bloom #2356). Cada turno de la app pide pairedPhones: true (ChatAccount.pairedPhones, como el turnRequest de use-alia-host.ts), y el servidor ofrece las herramientas phone_* a los gemies que la persona dejó; el Alia de otra app no lo pide. Falta verlo con cuenta en un dispositivo: sin probar en uno.",
       "native": [
         "packages/native/lib/device-connection/DeviceServing.bloom#followThisPhone",
         "packages/native/lib/device-connection/DeviceServing.bloom#perform",
         "packages/native/lib/device-connection/DeviceServing.bloom#mayExecute",
         "packages/native/lib/device-connection/DeviceConnection.bloom#systemAccess",
-        "packages/native/app/_layout.bloom#followThisPhone"
+        "packages/native/app/_layout.bloom#followThisPhone",
+        "packages/native/app/_layout.bloom#gemiesChatAccount"
       ]
     },
     {

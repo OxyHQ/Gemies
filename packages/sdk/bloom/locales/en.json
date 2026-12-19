@@ -299,7 +299,9 @@
       "title": "This link no longer works"
     },
     "poll": {
+      "removeVote": "Remove my vote",
       "selectOne": "Select one",
+      "voteFailed": "Couldn’t save your vote. Try again.",
       "votes": {
         "one": "%{count} vote",
         "other": "%{count} votes"

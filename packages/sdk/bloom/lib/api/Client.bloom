@@ -94,6 +94,8 @@ func answerJSON(_ response: HTTPResponse) -> JSONValue? {
 public enum ApiError: Error {
   /// The call needs the person and nobody is signed in.
   case noSession
+  /// The conversation read is not the exchange between gemies asked for (`gemieExchange`).
+  case notExchange
 }
 
 /// A call that needs the person: the path (with its query) to the body's JSON, or none when there is no session.
@@ -325,6 +327,46 @@ public struct AuthedAPI {
       jsonObject(fields),
     )
     if answer == none { throw ApiError.noSession }
+  }
+
+  /// Votes in a message's poll, or takes the vote back with none (`POST /v1/conversations/:id/messages/:id/poll-vote`, `{optionId}`, as `usePollVote`
+  /// sends it): the poll as the server now holds it for this reader, its counts and their own choice, as the message's `poll` part.
+  public func votePoll(_ conversation: String, _ message: String, optionId: String?) async throws -> JSONValue {
+    let choice: JSONValue = optionId.map { id in String.encode(id) } ?? JSONValue.null
+    guard let body = try await write(
+      "v1/conversations/\(conversation)/messages/\(message)/poll-vote",
+      jsonObject(["optionId": choice]),
+    ) else {
+      throw ApiError.noSession
+    }
+    // The answer names the message it voted in; one that names another, or carries no poll, is not this vote's.
+    guard body["messageId"]?.string == message, let poll = body["poll"], poll["type"]?.string == "poll" else {
+      throw ApiError.noSession
+    }
+    return poll
+  }
+
+  /// One conversation between gemies (ADR 0042) as `GemieConversationCard` and `GemieBetweenGemies` read it (`GET /v1/conversations/:id` with
+  /// `chainId`, `summary=1`, `exchangeLimit` and `before`): `chain` keeps one exchange of the pair (none: all of them); `summary` asks for its count
+  /// and no transcript; `limit` pages its transcript, from `before` back (none: the newest). A conversation that is not between gemies, or a server
+  /// that did not keep to the chain asked for, is not this exchange: a refusal, never another transcript.
+  public func gemieExchange(
+    _ id: String,
+    chain: String? = none,
+    summary: Bool = false,
+    limit: Int? = none,
+    before: String? = none,
+  ) async throws -> ApiGemieExchange {
+    var query: [String: String] = [:]
+    if summary { query["summary"] = "1" }
+    if let chainId = chain { query["chainId"] = chainId }
+    if let page = limit {
+      query["exchangeLimit"] = "\(page)"
+      if let cursor = before { query["before"] = cursor }
+    }
+    let exchange = try await decode("v1/conversations/\(id)", query, ApiGemieExchange.self)
+    if exchange.kind != "gemies" || (chain != none && exchange.chainId != chain) { throw ApiError.notExchange }
+    return exchange
   }
 
   /// Stops a running turn (`POST /v1/chat/turns/:id/cancel`, as `createChatTurnControl` sends it): the state the server answers with. Only `cancelled`

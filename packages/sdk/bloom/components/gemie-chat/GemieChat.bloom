@@ -343,6 +343,8 @@ public struct GemieChat: View {
       onReply: { target in reply = target },
       onReact: { id, emoji in reactTo(store, id, emoji) },
       onVote: { id, vote in Task { await voteOn(store, id, vote) } },
+      onPollVote: { id, option in Task { await votePoll(store, id, option) } },
+      pollsVoting: store.pollsInFlight,
       onRegenerate: { id in regenerate(id) },
       regenerateId: thread.regenerateId,
       onThought: { id in thought = id },

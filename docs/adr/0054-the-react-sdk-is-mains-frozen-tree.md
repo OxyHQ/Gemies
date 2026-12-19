@@ -48,16 +48,21 @@ version. It could not be pinned or published, and the React bridge is not coming
 ## Consequences
 
 - The bloom → main cutover leaves `packages/sdk` outside `packages/sdk/bloom` as it is on `main`.
-- Server contracts that only the dropped React commits used still have to reach the Bloom SDK. The API already serves all
-  of them on `bloom`. Follow-up work for `packages/sdk/bloom`:
-  - voting in a poll (`POST /v1/conversations/:id/messages/:messageId/poll-vote`, `{ optionId | null }`);
-  - sending poll, contact and location message parts (`ChatBody.bloom` sends text only, docs/native-migration.md S2);
-  - reading one exchange between gemies (`GET /v1/conversations/:id?summary=1&chainId=…&exchangeLimit=…&before=…`,
-    with `kind`, `chainId`, `messageCount` and `nextCursor`), and its count refreshing on `alia.agent_end` and
-    `group.idle`;
-  - `pairedPhones: true` in the turn body, which gives Alia the paired phone's tools.
-- `packages/sdk/bloom/bloom.json` still mentions `generate-bloom-views.mjs` in a comment. It is fixed with the next Bloom
-  SDK change.
+- Server contracts that only the dropped React commits used had to reach the Bloom SDK; the API already served all of
+  them on `bloom`. Done in `packages/sdk/bloom`:
+  - voting in a poll (`POST /v1/conversations/:id/messages/:messageId/poll-vote`, `{ optionId | null }`): `Api.votePoll`,
+    `votePoll` and `ChatStore.setPoll`, and the poll card votes until the reader voted, then shows the results and
+    "Remove my vote";
+  - sending poll, contact and location message parts: the "+" menu's Share form (`RichMessageForm`, `GemieChat.sendCard`),
+    in place since #460;
+  - reading one exchange between gemies (`GET /v1/conversations/:id?summary=1&chainId=…&exchangeLimit=…&before=…`):
+    `Api.gemieExchange`; each `sendMessage` call of a reply links its exchange (`gemieExchangeCalls`), and the link reads
+    its count and reads it again on `alia.agent_end` and `group.idle`. Not ported, for want of the UI: several exchanges
+    of one turn are separate links rather than one foldable group, and the link opens the pair's whole conversation,
+    since the conversation route carries no `chainId`;
+  - `pairedPhones: true` in the turn body (`ChatAccount.pairedPhones`), which the Gemies app sends on every turn as the
+    original app's host did, so the server offers the paired phone's tools to the gemies the person allowed.
+- `packages/sdk/bloom/bloom.json` no longer mentions `generate-bloom-views.mjs`.
 
 ## Alternatives considered
 

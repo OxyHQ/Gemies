@@ -94,6 +94,19 @@ public func mediaParts(_ content: JSONValue?, _ messageId: String) -> [ChatMedia
   return out
 }
 
+/// The cards of a message with its poll as the server now holds it for this reader (`withPoll` of `usePollVote`): the answer's `poll` part read as the
+/// message's own, under the card's own id. None when the answer is no poll or the message carries none.
+public func withPollAnswer(_ media: [ChatMedia], _ poll: JSONValue, _ messageId: String) -> [ChatMedia]? {
+  guard let held = media.firstIndex(where: { card in card.kind == "poll" }) else { return none }
+  guard let read = mediaParts(Array.encode([poll], { part in part }), messageId).first, read.kind == "poll" else { return none }
+  var out = media
+  out[held] = ChatMedia(id: media[held].id, kind: "poll", title: read.title, options: read.options)
+  return out
+}
+
+/// Whether the reader has voted in a poll: their choice is one of its options.
+public func pollVoted(_ media: ChatMedia) -> Bool { media.options.contains { option in option.selected } }
+
 /// The votes of a poll, all options together.
 public func pollVotes(_ media: ChatMedia) -> Int {
   var total = 0
