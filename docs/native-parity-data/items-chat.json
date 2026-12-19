@@ -2283,7 +2283,7 @@
       "id": "chat.dictation",
       "item": "Dictado por micrófono: grabar con ondas, ■ transcribe, ✕ cancela, errores tipados y un reintento",
       "ref": "packages/sdk/src/hooks/useDictation.ts#useDictationStore",
-      "status": "partial",
+      "status": "done",
       "covers": [
         "packages/sdk/src/lib/dictation.ts",
         "packages/sdk/src/lib/dictation-recorder.ts",
@@ -2304,24 +2304,28 @@
         "packages/sdk/bloom/lib/api/Transcription.bloom#transcriptionCode",
         "packages/sdk/bloom/state/chat-kit/Dictation.bloom"
       ],
-      "verified": "device",
+      "verified": "code",
       "impact": 4,
       "wave": 3,
-      "note": "Por lotes (POST de transcripción al parar), cinco minutos y reintento, medido en emulador (v61). No hace transcripción en vivo por socket como dictation-stream."
+      "note": "Grabar con ondas, ■ transcribe, ✕ cancela, errores tipados, un reintento del clip y la cuenta atrás de los últimos 30 s. En directo por el stream; por lotes cuando el API no da transcripción en vivo (TRANSCRIPTION_UNAVAILABLE al abrir)."
     },
     {
       "id": "chat.dictation-stream",
       "item": "Dictado en directo: segmentos interim y finales mientras se habla (socket)",
       "ref": "packages/sdk/src/lib/dictation-stream.ts",
-      "status": "missing",
+      "status": "partial",
       "covers": ["packages/sdk/src/lib/dictation-protocol.ts"],
       "size": "M",
-      "blocker": "none",
+      "blocker": "bloom:composer-live-transcript",
+      "native": [
+        "packages/sdk/bloom/lib/voice/DictationStream.bloom#DictationStream",
+        "packages/sdk/bloom/state/chat-kit/DictationSession.bloom#startLive"
+      ],
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "wave": 4,
-      "note": "Falta: segmentos interim y finales por socket mientras se habla. Ya no espera a Bloom: AudioStream de la std da PCM16 de 24 kHz en vivo y WebSocket existe."
+      "note": "El compositor dicta por el socket (AudioStream a 24 kHz): los finales llegan mientras se habla y están en el borrador al pulsar ■, sin subir el clip. Falta verlos mientras se habla: la fila de grabación del Composer de Bloom no tiene sitio para texto en vivo."
     },
     {
       "id": "chat.voice-launcher-button",
@@ -2852,6 +2856,14 @@
       "needs": "La marca de cada fuente en WebSearch de BloomUI (WebSearchBrand del kit: github, gitlab, bitbucket…, por dominio registrable), en lugar del punto.",
       "origin": "packages/sdk/src/lib/work-log.ts#webSearchLog",
       "items": ["chat.work-summary"],
+      "existing": ""
+    },
+    {
+      "id": "composer-live-transcript",
+      "title": "El texto dictado en vivo dentro del Composer mientras graba",
+      "needs": "Mientras graba, la fila de grabación del Composer (recordingRow de PortableComposer, ComposerRecordingRow de composer-states.ts) ocupa el sitio del campo: onda, cancelar, parar y enviar. No tiene opción para el texto que el dictado en directo ya oyó. Hace falta una opción del Composer, p. ej. `transcript: String` (los finales en el color del texto y lo provisional atenuado, anunciado con liveRegion polite), que la fila dibuje junto a la onda en web y Android.",
+      "origin": "packages/sdk/src/lib/dictation-stream.ts",
+      "items": ["chat.dictation-stream"],
       "existing": ""
     }
   ],

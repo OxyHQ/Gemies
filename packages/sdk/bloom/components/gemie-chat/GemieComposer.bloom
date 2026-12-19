@@ -60,11 +60,14 @@ public struct GemieComposer: View {
   @State private var dictation: Dictation = Dictation()
   private let prefs = ChatHost.shared
 
-  /// The microphone: `AudioRecorder` records (its level is the pill's wave), the square stops and transcribes, the text joins the draft.
+  /// The microphone: the stream carries the voice live (its level is the pill's wave) and the square ends it, or, where live transcription is
+  /// not there, `AudioRecorder` records and the square transcribes; the text joins the draft.
   func dictate() {
     Task {
       await startDictation(
         dictation,
+        live: liveDictation(prefs.locale),
+        onText: { text in draft = appendDictation(draft, text) },
         onLimit: {
           Task {
             _ = await finishDictation(
@@ -226,9 +229,13 @@ public struct GemieComposer: View {
     draft = hint.prompt
   }
 
-  /// The line over the composer: what the dictation is doing or why it failed, else what the "+" menu said, else the screen's notice.
+  /// The line over the composer: what the dictation is doing (its last seconds counted down) or why it failed, else what the "+" menu said, else the screen's notice.
   func line() -> String? {
     if dictation.phase == "transcribing" { return voiceWords(prefs.locale).transcribing }
+    // The last 30 seconds of a dictation are counted down (`dictationRemaining`).
+    if let left = dictation.remaining, dictation.phase == "recording" {
+      return String(localized: "voice.remaining", locale: prefs.locale).replacingOccurrences(of: "%{seconds}", with: "\(left)")
+    }
     if let code = dictation.failure { return dictationNotice(code, prefs.locale) }
     return attached ?? notice
   }

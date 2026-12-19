@@ -1,0 +1,235 @@
+// Streaming dictation's network half (ADR 0024; the SDK's `lib/dictation-stream.ts` and `lib/dictation-protocol.ts`): the microphone's PCM16 to
+// `GET /v1/audio/transcriptions/stream`, and Alia's segments back while the person speaks. It records nothing and draws nothing: the caller brings
+// PCM16 LE mono at 24 kHz (Bloom's `AudioStream`) and keeps the text its own way. A segment's `transcript.final` is the only text to keep;
+// `transcript.interim` and `transcript.delta` are display state the final supersedes. The model is the API's to choose (Kaana's cheapest
+// `transcription` line), never named here. When the stream cannot open (`TRANSCRIPTION_UNAVAILABLE`), batch `POST /v1/audio/transcriptions` is
+// the fallback (`Transcription.bloom`).
+//
+//   client: auth { token }, dictation.start { protocol: 1, language?, sampleRate: 24000 }
+//   alia:   dictation.ready { maxDurationMs }
+//   client: <binary PCM16 mono>, dictation.commit (end the segment now), dictation.end (no more audio)
+//   alia:   transcript.interim | transcript.delta | transcript.final { segment, text }, error { code, message, retryable },
+//           dictation.closed { reason }
+
+/// Turns a mismatch between the app and the API into a refusal instead of a misunderstanding (the API's `lib/dictation/protocol.ts`).
+public let DICTATION_PROTOCOL_VERSION = 1
+public let DICTATION_STREAM_PATH = "/v1/audio/transcriptions/stream"
+/// PCM16 mono at this rate: the one encoding the stream takes.
+public let DICTATION_SAMPLE_RATE = 24000
+/// How long `end()` waits for Alia's `dictation.closed` before closing the socket.
+public let DICTATION_END_TIMEOUT_MS = 8000
+/// Audio held until the socket is open and the start sent: ten seconds.
+public let DICTATION_MAX_HELD_BYTES = 10 * DICTATION_SAMPLE_RATE * 2
+
+let DICTATION_CLOSE_REASONS: [String] = ["ended", "max-duration", "idle-timeout", "error", "server-shutdown"]
+let DICTATION_ERROR_CODES: [String] = [
+  "TRANSCRIPTION_UNAVAILABLE",
+  "TRANSCRIPTION_LIMITED",
+  "TRANSCRIPTION_REJECTED",
+  "TRANSCRIPTION_FAILED",
+  "CLIP_TOO_LONG",
+  "INVALID_REQUEST",
+  "NOT_AUTHENTICATED",
+  "CREDENTIAL_NOT_SUPPORTED",
+]
+
+/// One of Alia's events on the stream.
+public enum DictationEvent: Equatable {
+  case ready(maxDurationMs: Int)
+  /// The segment's provisional text, whole, replacing its last interim.
+  case interim(segment: Int, text: String)
+  /// Locked text appended to the segment.
+  case delta(segment: Int, text: String)
+  /// The segment's final text: nothing follows for it, and it is the only text kept.
+  case final(segment: Int, text: String)
+  /// Why the dictation failed, as Alia names it (`TRANSCRIPTION_UNAVAILABLE`, …); `dictation.closed` follows.
+  case error(code: String, retryable: Bool)
+  /// How it ended (`ended`, `max-duration`, `idle-timeout`, `error`, `server-shutdown`): always last, once.
+  case closed(reason: String)
+}
+
+/// One server text frame, or none when it is not one of protocol 1's events.
+public func parseDictationEvent(_ raw: String) -> DictationEvent? {
+  guard let event = try? JSON.parse(raw), let type = event["type"]?.string else { return none }
+  switch type {
+  case "dictation.ready":
+    guard let ms = event["maxDurationMs"]?.int, ms > 0 else { return none }
+    return .ready(maxDurationMs: ms)
+  case "transcript.interim", "transcript.delta", "transcript.final":
+    guard let segment = event["segment"]?.int, segment >= 0, let text = event["text"]?.string else { return none }
+    if type == "transcript.interim" { return .interim(segment: segment, text: text) }
+    if type == "transcript.delta" { return .delta(segment: segment, text: text) }
+    return .final(segment: segment, text: text)
+  case "error":
+    guard let code = event["code"]?.string, DICTATION_ERROR_CODES.contains(code), event["message"]?.string != none else { return none }
+    return .error(code: code, retryable: event["retryable"]?.bool == true)
+  case "dictation.closed":
+    guard let reason = event["reason"]?.string, DICTATION_CLOSE_REASONS.contains(reason) else { return none }
+    return .closed(reason: reason)
+  default:
+    return none
+  }
+}
+
+/// `auth`, `dictation.start`, `dictation.commit` and `dictation.end` as the text frames Alia reads.
+func dictationAuthFrame(_ token: String) -> String { JSON.stringify(jsonObject(["type": String.encode("auth"), "token": String.encode(token)])) }
+
+func dictationStartFrame(_ language: String?) -> String {
+  var fields: [String: JSONValue] = [
+    "type": String.encode("dictation.start"),
+    "protocol": Int.encode(DICTATION_PROTOCOL_VERSION),
+    "sampleRate": Int.encode(DICTATION_SAMPLE_RATE),
+  ]
+  if let spoken = language { fields["language"] = String.encode(spoken) }
+  return JSON.stringify(jsonObject(fields))
+}
+
+func dictationFrame(_ type: String) -> String { JSON.stringify(jsonObject(["type": String.encode(type)])) }
+
+/// What the stream heard so far: each segment's final once it came, the only text kept (interim and delta text is display state the final
+/// supersedes, for a composer that can draw it), and whether Alia accepted the dictation.
+public struct DictationTranscript: Equatable {
+  public private(set) var finals: [Int: String] = [:]
+  /// Alia accepted the dictation (`dictation.ready`).
+  public private(set) var ready: Bool = false
+
+  public init() {}
+
+  /// `event` applied.
+  public mutating func apply(_ event: DictationEvent) {
+    switch event {
+    case .ready:
+      ready = true
+    case let .final(segment, text):
+      finals[segment] = text
+    default:
+      break
+    }
+  }
+
+  /// The kept text: the finals in the order they were spoken, one space between them.
+  public var text: String {
+    var words: [String] = []
+    for segment in finals.keys.sorted() {
+      let said = (finals[segment] ?? "").trimmed()
+      if !said.isEmpty { words.append(said) }
+    }
+    return words.joined(separator: " ")
+  }
+}
+
+/// One streaming dictation: `append` the microphone's frames, `end` it for the last finals, or `close` it. `onEvent` hears Alia's events in order,
+/// always ending with one `closed`; a connection Alia never answered on, or one that dropped, is a retryable `TRANSCRIPTION_FAILED`.
+public final class DictationStream {
+  let url: String
+  let language: String?
+  let getToken: () async -> String?
+  let onEvent: (DictationEvent) -> Void
+  var socket: VoiceSocketLink? = none
+  var started: Bool = false
+  var finished: Bool = false
+  var endRequested: Bool = false
+  var held: [[Int]] = []
+  var heldBytes: Int = 0
+  /// What `end` waits on: Alia's close, or the timeout; `finish` cancels it.
+  var ending: Task<Unit>? = none
+  /// How it closed, once it has.
+  public private(set) var closedReason: String? = none
+
+  /// Opens the socket at once: frames appended before Alia is told to start are held (ten seconds at most) and sent after the start.
+  public init(
+    apiUrl: String,
+    language: String?,
+    getToken: () async -> String?,
+    onEvent: (DictationEvent) -> Void,
+    transport: VoiceTransport = VoiceTransport.webSocket,
+  ) {
+    self.url = apiSocketUrl(apiUrl, DICTATION_STREAM_PATH)
+    self.language = language
+    self.getToken = getToken
+    self.onEvent = onEvent
+    self.socket = transport.open(
+      url,
+      VoiceSocketHandlers(
+        onOpen: { _ = Task.run { _ in await self.begin() } },
+        onText: { text in self.receive(text) },
+        onBinary: { _ in },
+        onClose: { self.lost() },
+      ),
+    )
+  }
+
+  /// The credential is the first text frame (`auth`), never a header: a browser cannot send one.
+  func begin() async {
+    let token = await getToken()
+    if finished { return }
+    guard let value = token, !value.isEmpty else {
+      onEvent(.error(code: "NOT_AUTHENTICATED", retryable: false))
+      finish("error", report: true)
+      return
+    }
+    guard let link = socket, link.isOpen() else { return }
+    _ = link.send(dictationAuthFrame(value))
+    _ = link.send(dictationStartFrame(language))
+    started = true
+    for frame in held { _ = link.sendBytes(frame) }
+    held = []
+    heldBytes = 0
+    if endRequested { _ = link.send(dictationFrame("dictation.end")) }
+  }
+
+  func receive(_ text: String) {
+    if finished { return }
+    guard let event = parseDictationEvent(text) else { return }
+    onEvent(event)
+    if case let .closed(reason) = event { finish(reason, report: false) }
+  }
+
+  /// The socket closed before Alia said the dictation had.
+  func lost() {
+    if finished { return }
+    onEvent(.error(code: "TRANSCRIPTION_FAILED", retryable: true))
+    finish("error", report: true)
+  }
+
+  func finish(_ reason: String, report: Bool) {
+    if finished { return }
+    finished = true
+    closedReason = reason
+    ending?.cancel()
+    held = []
+    let link = socket
+    socket = none
+    link?.close()
+    if report { onEvent(.closed(reason: reason)) }
+  }
+
+  /// One microphone frame: PCM16 LE, mono, `DICTATION_SAMPLE_RATE` Hz, as bytes.
+  public func append(_ pcm: [Int]) {
+    if finished || endRequested || pcm.isEmpty { return }
+    if started, let link = socket, link.isOpen() {
+      _ = link.sendBytes(pcm)
+      return
+    }
+    if heldBytes + pcm.count > DICTATION_MAX_HELD_BYTES { return }
+    held.append(pcm)
+    heldBytes += pcm.count
+  }
+
+  /// No more audio: returns once Alia has sent the last finals and closed, or after `DICTATION_END_TIMEOUT_MS` without her answer. Says how it closed.
+  public func end() async -> String {
+    if !finished && !endRequested {
+      endRequested = true
+      if started { _ = socket?.send(dictationFrame("dictation.end")) }
+      ending = Task.run { signal in try await sleep(for: .milliseconds(DICTATION_END_TIMEOUT_MS), cancellation: signal) }
+    }
+    if !finished, let wait = ending {
+      // Alia's close cancels the wait (`finish`); the timeout ends it without her.
+      if (try? await wait.value()) != none { finish("ended", report: true) }
+    }
+    return closedReason ?? "ended"
+  }
+
+  /// Drops the dictation now; nothing more is reported.
+  public func close() { finish("ended", report: false) }
+}

@@ -319,7 +319,10 @@ public func encodeAssistantAudioFrame(_ itemId: String, _ pcm: [Int]) -> [Int] {
 }
 
 /// `https://api.gemies.ai` → `wss://api.gemies.ai/v1/voice/session`.
-public func voiceSessionUrl(_ apiUrl: String) -> String {
+public func voiceSessionUrl(_ apiUrl: String) -> String { apiSocketUrl(apiUrl, VOICE_SESSION_PATH) }
+
+/// The socket at `path` of a Gemies API origin: `https://` becomes `wss://`, `http://` `ws://`.
+public func apiSocketUrl(_ apiUrl: String, _ path: String) -> String {
   var base = apiUrl
   while base.hasSuffix("/") { base = String(base.dropLast(1)) }
   var ws = base
@@ -328,7 +331,7 @@ public func voiceSessionUrl(_ apiUrl: String) -> String {
   } else if base.hasPrefix("http://") {
     ws = "ws://" + base.droppingPrefix("http://")
   }
-  return ws + VOICE_SESSION_PATH
+  return ws + path
 }
 
 /// `text` as UTF-8 bytes, from its UTF-16 code units (a lone surrogate is U+FFFD).
