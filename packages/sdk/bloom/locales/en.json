@@ -175,10 +175,6 @@
     "copiedToClipboard": "Copied to clipboard",
     "dislike": "Dislike",
     "dismiss": "Dismiss",
-    "empty": {
-      "message": "Write the first message below.",
-      "title": "Nothing said yet"
-    },
     "exchange": {
       "group": "%{count} Gemies",
       "one": "%{count} message",
@@ -287,7 +283,11 @@
     "typingSuffix": "is typing…",
     "working": "Working",
     "yesterday": "Yesterday",
-    "you": "You"
+    "you": "You",
+    "greeting": "Hi, what's on your mind?",
+    "greetingNamed": "Hi %{name}, what's on your mind?",
+    "composerMessage": "Message",
+    "askLead": "Ask %{name}..."
   },
   "composer": {
     "canvas": "Canvas",

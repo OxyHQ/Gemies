@@ -175,10 +175,6 @@
     "copiedToClipboard": "Copiado al portapapeles",
     "dislike": "No me gusta",
     "dismiss": "Descartar",
-    "empty": {
-      "message": "Escribe el primer mensaje abajo.",
-      "title": "Aún no se ha dicho nada"
-    },
     "exchange": {
       "group": "%{count} Gemies",
       "one": "%{count} mensaje",
@@ -287,7 +283,11 @@
     "typingSuffix": "está escribiendo…",
     "working": "Trabajando",
     "yesterday": "Ayer",
-    "you": "Tú"
+    "you": "Tú",
+    "greeting": "Hola, ¿qué tienes en mente?",
+    "greetingNamed": "Hola %{name}, ¿qué tienes en mente?",
+    "composerMessage": "Mensaje",
+    "askLead": "Pregúntale lo que quieras a %{name}"
   },
   "composer": {
     "canvas": "Lienzo",

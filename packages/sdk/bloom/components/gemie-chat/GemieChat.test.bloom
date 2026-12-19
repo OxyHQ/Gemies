@@ -83,3 +83,17 @@ test("an empty first turn offers the gemie's starters, which send; files waiting
   #expect(composerHints([], draft: "Hi", firstTurn: true, starters: ["Plan my week"], "en").isEmpty)
   #expect(composerHints([], draft: "", firstTurn: false, starters: ["Plan my week"], "en").isEmpty)
 }
+
+test("an empty chat greets the person by name, the address on its own line") {
+  let text = chatText("en")
+  #expect(greetingLines(chatGreeting(text, name: "Nate")) == ["Hi Nate,", "what's on your mind?"])
+  #expect(greetingLines(chatGreeting(text, name: none)) == ["Hi,", "what's on your mind?"])
+  #expect(greetingLines("Hello") == ["Hello"])
+  #expect(greetingLines("Hi,") == ["Hi,"])
+}
+
+test("a group's composer says Message and a gemie's asks it by name") {
+  #expect(leadPlaceholder(members: 2, lead: "Craft", "en") == "Message")
+  #expect(leadPlaceholder(members: 0, lead: "Craft", "en") == "Ask Craft...")
+  #expect(leadPlaceholder(members: 0, lead: none, "en") == none)
+}
