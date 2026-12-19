@@ -66,7 +66,10 @@ vi.mock('../../lib/agent-identity.js', () => ({
   agentPromptName: (agent: { name: string | null; handle: string | null }) =>
     agent.name ?? agent.handle ?? 'Agent',
 }));
-vi.mock('../../domain/alia-gemie.js', () => ({ ALIA_GEMIE_ID: 'alia-gemie' }));
+// The default gemie, her row with its Oxy identity attached (`loadAliaGemie`).
+vi.mock('../../lib/alia-gemie.js', () => ({
+  loadAliaGemie: async () => ({ ...ALIA, name: 'Alia', handle: 'alia' }),
+}));
 vi.mock('../../lib/agent-account.js', () => ({
   loadGrantableGemie: state.loadGrantable,
   refusalMessage: () => 'refused',
