@@ -52,6 +52,8 @@ public struct GemieCallScreen: View {
       avatar: calls.peer?.avatar,
       avatarView: GemieCallAvatar(peer: calls.peer),
       color: callColor(calls.peer),
+      // The ambient field behind the caller (the original's `backdrop`), moving with the call's voices.
+      backdrop: AmbientField({ input: device.inputLevel, output: device.outputLevel }),
       status: calls.status,
       duration: voiceCallDuration(calls.seconds),
       statusText: calls.notice ?? "",

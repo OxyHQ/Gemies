@@ -49,6 +49,8 @@ public struct GemieComposer: View {
   @State private var attached: String? = none
   /// The camera panel the add menu's Camera opens (`CameraSheet`).
   @State private var cameraOpen: Bool = false
+  /// Files are dragged over the composer (the web's drag, `useComposerDropTarget`'s answer).
+  @State private var dropping: Bool = false
   /// The microphone's recording and transcription.
   @State private var dictation: Dictation = Dictation()
   private let prefs = ChatHost.shared
@@ -115,10 +117,15 @@ public struct GemieComposer: View {
     Task { attachPicked(await pickPhotos()) }
   }
 
+  /// Whether files given to the composer now are taken (`acceptsFiles`): it is open, takes pictures, and no turn holds it.
+  func acceptsFiles() -> Bool {
+    !disabled && images == .available && !(busy && mode == .attached)
+  }
+
   /// Files dropped on the composer or pasted into it (`useComposerDropTarget`, `useComposerPasteTarget`): taken as the picker's photos while the
   /// composer takes files, and swallowed otherwise, so the browser neither opens them nor writes them into the draft.
   func receive(_ files: [PickedDocument]) {
-    if disabled || images != .available || (busy && mode == .attached) {
+    if !acceptsFiles() {
       for file in files { file.release() }
       return
     }
@@ -290,7 +297,18 @@ public struct GemieComposer: View {
       cancelReplyLabel: chatActionWords(prefs.locale).cancel,
       onCancelReply: { onClearReply?.() },
       // The web's drop and paste of files onto the composer (`FileDrop`); a phone's files come from the "+".
-      composer: { FileDrop(onDrop: { files in receive(files) }, onPaste: { files in receive(files) }) { field().disabled(disabled) } },
+      // While files are dragged over it, the hint over it says whether they will be taken (`ComposerDropOverlay`).
+      composer: {
+        FileDrop(
+          onDrop: { files in receive(files) },
+          onPaste: { files in receive(files) },
+          onTargetChange: { over in dropping = over },
+        ) {
+          field()
+          .disabled(disabled)
+          .overlay(ComposerDropHint(shown: dropping && images != .absent, accepts: acceptsFiles(), words: attachText(prefs.locale)))
+        }
+      },
     )
     .sheet(
       cameraOpen,
@@ -309,5 +327,29 @@ public struct GemieComposer: View {
       },
       { title: cameraText(prefs.locale).shutter, onDismiss: { cameraOpen = false } },
     )
+  }
+}
+
+/// What a file drag looks like over the composer (`ComposerDropOverlay`): a dashed ring in the accent over the page's colour, saying whether
+/// the files will be attached. It takes no touch, so the drag stays the composer's, and it is announced as well as drawn.
+struct ComposerDropHint: View {
+  let shown: Bool
+  let accepts: Bool
+  let words: AttachWords
+
+  var body: some View {
+    if shown {
+      VStack(alignment: .center, spacing: .none) {
+        Text(accepts ? words.dropHint : words.dropUnavailable).font(.body2).weight(.medium).textAlign(.center)
+      }
+      .frame(width: .full, height: .full)
+      .justify(.center)
+      .background(.background)
+      .border(.primary, .thick)
+      .borderStyle(.dashed)
+      .corner(.xxl)
+      .allowsHitTesting(false)
+      .liveRegion(.polite)
+    }
   }
 }
