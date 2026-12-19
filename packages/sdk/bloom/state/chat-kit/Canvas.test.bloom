@@ -1,0 +1,157 @@
+import Api
+import ChatKit
+
+func canvasCall(_ json: String) -> ChatTool {
+  readTools([try! JSON.decode(ApiToolInvocation.self, from: json)])[0]
+}
+
+test("a finished canvas call is its artifact; one running, refused or of another tool is none") {
+  let chart = canvasCall(
+    "{\"toolCallId\":\"c1\",\"toolName\":\"canvas\",\"state\":\"result\",\"result\":{\"type\":\"chart\",\"title\":\"Sales\",\"data\":{\"chartType\":\"bar\"}}}",
+  )
+  #expect(canvasResult(chart)?.type == "chart")
+  #expect(canvasResult(chart)?.title == "Sales")
+  #expect(canvasResult(chart)?.id == "c1")
+  let untitled = canvasCall(
+    "{\"toolCallId\":\"c2\",\"toolName\":\"canvas\",\"state\":\"result\",\"result\":{\"type\":\"markdown\",\"data\":{\"content\":\"# Hi\"}}}",
+  )
+  #expect(canvasResult(untitled)?.title == "markdown")
+  #expect(
+    canvasResult(
+      canvasCall("{\"toolCallId\":\"c3\",\"toolName\":\"canvas\",\"state\":\"call\"}"),
+    ) ==
+      none,
+  )
+  #expect(
+    canvasResult(
+      canvasCall(
+        "{\"toolCallId\":\"c4\",\"toolName\":\"canvas\",\"state\":\"result\",\"result\":{\"error\":\"no\"}}",
+      ),
+    ) ==
+      none,
+  )
+  #expect(
+    canvasResult(
+      canvasCall(
+        "{\"toolCallId\":\"c5\",\"toolName\":\"canvas\",\"state\":\"result\",\"result\":{\"type\":\"chart\",\"data\":null}}",
+      ),
+    ) ==
+      none,
+  )
+  #expect(
+    canvasResult(
+      canvasCall(
+        "{\"toolCallId\":\"c6\",\"toolName\":\"webSearch\",\"state\":\"result\",\"result\":{\"type\":\"chart\",\"data\":{}}}",
+      ),
+    ) ==
+      none,
+  )
+}
+
+test("a generated file is code when it names its language and a document otherwise; a tool's own artifact keeps its type") {
+  let code = canvasCall(
+    "{\"toolCallId\":\"g1\",\"toolName\":\"generateFile\",\"state\":\"result\",\"result\":{\"filename\":\"app.ts\",\"language\":\"ts\",\"content\":\"let a = 1\"}}",
+  )
+  let drawn = canvasArtifact(code)
+  #expect(drawn?.type == "code")
+  #expect(drawn?.title == "app.ts")
+  #expect(drawn.flatMap { canvasCode($0) }?.0 == "ts")
+  #expect(drawn.flatMap { canvasCode($0) }?.1 == "let a = 1")
+  let doc = canvasArtifact(
+    canvasCall(
+      "{\"toolCallId\":\"g2\",\"toolName\":\"generateFile\",\"state\":\"result\",\"result\":{\"title\":\"Notes\",\"content\":\"# Notes\"}}",
+    ),
+  )
+  #expect(doc?.type == "markdown")
+  #expect(doc.map { canvasDocument($0) } == "# Notes")
+  let own = canvasArtifact(
+    canvasCall(
+      "{\"toolCallId\":\"a1\",\"toolName\":\"report\",\"state\":\"result\",\"result\":{\"artifact\":{\"type\":\"table\",\"data\":{\"headers\":[\"A\"]}}}}",
+    ),
+  )
+  #expect(own?.type == "table")
+  #expect(own?.title == "report")
+  #expect(
+    canvasArtifact(
+      canvasCall(
+        "{\"toolCallId\":\"g3\",\"toolName\":\"generateFile\",\"state\":\"result\",\"result\":{\"error\":\"disk\"}}",
+      ),
+    ) ==
+      none,
+  )
+}
+
+test("the sheet shows the conversation's last artifact that is not an image, and a new one of the reply on its way opens it") {
+  let image = canvasCall(
+    "{\"toolCallId\":\"i\",\"toolName\":\"canvas\",\"state\":\"result\",\"result\":{\"type\":\"image\",\"data\":{\"alt\":\"A cat\"}}}",
+  )
+  let doc = canvasCall(
+    "{\"toolCallId\":\"d\",\"toolName\":\"canvas\",\"state\":\"result\",\"result\":{\"type\":\"markdown\",\"data\":{\"content\":\"x\"}}}",
+  )
+  let stored = ChatMessage(id: "m", role: "assistant", text: "", tools: [doc])
+  let all = conversationCanvases([stored], live: [image])
+  #expect(all.count == 2)
+  #expect(currentCanvas(all)?.id == "d")
+  #expect(currentCanvas([]) == none)
+  #expect(liveCanvasId([image]) == "i")
+  #expect(liveCanvasId([]) == "")
+}
+
+test("a chart, a table, a form, a dashboard and a deck read what is there and nothing else") {
+  let chart = canvasChart(
+    try! JSON.decode(
+      JSONValue.self,
+      from: "{\"chartType\":\"line\",\"labels\":[\"Jan\",\"Feb\",\"Mar\"],\"datasets\":[{\"label\":\"Visits\",\"values\":[1,\"x\"]}]}",
+    ),
+  )
+  #expect(chart.kind == "line")
+  let values = seriesValues(chart, chart.series[0])
+  #expect(values.count == 3)
+  #expect(values[0].1 == 1.0)
+  #expect(values[1].1 == 0.0)
+  #expect(values[2].1 == 0.0)
+  let table = canvasTable(
+    try! JSON.decode(
+      JSONValue.self,
+      from: "{\"headers\":[\"Name\",\"Age\"],\"rows\":[[\"Ana\",31],[\"Bo\",2.5]]}",
+    ),
+  )
+  #expect(table.headers == ["Name", "Age"])
+  #expect(table.rows[0] == ["Ana", "31"])
+  #expect(table.rows[1] == ["Bo", "2.5"])
+  let fields = canvasFields(
+    try! JSON.decode(
+      JSONValue.self,
+      from: "{\"fields\":[{\"name\":\"size\",\"type\":\"select\",\"label\":\"Size\",\"options\":[\"S\",\"M\"]},{\"type\":\"text\",\"label\":\"Name\"}]}",
+    ),
+  )
+  #expect(fields[0].options == ["S", "M"])
+  #expect(fields[1].name == "field-2")
+  let widgets = canvasWidgets(
+    try! JSON.decode(
+      JSONValue.self,
+      from: "{\"widgets\":[{\"kind\":\"stat\",\"label\":\"Revenue\",\"value\":\"$4k\",\"delta\":\"+5%\"},{\"kind\":\"text\",\"content\":\"Done\"}]}",
+    ),
+  )
+  #expect(widgets[0].delta == "+5%")
+  #expect(widgets[1].content == "Done")
+  let slides = canvasSlides(
+    try! JSON.decode(
+      JSONValue.self,
+      from: "{\"slides\":[{\"title\":\"Plan\",\"bullets\":[\"One\",\"Two\"]}]}",
+    ),
+  )
+  #expect(slides[0].bullets == "- One\n- Two")
+  #expect(canvasChart(none).series.isEmpty)
+}
+
+test("a shared reply carries the canvases it drew, and a reply of canvases alone is still shown") {
+  let shared = try! JSON.decode(
+    ApiSharedConversation.self,
+    from: "{\"title\":\"T\",\"expiresAt\":\"2027-01-01T00:00:00Z\",\"messages\":[{\"role\":\"user\",\"content\":\"chart it\"},{\"role\":\"assistant\",\"content\":\"\",\"artifacts\":[{\"id\":\"c\",\"type\":\"chart\",\"title\":\"\",\"data\":{\"labels\":[]}},{\"id\":\"n\",\"type\":\"table\",\"data\":null}]}]}",
+  )
+  let messages = sharedChatMessages(shared)
+  #expect(messages.count == 2)
+  #expect(messages[1].canvases.count == 1)
+  #expect(messages[1].canvases[0].title == "chart")
+}

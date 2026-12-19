@@ -69,6 +69,8 @@ public struct GemieChat: View {
   /// Alia's features it offers the person present, read each time the chat opens on it (a gate moves with the person's plan).
   @State private var starters: [String] = []
   @State private var features: [ApiAgentFeature] = []
+  /// The canvas sheet is up: a canvas the reply on its way drew opens it (`onArtifact`), and so does the "+"'s Canvas.
+  @State private var canvasOpen: Bool = false
   private let host = ChatHost.shared
   private let calls = GemieCalls.shared
 
@@ -237,6 +239,13 @@ public struct GemieChat: View {
       await Task.cancellation
     }
     .task(id: "\(agent ?? "")-\(host.accountId ?? "")") { await loadOffer() }
+    // A new canvas of the reply on its way opens the sheet; the stored ones of a conversation read again do not.
+    .task(id: liveCanvasId(store.liveTools)) { if !liveCanvasId(store.liveTools).isEmpty { canvasOpen = true } }
+    .sheet(
+      canvasOpen,
+      { BottomSheet(ChatCanvasSheet(canvases: conversationCanvases(store.messages, live: store.liveTools))) },
+      { title: canvasLabel("panel.code"), onDismiss: { canvasOpen = false } },
+    )
     // The open conversation live on the account's realtime connection (the app's one, held by the app while someone is signed in): the
     // messages other devices, gemies and group members add, its reactions and its room (`followOpenThread`).
     .task(id: "\(store.conversationId ?? "")-\(host.accountId ?? "")") {
@@ -333,6 +342,7 @@ public struct GemieChat: View {
         onStarter: { prompt in sendWords(prompt) },
         images: offer(GEMIE_FEATURE_IMAGES),
         documents: offer(GEMIE_FEATURE_DOCUMENTS),
+        onCanvas: { canvasOpen = true },
       )
     }
   }

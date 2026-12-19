@@ -1,0 +1,346 @@
+// A reply's canvas (`components/canvas/CanvasComponent.tsx` and its renderers), on Bloom's own pieces:
+//
+//  - code: BloomUI's `CodeBlock`, the file name in its header (`CodeRenderer`);
+//  - chart: BloomUI's chart cards (`ChartRenderer`): one `line` series on `LineChartCard`, a `pie` on `BarListCard` in shares of the whole, bars or
+//    several series on `BarListCard` in values, one tab per series;
+//  - table: BloomUI's `DataTable`, 100 a column before it scrolls sideways (`TableRenderer`);
+//  - markdown, an artifact with no language: the reply's own Markdown (`MarkdownRenderer` is `ReplyMarkdown`);
+//  - form: `Field`s with `TextField`, `Picker` and `Checkbox` (`FormRenderer`). No Submit: nothing hands its values back to the conversation (the original
+//    draws the button only with an `onSubmit`, which no caller passes);
+//  - dashboard: its stats in a wrapping row of cards, then its charts, tables and notes, each drawn as above (`DashboardRenderer`);
+//  - deck: a card per slide in reading order, its number beside its title (`DeckRenderer`);
+//  - image: its description; a type the app does not draw says so.
+//
+// Every canvas but code and a chart carries its title over it. A shared conversation draws them in the reply; the app opens them in the canvas sheet.
+
+import ChartCards
+import ChatKit
+import Code
+import DataTable
+
+/// Below this width per column the table scrolls sideways instead of squeezing (`COLUMN_MIN_WIDTH`).
+let CANVAS_COLUMN_MIN_WIDTH = 100.0
+
+/// A stat card's narrowest width before the row wraps (`stat.minWidth`).
+let CANVAS_STAT_MIN_WIDTH = 144.0
+
+func canvasLabel(_ key: String) -> String { String.localized(key, locale: ChatHost.shared.locale) }
+
+/// A number as the reader writes it, three decimals at most (`formatNumber`).
+func canvasNumber(_ value: Double) -> String {
+  value.formatted(fractionDigits: 0...3, locale: ChatHost.shared.locale)
+}
+
+public struct ChatCanvasView: View {
+  let canvas: ChatCanvas
+
+  public var body: some View {
+    if let code = canvasCode(canvas) {
+      ChatCanvasCode(language: code.0, code: code.1, filename: canvas.title)
+    } else if canvas.type == "chart" {
+      ChatCanvasChart(chart: canvasChart(canvas.data), title: canvas.title)
+    } else {
+      VStack(alignment: .leading, spacing: .md) {
+        Text(canvas.title).weight(.semibold)
+        if canvas.type == "table" {
+          ChatCanvasTable(table: canvasTable(canvas.data), title: canvas.title)
+        } else if canvas.type == "form" {
+          ChatCanvasForm(fields: canvasFields(canvas.data))
+        } else if canvas.type == "image" {
+          Text(canvasWords(canvas.data["alt"]) ?? canvasLabel("panels.canvas.image"))
+          .foregroundStyle(.muted)
+        } else if canvas.type == "markdown" || canvas.type == "artifact" {
+          ReplyBody(text: canvasDocument(canvas))
+        } else if canvas.type == "deck" {
+          ChatCanvasDeck(slides: canvasSlides(canvas.data))
+        } else if canvas.type == "dashboard" {
+          ChatCanvasDashboard(widgets: canvasWidgets(canvas.data))
+        } else {
+          Text(
+            canvasLabel("panels.canvas.unsupported").replacingOccurrences(
+              of: "%{type}",
+              with: canvas.type,
+            ),
+          )
+          .foregroundStyle(.muted)
+        }
+      }
+      .frame(width: .full)
+    }
+  }
+}
+
+/// Code with its file name and the copy button (`CodeRenderer`).
+struct ChatCanvasCode: View {
+  let language: String
+  let code: String
+  let filename: String
+
+  var body: some View {
+    CodeBlock(
+      code: code,
+      language: language.isEmpty ? none : language,
+      filename: filename,
+      copyLabel: canvasLabel("panels.code.copy"),
+      copiedLabel: canvasLabel("panels.code.copied"),
+    )
+    .frame(width: .full)
+  }
+}
+
+/// A generated chart on BloomUI's chart cards (`ChartRenderer`).
+struct ChatCanvasChart: View {
+  let chart: CanvasChart
+  /// The canvas's title, the chart's name when its series has none.
+  let title: String
+
+  func items(_ series: CanvasSeries) -> [BarListItem] {
+    seriesValues(chart, series).map { pair in BarListItem(label: pair.0, value: pair.1) }
+  }
+
+  var body: some View {
+    let format: (Double) -> String = { value in canvasNumber(value) }
+    if chart.kind == "line" && chart.series.count == 1 {
+      let series = chart.series[0]
+      LineChartCard(
+        title: series.label.isEmpty ? title : series.label,
+        data: seriesValues(chart, series).map { pair in LinePoint(label: pair.0, value: pair.1) },
+        pointTitle: { point, _ in point.label },
+        format: format,
+        formatAxisValue: format,
+        accessibilityLabel: title,
+      )
+      .frame(width: .full)
+    } else if chart.kind == "pie" || chart.series.count <= 1 {
+      let pie = chart.kind == "pie"
+      let first = chart.series.first
+      BarListCard(
+        items: first.map { series in items(series) } ?? [],
+        title: (first?.label ?? "").isEmpty ? title : first?.label,
+        metricLabel: canvasLabel(pie ? "panels.chart.share" : "panels.chart.value"),
+        metric: pie ? .share : .value,
+        format: format,
+        limit: chart.labels.count,
+      )
+      .frame(width: .full)
+    } else {
+      BarListCard(
+        tabs: chart.series
+          .enumerated()
+          .map {
+            pair in
+            BarListTab(
+              id: "series-\(pair.offset)",
+              label: pair.element.label,
+              items: items(pair.element),
+            )
+          },
+        metricLabel: canvasLabel("panels.chart.value"),
+        metric: .value,
+        format: format,
+        limit: chart.labels.count,
+      )
+      .frame(width: .full)
+    }
+  }
+}
+
+/// A row of a generated table, by its place.
+struct CanvasTableRow {
+  let id: String
+  let cells: [String]
+}
+
+/// A generated table on BloomUI's `DataTable` (`TableRenderer`): every row on one page, in the order it came, nothing to sort.
+struct ChatCanvasTable: View {
+  let table: CanvasTable
+  let title: String
+
+  var body: some View {
+    let rows = table.rows
+      .enumerated()
+      .map { pair in CanvasTableRow(id: "row-\(pair.offset)", cells: pair.element) }
+    DataTable(
+      rows: rows,
+      columns: table.headers
+        .enumerated()
+        .map { pair in
+          let index = pair.offset
+          return DataColumn(
+            id: "column-\(index)",
+            header: pair.element,
+            value: { row in .text(index < row.cells.count ? row.cells[index] : "") },
+            minWidth: CANVAS_COLUMN_MIN_WIDTH,
+            sortable: false,
+          )
+        },
+      id: { row in row.id },
+      label: title,
+      pageSize: max(1, rows.count),
+      minWidth: Double(table.headers.count) * CANVAS_COLUMN_MIN_WIDTH,
+    )
+    .frame(width: .full)
+  }
+}
+
+/// A generated form on Bloom's controls (`FormRenderer`): what is typed, picked and checked stays in the form.
+struct ChatCanvasForm: View {
+  let fields: [CanvasField]
+  @State private var texts: [String: String] = [:]
+  @State private var picks: [String: String] = [:]
+  @State private var checks: [String: Bool] = [:]
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .lg) {
+      for field in fields {
+        if field.type == "checkbox" {
+          Checkbox(
+            Binding(
+              get: checks[field.name] ?? false,
+              set: { on in
+                var next = checks
+                next[field.name] = on
+                checks = next
+              },
+            ),
+            field.label,
+          )
+          .id(field.name)
+        } else if field.type == "select" {
+          Field(field.label) {
+            Picker(
+              Binding(
+                get: picks[field.name],
+                set: { value in
+                  var next = picks
+                  next[field.name] = value
+                  picks = next
+                },
+              ),
+            ) { for option in field.options { Option(option, option) } }
+            .placeholder(canvasLabel("panels.form.select"))
+            .label(field.label)
+          }
+          .id(field.name)
+        } else {
+          Field(field.label) {
+            TextField(
+              Binding(
+                get: texts[field.name] ?? "",
+                set: { value in
+                  var next = texts
+                  next[field.name] = value
+                  texts = next
+                },
+              ),
+              field.label,
+            )
+            .placeholder(
+              canvasLabel("panels.form.enter").replacingOccurrences(
+                of: "%{field}",
+                with: field.label.lowercased(),
+              ),
+            )
+          }
+          .id(field.name)
+        }
+      }
+    }
+    .frame(width: .full)
+  }
+}
+
+/// A dashboard (`DashboardRenderer`): its stats in a row that wraps, then its charts, tables and notes in order.
+struct ChatCanvasDashboard: View {
+  let widgets: [CanvasWidget]
+
+  var body: some View {
+    let stats = widgets.filter { widget in widget.kind == "stat" }
+    VStack(alignment: .leading, spacing: .md) {
+      if !stats.isEmpty {
+        HStack(alignment: .top, spacing: .md) {
+          for stat in stats {
+            Card {
+              VStack(alignment: .leading, spacing: .xxs) {
+                Text(stat.label).foregroundStyle(.muted)
+                Text(stat.value).font(.headline).weight(.semibold)
+                if !stat.delta.isEmpty { Text(stat.delta).foregroundStyle(.muted) }
+              }
+              .padding(.all, .md)
+            }
+            .frame(minWidth: CANVAS_STAT_MIN_WIDTH)
+            .grow()
+            .shrink(.normal)
+          }
+        }
+        .wrap()
+        .frame(width: .full)
+      }
+      for widget in widgets {
+        if widget.kind == "chart" {
+          ChatCanvasChart(chart: canvasChart(widget.data), title: widget.title)
+        } else if widget.kind == "table" {
+          VStack(alignment: .leading, spacing: .sm) {
+            if !widget.title.isEmpty { Text(widget.title).weight(.semibold) }
+            ChatCanvasTable(table: canvasTable(widget.data), title: widget.title)
+          }
+          .frame(width: .full)
+        } else if widget.kind == "text" {
+          VStack(alignment: .leading, spacing: .sm) {
+            if !widget.title.isEmpty { Text(widget.title).weight(.semibold) }
+            ReplyBody(text: widget.content)
+          }
+          .frame(width: .full)
+        }
+      }
+    }
+    .frame(width: .full)
+  }
+}
+
+/// A deck read like a document (`DeckRenderer`): a card per slide, its number beside its title, the line under it, its points and its words.
+struct ChatCanvasDeck: View {
+  let slides: [CanvasSlide]
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .md) {
+      for pair in slides.enumerated() {
+        let slide = pair.element
+        Card {
+          VStack(alignment: .leading, spacing: .sm) {
+            HStack(alignment: .firstTextBaseline, spacing: .sm) {
+              Text(slide.title).weight(.semibold).grow().shrink(.normal)
+              Text("\(pair.offset + 1)").foregroundStyle(.muted)
+            }
+            if !slide.subtitle.isEmpty { Text(slide.subtitle).foregroundStyle(.muted) }
+            if !slide.bullets.isEmpty { ReplyBody(text: slide.bullets) }
+            if !slide.body.isEmpty { ReplyBody(text: slide.body) }
+          }
+          .padding(.all, .lg)
+          .frame(width: .full)
+        }
+        .frame(width: .full)
+        .id("slide-\(pair.offset)")
+      }
+    }
+    .frame(width: .full)
+  }
+}
+
+/// The canvas sheet (the workspace panel's `CodePanel`, a sheet on a phone): the conversation's last artifact that is not an image, or what will
+/// appear here (`panel.emptyCanvas`).
+public struct ChatCanvasSheet: View {
+  let canvases: [ChatCanvas]
+
+  public var body: some View {
+    VStack(alignment: .leading, spacing: .md) {
+      if let canvas = currentCanvas(canvases) {
+        ChatCanvasView(canvas: canvas)
+      } else {
+        Text(canvasLabel("panel.emptyCanvas")).foregroundStyle(.muted)
+      }
+    }
+    .padding(.all, .lg)
+    .frame(width: .full)
+  }
+}

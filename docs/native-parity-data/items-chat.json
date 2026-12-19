@@ -340,7 +340,7 @@
       "id": "chat.canvas-chart",
       "item": "Artefacto de lienzo: gráfico de líneas o barras",
       "ref": "packages/sdk/src/components/canvas/ChartRenderer.tsx#ChartRenderer",
-      "status": "missing",
+      "status": "done",
       "covers": [
         "packages/sdk/src/components/charts/chart-cards.ts",
         "packages/sdk/src/components/charts/default-chart-cards.ts",
@@ -353,89 +353,113 @@
       "verified": "code",
       "impact": 2,
       "wave": 4,
-      "note": "En la app original un lienzo abre un panel lateral (inline solo en conversaciones compartidas). Ya no espera a Bloom: LineChartCard, BarListCard y ChartStatTiles se dibujan en la web y en Android (Bloom #2162); falta leer el lienzo del flujo y abrirlo.",
-      "slices": [
-        "Leer el resultado de lienzo del flujo (canvasResultOf) y abrirlo en una hoja",
-        "ChartRenderer sobre ese nodo con título y leyenda"
+      "note": "ChartRenderer portado: una serie line es LineChartCard, un pie BarListCard en porcentajes y barras o varias series BarListCard en valores con una pestaña por serie, con los números como formatNumber. Se abre en la hoja del lienzo (ChatCanvasSheet, la hoja de un móvil en lugar del panel lateral): un lienzo nuevo de la respuesta en curso la abre (onArtifact) y el «+» también; en una conversación compartida se dibuja en la respuesta (artifacts de la API, como inlineCanvases). Probado con pruebas; no visto con cuenta.",
+      "native": [
+        "packages/sdk/bloom/components/gemie-chat/ChatCanvas.bloom#ChatCanvasChart",
+        "packages/sdk/bloom/state/chat-kit/Canvas.bloom#canvasChart"
       ]
     },
     {
       "id": "chat.canvas-table",
       "item": "Artefacto de lienzo: tabla de datos",
       "ref": "packages/sdk/src/components/canvas/TableRenderer.tsx#TableRenderer",
-      "status": "missing",
+      "status": "done",
       "size": "M",
-      "blocker": "bloom:chat-table-node",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "wave": 4,
-      "note": "No hay Table/DataTable en Kotlin; se puede componer con Grid pero sin cabecera fija ni scroll horizontal."
+      "note": "TableRenderer sobre DataTable de BloomUI (que ya existe en Kotlin y la web): todas las filas en una página, sin ordenar, 100 por columna antes de desplazarse de lado. El bloqueo chat-table-node estaba superado. Se abre en la hoja del lienzo (ChatCanvasSheet, la hoja de un móvil en lugar del panel lateral): un lienzo nuevo de la respuesta en curso la abre (onArtifact) y el «+» también; en una conversación compartida se dibuja en la respuesta (artifacts de la API, como inlineCanvases). Probado con pruebas; no visto con cuenta.",
+      "native": [
+        "packages/sdk/bloom/components/gemie-chat/ChatCanvas.bloom#ChatCanvasTable",
+        "packages/sdk/bloom/state/chat-kit/Canvas.bloom#canvasTable"
+      ]
     },
     {
       "id": "chat.canvas-code",
       "item": "Artefacto de lienzo: código con nombre de archivo",
       "ref": "packages/sdk/src/components/canvas/CodeRenderer.tsx#CodeRenderer",
-      "status": "missing",
+      "status": "done",
       "size": "S",
       "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "wave": 4,
-      "note": "Se podría dibujar con el bloque de código de Markdown; falta la ruta de lienzo/artefacto."
+      "note": "CodeRenderer sobre CodeBlock de BloomUI con el nombre del archivo y copiar; también un generateFile con lenguaje y un artifact con lenguaje. Se abre en la hoja del lienzo (ChatCanvasSheet, la hoja de un móvil en lugar del panel lateral): un lienzo nuevo de la respuesta en curso la abre (onArtifact) y el «+» también; en una conversación compartida se dibuja en la respuesta (artifacts de la API, como inlineCanvases). Probado con pruebas; no visto con cuenta.",
+      "native": [
+        "packages/sdk/bloom/components/gemie-chat/ChatCanvas.bloom#ChatCanvasCode",
+        "packages/sdk/bloom/state/chat-kit/Canvas.bloom#canvasCode"
+      ]
     },
     {
       "id": "chat.canvas-dashboard",
       "item": "Artefacto de lienzo: panel de métricas",
       "ref": "packages/sdk/src/components/canvas/DashboardRenderer.tsx#DashboardRenderer",
-      "status": "missing",
+      "status": "done",
       "size": "M",
       "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 1,
       "wave": 4,
-      "note": "Tarjetas de cifras con mini gráficos. Ya no espera a Bloom: ChartStatTiles y las tarjetas de gráfico se dibujan en la web y en Android (Bloom #2162); falta el lienzo."
+      "note": "DashboardRenderer: las cifras en una fila de Card que se parte (144 mínimo), luego gráficos, tablas y notas en orden. Se abre en la hoja del lienzo (ChatCanvasSheet, la hoja de un móvil en lugar del panel lateral): un lienzo nuevo de la respuesta en curso la abre (onArtifact) y el «+» también; en una conversación compartida se dibuja en la respuesta (artifacts de la API, como inlineCanvases). Probado con pruebas; no visto con cuenta.",
+      "native": [
+        "packages/sdk/bloom/components/gemie-chat/ChatCanvas.bloom#ChatCanvasDashboard",
+        "packages/sdk/bloom/state/chat-kit/Canvas.bloom#canvasWidgets"
+      ]
     },
     {
       "id": "chat.canvas-deck",
       "item": "Artefacto de lienzo: presentación de diapositivas",
       "ref": "packages/sdk/src/components/canvas/DeckRenderer.tsx#DeckRenderer",
-      "status": "missing",
-      "size": "M",
-      "blocker": "bloom:chat-carousel",
-      "noSession": false,
-      "verified": "code",
-      "impact": 1,
-      "wave": 4,
-      "note": "Diapositivas paginadas; sin Carousel ni paginador en Kotlin."
-    },
-    {
-      "id": "chat.canvas-form",
-      "item": "Artefacto de lienzo: formulario que devuelve datos a la conversación",
-      "ref": "packages/sdk/src/components/canvas/FormRenderer.tsx#FormRenderer",
-      "status": "missing",
+      "status": "done",
       "size": "M",
       "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 1,
       "wave": 4,
-      "note": "Campos con TextField/Select de Bloom; falta además el canal que envía el envío como mensaje."
+      "note": "DeckRenderer del original no usa carrusel: una Card por diapositiva con su número, subtítulo, puntos y texto. El bloqueo chat-carousel no correspondía. Se abre en la hoja del lienzo (ChatCanvasSheet, la hoja de un móvil en lugar del panel lateral): un lienzo nuevo de la respuesta en curso la abre (onArtifact) y el «+» también; en una conversación compartida se dibuja en la respuesta (artifacts de la API, como inlineCanvases). Probado con pruebas; no visto con cuenta.",
+      "native": [
+        "packages/sdk/bloom/components/gemie-chat/ChatCanvas.bloom#ChatCanvasDeck",
+        "packages/sdk/bloom/state/chat-kit/Canvas.bloom#canvasSlides"
+      ]
+    },
+    {
+      "id": "chat.canvas-form",
+      "item": "Artefacto de lienzo: formulario que devuelve datos a la conversación",
+      "ref": "packages/sdk/src/components/canvas/FormRenderer.tsx#FormRenderer",
+      "status": "done",
+      "size": "M",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "wave": 4,
+      "note": "FormRenderer: Field con TextField, Picker y Checkbox; sin Enviar, como el original, que solo lo dibuja con onSubmit y nadie se lo pasa. Se abre en la hoja del lienzo (ChatCanvasSheet, la hoja de un móvil en lugar del panel lateral): un lienzo nuevo de la respuesta en curso la abre (onArtifact) y el «+» también; en una conversación compartida se dibuja en la respuesta (artifacts de la API, como inlineCanvases). Probado con pruebas; no visto con cuenta.",
+      "native": [
+        "packages/sdk/bloom/components/gemie-chat/ChatCanvas.bloom#ChatCanvasForm",
+        "packages/sdk/bloom/state/chat-kit/Canvas.bloom#canvasFields"
+      ]
     },
     {
       "id": "chat.canvas-markdown",
       "item": "Artefacto de lienzo: documento Markdown",
       "ref": "packages/sdk/src/components/canvas/MarkdownRenderer.tsx#MarkdownRenderer",
-      "status": "missing",
+      "status": "done",
       "size": "S",
       "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 1,
       "wave": 4,
-      "note": "Bastaría Markdown(...) en una hoja; falta la entrada de artefactos del flujo."
+      "note": "MarkdownRenderer es el Markdown de la respuesta (ReplyBody); también un generateFile sin lenguaje y un artifact. Se abre en la hoja del lienzo (ChatCanvasSheet, la hoja de un móvil en lugar del panel lateral): un lienzo nuevo de la respuesta en curso la abre (onArtifact) y el «+» también; en una conversación compartida se dibuja en la respuesta (artifacts de la API, como inlineCanvases). Probado con pruebas; no visto con cuenta.",
+      "native": [
+        "packages/sdk/bloom/components/gemie-chat/ChatCanvas.bloom#ChatCanvasView",
+        "packages/sdk/bloom/state/chat-kit/Canvas.bloom#canvasDocument"
+      ]
     },
     {
       "id": "chat.tool-cards",
@@ -2189,7 +2213,7 @@
       "id": "chat.canvas-open",
       "item": "Abrir el lienzo desde «+» (panel de artefactos de la conversación)",
       "ref": "packages/app/src/features/chat/ui/composer/add-menu.tsx#useComposerAddMenu",
-      "status": "missing",
+      "status": "partial",
       "covers": [
         "packages/app/src/features/chat/model/workspace-panel-kind.ts",
         "packages/app/src/features/chat/ui/chat-workspace.tsx",
@@ -2201,11 +2225,12 @@
       "verified": "code",
       "impact": 2,
       "wave": 4,
-      "note": "En RN abre el panel lateral de código o galería; el nativo no tiene panel de trabajo. Ya no espera a Bloom (los nodos de gráfico existen); falta el panel de trabajo.",
-      "slices": [
-        "Almacén de artefactos de la conversación y hoja de lienzo",
-        "Galería de imágenes con guardar en el dispositivo (saveImage)",
-        "Conectar los renderizadores de lienzo"
+      "note": "«Lienzo» en el «+» abre la hoja del lienzo con el último artefacto de la conversación que no es una imagen (CodePanel), o «Los archivos que Alia escriba en este chat aparecerán aquí». Los artefactos se leen de los mensajes y de la respuesta en curso, así que una conversación recargada también los tiene (el original solo guardaba los del flujo). Falta la galería de imágenes con guardar en el dispositivo (saveImage).",
+      "slices": ["Galería de imágenes con guardar en el dispositivo (saveImage)"],
+      "native": [
+        "packages/sdk/bloom/components/gemie-chat/ChatBody.bloom#AddMenu",
+        "packages/sdk/bloom/components/gemie-chat/ChatCanvas.bloom#ChatCanvasSheet",
+        "packages/sdk/bloom/state/chat-kit/Canvas.bloom#conversationCanvases"
       ]
     },
     {
@@ -2653,22 +2678,6 @@
     }
   ],
   "gaps": [
-    {
-      "id": "chat-table-node",
-      "title": "Sin tabla en Kotlin",
-      "needs": "Nodo Table/DataTable con cabecera y scroll horizontal",
-      "origin": "packages/sdk/src/components/canvas/TableRenderer.tsx#TableRenderer",
-      "items": ["chat.canvas-table"],
-      "existing": ""
-    },
-    {
-      "id": "chat-carousel",
-      "title": "Sin carrusel paginado en Kotlin",
-      "needs": "Nodo Carousel con paginación para las diapositivas del lienzo",
-      "origin": "packages/sdk/src/components/canvas/DeckRenderer.tsx#DeckRenderer",
-      "items": ["chat.canvas-deck"],
-      "existing": ""
-    },
     {
       "id": "chat-markdown-extend",
       "title": "Markdown de Bloom sin extensiones",

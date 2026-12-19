@@ -339,6 +339,8 @@ struct AddMenu: View {
   var images: FeatureOffer = .available
   var documents: FeatureOffer = .available
   var onLocked: (String) -> Void = { _ in }
+  /// Opens the canvas sheet (`onOpenCanvas`): Canvas opens it, it is not on or off.
+  var onCanvas: (() -> Void)? = none
   private let prefs = ChatHost.shared
 
   var body: some View {
@@ -359,6 +361,12 @@ struct AddMenu: View {
         Item(words.location).onPress { onPick() }.icon(.mapPin)
       }
       .icon(.share)
+      if let open = onCanvas {
+        Item(String(localized: "composer.canvas", locale: prefs.locale))
+        .subtitle(String(localized: "composer.canvasDescription", locale: prefs.locale))
+        .icon(.edit)
+        .onPress { open() }
+      }
     }
     .menuWidth(361)
   }

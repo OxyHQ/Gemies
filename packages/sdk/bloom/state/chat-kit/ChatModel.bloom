@@ -36,6 +36,8 @@ public struct ChatMessage: Equatable, Identifiable {
   public var media: [ChatMedia] = []
   /// The tool calls it made (with their questions, when it asked any).
   public var tools: [ChatTool] = []
+  /// The canvases a shared conversation's reply drew (`artifacts`), drawn in the reply: a link has no canvas sheet to open them in.
+  public var canvases: [ChatCanvas] = []
   /// The conversation it belongs to, for a message of a thread's history (an earlier stretch); empty for the open conversation's own.
   public var conversationId: String = ""
   /// The plan the agent showed before it worked (`alia.plan_preview`): only a reply this screen streamed has one, as in the original.
@@ -82,6 +84,8 @@ public struct ChatRow: Equatable, Identifiable {
   /// The tool calls of the message, on its first bubble, and how long its turn worked (milliseconds; none: -1): what its work summary says.
   public var tools: [ChatTool] = []
   public var workMs: Int = -1
+  /// The canvases of a shared reply, on its first bubble.
+  public var canvases: [ChatCanvas] = []
   /// The conversation an earlier stretch's bubble belongs to (what its vote and its reaction address); empty for the open conversation's own.
   public var conversationId: String = ""
   /// The bubble follows another of the same speaker's (`continuesMessageAuthor`, and the bubbles of one message).
@@ -181,7 +185,8 @@ public func sharedChatMessages(_ shared: ApiSharedConversation) -> [ChatMessage]
     index += 1
     let text = appWords(messageText(message.content))
     let pictures = imageParts(message.content)
-    if text.trimmed().isEmpty && pictures.isEmpty { continue }
+    let canvases = message.role == "assistant" ? sharedCanvases(message.artifacts) : []
+    if text.trimmed().isEmpty && pictures.isEmpty && canvases.isEmpty { continue }
     out
     .append(
       ChatMessage(
@@ -190,8 +195,21 @@ public func sharedChatMessages(_ shared: ApiSharedConversation) -> [ChatMessage]
         text: text,
         author: message.agent?.name,
         pictures: pictures,
+        canvases: canvases,
       ),
     )
+  }
+  return out
+}
+
+/// A shared message's artifacts as canvases (`readSharedArtifacts`): each with a type and its data; untitled, titled by its type.
+func sharedCanvases(_ artifacts: [ApiSharedArtifact]?) -> [ChatCanvas] {
+  var out: [ChatCanvas] = []
+  for artifact in artifacts ?? [] {
+    guard let data = artifact.data else { continue }
+    if artifact.type.isEmpty { continue }
+    let title = artifact.title ?? ""
+    out.append(ChatCanvas(id: artifact.id, type: artifact.type, title: title.isEmpty ? artifact.type : title, data: data))
   }
   return out
 }

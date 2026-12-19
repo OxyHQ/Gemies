@@ -262,7 +262,10 @@
     "yesterday": "Yesterday",
     "you": "You"
   },
-  "composer": {},
+  "composer": {
+    "canvas": "Canvas",
+    "canvasDescription": "Write and edit files"
+  },
   "exchange": {
     "back": "Back",
     "done": "Done",
@@ -328,6 +331,28 @@
       "trillion": "%{value}T"
     },
     "volume": "Volume (24h)"
+  },
+  "panel": {
+    "code": "Canvas",
+    "emptyCanvas": "// Files Alia writes in this chat appear here."
+  },
+  "panels": {
+    "canvas": {
+      "image": "Image",
+      "unsupported": "Unsupported component type: %{type}"
+    },
+    "chart": {
+      "share": "Share",
+      "value": "Value"
+    },
+    "code": {
+      "copied": "Code copied",
+      "copy": "Copy code"
+    },
+    "form": {
+      "enter": "Enter %{field}",
+      "select": "Select…"
+    }
   },
   "planCard": {
     "collapse": "Collapse plan",

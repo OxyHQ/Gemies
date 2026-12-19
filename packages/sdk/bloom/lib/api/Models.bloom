@@ -507,6 +507,16 @@ public struct ApiSharedMessage: Codable, Equatable {
   public let role: String
   public let content: JSONValue?
   public let agent: ApiAgentInfo?
+  /// The canvas artifacts an assistant's message drew (`sharedArtifactsOf`), in call order; never any other tool's output.
+  public let artifacts: [ApiSharedArtifact]?
+}
+
+/// A canvas a shared message drew: its call's id, its type, its title and its data (`SharedArtifact`).
+public struct ApiSharedArtifact: Codable, Equatable {
+  public let id: String
+  public let type: String
+  public let title: String?
+  public let data: JSONValue?
 }
 
 /// A notification of `GET /notifications` (authenticated).

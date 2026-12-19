@@ -262,7 +262,10 @@
     "yesterday": "Ayer",
     "you": "Tú"
   },
-  "composer": {},
+  "composer": {
+    "canvas": "Lienzo",
+    "canvasDescription": "Escribir y editar archivos"
+  },
   "exchange": {
     "back": "Volver",
     "done": "Hecho",
@@ -328,6 +331,28 @@
       "trillion": "%{value} B"
     },
     "volume": "Volumen (24 h)"
+  },
+  "panel": {
+    "code": "Canvas",
+    "emptyCanvas": "// Los archivos que Alia escriba en este chat aparecerán aquí."
+  },
+  "panels": {
+    "canvas": {
+      "image": "Imagen",
+      "unsupported": "Tipo de componente no compatible: %{type}"
+    },
+    "chart": {
+      "share": "Porcentaje",
+      "value": "Valor"
+    },
+    "code": {
+      "copied": "Código copiado",
+      "copy": "Copiar código"
+    },
+    "form": {
+      "enter": "Escribe %{field}",
+      "select": "Selecciona…"
+    }
   },
   "planCard": {
     "collapse": "Contraer el plan",

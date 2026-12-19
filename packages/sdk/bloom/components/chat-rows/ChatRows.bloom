@@ -53,6 +53,7 @@ public func chatRows(
       message.pictures.isEmpty &&
       message.media.isEmpty &&
       message.plan.isEmpty &&
+      message.canvases.isEmpty &&
       !message.tools.contains(where: { tool in tool.card }) {
       continue
     }
@@ -103,6 +104,7 @@ public func chatRows(
           media: index == bubbles.count - 1 ? message.media : [],
           tools: message.tools,
           workMs: index == 0 ? (worked[message.id] ?? -1) : -1,
+          canvases: index == 0 ? message.canvases : [],
           conversationId: message.conversationId,
           continues: index > 0 || continuesRun,
           plan: index == 0 ? message.plan : [],
