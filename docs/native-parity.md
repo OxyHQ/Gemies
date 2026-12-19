@@ -95,7 +95,7 @@ Hallazgos del inventario que corrigen supuestos (todos comprobados en el código
 - La **ola** sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4). Cada fila del backlog es un encargo para un agente;
   las L/XL traen sus rebanadas S/M.
 - Lo que depende de Bloom está agrupado en «Huecos de Bloom» (un hueco = un PR de Bloom, con el código original que lo necesita y
-  los ítems que desbloquea). Los de otras áreas con la misma necesidad se muestran unidos (`bloom-webview`, `bloom-share-sheet`,
-  `bloom-audio-playback`, `bloom-websocket-socketio`).
+  los ítems que desbloquea). Los de otras áreas con la misma necesidad se muestran unidos (`bloom-webview`,
+  `bloom-audio-playback`).
 - «Sin Expo» es la tabla de módulos: cada `expo-*` / `react-native-*` con su sustituto (módulo de Bloom que ya existe, `extern
   native` por escribir o rasgo del lenguaje) y su estado. El criterio de «hecho» sigue siendo `scripts/check-apk-purity.sh`.

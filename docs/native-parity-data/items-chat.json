@@ -678,9 +678,9 @@
       "id": "chat.agent-result-card",
       "item": "Tarjeta de resultado de una ejecución de agente con duración",
       "ref": "packages/sdk/src/components/thread/AgentResultCard.tsx#AgentResultCard",
-      "status": "done",
+      "status": "partial",
       "size": "S",
-      "blocker": "session",
+      "blocker": ["session"],
       "noSession": false,
       "native": [
         "packages/sdk/bloom/components/gemie-chat/ChatAgentRun.bloom#ChatAgentResult",
@@ -695,7 +695,7 @@
       "id": "chat.command-output",
       "item": "Salida de un comando del agente (ANSI limpiada, en vivo y guardada)",
       "ref": "packages/sdk/src/components/thread/CommandOutput.tsx#CommandOutput",
-      "status": "done",
+      "status": "partial",
       "covers": ["packages/sdk/src/runtime/thread/command-output.ts"],
       "size": "S",
       "blocker": ["session"],
@@ -893,7 +893,7 @@
       "id": "chat.send-stream",
       "item": "Enviar un mensaje y ver la respuesta llegar en streaming (SSE, turnId idempotente)",
       "ref": "packages/sdk/src/runtime/use-conversation-stream.ts#useConversationStream",
-      "status": "done",
+      "status": "partial",
       "covers": [
         "packages/sdk/src/runtime/stream-outcome.ts",
         "packages/sdk/src/runtime/turn-preparation.ts",
@@ -904,7 +904,7 @@
         "packages/sdk/src/runtime/use-gemie-thread.ts",
         "packages/sdk/src/runtime/random-uuid.ts"
       ],
-      "blocker": "session",
+      "blocker": ["session"],
       "noSession": false,
       "native": [
         "packages/sdk/bloom/components/gemie-chat/ChatSending.bloom#runTurn",
@@ -913,7 +913,8 @@
       ],
       "verified": "preview",
       "impact": 5,
-      "note": "En vista previa responde una respuesta de ejemplo (visto: «Thinking» y palabras llegando). Contra el servidor real solo con servidor simulado (v7), no con cuenta."
+      "note": "En vista previa responde una respuesta de ejemplo (visto: «Thinking» y palabras llegando). Contra el servidor real solo con servidor simulado (v7), no con cuenta.",
+      "size": "S"
     },
     {
       "id": "chat.stream-events",
@@ -941,9 +942,9 @@
       "id": "chat.stop-turn",
       "item": "Parar la respuesta: botón cuadrado en el compositor",
       "ref": "packages/sdk/src/runtime/chat-turn-control.ts#createChatTurnControl",
-      "status": "done",
+      "status": "partial",
       "size": "S",
-      "blocker": "none",
+      "blocker": ["session"],
       "noSession": false,
       "native": [
         "packages/sdk/bloom/components/gemie-chat/ChatSending.bloom#stopTurn",
@@ -1258,12 +1259,12 @@
         "packages/sdk/src/components/icons/RiReplyLine.tsx"
       ],
       "size": "M",
-      "blocker": "bloom:chat-emoji-picker",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "EmojiPicker está en el spec de Bloom pero no en ui/*.kt."
+      "note": "BloomUI ya tiene el selector (EmojiPanel en ui/Sources/EmojiPicker, en el pin): falta usarlo en la app."
     },
     {
       "id": "chat.vote-message",
@@ -1344,7 +1345,7 @@
       "id": "chat.share-link",
       "item": "Compartir un enlace de solo lectura (1 a 168 horas) con la hoja de compartir del sistema",
       "ref": "packages/sdk/src/runtime/sharing.ts",
-      "status": "done",
+      "status": "partial",
       "covers": [
         "packages/app/src/features/chat/runtime/conversation-share.ts",
         "packages/sdk/src/hooks/useShareHandler.ts"
@@ -1430,7 +1431,7 @@
       "id": "chat.rename-conversation",
       "item": "Cambiar el título de la conversación",
       "ref": "packages/app/src/shell/sidebar-menus.tsx",
-      "status": "done",
+      "status": "partial",
       "covers": ["packages/sdk/src/runtime/thread/title-tags.ts"],
       "size": "S",
       "blocker": ["session"],
@@ -1753,13 +1754,13 @@
       "id": "chat.group-conversation",
       "item": "Conversación de grupo entre varios gemies: miembros en la cabecera, autor por burbuja y título «A + B»",
       "ref": "packages/sdk/src/components/GemieParticipants.tsx#GemieParticipants",
-      "status": "done",
+      "status": "partial",
       "covers": [
         "packages/sdk/src/components/GemieParticipantsTopToolbar.tsx",
         "packages/sdk/src/runtime/gemie-conversations.ts"
       ],
       "size": "M",
-      "blocker": "session",
+      "blocker": ["session"],
       "noSession": false,
       "native": [
         "packages/sdk/bloom/components/gemie-chat/ChatBody.bloom#membersOf",
@@ -1775,10 +1776,10 @@
       "id": "chat.group-room-events",
       "item": "Sala de grupo: los miembros siguen hablando tras la petición y el servidor empuja sus mensajes",
       "ref": "packages/sdk/src/runtime/room-events.ts#applyRoomEvent",
-      "status": "done",
+      "status": "partial",
       "covers": ["packages/sdk/src/runtime/use-room-events.ts"],
-      "size": "L",
-      "blocker": "session",
+      "size": "S",
+      "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 3,
@@ -1817,7 +1818,7 @@
       "id": "chat.exchange-thread",
       "item": "Conversación entre dos gemies, de solo lectura, con retratos y aviso",
       "ref": "packages/sdk/src/components/GemieBetweenGemies.tsx#GemieBetweenGemies",
-      "status": "done",
+      "status": "partial",
       "covers": [
         "packages/sdk/src/components/thread/ExchangeThread.web.tsx",
         "packages/sdk/src/components/thread/ExchangeThread.android.tsx",
@@ -1830,7 +1831,7 @@
         "packages/sdk/bloom/components/exchange-presentation/ExchangeBubble.bloom"
       ],
       "size": "S",
-      "blocker": "none",
+      "blocker": ["session"],
       "noSession": false,
       "native": [
         "packages/sdk/bloom/state/exchange-kit/ExchangeRows.bloom#exchangeLines",
@@ -2373,7 +2374,7 @@
       "id": "chat.voice-launcher-button",
       "item": "Botón de voz del compositor (altavoz con rayos) que abre el modo de voz de Alia",
       "ref": "packages/sdk/src/components/GemieVoiceButton.tsx#GemieVoiceButton",
-      "status": "done",
+      "status": "partial",
       "covers": [
         "packages/sdk/src/hooks/useVoiceLauncher.ts",
         "packages/sdk/src/hooks/useChatVoice.ts",
@@ -2386,7 +2387,7 @@
         "packages/app/src/features/voice/model/system-calls.native.ts"
       ],
       "size": "S",
-      "blocker": "none",
+      "blocker": ["session"],
       "noSession": false,
       "native": [
         "packages/sdk/bloom/components/gemie-chat/ChatBody.bloom#VoiceButton",
@@ -2401,9 +2402,9 @@
       "id": "chat.toolbar-call-button",
       "item": "Botón de llamada en la barra de un gemie directo (los grupos no tienen)",
       "ref": "packages/sdk/src/components/GemieChatTopToolbar.tsx#GemieChatTopToolbar",
-      "status": "done",
+      "status": "partial",
       "size": "S",
-      "blocker": "none",
+      "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 3,
@@ -2490,7 +2491,7 @@
       "id": "chat.realtime-socket",
       "item": "Un solo socket autenticado por cuenta: eventos de sala, reacciones, actividad, reintento con espera y relectura",
       "ref": "packages/sdk/src/realtime/connection.ts",
-      "status": "done",
+      "status": "partial",
       "native": [
         "packages/sdk/bloom/lib/realtime/GemiesRealtime.bloom#GemiesRealtime",
         "packages/sdk/bloom/state/chat-kit/ChatRealtime.bloom#followOpenThread",
@@ -2506,7 +2507,7 @@
         "packages/app/src/features/realtime/runtime/app-realtime.tsx",
         "packages/app/src/features/realtime/runtime/use-app-realtime.ts"
       ],
-      "size": "L",
+      "size": "S",
       "blocker": ["session"],
       "noSession": false,
       "verified": "code",
@@ -2523,7 +2524,7 @@
       "id": "chat.realtime-typing",
       "item": "Indicadores en vivo de otros: «X está escribiendo», actividad del gemie y reacciones que llegan",
       "ref": "packages/sdk/src/runtime/use-agent-activity.ts",
-      "status": "done",
+      "status": "partial",
       "covers": ["packages/sdk/src/runtime/thread/agent-activity.ts"],
       "size": "M",
       "blocker": ["session"],
@@ -2616,18 +2617,91 @@
       "note": "Etiquetas en botones; la casilla de selección lee «Seleccionar mensaje: <primeros 120 caracteres>» o «Archivo adjunto»; las fotos leen su descripción o «Foto»; liveRegion polite en «Thinking». Falta la pasada con TalkBack (orden de foco) en el Pixel."
     },
     {
-      "id": "chat.chat-i18n",
-      "item": "Textos del chat en inglés y español (catálogos) y fechas en el idioma de la persona",
+      "id": "chat.i18n-strings",
+      "item": "Textos del chat en inglés y español (catálogos copy-en y copy-es del SDK y etiquetas de la app)",
       "ref": "packages/sdk/src/lib/copy-en.ts",
-      "status": "partial",
-      "size": "S",
+      "covers": [
+        "packages/sdk/src/lib/copy-es.ts",
+        "packages/app/src/features/chat/ui/chat-labels-provider.tsx"
+      ],
+      "status": "done",
       "blocker": "none",
       "noSession": false,
-      "native": ["packages/sdk/bloom/components/gemie-chat/ChatText.bloom#chatText"],
       "verified": "code",
       "impact": 3,
-      "wave": 3,
-      "note": "Catálogos en/es con las claves chat.* y attach.* del nativo; solo las cadenas de lo ya hecho (el original tiene ~670 claves por idioma)."
+      "native": [
+        "packages/sdk/bloom/locales/en.json",
+        "packages/sdk/bloom/locales/es.json",
+        "packages/native/locales/es.json"
+      ],
+      "note": "Lo portado tiene sus cadenas en en y es (el SDK, las mismas 522 claves en los dos). Las ~670 del original incluyen las de funciones que faltan: esas cadenas llegan con el ítem de cada función."
+    },
+    {
+      "id": "chat.i18n-plurals-params",
+      "item": "Plurales (zero, one, other) y parámetros en los textos del chat",
+      "ref": "packages/sdk/src/lib/copy.ts#entryFor",
+      "status": "done",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "native": ["packages/native/locales/en.json", "packages/sdk/bloom/locales/es.json"],
+      "note": "Los catálogos de Bloom llevan formas de plural (zero incluida: «No results», «No tools») y %{name}; Bloom elige la forma por la categoría CLDR del idioma."
+    },
+    {
+      "id": "chat.i18n-thread-dates",
+      "item": "Separadores de día del hilo (Hoy, Ayer, la fecha) y la hora en el idioma de la persona",
+      "ref": "packages/sdk/src/runtime/thread/message-days.ts#threadDateReader",
+      "status": "done",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "native": ["packages/sdk/bloom/components/chat-rows/ChatRows.bloom#dayLabel"],
+      "note": "dayLabel da «Today»/«Yesterday» del catálogo o la fecha con el locale del chat (ChatHost.locale), y la hora en el hilo de burbujas, como threadDateReader."
+    },
+    {
+      "id": "chat.i18n-speech-language",
+      "item": "El dictado y la llamada entienden el idioma de la app, no el del dispositivo",
+      "ref": "packages/sdk/src/lib/speech-language.ts#defaultSpeechLanguage",
+      "status": "done",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "native": [
+        "packages/sdk/bloom/components/gemie-chat/Dictation.bloom#dictationNotice",
+        "packages/sdk/bloom/components/gemie-call/GemieCalls.bloom#speechLocale"
+      ],
+      "note": "El dictado en vivo va con language: locale (el del chat) y la llamada con speechLocale, como la app original pasa su idioma de interfaz."
+    },
+    {
+      "id": "chat.i18n-voice-errors",
+      "item": "Avisos de voz y dictado (micrófono, límite, conexión…) en el idioma de la persona",
+      "ref": "packages/sdk/src/lib/labels-es.ts#VOICE_ERRORS",
+      "covers": ["packages/sdk/src/lib/copy.ts"],
+      "status": "done",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "native": [
+        "packages/sdk/bloom/components/gemie-chat/Dictation.bloom#dictationNotice",
+        "packages/sdk/bloom/locales/es.json"
+      ],
+      "note": "dictationNotice da cada código (mic-denied, not-authenticated, transcription-*…) del catálogo en y es, como VOICE_ERROR_MESSAGES."
+    },
+    {
+      "id": "chat.i18n-numbers",
+      "item": "Cifras de los gráficos del lienzo con el formato del idioma",
+      "ref": "packages/sdk/src/components/canvas/ChartRenderer.tsx#formatNumber",
+      "status": "done",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "native": ["packages/sdk/bloom/components/gemie-chat/ChatCanvas.bloom#canvasNumber"],
+      "note": "canvasNumber formatea con hasta tres decimales en el locale del chat, como formatNumber de @oxy.so/bloom/locale."
     },
     {
       "id": "chat.unsupported-roles",
@@ -2784,22 +2858,6 @@
       "existing": ""
     },
     {
-      "id": "chat-emoji-picker",
-      "title": "Sin selector de emoji en Kotlin",
-      "needs": "Nodo EmojiPicker (hoja o menú) en el backend Kotlin",
-      "origin": "packages/sdk/src/components/ComposerEmojiPicker.tsx#ComposerEmojiPicker",
-      "items": ["chat.emoji-picker"],
-      "existing": ""
-    },
-    {
-      "id": "chat-share-sheet",
-      "title": "Sin hoja de compartir del sistema en la std",
-      "needs": "Share.share(url, title) como módulo de la biblioteca estándar (Bloom ya tiene Share.kt en ui/, no .bloom)",
-      "origin": "packages/sdk/src/runtime/sharing.ts",
-      "items": ["chat.share-link", "chat.export-markdown"],
-      "existing": "Browser.bloom `share(url:title:text:)` y Documents.bloom `saveFile(data:name:type:)` de la std (en el pin); la app los usa"
-    },
-    {
       "id": "chat-composer-keys",
       "title": "El Composer de Bloom no envía con Enter en el DOM",
       "needs": "Opción del Composer (submitOnEnter / onKeyPress con modificadores) y manejo de ↑ para editar la última",
@@ -2866,7 +2924,7 @@
         "chat.diff-comments",
         "chat.turn-checkpoints"
       ],
-      "existing": ""
+      "existing": "Bloom #2310 (PatchView, en el pin c7cabad4). Bloom #2327 (PatchView con comentarios: elegir líneas) está en main de Bloom pero no en el pin: cerrarlo pide mover el pin."
     },
     {
       "id": "chat-websearch-brand",

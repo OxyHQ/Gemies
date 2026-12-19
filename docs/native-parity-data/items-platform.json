@@ -65,9 +65,9 @@
       "id": "platform.sign-in-ios",
       "item": "Sesión de Oxy en iOS (sin OxyHost de iOS)",
       "ref": "packages/app/src/shell/account-lifecycle.ts",
-      "status": "missing",
+      "status": "na",
       "size": "L",
-      "blocker": "native:oxy-ios",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 3,
@@ -76,7 +76,7 @@
         "Extern native de iOS equivalente a OxyNativeHost (llavero y sesión del dispositivo)",
         "Compilar packages/native para iOS y probar el arranque en simulador"
       ],
-      "note": "Package.bloom declara .iOS(17) pero no hay build de iOS del nativo ni cliente de sesión de iOS; el original sí corre en iOS (Expo)."
+      "note": "No aplica para el corte (decisión del coordinador, 2026-12-19). Package.bloom declara .iOS(17) pero no hay build de iOS del nativo ni cliente de sesión de iOS; el original sí corre en iOS (Expo)."
     },
     {
       "id": "platform.session-restore",
@@ -324,14 +324,14 @@
       "id": "platform.voice-button",
       "item": "Botón de voz del compositor (altavoz) y de la barra de un gemie para empezar la llamada",
       "ref": "packages/sdk/src/hooks/useVoiceLauncher.ts#useVoiceLauncher",
-      "status": "done",
+      "status": "partial",
       "native": [
         "packages/sdk/bloom/components/gemie-chat/GemieComposer.bloom#onVoice",
         "packages/sdk/bloom/components/gemie-chat/GemieChat.bloom#startVoice",
         "packages/native/components/catalog/CatalogScreens.bloom#callGemie"
       ],
       "size": "S",
-      "blocker": "none",
+      "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 4,
@@ -342,7 +342,7 @@
       "id": "platform.voice-socket",
       "item": "Protocolo de la llamada: WebSocket binario (PCM16) y mensajes JSON, versión del protocolo",
       "ref": "packages/sdk/src/lib/voice-protocol.ts#VOICE_PROTOCOL_VERSION",
-      "status": "done",
+      "status": "partial",
       "native": [
         "packages/sdk/bloom/lib/voice/VoiceProtocol.bloom#parseVoiceServerEvent",
         "packages/sdk/bloom/lib/voice/VoiceCall.bloom#VoiceTransport"
@@ -353,8 +353,8 @@
         "packages/sdk/src/lib/audio-request-auth.ts",
         "packages/sdk/src/voice-messages.ts"
       ],
-      "size": "L",
-      "blocker": "none",
+      "size": "S",
+      "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 4,
@@ -427,13 +427,13 @@
       "id": "platform.voice-session-messages",
       "item": "Mensajes de la llamada: avisos de fallo, llamada movida, límite de tiempo y transcripción en el hilo",
       "ref": "packages/sdk/src/components/voice/VoiceSession.tsx#VoiceSession",
-      "status": "done",
+      "status": "partial",
       "native": [
         "packages/sdk/bloom/components/gemie-call/GemieCalls.bloom#changed",
         "packages/sdk/bloom/components/gemie-call/GemieCalls.bloom#callThread"
       ],
       "size": "M",
-      "blocker": "none",
+      "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 3,
@@ -601,9 +601,9 @@
       "id": "platform.voice-system-call-ios",
       "item": "Llamada integrada en iOS (CallKit y modo de fondo voip)",
       "ref": "packages/app/modules/gemie-system-call/ios/GemieCallProvider.swift#GemieCallProvider",
-      "status": "missing",
+      "status": "na",
       "size": "L",
-      "blocker": "native:callkit",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 2,
@@ -612,7 +612,7 @@
         "Extern native Swift con CallKit",
         "UIBackgroundModes audio y voip en el manifiesto de iOS"
       ],
-      "note": "Sin build de iOS del nativo (platform.ios-build)."
+      "note": "No aplica para el corte (decisión del coordinador, 2026-12-19). Sin build de iOS del nativo (platform.ios-build)."
     },
     {
       "id": "platform.device-connection",
@@ -627,7 +627,7 @@
         "packages/app/modules/gemie-device-actions/ios/GemieDeviceActionsModule.swift"
       ],
       "size": "XL",
-      "blocker": ["native:device-actions", "bloom:platform-websocket"],
+      "blocker": ["native:device-actions"],
       "noSession": false,
       "verified": "code",
       "impact": 3,
@@ -760,7 +760,7 @@
       "id": "platform.realtime-socket",
       "item": "Una conexión Socket.IO por cuenta: token fresco, reconexión con espera, cursor y repetición de eventos (rt:sync)",
       "ref": "packages/sdk/src/realtime/connection.ts#acquireRealtime",
-      "status": "done",
+      "status": "partial",
       "covers": [
         "packages/sdk/src/realtime/contract.ts",
         "packages/sdk/src/realtime/store.ts",
@@ -776,8 +776,8 @@
         "packages/sdk/bloom/state/chat-kit/ChatRealtime.bloom#applyRealtimeFrame",
         "packages/native/lib/app-realtime/AppRealtime.bloom#followAppRealtime"
       ],
-      "size": "XL",
-      "blocker": "none",
+      "size": "S",
+      "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 5,
@@ -794,7 +794,7 @@
       "id": "platform.realtime-account-events",
       "item": "Listas de la app al día por eventos: fila del gemie (último mensaje y no leídos), créditos, borrados, runtimes locales",
       "ref": "packages/app/src/features/realtime/runtime/use-app-realtime.ts#useAppRealtime",
-      "status": "done",
+      "status": "partial",
       "native": [
         "packages/native/lib/app-realtime/AppRealtime.bloom#followAppRealtime",
         "packages/native/state/catalog-kit/CatalogModel.bloom#patchAgentRow",
@@ -802,7 +802,7 @@
         "packages/native/components/gemie-editor/TelegramBotSection.bloom#EditorTelegramBotSection"
       ],
       "size": "M",
-      "blocker": "none",
+      "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 4,
@@ -813,7 +813,7 @@
       "id": "platform.realtime-activity",
       "item": "Actividad en vivo de un gemie (qué está haciendo) en la fila y la conversación",
       "ref": "packages/sdk/src/realtime/activity.ts",
-      "status": "done",
+      "status": "partial",
       "covers": ["packages/sdk/src/realtime/activity-text.ts"],
       "size": "S",
       "native": [
@@ -822,7 +822,7 @@
         "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatThread",
         "packages/native/components/drawer/Drawer.bloom#GemiesSidebar"
       ],
-      "blocker": "session",
+      "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 2,
@@ -847,14 +847,14 @@
       "id": "platform.service-worker",
       "item": "Service worker: shell sin conexión y caché estática (oxy-sw-base) y registro",
       "ref": "packages/app/public/sw.js#importScripts",
-      "status": "missing",
+      "status": "na",
       "size": "M",
-      "blocker": "bloom:platform-web-pwa",
+      "blocker": "none",
       "noSession": true,
       "verified": "web",
       "impact": 2,
       "wave": 3,
-      "note": "Beta no sirve /sw.js (index.html) ni registra ninguno (controller = null). Sin shell offline en la web nueva."
+      "note": "No aplica para el corte (decisión del coordinador, 2026-12-19). Beta no sirve /sw.js (index.html) ni registra ninguno (controller = null). Sin shell offline en la web nueva."
     },
     {
       "id": "platform.web-head-meta",
@@ -1078,9 +1078,9 @@
       "id": "platform.ota-updates",
       "item": "Actualizaciones OTA de JS (expo-updates y Oxy Updates, canal production)",
       "ref": "packages/app/app.config.ts#withOxyUpdates",
-      "status": "missing",
+      "status": "na",
       "size": "XL",
-      "blocker": "bloom:platform-ota",
+      "blocker": "none",
       "noSession": true,
       "verified": "code",
       "impact": 3,
@@ -1090,7 +1090,7 @@
         "Publicar el paquete de IR desde un workflow como publish-update.yml",
         "Política de runtime por versión de la app (appVersion)"
       ],
-      "note": "El nativo no puede actualizarse sin pasar por la tienda (hueco 12): un cambio solo de interfaz hoy exige binario nuevo."
+      "note": "No aplica para el corte (decisión del coordinador, 2026-12-19). El nativo no puede actualizarse sin pasar por la tienda (hueco 12): un cambio solo de interfaz hoy exige binario nuevo."
     },
     {
       "id": "platform.android-release-ci",
@@ -1180,9 +1180,9 @@
       "id": "platform.ios-build",
       "item": "Compilar y publicar la app en iOS",
       "ref": "packages/app/modules/gemies-bloom-ios/BloomIsland.podspec",
-      "status": "missing",
+      "status": "na",
       "size": "XL",
-      "blocker": "native:oxy-ios",
+      "blocker": "none",
       "noSession": true,
       "verified": "code",
       "impact": 3,
@@ -1192,7 +1192,7 @@
         "Sesión (platform.sign-in-ios), push (APNs) y llamadas (CallKit)",
         "Ficha de TestFlight y release"
       ],
-      "note": "ios-bloom.yml solo prueba las islas Bloom dentro de la app RN. No hay build de iOS del nativo en este árbol."
+      "note": "No aplica para el corte (decisión del coordinador, 2026-12-19). ios-bloom.yml solo prueba las islas Bloom dentro de la app RN. No hay build de iOS del nativo en este árbol."
     },
     {
       "id": "platform.theme-light-dark",
@@ -1499,7 +1499,7 @@
       "id": "platform.diff-web-only-features",
       "item": "Funciones solo web en el original: paleta, atajos, Get the app, /download, créditos de pago, descarga de auditoría, web push",
       "ref": "packages/app/app/(app)/_layout.tsx#CommandPalette",
-      "status": "done",
+      "status": "na",
       "native": ["packages/native/components/drawer/Drawer.bloom#GemiesSidebar"],
       "size": "S",
       "blocker": "none",
@@ -1507,7 +1507,7 @@
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "Cada función tiene su fila: «Get the app» y la cabecera web solo en el DOM (DrawerChrome.web.bloom); /download es n/a (platform.download-page); los créditos se compran en la web y una build de tienda dice que no vende (creditsSoldHere de UsageScreen); web push con su clave VAPID (settings.push-web); la paleta y el diálogo de atajos (platform.command-palette, platform.keyboard-shortcuts-dialog, hueco platform-keyboard-shortcuts) y la descarga de auditoría (settings.security-audit-export) siguen en sus filas."
+      "note": "No aplica para el corte (decisión del coordinador, 2026-12-19). Fila paraguas: cada función tiene su propio ítem (platform.command-palette, platform.keyboard-shortcuts-dialog, platform.download-page, settings.security-audit-export, settings.push-web)."
     },
     {
       "id": "platform.diff-native-only-features",
@@ -1551,14 +1551,6 @@
       "existing": "ConnectionFrame.kt (Android) y el anfitrión de conexión de Swift"
     },
     {
-      "id": "platform-websocket",
-      "title": "Socket.IO sobre el WebSocket de la std",
-      "needs": "El cliente WebSocket (texto y binario) y Socket.IO v4 sin adjuntos binarios (SocketIO.bloom: SocketIOClient) YA existen en la std de Bloom: la conexión de tiempo real de la cuenta (GemiesRealtime, platform.realtime-socket) y la llamada de voz (VoiceTransport.webSocket) van sobre él. Queda lo del dispositivo que usa este hueco.",
-      "origin": "packages/sdk/src/realtime/connection.ts#acquireRealtime",
-      "items": ["platform.device-connection"],
-      "existing": "hueco 16 (cerrado en la std, Socket.IO incluido)"
-    },
-    {
       "id": "platform-audio-playback",
       "title": "Reproductor de audio",
       "needs": "Un reproductor en la std para los clips de lectura en voz alta (TTS). Los sonidos de la interfaz y el tono de llamada ya van con SoundPlayer.",
@@ -1573,14 +1565,6 @@
       "origin": "packages/app/app/_layout.tsx#OxyProvider",
       "items": ["platform.sign-in-web"],
       "existing": ""
-    },
-    {
-      "id": "platform-share-sheet",
-      "title": "Hoja de compartir del sistema",
-      "needs": "API de la std para la hoja de compartir (Share en Android/iOS, navigator.share en web) con el resultado compartido/descartado.",
-      "origin": "packages/app/src/features/chat/runtime/conversation-share.ts#deliverShareLink",
-      "items": ["platform.share-link-delivery"],
-      "existing": "Browser.bloom `share(url:title:text:)` y Documents.bloom `saveFile(data:name:type:)` de la std (en el pin); la app los usa"
     },
     {
       "id": "platform-keyboard-shortcuts",
