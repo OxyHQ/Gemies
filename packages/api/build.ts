@@ -163,6 +163,22 @@ await esbuild.build({
   logLevel: 'info',
 });
 
+// The update-check counts report (`src/scripts/update-check-counts.ts`) is a read-only ECS one-shot
+// (`production-update-check-counts.yml`): it calls Oxy with the task's workload identity, and the runtime image
+// has no src/ directory.
+await esbuild.build({
+  entryPoints: ['src/scripts/update-check-counts.ts'],
+  bundle: true,
+  platform: 'node',
+  target: 'node20',
+  format: 'esm',
+  outfile: 'dist/scripts/update-check-counts.js',
+  plugins: [externalizeNodeModules],
+  sourcemap: false,
+  minify: false,
+  logLevel: 'info',
+});
+
 // Copy prompts directory to dist
 try {
   await cp('prompts', 'dist/prompts', { recursive: true });
