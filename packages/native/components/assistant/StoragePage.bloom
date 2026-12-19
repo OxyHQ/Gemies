@@ -199,6 +199,8 @@ public struct StoragePage: View {
           emptyState: Text(t("noMatches")).foregroundStyle(.muted),
           minWidth: 530.0,
           layout: DataTableLayout.inset,
+          // A file uploaded comes in and a deleted one goes, as the original's rows (`AnimatedRow`).
+          animatesRows: true,
         )
         // Choosing the order drops a pressed column's sort (`setSort(null)`).
         .id(order)

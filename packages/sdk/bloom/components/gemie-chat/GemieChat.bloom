@@ -116,13 +116,16 @@ public struct GemieChat: View {
     }
   }
 
-  /// Words a gate gave back return to the composer they were sent from, unless it holds newer ones.
+  /// Words a gate gave back return to the composer they were sent from, unless it holds newer ones; the comments on diff lines they carried
+  /// return to its draft (`restoreFailed`).
   func giveBack(_ words: String) {
+    let back = splitTurnText(words)
     if hostDraft != none {
-      if typed().trimmed().isEmpty { write(words) }
+      if typed().trimmed().isEmpty { write(back.text) }
     } else {
-      drafts().giveBack(target(), words)
+      drafts().giveBack(target(), back.text)
     }
+    for comment in back.diffComments { drafts().addDiffComment(comment, to: target()) }
   }
 
   /// Runs `turn` as the conversation's turn, then what waits (`runInOrder`); words a gate gave back return to the composer.
@@ -139,15 +142,17 @@ public struct GemieChat: View {
   /// Sends `words` as the person's turn: the composer's draft, or the answers of the questions Alia asked.
   func sendWords(_ words: String) {
     let place = target()
-    if words.count == 0 && drafts().attachments(place).isEmpty { return }
+    if words.count == 0 && drafts().attachments(place).isEmpty && drafts().diffComments(place).isEmpty { return }
     // A gemie's thread still being read has no conversation to write in yet: what is sent would start another one beside it.
     if reading() { return }
     if !host.signedIn {
       notice = chatText(host.locale).signedOutMessage
       return
     }
-    // The draft leaves with its message: its words, its pictures and documents, and what its "+" chose (its skills, its app).
+    // The draft leaves with its message: its words, its pictures and documents, its comments on diff lines (a block each after the words,
+    // `composeTurnText`), and what its "+" chose (its skills, its app).
     let held = drafts().take(place)
+    let sent = composeTurnText(words, held.diffComments)
     if hostDraft != none { write("") }
     notice = none
     let gemie = agent
@@ -158,11 +163,11 @@ public struct GemieChat: View {
     let options = power ? TurnChoices.shared.options(held) : TurnOptions()
     // Behind a turn on its way, or behind what already waits: in order.
     if queues() && (store.busy || !store.outbox.isEmpty) {
-      queueTurn(store, words, reply: quoted, held: held, options: options)
+      queueTurn(store, sent, reply: quoted, held: held, options: options)
       sendWaiting(store, agent: gemie, power: power, onBack: { back in giveBack(back) })
       return
     }
-    run { await startTurn(store, words, agent: gemie, reply: quoted, held: held, power: power, options: options) }
+    run { await startTurn(store, sent, agent: gemie, reply: quoted, held: held, power: power, options: options) }
   }
 
   /// Sends a card from the share form as its own message (`submitRichMessage`): the card is the message's whole `content`, drawn as the thread draws
@@ -277,6 +282,8 @@ public struct GemieChat: View {
         .underlay(GemieCallBackdrop(conversation: store.conversationId))
       } else {
         content(text, thread)
+        // The diff viewers of this thread take comments into this composer's draft (`DiffCommentsProvider`).
+        .environment(diffCommentsPlace, DiffCommentsPlace(takes: true, account: store.account, target: target()))
         .bottomToolbar(
           ChatDock(
             questions: foot.questions,
@@ -467,7 +474,9 @@ public struct GemieChat: View {
             : leadPlaceholder(members: members.count, lead: lead.flatMap { g in agentName(g) }, host.locale) ?? placeholder,
         // Stop gives way to send while a reply would decline the question the agent waits on, and in a chat that queues while there is
         // something to send (it waits for its turn).
-        busy: foot.busy && (foot.draft.trimmed().isEmpty && drafts().attachments(target()).isEmpty || !queues() && decliningOption() == none),
+        busy: foot.busy &&
+          (foot.draft.trimmed().isEmpty && drafts().attachments(target()).isEmpty && drafts().diffComments(target()).isEmpty ||
+            !queues() && decliningOption() == none),
         onSend: { send() },
         onStop: { Task { notice = await stopTurn(store) } },
         reply: foot.reply,

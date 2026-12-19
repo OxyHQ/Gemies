@@ -180,6 +180,24 @@
       "email": "Email"
     },
     "copiedToClipboard": "Copied to clipboard",
+    "diffComments": {
+      "add": "Add to message",
+      "cancel": "Cancel",
+      "chip": "%{file}, %{lines}",
+      "current": {
+        "line": "Line %{line}",
+        "lines": "Lines %{start}–%{end}"
+      },
+      "field": "%{lines}: your comment",
+      "hint": "Select line numbers to comment on them. Comments are sent with your next message.",
+      "placeholder": "Add a comment…",
+      "remove": "Remove comment, %{lines}",
+      "removed": {
+        "line": "Removed line %{line}",
+        "lines": "Removed lines %{start}–%{end}"
+      },
+      "removeFrom": "Remove comment on %{file}, %{lines}"
+    },
     "dislike": "Dislike",
     "dismiss": "Dismiss",
     "empty": {

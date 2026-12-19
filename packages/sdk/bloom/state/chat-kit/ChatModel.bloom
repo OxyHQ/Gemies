@@ -87,6 +87,8 @@ public struct ChatRow: Equatable, Identifiable {
   public var pictures: [String] = []
   /// The Oxy Files files in the first bubble of a message that carried them.
   public var files: [ChatFile] = []
+  /// The comments on diff lines the person's message carried (`splitTurnText`), in its bubble; its words are `text` without them.
+  public var diffComments: [DiffComment] = []
   /// The quote, cut into who said it and what: the block over the words of a message that replied.
   public var quoteSender: String = ""
   public var quotePreview: String = ""

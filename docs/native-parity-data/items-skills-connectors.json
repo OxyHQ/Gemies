@@ -334,8 +334,8 @@
       "id": "skills.edit",
       "item": "Editar una skill propia: presentación (nombre, tags, visibilidad) y documento como versión nueva; borrar en dos pulsaciones",
       "ref": "packages/app/app/(app)/skills/edit/[id].tsx#EditSkillScreen",
-      "status": "partial",
-      "blocker": ["bloom:sc-textarea-count"],
+      "status": "done",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 2,
@@ -346,7 +346,7 @@
         "Guardar presentación (PATCH) frente a guardar versión (POST, aviso de «sin cambios»)",
         "Interruptor de pública y borrado con doble confirmación"
       ],
-      "note": "Carga una vez (lo escrito no se pisa); name fijo con su pista; nombre visible, descripción (máx. 1024), instrucciones, licencia, requisitos y herramientas; «Guardar» (PATCH: nombre visible y visibilidad) y «Guardar versión nueva» (POST versions, solo si cambió el documento; toast de «sin cambios» o «Versión N guardada»); publicar; borrar en dos pulsaciones y vuelve a /skills. Los campos van en una rejilla por columnas como el original (Grid.flow(.columns), minCellWidth 340). Falta el contador de la descripción: TextEditor.showCount lo dibuja la web (Bloom #2294) pero Compose aún lo rechaza, así que espera a los dos (bloom:sc-textarea-count).",
+      "note": "Carga una vez (lo escrito no se pisa); name fijo con su pista; nombre visible, descripción (máx. 1024, con su contador como el original: TextEditor.showCount, Bloom #2294 en la web y #2339 en Compose), instrucciones, licencia, requisitos y herramientas; «Guardar» (PATCH: nombre visible y visibilidad) y «Guardar versión nueva» (POST versions, solo si cambió el documento; toast de «sin cambios» o «Versión N guardada»); publicar; borrar en dos pulsaciones y vuelve a /skills. Los campos van en una rejilla por columnas como el original (Grid.flow(.columns), minCellWidth 340).",
       "native": [
         "packages/native/components/skills/SkillAuthoring.bloom#SkillEditor",
         "packages/native/components/skills/SkillAuthoring.bloom#SkillEditorFields",
@@ -931,14 +931,6 @@
       "needs": "Dibujo de una cuadrícula de celdas con color por semilla (Canvas o Grid de fondos) y animación opcional, en Kotlin y DOM",
       "origin": "packages/app/src/features/skills/ui/skill-cover.tsx#SkillCover",
       "items": ["skills.cover"],
-      "existing": ""
-    },
-    {
-      "id": "sc-textarea-count",
-      "title": "Contador de caracteres del Textarea en Android",
-      "needs": "TextEditor.showCount() (el contador frente a maxLength de Bloom Textarea) en Compose: la web ya lo dibuja (Bloom #2294), pero el backend de Kotlin lo rechaza («the runtime's TextEditor takes no showCount»); llega con Bloom #2339.",
-      "origin": "packages/app/app/(app)/skills/edit/[id].tsx#EditSkillScreen",
-      "items": ["skills.edit"],
       "existing": ""
     }
   ]

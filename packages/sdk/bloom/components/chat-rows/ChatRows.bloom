@@ -80,7 +80,9 @@ public func chatRows(
     let quote = message.quote ?? message.reply.map { target in replyQuote(target, locale) }
     let quoted = quoteParts(quote ?? "")
     let quoteTarget = message.reply.map { target in "\(target.messageId)-\(target.segment)" } ?? ""
-    var bubbles: [String] = [message.text]
+    // The person's message carries its comments on diff lines as blocks after its words: the bubble draws them apart (`TurnDiffComments`).
+    let said = message.role == "user" ? splitTurnText(message.text) : TurnText(text: message.text, diffComments: [])
+    var bubbles: [String] = [said.text]
     if message.role == "assistant" {
       let cut = deliveredBubbleTexts(message.text, false)
       if cut.count > 0 { bubbles = cut }
@@ -103,6 +105,7 @@ public func chatRows(
           quote: index == 0 ? quote : none,
           pictures: index == 0 ? message.pictures : [],
           files: index == 0 ? message.files : [],
+          diffComments: index == 0 ? said.diffComments : [],
           quoteSender: index == 0 && quote != none ? quoted[0] : "",
           quotePreview: index == 0 && quote != none ? quoted[1] : "",
           quoteTarget: index == 0 ? quoteTarget : "",
