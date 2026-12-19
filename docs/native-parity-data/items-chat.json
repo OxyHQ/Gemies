@@ -2491,7 +2491,11 @@
       "item": "Cola de salida: el mensaje se queda en el hilo («esperando», «enviando», «falló») hasta entregarse",
       "ref": "packages/sdk/src/runtime/gemie-outbox.ts#enqueueOutgoing",
       "status": "done",
-      "native": ["packages/sdk/bloom/state/chat-kit/ChatStore.bloom#enqueue", "packages/sdk/bloom/components/gemie-chat/ChatSending.bloom#runInOrder", "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatLines"],
+      "native": [
+        "packages/sdk/bloom/state/chat-kit/ChatStore.bloom#enqueue",
+        "packages/sdk/bloom/components/gemie-chat/ChatSending.bloom#runInOrder",
+        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatLines"
+      ],
       "size": "M",
       "blocker": "none",
       "noSession": false,

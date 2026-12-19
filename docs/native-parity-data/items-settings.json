@@ -661,9 +661,7 @@
       "item": "Pie con «¿Problemas? Ve al Centro de ayuda» (enlace)",
       "ref": "packages/app/src/features/billing/ui/subscribe-shared.tsx#SubscribeFooter",
       "status": "done",
-      "native": [
-        "packages/native/components/billing/BillingScreens.bloom#SubscribePlans"
-      ],
+      "native": ["packages/native/components/billing/BillingScreens.bloom#SubscribePlans"],
       "size": "S",
       "blocker": "none",
       "noSession": true,
@@ -896,9 +894,7 @@
       "ref": "packages/app/src/features/settings/ui/storage-section.tsx#toStoredFile",
       "status": "done",
       "covers": ["packages/app/src/features/library/runtime/library-store.ts"],
-      "native": [
-        "packages/native/components/assistant/StoragePage.bloom#StoragePage"
-      ],
+      "native": ["packages/native/components/assistant/StoragePage.bloom#StoragePage"],
       "size": "S",
       "blocker": "none",
       "noSession": false,
@@ -927,9 +923,7 @@
       "ref": "packages/app/src/features/settings/ui/security-section.tsx#SecuritySection",
       "status": "done",
       "covers": ["packages/app/app/(app)/settings/security.tsx"],
-      "native": [
-        "packages/native/components/assistant/SecurityPage.bloom#SecurityPage"
-      ],
+      "native": ["packages/native/components/assistant/SecurityPage.bloom#SecurityPage"],
       "size": "M",
       "blocker": "none",
       "noSession": false,
@@ -950,9 +944,7 @@
       "impact": 2,
       "wave": 3,
       "note": "GET /audit/threats (20), las 10 últimas con gemie, gravedad, descripción y fecha; esqueleto al leer y «sin amenazas» vacío.",
-      "native": [
-        "packages/native/components/assistant/SecurityPage.bloom#SecurityPage"
-      ]
+      "native": ["packages/native/components/assistant/SecurityPage.bloom#SecurityPage"]
     },
     {
       "id": "settings.security-audit-export",
@@ -1214,9 +1206,7 @@
       "impact": 2,
       "wave": 3,
       "note": "En el editor de cada gemie (Qué oye): el interruptor «importante» de su buzón con setEmailAlert(agent:), como agent-hears-section.",
-      "native": [
-        "packages/native/components/gemie-editor/EditorSections.bloom#EditorHearsSection"
-      ]
+      "native": ["packages/native/components/gemie-editor/EditorSections.bloom#EditorHearsSection"]
     },
     {
       "id": "settings.skills",
@@ -1865,11 +1855,7 @@
       "title": "Leer el ancho de la ventana",
       "needs": "Un modificador o entorno de Bloom con el ancho/clase de tamaño de la ventana (breakpoints) para elegir rejilla de dos columnas o el carril lateral de Ajustes.",
       "origin": "packages/app/src/features/settings/ui/settings-dialog.tsx#SettingsModal",
-      "items": [
-        "settings.modal-presentation",
-        "settings.subscribe-wide-grid",
-        "settings.storage"
-      ],
+      "items": ["settings.modal-presentation", "settings.subscribe-wide-grid", "settings.storage"],
       "existing": ""
     },
     {

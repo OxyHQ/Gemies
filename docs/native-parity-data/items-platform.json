@@ -999,7 +999,10 @@
       "item": "Cola de envío: el mensaje queda «esperando/enviando/fallido» y se reintenta sin duplicar",
       "ref": "packages/sdk/src/runtime/gemie-outbox.ts#useGemieOutbox",
       "status": "done",
-      "native": ["packages/sdk/bloom/state/chat-kit/ChatStore.bloom#takeWaiting", "packages/sdk/bloom/components/gemie-chat/ChatSending.bloom#sendWaiting"],
+      "native": [
+        "packages/sdk/bloom/state/chat-kit/ChatStore.bloom#takeWaiting",
+        "packages/sdk/bloom/components/gemie-chat/ChatSending.bloom#sendWaiting"
+      ],
       "size": "M",
       "blocker": "none",
       "noSession": false,

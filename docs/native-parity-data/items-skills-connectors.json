@@ -8,9 +8,7 @@
       "item": "Catálogo de skills (/skills): estantes Instaladas, Oficiales y Comunidad con su subtítulo",
       "ref": "packages/app/src/features/skills/ui/skills-catalogue.tsx#SkillsCatalogue",
       "status": "partial",
-      "blocker": [
-        "bloom:sc-cover-canvas"
-      ],
+      "blocker": ["bloom:sc-cover-canvas"],
       "noSession": true,
       "verified": "code",
       "impact": 3,
@@ -120,9 +118,7 @@
       "item": "Portada generada de la skill (cuadrícula 6x6 con paleta por semilla; animada solo en la ficha)",
       "ref": "packages/app/src/features/skills/ui/skill-cover.tsx#SkillCover",
       "status": "partial",
-      "blocker": [
-        "bloom:sc-cover-canvas"
-      ],
+      "blocker": ["bloom:sc-cover-canvas"],
       "noSession": true,
       "verified": "web",
       "impact": 3,
@@ -133,9 +129,7 @@
         "packages/app/src/features/skills/ui/skill-cover-canvas-skia.tsx",
         "packages/app/src/features/skills/ui/skill-cover-canvas.tsx"
       ],
-      "native": [
-        "packages/native/components/skills/SkillsScreens.bloom#SkillMark"
-      ],
+      "native": ["packages/native/components/skills/SkillsScreens.bloom#SkillMark"],
       "size": "M",
       "wave": 3,
       "note": "El nativo dibuja el emoji o la inicial en un disco; la portada tipo libro (título, autor, fecha, color) y su cuadrícula animada no existen."
@@ -152,19 +146,14 @@
       "size": "S",
       "wave": 4,
       "note": "Tirar en /skills recarga la primera página de lo buscado y lo instalado. En Ajustes › Skills el scroll es el del marco de ajustes, sin tirar para recargar.",
-      "native": [
-        "packages/native/components/skills/SkillsScreens.bloom#SkillsCatalogue"
-      ]
+      "native": ["packages/native/components/skills/SkillsScreens.bloom#SkillsCatalogue"]
     },
     {
       "id": "skills.detail",
       "item": "Ficha de una skill: marca, nombre, publicador, descripción y secciones",
       "ref": "packages/app/app/(app)/skills/[id].tsx#SkillDetailScreen",
       "status": "partial",
-      "blocker": [
-        "bloom:sc-cover-canvas",
-        "bloom:sc-grid-flow-columns"
-      ],
+      "blocker": ["bloom:sc-cover-canvas", "bloom:sc-grid-flow-columns"],
       "noSession": true,
       "verified": "code",
       "impact": 3,
@@ -185,9 +174,7 @@
       "noSession": true,
       "verified": "web",
       "impact": 2,
-      "native": [
-        "packages/native/components/skills/SkillsScreens.bloom#SkillDetailScreen"
-      ],
+      "native": ["packages/native/components/skills/SkillsScreens.bloom#SkillDetailScreen"],
       "note": "Visto en beta con /skills/nope: «Skill not found – It does not exist, or it is private.»."
     },
     {
@@ -322,9 +309,7 @@
       "size": "S",
       "wave": 3,
       "note": "Lápiz en la barra solo si ownerOxyUserId es el id del perfil de Oxy; lleva a /skills/edit/<id>. Con sesión la ficha se lee con el bearer, así que una skill privada propia también abre.",
-      "native": [
-        "packages/native/components/skills/SkillsScreens.bloom#SkillDetailScreen"
-      ]
+      "native": ["packages/native/components/skills/SkillsScreens.bloom#SkillDetailScreen"]
     },
     {
       "id": "skills.create",
@@ -350,10 +335,7 @@
       "item": "Editar una skill propia: presentación (nombre, tags, visibilidad) y documento como versión nueva; borrar en dos pulsaciones",
       "ref": "packages/app/app/(app)/skills/edit/[id].tsx#EditSkillScreen",
       "status": "partial",
-      "blocker": [
-        "bloom:sc-textarea-count",
-        "bloom:sc-grid-flow-columns"
-      ],
+      "blocker": ["bloom:sc-textarea-count", "bloom:sc-grid-flow-columns"],
       "noSession": false,
       "verified": "code",
       "impact": 2,
@@ -589,9 +571,7 @@
       "noSession": false,
       "verified": "preview",
       "impact": 2,
-      "native": [
-        "packages/native/components/connectors/ConnectorsScreens.bloom#ConnectorMark"
-      ],
+      "native": ["packages/native/components/connectors/ConnectorsScreens.bloom#ConnectorMark"],
       "note": "Avatar con la URL del origen del API o la inicial; esquinas redondeadas. Con la vista previa se ven las iniciales (sin logos reales)."
     },
     {
@@ -690,18 +670,14 @@
       "size": "S",
       "wave": 3,
       "note": "Una sola fila (marca, nombre, detalle, interruptor, línea arriba salvo la primera) que usan Ajustes › Cuentas y el editor del gemie (cuentas, conectores, skills). Es la elección de la persona de qué gemie usa lo que ella conectó, no un permiso que Gemies pida.",
-      "native": [
-        "packages/native/components/connectors/GrantSwitchRow.bloom#GrantSwitchRow"
-      ]
+      "native": ["packages/native/components/connectors/GrantSwitchRow.bloom#GrantSwitchRow"]
     },
     {
       "id": "connectors.tool-lookup",
       "item": "Saber a qué conector pertenece una herramienta (logo y nombre en la llamada del chat)",
       "ref": "packages/sdk/src/runtime/connectors.ts#connectionOfTool",
       "status": "missing",
-      "blocker": [
-        "session"
-      ],
+      "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 1,
@@ -738,9 +714,7 @@
       "item": "Conectar WhatsApp: código de emparejamiento o QR y espera a que se complete",
       "ref": "packages/sdk/src/components/accounts/GemieConnectedAccounts.tsx#ConnectingAccount",
       "status": "done",
-      "blocker": [
-        "session"
-      ],
+      "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 1,
@@ -757,9 +731,7 @@
       "item": "Conectar Telegram: pasos con enlace al bot, y cuenta pendiente que se conserva",
       "ref": "packages/sdk/src/components/accounts/GemieConnectedAccounts.tsx#TelegramSteps",
       "status": "done",
-      "blocker": [
-        "session"
-      ],
+      "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 1,
@@ -776,9 +748,7 @@
       "item": "Qué gemie contesta una cuenta por su cuenta y a quién (todos, elegidos, nadie), respuestas en grupos y chats elegidos",
       "ref": "packages/sdk/src/components/accounts/GemieConnectedAccounts.tsx#Answering",
       "status": "done",
-      "blocker": [
-        "session"
-      ],
+      "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 1,
@@ -813,9 +783,7 @@
       "item": "Ajustes › Conectar un gemie externo (Claude Code, Codex, OpenCode, ChatGPT)",
       "ref": "packages/app/src/features/settings/ui/external-agents-section.tsx#ExternalAgentsSection",
       "status": "done",
-      "blocker": [
-        "session"
-      ],
+      "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 1,
@@ -831,9 +799,7 @@
       "item": "Código de emparejamiento de un solo uso y el texto que se pega en el agente (caduca; regenerar; reconectar uno existente)",
       "ref": "packages/app/src/features/connections/runtime/use-external-agents.ts#useExternalAgents",
       "status": "done",
-      "blocker": [
-        "session"
-      ],
+      "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 1,
@@ -850,15 +816,11 @@
       "item": "Abrir una sesión con un agente externo en una carpeta de su ordenador (con carpetas recientes y validación)",
       "ref": "packages/app/src/features/connections/ui/new-session-dialog.tsx#NewSessionDialog",
       "status": "done",
-      "blocker": [
-        "session"
-      ],
+      "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 1,
-      "covers": [
-        "packages/app/src/features/connections/runtime/use-external-sessions.ts"
-      ],
+      "covers": ["packages/app/src/features/connections/runtime/use-external-sessions.ts"],
       "size": "M",
       "wave": 4,
       "note": "Diálogo con la carpeta, carpetas permitidas y recientes (las no permitidas se ocultan); crea la conversación, registra la carpeta y abre el hilo del gemie (gemieChatRoute).",
@@ -872,9 +834,7 @@
       "item": "ChatGPT en tu ordenador: código y comando, una tarjeta por ordenador con consentimiento y desconectar (con flag)",
       "ref": "packages/app/src/features/settings/ui/chatgpt-relay-section.tsx#useChatgptRelaySection",
       "status": "done",
-      "blocker": [
-        "session"
-      ],
+      "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 1,
@@ -964,9 +924,7 @@
       "title": "Portada generativa de la skill",
       "needs": "Dibujo de una cuadrícula de celdas con color por semilla (Canvas o Grid de fondos) y animación opcional, en Kotlin y DOM",
       "origin": "packages/app/src/features/skills/ui/skill-cover.tsx#SkillCover",
-      "items": [
-        "skills.cover"
-      ],
+      "items": ["skills.cover"],
       "existing": ""
     },
     {
@@ -977,10 +935,7 @@
         "packages/app/app/(app)/skills/[id].tsx#SkillDetailScreen",
         "packages/app/app/(app)/skills/edit/[id].tsx#EditSkillScreen"
       ],
-      "items": [
-        "skills.detail",
-        "skills.edit"
-      ],
+      "items": ["skills.detail", "skills.edit"],
       "existing": ""
     },
     {
@@ -988,9 +943,7 @@
       "title": "Contador de caracteres del Textarea en el DOM",
       "needs": "TextEditor.showCount() (el contador frente a maxLength de Bloom Textarea) en el renderizador DOM; hoy B0960.",
       "origin": "packages/app/app/(app)/skills/edit/[id].tsx#EditSkillScreen",
-      "items": [
-        "skills.edit"
-      ],
+      "items": ["skills.edit"],
       "existing": ""
     }
   ]
