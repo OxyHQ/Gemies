@@ -1330,6 +1330,28 @@ describe('manual power on a personal Alia turn', () => {
     expect((await run('instant', { directUserId: 'paid' })).ctx?.requestedModel).toBe('auto');
     expect(billingCapabilities).not.toHaveBeenCalled();
   });
+  it('tells the person’s assistant by its row (`reach` `person`), never by the id that names it', async () => {
+    const named = (reach: string) => ({
+      _id: 'named-gemie',
+      identity: { source: 'oxy', oxyAccountId: 'oxy-bot-1' },
+      isPublished: true,
+      access: 'public',
+      status: 'active',
+      systemPrompt: 'p',
+      featureGates: {},
+      reach,
+    });
+    billingCapabilities.mockResolvedValue({ features: { 'power-selector': false } });
+    findAgentById.mockResolvedValue(named('person'));
+    const assistant = await run('high', { directUserId: 'free', agentId: 'named-gemie' });
+    expect(billingCapabilities).toHaveBeenCalledWith('free', 'token-1');
+    expect(assistant.ctx?.requestedModel).toBe('auto');
+
+    billingCapabilities.mockClear();
+    findAgentById.mockResolvedValue(named('grants'));
+    await run('high', { directUserId: 'free', agentId: 'named-gemie' });
+    expect(billingCapabilities).not.toHaveBeenCalled();
+  });
   it('preserves a verified machine caller’s legacy routing profile', async () => {
     resolveModel.mockResolvedValue(level('instant'));
     expect((await run('instant', { machine: true })).ctx?.requestedModel).toBe('instant');

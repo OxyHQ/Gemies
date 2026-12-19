@@ -55,6 +55,8 @@ import {
  */
 import { redactUnsafeDetail } from '../errors/sanitize.js';
 import { getDb } from '../../db/index.js';
+import { findAgentById } from '../../db/agents/agentRepository.js';
+import { loadAliaGemie } from '../alia-gemie.js';
 import type { UserMemoryProfile } from '../../db/memory/userMemoryRepository.js';
 import { getOrCreateUserCredits } from '../user-credits-helpers.js';
 import { reserveCredits, refundReservation, type CreditReservation } from '../credits-manager.js';
@@ -70,7 +72,6 @@ import {
 } from './chatgpt-routing.js';
 import type { Entitlements } from '../plan-access.js';
 import { readAccountBillingEntitlements } from '../account-billing-entitlements.js';
-import { ALIA_GEMIE_ID } from '../../domain/alia-gemie.js';
 import {
   buildTurnSkills,
   EMPTY_SKILL_RUNTIME,
@@ -246,6 +247,23 @@ export interface ChatRequestContext {
   /** The model this turn runs on: `publisher/model`, or the local runtime id. */
   modelId: string;
   autonomyRuntime: AutonomyRuntimeContext | null;
+}
+
+/**
+ * Whether a turn's gemie is the person's own assistant, by what its row is (`reach` `person`):
+ * the gemie the turn names, or the default gemie when it names none (ADR 0034 §4). An unreadable
+ * row is not: the turn then keeps the routing every other gemie has.
+ */
+async function isPersonsAssistantTurn(requestedAgentId: string | undefined): Promise<boolean> {
+  try {
+    const gemie =
+      requestedAgentId === undefined
+        ? await loadAliaGemie()
+        : await findAgentById(getDb(), requestedAgentId);
+    return gemie?.reach === 'person';
+  } catch {
+    return false;
+  }
 }
 
 export async function buildChatRequestContext(
@@ -824,14 +842,15 @@ export async function buildChatRequestContext(
    * catalogue read is cached (`lib/models/catalogue.ts`).
    */
   // Rooms have their own handler. Machine, service, channel and private-device turns
-  // retain their own routing contracts.
+  // retain their own routing contracts. The person's own assistant is told by its row
+  // (`reach` `person`: Alia's), never by an id.
   const personalHostedAlia =
     !req.serviceApp &&
     !req.machineCredential &&
     !req.channelContext &&
-    (requestedAgentId === undefined || requestedAgentId === ALIA_GEMIE_ID) &&
     localResolved === null &&
-    !computerSelected;
+    !computerSelected &&
+    (await isPersonsAssistantTurn(requestedAgentId));
   let requested = personalHostedAlia && body.model === 'instant' ? undefined : body.model;
   let requestedEffort = body.reasoningEffort;
   let checkedEntitlements: Promise<Entitlements | null> | undefined;

@@ -1,5 +1,4 @@
 import { Router } from 'express';
-import { ALIA_GEMIE_ID } from '../domain/alia-gemie.js';
 import Expo from 'expo-server-sdk';
 import { getDb } from '../db/index.js';
 import {
@@ -33,6 +32,7 @@ import {
   setEmailAlertPreference,
 } from '../db/proactive/emailOutreachRepository.js';
 import { findAgentById, listAgentsOwnedBy } from '../db/agents/agentRepository.js';
+import { loadAliaGemie } from '../lib/alia-gemie.js';
 import { attachAgentIdentities } from '../lib/agent-identity.js';
 import type { Request, Response } from 'express';
 
@@ -300,13 +300,15 @@ router.get('/email-alerts', async (req: Request, res: Response) => {
   try {
     if (!req.user?.id) return res.status(401).json({ error: 'Unauthorized' });
     const userId = req.user.id as string;
-    const [preferences, owned] = await Promise.all([
+    const [preferences, owned, assistant] = await Promise.all([
       listEmailAlertPreferences(getDb(), userId),
       listAgentsOwnedBy(getDb(), userId),
+      // `alia` is the default gemie's switch (ADR 0034 §4): the gemie a turn naming none reaches.
+      loadAliaGemie(),
     ]);
     const agents = await attachAgentIdentities(owned);
     res.json({
-      alia: { enabled: preferences.get(ALIA_GEMIE_ID) ?? EMAIL_ALERTS_DEFAULT },
+      alia: { enabled: preferences.get(assistant._id) ?? EMAIL_ALERTS_DEFAULT },
       agents: agents.map((agent) => ({
         agentId: agent._id,
         name: agent.name,
@@ -325,9 +327,10 @@ router.get('/email-alerts', async (req: Request, res: Response) => {
  * PUT /notifications/email-alerts `{ agentId: string | null, enabled: boolean }`.
  *
  * `agentId` null names no gemie, so it is the default gemie's switch (ADR 0034 §4: Alia's), stored
- * under her gemie's id like naming her id; the answer names the gemie by its id. Any other agent's switch is its owner's alone: the same
- * `owner_oxy_account_id` that decides whom the agent tells decides who may
- * silence it, and anybody else gets the 404 an unknown agent does.
+ * under her gemie's id like naming her id; the answer names the gemie by its id. The person's own
+ * assistant (`reach` `person`) is everybody's, so each person sets their own switch for it. Any
+ * other agent's switch is its owner's alone: the same `owner_oxy_account_id` that decides whom the
+ * agent tells decides who may silence it, and anybody else gets the 404 an unknown agent does.
  */
 router.put('/email-alerts', async (req: Request, res: Response) => {
   try {
@@ -339,14 +342,14 @@ router.put('/email-alerts', async (req: Request, res: Response) => {
         .status(400)
         .json({ error: 'agentId (string or null) and enabled (boolean) are required' });
     }
-    const gemieId = agentId ?? ALIA_GEMIE_ID;
-    if (gemieId !== ALIA_GEMIE_ID) {
-      const agent = await findAgentById(getDb(), gemieId);
-      if (!agent || agent.ownerOxyAccountId !== userId)
-        return res.status(404).json({ error: 'Agent not found' });
-    }
-    await setEmailAlertPreference(getDb(), { oxyUserId: userId, agentId: gemieId, enabled });
-    res.json({ agentId: gemieId, enabled });
+    // None named is the default gemie's switch (ADR 0034 §4).
+    const gemie = agentId === null ? await loadAliaGemie() : await findAgentById(getDb(), agentId);
+    // The person's own assistant (`reach` `person`, Alia's) is everybody's: each person sets its
+    // switch for themselves. Any other gemie's switch is its owner's alone. Decided by the row.
+    if (!gemie || (gemie.reach !== 'person' && gemie.ownerOxyAccountId !== userId))
+      return res.status(404).json({ error: 'Agent not found' });
+    await setEmailAlertPreference(getDb(), { oxyUserId: userId, agentId: gemie._id, enabled });
+    res.json({ agentId: gemie._id, enabled });
   } catch (error: unknown) {
     log.general.error({ err: error }, 'Error saving email alert setting');
     res.status(500).json({ error: 'Failed to save email alert setting' });
