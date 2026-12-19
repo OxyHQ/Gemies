@@ -13,8 +13,9 @@
 // - `notification`: the inbox and its badge read again.
 // - `connections`: the connected accounts (the connectors and the WhatsApp and Telegram accounts) read again when they are held.
 // - `runtimes`: a device offering or withdrawing its own models; the account's runtimes (the composer's power selector) read again.
-// - back after a disconnection, the signals of the time away (presence, runtimes) are not replayed: the person's gemies and the
-//   account's runtimes are read again, once.
+// - back after a disconnection, the signals of the time away (presence, runtimes) are not replayed: the person's gemies, the
+//   account's runtimes, and the drawer's conversations and spaces are read again, once (the original's `refetchOnReconnect`: a read
+//   that failed offline is made again when the network is back).
 // - too far behind to catch up (`reset`): every list the app holds is read again, once.
 //
 // - `gemies` and `presence` also keep Settings → Connect external Gemie's links and computers, when it holds them.
@@ -71,6 +72,9 @@ public func followAppRealtime(account: String) -> () -> Void {
       wasDown = false
       Task { await loadMyGemies() }
       Task { await loadAccountRuntimes() }
+      Task { await loadChatHistory() }
+      // The spaces once the drawer has asked for them (a failed read included).
+      if SpacesStore.shared.state != .empty { Task { await loadSpaces() } }
       externalsChanged()
     },
     realtime.onReset { Task { await rereadAfterReset() } },
