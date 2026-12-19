@@ -11,6 +11,7 @@ import BillingKit
 import Catalog
 import CatalogKit
 import ChatKit
+import DeviceConnection
 import DevicePush
 import Drawer
 import GemieCall
@@ -160,6 +161,14 @@ struct RootLayout: View {
       let stop = followDevicePush(account: account)
       defer { stop() }
       await registerDevicePush(account: account)
+      await Task.cancellation
+    }
+    // This phone serving the gemies the person allowed on it (Settings → Devices), while someone is signed in and the app is in front
+    // (`useDeviceConnection` of the original): it asks the server for their requests over HTTP and answers each once.
+    .task(id: Session.shared.accountId ?? "") {
+      guard let account = Session.shared.accountId else { return }
+      let stop = followThisPhone(account: account)
+      defer { stop() }
       await Task.cancellation
     }
     // The number on the app's icon: the unread notifications the inbox's tab counts (`shouldSetBadge` of the original), 0 signed out.

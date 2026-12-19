@@ -8,7 +8,7 @@
 // never shown: the server keeps only its hash, and every call of the phone's own carries it (`X-Gemies-Device-Key`,
 // `Session.api(deviceKey:)`). An interrupted connection is retried with the same id and key. A switch turned off applies on
 // the phone first, even when the server cannot be reached. A phone disconnected elsewhere forgets itself the next time the
-// person opens Settings → Devices (`forgetIfGone`).
+// person opens Settings → Devices (`forgetIfGone`), or when the server refuses it while it serves (DeviceServing.bloom).
 
 import Api
 import AssistantKit
@@ -67,6 +67,10 @@ public final class ThisPhone {
   /// What the system allows the app now, per capability (`systemAccess`), read when the page opens and when the app returns.
   public private(set) var access: [String: Bool] = [:]
 
+  /// Who hears of each change of the phone (`watch`): the phone's server, which wakes for it.
+  var watchers: [Int: () -> Void] = [:]
+  var nextWatcher = 0
+
   public init(account: String) {
     self.account = account
     if let saved = vault.string(account) {
@@ -87,6 +91,18 @@ public final class ThisPhone {
     } else {
       vault.remove(account)
     }
+    for watcher in watchers.values { watcher() }
+  }
+
+  /// Forgets the phone for this account: the server no longer has it.
+  func forget() { keep(none) }
+
+  /// Calls `action` after each change of the phone, from now on; returns the call that stops it.
+  func watch(_ action: () -> Void) -> () -> Void {
+    let key = nextWatcher
+    nextWatcher += 1
+    watchers[key] = action
+    return { self.watchers = self.watchers.filter { entry in entry.key != key } }
   }
 
   func hold() -> Bool {

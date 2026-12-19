@@ -716,6 +716,22 @@ public struct AuthedAPI {
     return try JSON.decode(ApiDeviceEnvelope.self, from: JSON.stringify(body)).device
   }
 
+  /// The next thing a gemie asked this phone for (`POST /devices/:id/next`), leased to it for a while; none when nothing waits. Over the
+  /// client that carries the phone's key.
+  public func nextDeviceAction(_ id: String) async throws -> ApiDeviceAction? {
+    guard let body = try await write("devices/\(id)/next", jsonObject([:])) else { throw ApiError.noSession }
+    return try JSON.decode(ApiDeviceNext.self, from: JSON.stringify(body)).action
+  }
+
+  /// Answers one (`POST /devices/:id/actions/:actionId/result`): whether it was done and what came of it. A 409 or 410 is a lease that
+  /// ran out: the request is not done again.
+  public func answerDeviceAction(_ id: String, action: String, ok: Bool, result: JSONValue) async throws {
+    _ = try await write(
+      "devices/\(id)/actions/\(action)/result",
+      jsonObject(["ok": Bool.encode(ok), "result": result]),
+    )
+  }
+
   /// What the person's gemies may use this phone for, as a whole (`PATCH /devices/:id`): the gemies and the capabilities. The server
   /// takes it only with the phone's own key, so it is called over the client that carries it; the answer is the phone as saved.
   public func setDeviceAccess(_ id: String, agentIds: [String], capabilities: [String]) async throws -> ApiDevice {

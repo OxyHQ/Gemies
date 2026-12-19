@@ -226,11 +226,9 @@
     {
       "name": "expo-calendar",
       "kind": "extern-native",
-      "replacement": "Calendar read (device actions of the gemie)",
-      "status": "missing",
-      "size": "M",
-      "blocker": "native:calendar",
-      "note": "Lo usa device-hardware.ts para las acciones de dispositivo."
+      "replacement": "DeviceCalendar de la std",
+      "status": "done",
+      "note": "Lo usa DeviceServing (lib/device-connection), como device-hardware.ts."
     },
     {
       "name": "expo-clipboard",
@@ -251,11 +249,9 @@
     {
       "name": "expo-contacts",
       "kind": "extern-native",
-      "replacement": "Contacts read (device actions)",
-      "status": "missing",
-      "size": "M",
-      "blocker": "native:contacts",
-      "note": "Lo usa device-hardware.ts."
+      "replacement": "DeviceContacts de la std",
+      "status": "done",
+      "note": "Lo usa DeviceServing (lib/device-connection), como device-hardware.ts."
     },
     {
       "name": "expo-crypto",
@@ -357,11 +353,9 @@
     {
       "name": "expo-location",
       "kind": "extern-native",
-      "replacement": "Location (device actions)",
-      "status": "missing",
-      "size": "M",
-      "blocker": "native:location",
-      "note": "Lo usa device-hardware.ts y el mensaje de ubicación."
+      "replacement": "Geolocation de la std",
+      "status": "done",
+      "note": "Lo usa DeviceServing (lib/device-connection). El mensaje de ubicación del chat es otro ítem."
     },
     {
       "name": "expo-notifications",
@@ -583,11 +577,11 @@
     {
       "name": "gemie-device-actions (módulo propio)",
       "kind": "extern-native",
-      "replacement": "Device actions (contacts, calendar, location, SMS...) as extern native",
-      "status": "missing",
+      "replacement": "Browser.canOpen y Browser.open de tel: y sms: (DeviceServing)",
+      "status": "partial",
       "size": "M",
-      "blocker": "native:device-actions",
-      "note": "88 líneas nativas; los permisos están bloqueados en escritura (WRITE_CONTACTS/CALENDAR)."
+      "blocker": "bloom:bloom-dial-intent",
+      "note": "available es Browser.canOpen con queries tel y sms; en Android, Browser.open los abre aún en una Custom Tab en vez del marcador y el redactor."
     },
     {
       "name": "gemies-bloom (islas Android)",

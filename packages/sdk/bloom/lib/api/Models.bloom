@@ -765,6 +765,19 @@ public struct ApiDeviceList: Codable, Equatable {
   public let devices: [ApiDevice]
 }
 
+/// What a gemie asked a phone for (`POST /devices/:id/next`): which gemie, which capability (`contacts`, `calls`, `location`,
+/// `calendar`, `messages`) and its input as the gemie sent it.
+public struct ApiDeviceAction: Codable, Equatable {
+  public let id: String
+  public let agentId: String
+  public let capability: String
+  public let input: JSONValue?
+}
+
+public struct ApiDeviceNext: Codable, Equatable {
+  public let action: ApiDeviceAction?
+}
+
 /// `POST /devices` and `PATCH /devices/:id`: the phone as the server saved it.
 public struct ApiDeviceEnvelope: Codable, Equatable {
   public let device: ApiDevice

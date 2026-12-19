@@ -618,7 +618,7 @@
       "id": "platform.device-connection",
       "item": "El teléfono atiende las acciones que piden los gemies (contactos, llamadas, ubicación, calendario, mensajes)",
       "ref": "packages/app/src/features/connections/runtime/use-device-connection.ts#useDeviceConnection",
-      "status": "missing",
+      "status": "partial",
       "covers": [
         "packages/app/src/features/connections/runtime/device-connection.ts",
         "packages/app/src/features/connections/runtime/device-hardware.ts",
@@ -627,7 +627,7 @@
         "packages/app/modules/gemie-device-actions/ios/GemieDeviceActionsModule.swift"
       ],
       "size": "XL",
-      "blocker": ["native:device-actions"],
+      "blocker": ["bloom:bloom-dial-intent"],
       "noSession": false,
       "verified": "code",
       "impact": 3,
@@ -638,7 +638,14 @@
         "Comprobar permisos actuales del sistema (systemAccess) y concesiones por gemie (mayExecute)",
         "Emparejar el teléfono y guardar la clave en el almacén seguro"
       ],
-      "note": "Solo corre en iOS y Android. La app RN usa dos módulos Expo propios; el nativo no tiene nada de esto (Settings → Dispositivos solo lista y desconecta)."
+      "note": "Con sesión, en Android e iOS y con la app al frente, el teléfono pide la siguiente acción por HTTP (POST /devices/:id/next, cada 2,5 a 12 s; tras un fallo hasta 30 s) solo si la persona dejó algún gemie y alguna capacidad, la hace una sola vez y la contesta (…/actions/:id/result). Contactos (DeviceContacts), calendario (DeviceCalendar, una semana como máximo) y ubicación (Geolocation) solo con el permiso del sistema ya dado; llamada y mensaje abren tel: y sms: con Browser.open. Cada acción se comprueba contra los interruptores antes de hacerse y antes de salir su respuesta. Falta: en Android, Browser.open de tel: y sms: pasa por una Custom Tab y no abre el marcador ni el redactor (bloom-dial-intent, Bloom lo está arreglando). Sin probar en un dispositivo.",
+      "native": [
+        "packages/native/lib/device-connection/DeviceServing.bloom#followThisPhone",
+        "packages/native/lib/device-connection/DeviceServing.bloom#perform",
+        "packages/native/lib/device-connection/DeviceServing.bloom#mayExecute",
+        "packages/native/lib/device-connection/DeviceConnection.bloom#systemAccess",
+        "packages/native/app/_layout.bloom#followThisPhone"
+      ]
     },
     {
       "id": "platform.device-info",
@@ -1518,7 +1525,8 @@
       "status": "partial",
       "native": [
         "packages/sdk/bloom/components/gemie-chat/CameraSheet.bloom#CameraPanel",
-        "packages/sdk/bloom/state/chat-kit/DictationSession.bloom#Dictation"
+        "packages/sdk/bloom/state/chat-kit/DictationSession.bloom#Dictation",
+        "packages/native/lib/device-connection/DeviceServing.bloom#followThisPhone"
       ],
       "size": "L",
       "blocker": "native:fcm",
@@ -1532,7 +1540,7 @@
         "Llamada del sistema (platform.voice-system-call-android)",
         "Contactos, ubicación y calendario como adjuntos"
       ],
-      "note": "Nativo ya hace cámara real y dictado (hito 6). Faltan push, llamada del sistema, dispositivo conectado, contactos, ubicación y calendario."
+      "note": "Nativo ya hace cámara real y dictado (hito 6). El dispositivo conectado está portado (platform.device-connection). Faltan push, llamada del sistema, y contactos, ubicación y calendario como adjuntos."
     }
   ],
   "gaps": [
