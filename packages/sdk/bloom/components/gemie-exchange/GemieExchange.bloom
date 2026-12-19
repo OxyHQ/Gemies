@@ -109,7 +109,7 @@ public struct GemieExchangeScreen: View {
         }
       }
       .padding(.all, .lg))
-      .dragIndicator(.visible).label(labels.more)
+      .label(labels.more)
     }, { onDismiss: { action = none } })
   }
 }
