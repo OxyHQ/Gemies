@@ -1,15 +1,28 @@
-// The "+" and its create menu. This file is the native app's (each option has its hint: `Item.subtitle`); the web's is `DrawerCreate.web.bloom`, which
-// Bloom picks for the DOM (the DOM renderer does not draw `.subtitle` yet, B0960).
+// The "+" and its create menu (`sidebar-create-options.tsx`): each option with its picture and its hint (`Item.subtitle`).
 
+import Api
+import GemieMark
 import ShellKit
+
+/// A picture's side in the create menu (the original's 32).
+let CREATE_MARK = 32.0
 
 struct DrawerCreateMenu: View {
   let text: ShellText
+  /// The person's gemies: the group option's faces (`SidebarGroupAvatar members={agents}`).
+  let gemies: [ApiAgent]
   let onNewChat: () -> Void
   let onNewGemie: () -> Void
   let onNewGroup: () -> Void
   /// "Build your team": a new space (`spacesUi.openCreate`).
   let onNewSpace: () -> Void
+
+  /// The first three of the person's gemies, the faces the group option holds.
+  func groupFaces() -> [ApiAgent] {
+    var out: [ApiAgent] = []
+    for gemie in gemies { if out.count < 3 { out.append(gemie) } }
+    return out
+  }
 
   var body: some View {
     Menu(
@@ -22,8 +35,15 @@ struct DrawerCreateMenu: View {
         .frame(width: .full),
     ) {
       Item(text.createChat).icon(.sparkling).subtitle(text.createChatHint).onPress { onNewChat() }
-      Item(text.createGemie).icon(.user).subtitle(text.createGemieHint).onPress { onNewGemie() }
-      Item(text.createGroup).icon(.group).subtitle(text.createGroupHint).onPress { onNewGroup() }
+      // A new gemie's likeness: the beret preset in violet, as the original's option draws it.
+      Item(text.createGemie)
+      .leadingView(AgentAvatar({ preset: "blue_beret", accountColor: "violet" }).frame(width: CREATE_MARK, height: CREATE_MARK))
+      .subtitle(text.createGemieHint)
+      .onPress { onNewGemie() }
+      Item(text.createGroup)
+      .leadingView(GemieGroupMark(members: groupFaces(), size: .menu))
+      .subtitle(text.createGroupHint)
+      .onPress { onNewGroup() }
       Item(text.createTeam).icon(.folder).subtitle(text.createTeamHint).onPress { onNewSpace() }
     }
     .menuWidth(340.0)

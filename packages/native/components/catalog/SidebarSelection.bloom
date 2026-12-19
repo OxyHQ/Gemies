@@ -45,6 +45,16 @@ public final class SidebarSelection {
 
   public func clear() { chosen = [] }
 
+  /// Drops the pins of gemies the person no longer has (`prunePinnedGemies`), once their gemies are read: a deleted gemie never keeps a cell.
+  public func prune(_ known: [String]) {
+    let account = AccountScope.shared.key
+    guard let current = pins, !account.isEmpty else { return }
+    let kept = current.filter { id in known.contains(id) }
+    if kept.count == current.count { return }
+    pinned[account] = kept
+    pinsStore(account).set(kept.joined(separator: ","), for: "pins")
+  }
+
   /// Pins or unpins each of `ids` on top of `current` (the pins the screen shows), and drops the choice. A full grid keeps what it had.
   public func setPinned(_ ids: [String], _ pinned: Bool, from current: [String]) {
     var next = current

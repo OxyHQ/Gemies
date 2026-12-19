@@ -745,6 +745,7 @@
       "create": "Create Gemie",
       "createHint": "Create a Gemie to give it a job, its own tools and a thread of its own.",
       "createShort": "Create",
+      "explore": "Explore Gemies",
       "featured": "Featured",
       "matched": {
         "one": "%{count} gemie",
@@ -1322,6 +1323,7 @@
         "teamHint": "A folder where your Gemies work together"
       },
       "externalOffline": "Offline: its computer is not connected",
+      "gemiePinLimit": "You can pin up to {{count}} Gemies",
       "getApp": "Get the app",
       "home": "Go to home",
       "newChat": "New Chat",

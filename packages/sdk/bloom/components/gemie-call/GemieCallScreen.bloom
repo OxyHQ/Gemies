@@ -114,3 +114,16 @@ struct GemieCallAvatar: View {
     }
   }
 }
+
+/// A minimised call's ambient field behind the conversation it belongs to (`GemieConversationFrame`'s call backdrop): the call goes on under the
+/// pill and its voices still move the screen's wallpaper. Nothing for another conversation, or while the call's own screen is up.
+public struct GemieCallBackdrop: View {
+  public let conversation: String?
+  private let calls = GemieCalls.shared
+
+  public var body: some View {
+    if calls.open(in: conversation) != none && !CallDock.shared.screenShows() {
+      AmbientField({ input: calls.device.inputLevel, output: calls.device.outputLevel })
+    }
+  }
+}

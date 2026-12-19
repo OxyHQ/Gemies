@@ -28,15 +28,18 @@
       "id": "agents.listing-row",
       "item": "Fila del catálogo: avatar, nombre con «by autor», tagline y botón Chat",
       "ref": "packages/app/src/features/agents/ui/agent-listing-row.tsx#AgentListingRow",
-      "status": "partial",
+      "status": "done",
       "blocker": "none",
       "noSession": true,
       "verified": "code",
       "impact": 3,
-      "native": ["packages/native/components/catalog/CatalogueScreen.bloom#CatalogRow"],
+      "native": [
+        "packages/native/components/catalog/CatalogueScreen.bloom#CatalogRow",
+        "packages/sdk/bloom/components/gemie-mark/GemieMark.bloom#GemieMark"
+      ],
       "size": "S",
       "wave": 2,
-      "note": "Avatar, nombre con «by autor», tagline y botón Chat (ListItem de Bloom). Falta pintar los personajes por partes (ag-avatar-parts)."
+      "note": "Como AgentListingRow: el retrato (GemieMark: el personaje por partes en su color, que AgentAvatar de Bloom dibuja en la web y en Android), el nombre con «by autor», el tagline y Chat (ListItem de Bloom)."
     },
     {
       "id": "agents.listing-chat-button",
@@ -170,15 +173,19 @@
       "id": "agents.tab-catalogue-button",
       "item": "Botón «explorar catálogo» en la barra de la pestaña Gemies",
       "ref": "packages/app/app/(app)/(own-toolbar)/(tabs)/gemies.tsx#PersonalGemiePage",
-      "status": "missing",
-      "blocker": "none",
+      "status": "partial",
+      "blocker": ["session"],
       "noSession": false,
-      "verified": "preview",
+      "verified": "code",
       "impact": 3,
-      "native": ["packages/native/components/drawer/Drawer.bloom#DrawerActions"],
+      "native": [
+        "packages/native/components/catalog/CatalogScreens.bloom#GemieCatalogueAction",
+        "packages/native/components/catalog/CatalogScreens.bloom#GemiesContent",
+        "packages/native/components/catalog/CatalogScreens.bloom#GemiesTabSkeleton"
+      ],
       "size": "S",
       "wave": 2,
-      "note": "En el nativo el catálogo se abre con el botón de tienda del cajón; la barra de la pestaña del gemie no tiene la acción GemieCatalogueAction."
+      "note": "La barra de la pestaña Gemies lleva el botón de la tienda («Explorar Gemies», a /agents) en el chat del gemie predeterminado, en su esqueleto y en su error, como GemieCatalogueAction. Sin probar con cuenta: el chat de la pestaña solo sale con sesión."
     },
     {
       "id": "agents.gemies-tab",
@@ -331,9 +338,9 @@
       "item": "Alia con su marca de luz (AliaLightMark) en filas y cabeceras",
       "ref": "packages/sdk/src/components/GemieAvatar.tsx#GemieAvatar",
       "status": "partial",
-      "blocker": "none",
+      "blocker": ["bloom:bloom-alia-light"],
       "noSession": false,
-      "verified": "preview",
+      "verified": "code",
       "impact": 1,
       "covers": [
         "packages/sdk/src/avatar.ts",
@@ -343,7 +350,7 @@
       "native": ["packages/sdk/bloom/components/gemie-mark/GemieMark.bloom#GemieAuthorMark"],
       "size": "S",
       "wave": 4,
-      "note": "El nativo pinta a Alia con el preset blue_beret; el original usa la marca de luz animada."
+      "note": "El original pinta a Alia con AliaLightMark: una marca fija (dos círculos con degradado radial; no anima). Bloom no tiene degradado radial ni ese nodo, así que el nativo la pinta con el preset blue_beret."
     },
     {
       "id": "agents.avatar-group",
@@ -560,9 +567,9 @@
       "item": "Ficha del gemie (/@handle/details): identidad, hilos, información y acciones",
       "ref": "packages/app/src/features/agents/ui/detail/agent-detail.tsx#AgentDetail",
       "status": "partial",
-      "blocker": "none",
+      "blocker": ["session"],
       "noSession": false,
-      "verified": "preview",
+      "verified": "code",
       "impact": 4,
       "covers": [
         "packages/app/src/features/agents/ui/detail/agent-detail-section.tsx",
@@ -572,7 +579,7 @@
         "packages/native/components/catalog/CatalogScreens.bloom#AgentDetailScreen",
         "packages/native/components/catalog/CatalogScreens.bloom#AgentDetail"
       ],
-      "size": "L",
+      "size": "S",
       "wave": 2,
       "slices": [
         "Estado y valoración en la cabecera",
@@ -580,7 +587,7 @@
         "Interruptor pausar/reanudar del dueño",
         "Cuadrícula de secciones a varias columnas"
       ],
-      "note": "Hecho: hilos, actividad (ActivityHeatmap), información (con contrataciones), capacidades, tags, reseñas con su Rating e interruptor del dueño. Faltan escribir la reseña (RatingInput, ag-rating) y la cuadrícula de secciones a varias columnas."
+      "note": "Como AgentDetail: estado y valoración en la cabecera, interruptor del dueño, hilos, actividad (ActivityHeatmap), información, capacidades, tags y reseñas, en el Grid de Bloom (.flow(.columns), hasta 3 columnas de 320 como mínimo, página de 1120). Escribir una reseña es agents.detail-reviews-write. Sin probar con cuenta (el interruptor y los hilos son del dueño)."
     },
     {
       "id": "agents.detail-load-states",
@@ -1345,9 +1352,9 @@
       "item": "Gemies fijados: cuadrícula de 3 en el cajón (hasta 6), orden de la persona, guardada en el dispositivo",
       "ref": "packages/app/src/shell/pinned-gemies.tsx#PinnedGemies",
       "status": "partial",
-      "blocker": "none",
+      "blocker": ["bloom:bloom-alia-light", "session"],
       "noSession": false,
-      "verified": "preview",
+      "verified": "code",
       "impact": 3,
       "covers": [
         "packages/app/src/features/agents/runtime/pinned-gemies-store.ts",
@@ -1355,11 +1362,12 @@
       ],
       "native": [
         "packages/native/components/drawer/Drawer.bloom#DrawerPinnedGrid",
-        "packages/native/components/catalog/SidebarSelection.bloom#SidebarSelection"
+        "packages/native/components/catalog/SidebarSelection.bloom#prune",
+        "packages/native/components/drawer/DrawerMenus.bloom#GemieRowMenu"
       ],
       "size": "S",
       "wave": 3,
-      "note": "Cuadrícula, límite y orden igual (misma GemiePins). Alia no se puede fijar aquí; un fijado de un gemie borrado no se poda y no avisa al llenar."
+      "note": "Cuadrícula, límite y orden igual (misma GemiePins). Un fijado de un gemie que ya no está se poda al leer los gemies (prunePinnedGemies); con la cuadrícula llena «Fijar» dice el límite y no se pulsa (GemiePinMenuItem). Falta fijar a Alia: su celda es AliaLightMark (bloom-alia-light)."
     },
     {
       "id": "agents.drawer-multiselect",
@@ -1397,7 +1405,7 @@
       "item": "Los grupos (chats con varios gemies) como filas-contacto con avatares juntos",
       "ref": "packages/app/src/shell/sidebar.tsx#SidebarView",
       "status": "partial",
-      "blocker": "none",
+      "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 3,
@@ -1408,7 +1416,7 @@
       ],
       "size": "M",
       "wave": 2,
-      "note": "Los grupos reales (conversaciones con 2 o más miembros, fuera de espacios) salen tras Alia en «Tus Gemies» con las caras de sus tres primeros miembros, su título y el último mensaje; la búsqueda mira título y miembros. Sin el menú de la conversación (fijar, mover, borrar), como los chats nativos. Sin probar con cuenta real."
+      "note": "Los grupos reales (2 o más miembros, fuera de espacios) salen tras Alia en «Tus Gemies» con las caras de sus tres primeros miembros, su título, el último mensaje, su menú (ChatRowMenu) y marcados cuando están abiertos; la búsqueda mira título y miembros. Sin probar con cuenta real."
     },
     {
       "id": "agents.drawer-chats-history",
@@ -1547,14 +1555,14 @@
       "item": "Menú «+» de crear: nuevo chat, gemie, grupo y espacio, cada uno con su explicación",
       "ref": "packages/app/src/shell/sidebar-create-options.tsx#sidebarCreateOptions",
       "status": "partial",
-      "blocker": "none",
+      "blocker": ["bloom:bloom-alia-light"],
       "noSession": false,
-      "verified": "preview",
+      "verified": "code",
       "impact": 3,
       "native": ["packages/native/components/drawer/DrawerCreate.bloom#DrawerCreateMenu"],
       "size": "S",
       "wave": 2,
-      "note": "Nuevo chat funciona; Gemie abre el chat de Alia con el primer mensaje; Grupo abre el diálogo del grupo; Equipo abre el diálogo de un espacio nuevo. En la web del nativo no salen los textos de ayuda (.subtitle no se dibuja en DOM)."
+      "note": "Cada opción con su texto de ayuda también en la web (Bloom ya dibuja Item.subtitle en el DOM: se fue DrawerCreate.web.bloom); Gemie con el preset blue_beret en violeta y Grupo con las caras de tus gemies, como el original. Nuevo chat lleva un icono en lugar de AliaLightMark (bloom-alia-light)."
     },
     {
       "id": "agents.drawer-links",
@@ -1649,14 +1657,14 @@
       "item": "Elegir 2 a 6 gemies propios para un grupo (vista del grupo y chips) y empezarlo",
       "ref": "packages/app/src/features/agents/ui/group-picker-dialog.tsx#GroupPicker",
       "status": "partial",
-      "blocker": "none",
+      "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 3,
       "covers": ["packages/app/src/features/agents/runtime/use-start-group.ts"],
       "size": "M",
       "wave": 2,
-      "note": "«Grupo» del «+» abre el diálogo: SelectedAgentPreview de BloomUI con los elegidos (uno, trío o anillo) y su texto, y los gemies propios como filas a marcar (2 a 6, en el orden elegido); «Empezar el grupo (N)» hace POST /conversations/new con agentIds y abre /c/<id>; si falla, lo avisa. Faltan los vuelos de avatares y «Iniciar un grupo» desde el menú del chat. Sin probar con cuenta real.",
+      "note": "«Grupo» del «+» abre el diálogo: SelectedAgentPreview de BloomUI con los elegidos (uno, trío o anillo) y su texto, y los gemies propios como filas a marcar (2 a 6, en el orden elegido); «Empezar el grupo (N)» hace POST /conversations/new con agentIds y abre /c/<id>; si falla, lo avisa. Los vuelos de avatares son agents.group-first-send-flight y «Iniciar un grupo» del menú del chat, chat.open-agent-context. Sin probar con cuenta real.",
       "native": [
         "packages/native/components/catalog/GroupPicker.bloom#GroupPicker",
         "packages/native/components/catalog/GroupPicker.bloom#chosenAgents",
@@ -1726,28 +1734,35 @@
       "id": "agents.recent-conversations",
       "item": "Bajo el saludo, las últimas conversaciones con el gemie para retomarlas",
       "ref": "packages/sdk/src/components/GemieRecentConversations.tsx#GemieRecentConversations",
-      "status": "missing",
-      "blocker": "none",
+      "status": "partial",
+      "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "size": "S",
       "wave": 3,
-      "note": "Hasta 3, con fecha corta; en la hoja de Alia las últimas de cualquier tipo. Nada mientras carga o si no hay."
+      "note": "En la hoja de un gemie (AskGemieChat), bajo el saludo: hasta 3 conversaciones con él (GET /conversations?agentId=) con su día corto, que se retoman al pulsar; nada sin sesión o si no hay. Las de Alia están en Recientes de su barra (AliaToolbarActions). Sin probar con cuenta.",
+      "native": [
+        "packages/sdk/bloom/components/ask-alia/AskGemieChat.bloom#GemieRecentConversations",
+        "packages/sdk/bloom/components/gemie-chat/ChatBody.bloom#welcomeAccessory"
+      ]
     },
     {
       "id": "agents.conversation-frame",
       "item": "Marco de conversación: fondo común del chat y de la conversación entre gemies de solo lectura",
       "ref": "packages/sdk/src/components/GemieConversationFrame.tsx#GemieConversationFrame",
       "status": "partial",
-      "blocker": "none",
+      "blocker": ["session"],
       "noSession": false,
-      "verified": "preview",
+      "verified": "code",
       "impact": 1,
-      "native": ["packages/native/components/chat/ChatScreen.bloom#ChatScreen"],
+      "native": [
+        "packages/native/components/chat/ChatScreen.bloom#ChatScreen",
+        "packages/sdk/bloom/components/gemie-call/GemieCallScreen.bloom#GemieCallBackdrop"
+      ],
       "size": "S",
       "wave": 4,
-      "note": "La conversación entre gemies (kind gemies) se lee sin escribir (exchangeScreen); no hay minimizar llamada sobre el fondo."
+      "note": "La conversación entre gemies se lee sin escribir (exchangeScreen); con la llamada de esa conversación minimizada, su AmbientField sigue detrás del chat (.underlay de Bloom), como el fondo de llamada de GemieConversationFrame. Sin probar con una llamada real."
     },
     {
       "id": "agents.computer-page",

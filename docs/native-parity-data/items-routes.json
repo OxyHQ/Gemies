@@ -155,15 +155,18 @@
       "id": "route:/:username/details",
       "item": "Página de detalles del gemie (acerca de, hilos, reseñas, actividad)",
       "ref": "packages/app/app/(app)/[username]/details.tsx:14",
-      "status": "partial",
+      "status": "done",
       "newRoute": "/@:handle/details (Route.gemieDetail)",
       "noSession": true,
-      "verified": "crawl",
+      "verified": "code",
       "impact": 3,
-      "note": "Beta: chat, llamar, fijar, información, handle. Faltan hilos, reseñas y cuadrícula de actividad.",
+      "note": "La ficha completa (agents.detail-page): chat, llamar, fijar, compartir, hilos, actividad, información, capacidades, tags y reseñas, en columnas. Escribir la reseña va en agents.detail-reviews-write.",
       "size": "M",
       "blocker": "none",
-      "native": ["packages/native/app/@[handle]/index.bloom#GemieByHandle("],
+      "native": [
+        "packages/native/app/@[handle]/details.bloom#GemieDetailScreen",
+        "packages/native/components/catalog/CatalogScreens.bloom#AgentDetail"
+      ],
       "wave": 2
     },
     {

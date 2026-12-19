@@ -38,9 +38,9 @@
     {
       "id": "bloom-alia-light",
       "title": "Luz y borde animados de Alia",
-      "needs": "AliaLightCanvas, AliaRimHost y AliaLauncherHost (puentes RN, ~880 líneas Compose) como nodo de Bloom.",
+      "needs": "AliaLightCanvas, AliaRimHost y AliaLauncherHost (puentes RN, ~880 líneas Compose) como nodo de Bloom, y AliaLightMark: la marca fija de Alia (dos círculos con degradado radial), o un relleno de degradado radial en el lenguaje.",
       "origin": "packages/sdk/src/components/AliaMorphLight.tsx",
-      "items": [],
+      "items": ["agents.avatar-alia", "agents.drawer-create-menu", "agents.pinned-gemies"],
       "existing": "hueco 60"
     },
     {

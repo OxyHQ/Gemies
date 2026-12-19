@@ -45,6 +45,8 @@ struct CatalogText {
   let placeholder: String
   let signedOut: String
   let catalogueSubtitle: String
+  /// The Gemies tab's catalogue button (`agents.exploreCatalogue`).
+  let explore: String
   let featured: String
   let viewAll: String
   let byAuthor: String
@@ -121,6 +123,7 @@ func catalogText(_ locale: String) -> CatalogText {
     placeholder: String(localized: "gemies.composer.placeholder", locale: locale),
     signedOut: String(localized: "chat.signedOut.message", locale: locale),
     catalogueSubtitle: String(localized: "gemies.catalogue.subtitle", locale: locale),
+    explore: String(localized: "gemies.catalogue.explore", locale: locale),
     featured: String(localized: "gemies.catalogue.featured", locale: locale),
     viewAll: String(localized: "gemies.catalogue.viewAll", locale: locale),
     byAuthor: String(localized: "gemies.catalogue.byAuthor", locale: locale),

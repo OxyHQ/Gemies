@@ -779,6 +779,7 @@
       "create": "Crear Gemie",
       "createHint": "Crea un Gemie para darle un trabajo, sus propias herramientas y un hilo propio.",
       "createShort": "Crear",
+      "explore": "Explorar Gemies",
       "featured": "Destacados",
       "matched": {
         "one": "%{count} gemie",
@@ -1361,6 +1362,7 @@
         "teamHint": "Una carpeta donde tus Gemies trabajan juntos"
       },
       "externalOffline": "Desconectado: su ordenador no está conectado",
+      "gemiePinLimit": "Puedes fijar hasta {{count}} Gemies",
       "getApp": "Obtener la app",
       "home": "Ir al inicio",
       "newChat": "Nueva conversación",
