@@ -54,6 +54,12 @@ public struct ChatMessage: Equatable, Identifiable {
   public var failed: Bool = false
 }
 
+/// How a screen reader names a bubble's circle while bubbles are chosen (`chat.selectMessagePreview` of ChatBubble.tsx): `template`'s
+/// `%{text}` is the bubble's first 120 characters, or `attachment` for a bubble with no words, only a file.
+public func selectionLabel(_ template: String, text: String, attachment: String) -> String {
+  template.replacingOccurrences(of: "%{text}", with: text.isEmpty ? attachment : String(text.prefix(120)))
+}
+
 /// One line of the thread: a day's label, or a bubble.
 public struct ChatRow: Equatable, Identifiable {
   public let id: String

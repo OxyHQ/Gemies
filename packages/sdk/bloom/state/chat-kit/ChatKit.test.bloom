@@ -1552,3 +1552,11 @@ test("ghost mode is chosen only before anything of the thread is stored, and a n
   store.reset()
   #expect(!store.ephemeral)
 }
+
+test("A bubble's selection circle is named by its first 120 characters, or as an attachment when it has no words") {
+  let template = "Select message: %{text}"
+  let head = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  #expect(selectionLabel(template, text: "Plan the week", attachment: "Attachment") == "Select message: Plan the week")
+  #expect(selectionLabel(template, text: head + "bcdefghijk", attachment: "Attachment") == "Select message: \(head)")
+  #expect(selectionLabel(template, text: "", attachment: "Attachment") == "Select message: Attachment")
+}

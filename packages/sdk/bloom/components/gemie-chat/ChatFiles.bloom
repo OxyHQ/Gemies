@@ -1,4 +1,5 @@
-// A message's pictures kept in Oxy Files (`components/thread/TurnAttachments.tsx`'s `StoredImage`): each the photo, which opens the file. A file is
+// A message's pictures kept in Oxy Files (`components/thread/TurnAttachments.tsx`'s `StoredImage`): each the photo, which opens the file, read by a
+// screen reader as its description or else "Photo" (`accessibilityLabel={file.description ?? t('chat.attachment.photo')}`). A file is
 // private to its person: its URL is the one Oxy answers the signed-in caller (`ChatHost.fileURL`), read when the picture is drawn, never a public
 // one; Bloom draws its own frame for an empty source meanwhile. The rest of the original's attachments wait for Bloom: a sticker for
 // `StickerMessage` and any other file's chip for `FileMessage` on the DOM and Compose (gap chat-file-messages), a voice note for audio playback
@@ -22,6 +23,7 @@ struct ChatStoredPicture: View {
   let file: ChatFile
   @State private var url: String? = none
   @Environment(\.openURL) private var openURL
+  private let prefs = ChatHost.shared
 
   func open() {
     guard let held = url else { return }
@@ -30,6 +32,7 @@ struct ChatStoredPicture: View {
 
   var body: some View {
     ImageMessage(url ?? "")
+    .label(file.description.isEmpty ? String(localized: "chat.attachment.photo", locale: prefs.locale) : file.description)
     .onPress { open() }
     .task(id: file.id) { url = await ChatHost.shared.fileURL(file.id) }
   }

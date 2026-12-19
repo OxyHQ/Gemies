@@ -126,7 +126,10 @@ struct ChatActionWords {
   let more: String
   let copy: String
   let select: String
+  /// How a screen reader names a bubble's circle while bubbles are chosen, `%{text}` in it (`chat.selectMessagePreview` of ChatBubble.tsx).
   let choose: String
+  /// The text of a bubble that has no words, only a file.
+  let attachment: String
   let cancel: String
   let you: String
   let replying: String
@@ -147,6 +150,7 @@ func chatActionWords(_ locale: String) -> ChatActionWords {
     copy: String.common(.copy),
     select: String(localized: "chat.selectMessage", locale: locale),
     choose: String(localized: "chat.choose", locale: locale),
+    attachment: String(localized: "chat.attachment.file", locale: locale),
     cancel: String(localized: "chat.cancelSelection", locale: locale),
     you: String(localized: "chat.you", locale: locale),
     replying: String(localized: "chat.replying", locale: locale),
@@ -287,7 +291,7 @@ struct ChatBubble: View {
             // The web's actions beside the bubble; on a phone there are none (every action is the long press), and no gap is left for them.
             actions: CHAT_ROW_ACTIONS ? { ChatRowActions(row: row, handlers: handlers, words: words) } : none,
             selectionControl: {
-              ChatSelectionMark(row: row, handlers: handlers, label: words.choose)
+              ChatSelectionMark(row: row, handlers: handlers, label: selectionLabel(words.choose, text: row.text, attachment: words.attachment))
             },
             onPressQuote: {},
             onPressBubble: { if handlers.selecting { handlers.onToggle(row.id) } },

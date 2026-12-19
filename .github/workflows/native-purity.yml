@@ -2,15 +2,10 @@ name: Native purity
 # The native-host gate (docs/native-migration.md): an Android app built from `.bloom` carries no
 # JavaScript runtime. Runs for changes to packages/native or to the gate itself.
 #
-# What runs today: the gate's own tests on synthetic archives (they pass and fail the cases the gate
-# names), and `bloom check` is NOT run yet (see the TODO). What does not run yet is the build of the
-# native APK in CI: it needs `bloom`/`bloom-native`, which Bloom does not publish (Bloom builds them
-# from Rust source: crates bloomc and bloom_native), plus Gradle 9.4.1, JDK 17 and the Android SDK.
-# TODO(native-ci): once oxy's android-release.yml `builder: bloom-native` runs for Gemies on seldon
-# (docs/native-migration.md, "CI"), add the step there; until then the real APK is checked by
-# running `bloom build android --target native` in packages/native and scripts/check-apk-purity.sh on a machine that
-# has the toolchain, and the result is in the PR. Do not read a green run of this workflow as "the
-# native APK is pure": it says the gate itself still works.
+# This workflow holds the gate itself: its tests on synthetic archives (they pass and fail the cases the gate names) and no
+# JavaScript in packages/native. The REAL signed build is held to it where it is built: oxy's android-release.yml runs
+# `artifact-check: scripts/check-apk-purity.sh` (android-release.yml here, android-internal-bloom.yml on main) on the AAB and
+# every APK on seldon, before anything is archived or uploaded, so a refused build goes nowhere.
 on:
   pull_request:
     paths:
@@ -28,11 +23,6 @@ on:
       - scripts/apk-purity-allowed-libs.txt
       - .github/workflows/native-purity.yml
   workflow_dispatch:
-    inputs:
-      artifact:
-        description: Path of an APK or AAB already on the runner to hold to the gate (optional).
-        required: false
-        type: string
 permissions:
   contents: read
 concurrency:
@@ -54,8 +44,3 @@ jobs:
           if [ -n "$bad" ]; then echo "::error::JavaScript in packages/native:"; echo "$bad"; exit 1; fi
       - name: The gate passes and fails what it should (synthetic archives)
         run: scripts/test-check-apk-purity.sh
-      - name: An artifact given by hand
-        if: inputs.artifact != ''
-        env:
-          ARTIFACT: ${{ inputs.artifact }}
-        run: scripts/check-apk-purity.sh "$ARTIFACT"

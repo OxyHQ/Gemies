@@ -141,6 +141,10 @@
       "title": "%{agent} quiere ejecutar %{tool}"
     },
     "askLead": "Pregúntale lo que quieras a %{name}",
+    "attachment": {
+      "file": "Archivo adjunto",
+      "photo": "Foto"
+    },
     "blockFailed": "Esta parte de la respuesta no se ha podido mostrar.",
     "bloom": {
       "createdFile": "Creó",
@@ -168,7 +172,7 @@
       "writingFile": "Escribiendo"
     },
     "cancelSelection": "Cancelar la selección",
-    "choose": "Seleccionar mensaje",
+    "choose": "Seleccionar mensaje: %{text}",
     "composerMessage": "Mensaje",
     "contact": {
       "call": "Llamar",
@@ -177,6 +181,10 @@
     "copiedToClipboard": "Copiado al portapapeles",
     "dislike": "No me gusta",
     "dismiss": "Descartar",
+    "empty": {
+      "message": "Escribe el primer mensaje abajo.",
+      "title": "Aún no se ha dicho nada"
+    },
     "exchange": {
       "group": "%{count} Gemies",
       "one": "%{count} mensaje",

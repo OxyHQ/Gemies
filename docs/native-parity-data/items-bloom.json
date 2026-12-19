@@ -61,10 +61,10 @@
     },
     {
       "id": "bloom-splash",
-      "title": "Splash.preventAutoHide / hide en Kotlin",
-      "needs": "Los externs de Android de Splash (según docs/native-gaps-2026-12-04.md no estaban enlazados; comprobar).",
-      "origin": "packages/app/app/_layout.tsx",
-      "items": [],
+      "title": "La ventana de arranque de Android con el color y la imagen del splash",
+      "needs": "La compilación Android (compiler/crates/native/src/android.rs, styles.xml) escribe android:windowBackground fijo (@android:color/white; negro en TV) e ignora app.splash y app.splashImage de bloom.json, que solo usa la web. Hace falta el tema de arranque de Android 12+ (windowSplashScreenBackground con splash, windowSplashScreenAnimatedIcon con splashImage, y su equivalente antes de 31) para que Gemies declare su verde y su logo. Splash.preventAutoHide/hide ya están en Kotlin (BloomSplashModule.kt).",
+      "origin": "packages/app/app.config.ts#oxySplashScreenPlugin",
+      "items": ["platform.splash"],
       "existing": ""
     },
     {
@@ -74,6 +74,14 @@
       "origin": "packages/app/app.config.ts",
       "items": [],
       "existing": "hueco 12"
+    },
+    {
+      "id": "bloom-composer-focus",
+      "title": "Que el Composer tome el foco al presentarse su hoja",
+      "needs": "useFocusWhenPresented del original pone el cursor en el compositor cada vez que la hoja de chat termina de presentarse (no al arrastrarla a medias). El Composer de BloomUI (ui/Sources/ChatComposer/PortableComposer.bloom) no tiene autoFocus ni una petición de foco, y la hoja no avisa al presentarse; hace falta una de las dos para que la hoja de Alia lo declare.",
+      "origin": "packages/sdk/src/hooks/useFocusWhenPresented.ts#useFocusWhenPresented",
+      "items": ["platform.accessibility-motion-focus"],
+      "existing": ""
     }
   ],
   "merge": [
