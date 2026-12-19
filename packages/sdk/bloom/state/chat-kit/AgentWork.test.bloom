@@ -33,7 +33,7 @@ test("a turn's log is its external steps in order, without its checkpoint, each 
   #expect(stored.steps[0].target == "npm test")
   #expect(stored.steps[0].hasOutput)
   #expect(stored.steps[0].output == "fail")
-  #expect(stored.steps[1].changes == FileChangeTotals(files: 1, additions: 4, deletions: 1))
+  #expect(fileChangeTotals(stored.steps[1].changes) == FileChangeTotals(files: 1, additions: 4, deletions: 1))
   #expect(stored.failed == 1)
   #expect(stored.running == 0)
   #expect(workElapsedMs(stored, now: 0.0) == 4000.0)
@@ -59,4 +59,27 @@ test("a command's output loses its escapes and keeps what a progress bar drew la
   var long = "x"
   while long.count <= COMMAND_OUTPUT_VIEW_CHARS { long += long }
   #expect(displayOutput(long).count == COMMAND_OUTPUT_VIEW_CHARS)
+}
+
+test("a turn's changed files are its finished calls', or only its checkpoints' when it has any") {
+  let edit = ChatTool(
+    id: "ext_1",
+    name: "Edit",
+    state: "result",
+    result: JSON.parse("{\"changes\":[{\"path\":\"a.ts\",\"operation\":\"update\",\"additions\":2,\"patch\":\"@@ -1 +1,2 @@\\n a\\n+b\\n\"},{\"path\":\"b.ts\",\"operation\":\"move\"}]}"),
+  )
+  let running = ChatTool(id: "ext_2", name: "Write", state: "call", result: JSON.parse("{\"changes\":[{\"path\":\"c.ts\",\"operation\":\"add\"}]}"))
+  let changes = turnFileChanges([edit, running])
+  #expect(changes.map { $0.id } == ["ext_1:0"])
+  #expect(changes[0].patch != none)
+  let checkpoint = ChatTool(
+    id: "ext_checkpoint_1",
+    name: "checkpoint",
+    state: "result",
+    result: JSON.parse("{\"changes\":[{\"path\":\"a.ts\",\"operation\":\"rename\",\"oldPath\":\"z.ts\",\"binary\":true}]}"),
+  )
+  let held = turnFileChanges([edit, checkpoint])
+  #expect(held.map { $0.path } == ["a.ts"])
+  #expect(held[0].oldPath == "z.ts")
+  #expect(fileChangeTotals(held) == FileChangeTotals(files: 1, additions: 0, deletions: 0))
 }

@@ -1,8 +1,8 @@
 // What a coding agent did in a turn, as ONE row (`components/thread/AgentWork.tsx`): "Worked for 12s · 5 steps", closed until it is pressed. Open,
 // each step is a line: its glyph, what it is (the command, the path), where it stands and how long it took; a command's line opens to its output
 // (`CommandOutput.tsx`). A running command's output is followed live on its realtime topic only while its line is open (`useStepOutput`); a
-// finished one shows what was stored with it, so it reads the same after a reload. An edit's line says what it changed (+N −M); the viewer it
-// opens in the original waits for Bloom's patch view (gap chat-patch-view).
+// finished one shows what was stored with it, so it reads the same after a reload. An edit's line says what it changed (+N −M) and opens the
+// viewer on its files (`ChatFileChangesViewer`).
 
 import ChatKit
 import Code
@@ -94,13 +94,14 @@ struct ChatAgentWork: View {
   }
 }
 
-/// One step (`AgentStepRow`): a command's line opens its output.
+/// One step (`AgentStepRow`): an edit that recorded its files opens the viewer on them; a command's line opens its output.
 struct ChatAgentStepRow: View {
   let step: AgentWorkStep
   let conversationId: String?
   let now: Double
   let expanded: Bool
   let onToggle: () -> Void
+  @State private var viewing: Bool = false
 
   var body: some View {
     let failed = step.status == "failed"
@@ -110,7 +111,9 @@ struct ChatAgentStepRow: View {
     let duration: String? = step.durationMs.map { ms in formatStepDuration(ms) }
       ?? (step.status == "running" ? step.startedAt.map { start in formatStepDuration(now - start) } : none)
     let title = step.target ?? step.tool
-    let opens = step.hasOutput && step.changes == none
+    let edited = !step.changes.isEmpty
+    let totals = fileChangeTotals(step.changes)
+    let opens = step.hasOutput && !edited
     VStack(alignment: .leading, spacing: .none) {
       ListItem(title)
       .supporting(step.target == none ? "" : step.tool)
@@ -124,16 +127,18 @@ struct ChatAgentStepRow: View {
       .trailing(
         HStack(alignment: .center, spacing: .xs) {
           if let said = word { Text(said).font(.sm).foreground(.muted) }
-          if let totals = step.changes { Text("+\(totals.additions) −\(totals.deletions)").font(.sm).foreground(.muted) }
+          if edited { Text("+\(totals.additions) −\(totals.deletions)").font(.sm).foreground(.muted) }
           if let took = duration { Text(took).font(.sm).foreground(.muted) }
-          if opens { Icon(expanded ? .arrowDownS : .arrowRightS).size(.sm).foreground(.muted) }
+          if edited || opens { Icon(opens && expanded ? .arrowDownS : .arrowRightS).size(.sm).foreground(.muted) }
         },
       )
       .density(.compact)
-      .onPress { if opens { onToggle() } }
+      .label([title, word ?? "", edited ? changesWord("chat.fileChanges.open", totals) : ""].filter { part in !part.isEmpty }.joined(separator: ", "))
+      .onPress { if edited { viewing = true } else if opens { onToggle() } }
       if opens && expanded {
         ChatStepOutput(step: step, conversationId: conversationId).padding(.leading, .md).padding(.bottom, .sm)
       }
+      if edited { ChatFileChangesViewer(changes: step.changes, open: $viewing) }
     }
   }
 }
@@ -187,6 +192,10 @@ struct ChatCommandOutput: View {
   let raw: String
   let truncated: Bool
   let running: Bool
+  /// The reader has scrolled away from the end.
+  @State private var away: Bool = false
+  /// "Jump to latest" asks the area to go to its end.
+  @State private var jump: Bool = false
 
   var body: some View {
     let text = displayOutput(raw)
@@ -200,7 +209,23 @@ struct ChatCommandOutput: View {
         }
         .justify(.end)
         .frame(width: .full)
-        ScrollArea { Pre(code: text) }.frame(width: .full, maxHeight: COMMAND_OUTPUT_MAX_HEIGHT)
+        // It follows the end while the reader is there, and once they scroll up "Jump to latest" takes them back (`CommandOutput`).
+        ZStack {
+          ScrollArea { Pre(code: text) }
+          .frame(width: .full, maxHeight: COMMAND_OUTPUT_MAX_HEIGHT)
+          .defaultScrollAnchor(.bottom)
+          .onAwayFromBottom { off in away = off }
+          .scrollToEnd($jump)
+          if away {
+            // 8 in from the area's corner, as the original's (`right: 8, bottom: 8`).
+            HStack(alignment: .center, spacing: .none) {
+              Button(workWord("work.jumpToLatest")).style(.outline).tint(.neutral).size(.xs).onPress { jump = true }
+            }
+            .padding(.sm)
+          }
+        }
+        .alignment(.bottomTrailing)
+        .frame(width: .full)
       }
       .frame(width: .full)
     }

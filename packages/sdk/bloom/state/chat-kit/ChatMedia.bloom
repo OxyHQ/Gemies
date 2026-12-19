@@ -190,9 +190,8 @@ public func fileParts(_ content: JSONValue?) -> [ChatFile] {
   return out
 }
 
-/// The files the thread draws: pictures that are not a channel's sticker. A sticker and any other file wait for Bloom's `StickerMessage` and
-/// `FileMessage` on the DOM and Compose, a voice note for audio playback.
-public func storedPictures(_ files: [ChatFile]) -> [ChatFile] { files.filter { file in file.mime.hasPrefix("image/") && file.kind != "sticker" } }
+/// The files the thread draws: every one but a voice note or other audio, which waits for audio playback (chat.voice-notes).
+public func drawnFiles(_ files: [ChatFile]) -> [ChatFile] { files.filter { file in !file.mime.hasPrefix("audio/") } }
 
 /// One option of a poll being written in the share form: its id (`1`, `2`… in the order they were added) and its label.
 public struct RichOption: Equatable, Identifiable {

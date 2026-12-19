@@ -143,7 +143,8 @@
     "askLead": "Pregúntale lo que quieras a %{name}",
     "attachment": {
       "file": "Archivo adjunto",
-      "photo": "Foto"
+      "photo": "Foto",
+      "sticker": "Sticker"
     },
     "blockFailed": "Esta parte de la respuesta no se ha podido mostrar.",
     "bloom": {
@@ -197,6 +198,34 @@
       "title": "No se pudo leer la conversación"
     },
     "feedbackFailed": "No se ha podido guardar tu opinión.",
+    "fileChanges": {
+      "binary": "Archivo binario, sin vista previa",
+      "chip": {
+        "one": "1 archivo cambiado",
+        "other": "%{count} archivos cambiados"
+      },
+      "noContent": "Sin cambios en el contenido",
+      "open": {
+        "one": "Revisar 1 archivo cambiado, +%{additions} −%{deletions}",
+        "other": "Revisar %{count} archivos cambiados, +%{additions} −%{deletions}"
+      },
+      "operation": {
+        "add": "Añadido",
+        "delete": "Eliminado",
+        "rename": "Renombrado",
+        "update": "Modificado"
+      },
+      "renamedFrom": "Renombrado desde %{path}",
+      "stats": "%{additions} líneas añadidas, %{deletions} líneas eliminadas",
+      "summary": {
+        "one": "1 archivo cambiado, +%{additions} −%{deletions}",
+        "other": "%{count} archivos cambiados, +%{additions} −%{deletions}"
+      },
+      "title": "Cambios",
+      "tooLarge": "Demasiado grande para mostrarlo aquí",
+      "unrecorded": "El agente no registró qué cambió en este archivo",
+      "wrap": "Ajustar líneas"
+    },
     "find": {
       "count": "%{current} de %{total}",
       "loadedOnly": "Solo se busca en los mensajes cargados aquí.",
@@ -681,6 +710,7 @@
       "other": "%{count} con error"
     },
     "interrupted": "Detenido",
+    "jumpToLatest": "Ir a lo último",
     "noOutput": "Sin salida",
     "outputTruncated": "No se muestra la salida anterior",
     "steps": {

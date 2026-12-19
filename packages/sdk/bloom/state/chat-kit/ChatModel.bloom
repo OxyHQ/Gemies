@@ -29,7 +29,7 @@ public struct ChatMessage: Equatable, Identifiable {
   public var pictures: [String] = []
   /// The `data:` URLs of the pictures it carried, and the bubble it replied to: what asking its reply again sends once more (`regenerateMessage`).
   public var images: [String] = []
-  /// The pictures it carried in Oxy Files (`storedPictures`), drawn in its bubble after its inline ones.
+  /// The files it carried in Oxy Files (`drawnFiles`): pictures, stickers and file chips, drawn after its inline pictures.
   public var files: [ChatFile] = []
   public var reply: ChatReply? = none
   /// The emoji left on it.
@@ -85,7 +85,7 @@ public struct ChatRow: Equatable, Identifiable {
   public var quote: String? = none
   /// The pictures in the first bubble of a message that carried them.
   public var pictures: [String] = []
-  /// The Oxy Files pictures in the first bubble of a message that carried them.
+  /// The Oxy Files files in the first bubble of a message that carried them.
   public var files: [ChatFile] = []
   /// The quote, cut into who said it and what: the block over the words of a message that replied.
   public var quoteSender: String = ""
@@ -143,7 +143,7 @@ func readMessage(_ message: ApiMessage) -> ChatMessage? {
   let text = appWords(messageText(message.content))
   let cards = mediaParts(message.content, message.id)
   let pictures = imageParts(message.content)
-  let files = storedPictures(fileParts(message.content))
+  let files = drawnFiles(fileParts(message.content))
   let tools = readTools(message.toolInvocations)
   // A reply of tool calls and no words is still a turn: its work, its cards (`showsContent`'s `toolCards`), or the question it asked, is what it says.
   let spoke = !workTools(tools).isEmpty || tools.contains { tool in tool.card || !tool.questions.isEmpty || isExternalStep(tool) }

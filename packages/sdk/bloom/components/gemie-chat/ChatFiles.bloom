@@ -1,11 +1,12 @@
-// A message's pictures kept in Oxy Files (`components/thread/TurnAttachments.tsx`'s `StoredImage`): each the photo, which opens the file, read by a
-// screen reader as its description or else "Photo" (`accessibilityLabel={file.description ?? t('chat.attachment.photo')}`). A file is
-// private to its person: its URL is the one Oxy answers the signed-in caller (`ChatHost.fileURL`), read when the picture is drawn, never a public
-// one; Bloom draws its own frame for an empty source meanwhile. The rest of the original's attachments wait for Bloom: a sticker for
-// `StickerMessage` and any other file's chip for `FileMessage` on the DOM and Compose (gap chat-file-messages), a voice note for audio playback
-// (chat.voice-notes); `storedPictures` keeps only what is drawn.
+// A message's files kept in Oxy Files (`components/thread/TurnAttachments.tsx`): a photo, which opens the file (`StoredImage`), read by a screen
+// reader as its description or else "Photo"; a channel's sticker as a sticker, its description or "Sticker" naming it; any other file as its chip
+// (`StoredFile`, BloomUI's `FileMessage` of MessageMedia), its kind's disc, its name and type, which opens it. A file is private to its person:
+// its URL is the one Oxy answers the signed-in caller (`ChatHost.fileURL`), read when it is drawn, never a public one; Bloom draws its own frame
+// for an empty source meanwhile, and a chip opens once the URL is known. A voice note waits for audio playback (chat.voice-notes):
+// `drawnFiles` keeps only what is drawn.
 
 import ChatKit
+import MessageMedia
 
 struct ChatFiles: View {
   let files: [ChatFile]
@@ -13,27 +14,38 @@ struct ChatFiles: View {
 
   var body: some View {
     VStack(alignment: mine ? .trailing : .leading, spacing: .xs) {
-      for file in files { ChatStoredPicture(file: file).id(file.id) }
+      for file in files { ChatStoredFile(file: file).id(file.id) }
     }
   }
 }
 
-/// One picture of Oxy Files.
-struct ChatStoredPicture: View {
+/// One file of Oxy Files: its picture, its sticker or its chip.
+struct ChatStoredFile: View {
   let file: ChatFile
   @State private var url: String? = none
   @Environment(\.openURL) private var openURL
-  private let prefs = ChatHost.shared
+  private let host = ChatHost.shared
 
   func open() {
     guard let held = url else { return }
     if let link = URL(string: held) { openURL(link) }
   }
 
+  /// Its description, or else `fallback`.
+  func named(_ fallback: String) -> String { file.description.isEmpty ? fallback : file.description }
+
   var body: some View {
-    ImageMessage(url ?? "")
-    .label(file.description.isEmpty ? String(localized: "chat.attachment.photo", locale: prefs.locale) : file.description)
-    .onPress { open() }
+    Group {
+      if file.mime.hasPrefix("image/") && file.kind == "sticker" {
+        StickerMessage(source: url ?? "", label: named(String(localized: "chat.attachment.sticker", locale: host.locale)))
+      } else if file.mime.hasPrefix("image/") {
+        ImageMessage(url ?? "")
+        .label(named(String(localized: "chat.attachment.photo", locale: host.locale)))
+        .onPress { open() }
+      } else {
+        FileMessage(name: file.filename, mimeType: file.mime, label: named(file.filename), onPress: url == none ? none : { open() })
+      }
+    }
     .task(id: file.id) { url = await ChatHost.shared.fileURL(file.id) }
   }
 }
