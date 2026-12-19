@@ -770,7 +770,10 @@
       "chat": "Chat",
       "chats": "chats",
       "created": "Created",
+      "deleteReview": "Delete review",
+      "deleteReviewConfirm": "Delete your review?",
       "editGemie": "Edit gemie",
+      "editReview": "Edit review",
       "hires": "Hires",
       "isDefault": "Your default gemie",
       "makeDefault": "Make my default",
@@ -779,6 +782,11 @@
       "official": "Official gemie",
       "owner": "Owner",
       "pin": "Pin",
+      "reviewDeleted": "Review deleted",
+      "reviewDeleteFailed": "Could not delete the review",
+      "reviewPlaceholder": "Share your experience with this Gemie...",
+      "reviewSubmitFailed": "Failed to submit review",
+      "reviewSubmitted": "Review submitted",
       "sectionActions": "Actions",
       "sectionActivity": "Activity",
       "sectionCapabilities": "Capabilities",
@@ -796,7 +804,8 @@
       "type": "Type",
       "unpin": "Unpin",
       "username": "Username",
-      "uses": "Chats"
+      "uses": "Chats",
+      "writeReview": "Write a review"
     },
     "empty": {
       "message": "Create your first gemie, or find one made by others.",

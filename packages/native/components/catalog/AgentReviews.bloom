@@ -1,0 +1,127 @@
+// A gemie's reviews and the person's own (`agent-reviews-section.tsx`'s `AgentReviewsSection`): what people said, each author and stars over
+// their words, "No reviews yet" when none; signed in and not its owner, "Write a review" (or "Edit review" once written) at the section's end
+// opens the form, BloomUI's `RatingInput` (Ratings) and the words, sent with `POST /agents/:id/reviews`; the person's own review in the list
+// has a delete that asks first (`DELETE /agents/:id/reviews`).
+
+import Api
+import Ratings
+import Session
+import Settings
+import Shell
+
+/// The reviews section of a gemie's page.
+struct AgentReviewsSection: View {
+  let agentId: String
+  let reviews: [ApiAgentReview]
+  /// The person's own review, if they wrote one.
+  let own: ApiOwnReview?
+  /// Someone is signed in and the gemie is not theirs: they may review it.
+  let canReview: Bool
+  /// Reads the reviews and the gemie again once one was written or deleted (its rating and count changed).
+  let onChanged: () async -> Void
+  @State private var writing: Bool = false
+  @State private var rating: Int = 0
+  @State private var comment: String = ""
+  @State private var sending: Bool = false
+  /// The form was seeded with the person's own review (`useAgentReviewDraft`): once, so what they type is never overwritten.
+  @State private var seeded: Bool = false
+  private let prefs = Preferences.shared
+
+  func t(_ key: String) -> String { String(localized: "gemies.detail.\(key)", locale: prefs.locale) }
+
+  /// Seeds the form with the person's own review, the first time it is known.
+  func seed() {
+    if seeded { return }
+    guard let mine = own else { return }
+    seeded = true
+    rating = Int(mine.rating ?? 0.0)
+    comment = mine.comment ?? ""
+  }
+
+  func submit() {
+    if rating == 0 || sending { return }
+    sending = true
+    Task {
+      do {
+        _ = try await Session.shared.api().submitAgentReview(agentId, rating: rating, comment: comment.trimmed())
+        writing = false
+        toast.success(t("reviewSubmitted"))
+        await onChanged()
+      } catch { toast.error(t("reviewSubmitFailed")) }
+      sending = false
+    }
+  }
+
+  func delete() {
+    Task {
+      let sure = await confirm(
+        title: t("deleteReview"),
+        message: t("deleteReviewConfirm"),
+        confirmLabel: t("deleteReview"),
+        cancelLabel: String(localized: "common.cancel", locale: prefs.locale),
+        destructive: true,
+      )
+      if !sure { return }
+      do {
+        try await Session.shared.api().deleteAgentReview(agentId)
+        rating = 0
+        comment = ""
+        toast.success(t("reviewDeleted"))
+        await onChanged()
+      } catch { toast.error(t("reviewDeleteFailed")) }
+    }
+  }
+
+  var body: some View {
+    SettingsSection(t("sectionReviews")) {
+      VStack(alignment: .leading, spacing: .md) {
+        if writing {
+          Card {
+            VStack(alignment: .leading, spacing: .md) {
+              RatingInput(value: rating == 0 ? none : rating, onChange: { stars in rating = stars }, label: t("sectionReviews"))
+              TextEditor($comment, t("sectionReviews")).placeholder(t("reviewPlaceholder")).rows(3).autoResize()
+              HStack(alignment: .center, spacing: .sm) {
+                Button(String(localized: "common.cancel", locale: prefs.locale)).size(.sm).tint(.neutral).style(.plain).onPress { writing = false }
+                Button(t("writeReview")).size(.sm).tint(.action).disabled(rating == 0).loading(sending).onPress { submit() }
+              }
+              .justify(.end)
+              .frame(width: .full)
+            }
+            .padding(.md)
+          }
+          .style(.outline)
+          .frame(width: .full)
+        }
+        if reviews.isEmpty && !writing {
+          Text(t("noReviews")).font(.body).foregroundStyle(.muted)
+        } else if !reviews.isEmpty {
+          GroupedSection {
+            for review in reviews {
+              GroupedSectionItem(review.userId?.username ?? "User")
+              .description(review.comment ?? "")
+              .descriptionLines(0)
+              .trailing(
+                HStack(alignment: .center, spacing: .sm) {
+                  Rating(review.rating).size(.sm)
+                  if review.id == own?._id {
+                    Button(Icon(.deleteBin)).iconOnly().size(.xs).tint(.neutral).style(.plain).label(t("deleteReview")).onPress { delete() }
+                  }
+                },
+              )
+              .id(review.id)
+            }
+          }
+          .separator(.line)
+        }
+      }
+    }
+    .trailing(
+      HStack(alignment: .center, spacing: .none) {
+        if canReview && !writing {
+          Button(own == none ? t("writeReview") : t("editReview")).size(.sm).style(.plain).onPress { writing = true }
+        }
+      },
+    )
+    .task(id: own?._id ?? "") { seed() }
+  }
+}

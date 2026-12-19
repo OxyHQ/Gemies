@@ -412,6 +412,8 @@ public struct AgentDetailScreen: View {
   /// The person's threads with the gemie, listed under its name.
   @State private var threads: [ApiAgentThread] = []
   @State private var reviews: [ApiAgentReview] = []
+  /// The person's own review of it, if they wrote one.
+  @State private var ownReview: ApiOwnReview? = none
   /// The gemie's interactions per day; none while they are read.
   @State private var activity: ApiActivityGrid? = none
   private let prefs = Preferences.shared
@@ -427,9 +429,22 @@ public struct AgentDetailScreen: View {
     do { threads = try await session.api().agentThreads(id: id).threads } catch { threads = [] }
   }
 
-  /// The gemie's reviews (`GET /agents/:id/reviews`, public).
+  /// The gemie's reviews (`GET /agents/:id/reviews`, public), with the person's bearer when there is one: the page then carries their own.
   func loadReviews() async {
-    do { reviews = try await publicGemiesAPI().agentReviews(id: id).reviews } catch { reviews = [] }
+    do {
+      let page = session.signedIn ? try await session.api().agentReviews(id: id) : try await publicGemiesAPI().agentReviews(id: id)
+      reviews = page.reviews
+      ownReview = page.userReview
+    } catch {
+      reviews = []
+      ownReview = none
+    }
+  }
+
+  /// A review written or deleted: the list, and the gemie whose rating and count it changed.
+  func reviewed() async {
+    await loadReviews()
+    if let fresh = try? await publicGemiesAPI().agent(id: id) { agent = fresh }
   }
 
   /// The gemie's interactions per day over a year (`GET /agents/:id/activity-grid`, `useActivityGrid`): with the person's bearer when
@@ -554,6 +569,8 @@ public struct AgentDetailScreen: View {
           pinLabel: isPinned() ? text.unpinShort : text.pinShort,
           threads: threads,
           reviews: reviews,
+          ownReview: ownReview,
+          onReviewed: { await reviewed() },
           activity: activity,
           onChat: { onChat?.(gemie.id) },
           onCall: { callGemie(gemie, conversation: none) },
@@ -616,7 +633,7 @@ public struct AgentDetailScreen: View {
     .scrollEdge(.soft)
     .underlay(AppBackground())
     .task(id: "\(store.agents.count)-\(store.mine.count)") { await load() }
-    .task(id: id) { await loadReviews() }
+    .task(id: "\(id)-\(session.accountId ?? "")") { await loadReviews() }
     .task(id: "\(id)-\(session.accountId ?? "")") { await loadActivity() }
     .task(id: session.accountId ?? "") {
       await loadThread()
@@ -660,8 +677,11 @@ struct AgentDetail: View {
   let pinned: Bool
   let pinLabel: String
   let threads: [ApiAgentThread]
-  /// What people said about it (`AgentReviewsSection`), newest first.
+  /// What people said about it (`AgentReviewsSection`), newest first, and the person's own.
   var reviews: [ApiAgentReview] = []
+  var ownReview: ApiOwnReview? = none
+  /// A review was written or deleted.
+  var onReviewed: () async -> Void = {}
   /// Its interactions per day (`ActivityGrid`); none while they are read.
   var activity: ApiActivityGrid? = none
   let onChat: () -> Void
@@ -783,23 +803,8 @@ struct AgentDetail: View {
           if !(agent.tags ?? []).isEmpty {
             SettingsSection(text.sectionTags) { DetailChips(items: agent.tags ?? []) }
           }
-          // What people said about it (`AgentReviewsSection`): each review's author and stars over its words; "No reviews yet" when none.
-          SettingsSection(text.sectionReviews) {
-            if reviews.isEmpty {
-              Text(text.noReviews).font(.body).foregroundStyle(.muted)
-            } else {
-              GroupedSection {
-                for review in reviews {
-                  GroupedSectionItem(review.userId?.username ?? "User")
-                  .description(review.comment ?? "")
-                  .descriptionLines(0)
-                  .trailing(Rating(review.rating).size(.sm))
-                  .id(review.id)
-                }
-              }
-              .separator(.line)
-            }
-          }
+          // What people said about it, and the person's own review (`AgentReviewsSection`).
+          AgentReviewsSection(agentId: agent.id, reviews: reviews, own: ownReview, canReview: signedIn && !mine, onChanged: onReviewed)
           SettingsSection(text.sectionActions) {
             GroupedSection {
               if mine { GroupedSectionItem(text.editGemie).chevron(true).onPress { onEdit() } }

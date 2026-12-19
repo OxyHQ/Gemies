@@ -804,7 +804,10 @@
       "chat": "Chat",
       "chats": "chats",
       "created": "Creado",
+      "deleteReview": "Eliminar reseña",
+      "deleteReviewConfirm": "¿Eliminar tu reseña?",
       "editGemie": "Editar gemie",
+      "editReview": "Editar reseña",
       "hires": "Contrataciones",
       "isDefault": "Tu gemie predeterminado",
       "makeDefault": "Hacer mi predeterminado",
@@ -813,6 +816,11 @@
       "official": "Gemie oficial",
       "owner": "Propietario",
       "pin": "Fijar",
+      "reviewDeleted": "Reseña eliminada",
+      "reviewDeleteFailed": "No se ha podido eliminar la reseña",
+      "reviewPlaceholder": "Cuenta tu experiencia con este Gemie…",
+      "reviewSubmitFailed": "No se ha podido enviar la reseña",
+      "reviewSubmitted": "Reseña enviada",
       "sectionActions": "Acciones",
       "sectionActivity": "Actividad",
       "sectionCapabilities": "Capacidades",
@@ -830,7 +838,8 @@
       "type": "Tipo",
       "unpin": "Quitar",
       "username": "Usuario",
-      "uses": "Chats"
+      "uses": "Chats",
+      "writeReview": "Escribir una reseña"
     },
     "empty": {
       "message": "Crea tu primer gemie o busca uno hecho por otras personas.",

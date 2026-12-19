@@ -1700,7 +1700,7 @@
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "Nativo: pestaña Activity con punto de no leídas. La campana con contador y el centro desplegable (abrir, marcar todas) necesitan el NotificationBell de Bloom, que no existe."
+      "note": "Nativo: pestaña Activity con punto de no leídas. La campana de Bloom (NotificationBell, #2305) existe, pero falta un sitio del shell al final de cada barra raíz para ponerla como el original (gap notification-bell)."
     },
     {
       "id": "settings.notifications-realtime",
@@ -1884,8 +1884,8 @@
     },
     {
       "id": "notification-bell",
-      "title": "Campana de notificaciones con su centro desplegable",
-      "needs": "El NotificationBell de Bloom (React kit): botón de campana con el número de no leídas y un popover con el centro de notificaciones (pestañas, filas con icono, acciones por aviso como «open», «Marcar todas como leídas»), en Kotlin y DOM.",
+      "title": "Un sitio del shell para la campana al final de cada barra",
+      "needs": "NotificationBell (NotificationCenter, Bloom #2305) ya existe. Falta dónde ponerla como el original: al final de la barra de cada página, tras sus propias acciones (_layout.tsx: «The bell is every page's»), y en la de la conversación salvo en compacto. Bloom no tiene para el final de las barras raíz lo que .rootToolbarLeading da para su principio (un entorno del shell, p. ej. .rootToolbarTrailing { … }); ponerla pantalla por pantalla sería pegamento de la app.",
       "origin": "packages/app/src/features/notifications/ui/notifications-bell.tsx#NotificationsBell",
       "items": ["settings.notifications-bell"],
       "existing": ""

@@ -173,6 +173,23 @@ public struct AuthedAPI {
     try await decode("agents/\(id)/threads", [:], ApiAgentThreadPage.self)
   }
 
+  /// A gemie's reviews as the person reads them (`GET /agents/:id/reviews` with their bearer): the page carries their own review too.
+  public func agentReviews(id: String) async throws -> ApiAgentReviewPage {
+    try await decode("agents/\(id)/reviews", ["limit": "20"], ApiAgentReviewPage.self)
+  }
+
+  /// Writes or rewrites the person's review of a gemie (`POST /agents/:id/reviews`): its stars (1 to 5) and its words, which may be empty.
+  public func submitAgentReview(_ id: String, rating: Int, comment: String) async throws -> ApiAgentReviewWritten {
+    let fields: [String: JSONValue] = ["rating": Int.encode(rating), "comment": String.encode(comment)]
+    guard let body = try await write("agents/\(id)/reviews", jsonObject(fields)) else { throw ApiError.noSession }
+    return try JSON.decode(ApiAgentReviewWritten.self, from: JSON.stringify(body))
+  }
+
+  /// Deletes the person's review of a gemie (`DELETE /agents/:id/reviews`).
+  public func deleteAgentReview(_ id: String) async throws {
+    let _ = try await remove("agents/\(id)/reviews")
+  }
+
   /// A gemie's interactions per day as the person sees it (`GET /agents/:id/activity-grid` with their bearer): their own drafts too.
   public func agentActivity(id: String, weeks: Int) async throws -> ApiActivityGrid {
     try await decode("agents/\(id)/activity-grid", ["weeks": "\(weeks)"], ApiActivityGrid.self)
