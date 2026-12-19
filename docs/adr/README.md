@@ -113,3 +113,4 @@ ADR 0019 applies Oxy ADR 0043 to Alia: who owns each kind of stored bytes, how e
 - [0051 — Every turn is settled once, and a usage limit is a wait with a reset time](./0051-turn-settlement-and-usage-limit-recovery.md).
 - [0052 — A coding agent's write turns are checkpointed on hidden git refs, and can be reverted](./0052-external-agent-checkpoints.md).
 - [0053 — A person can route their gemies' browser through their own computer](./0053-route-browser-traffic-through-your-computer.md).
+- [0054 — The Bloom SDK is the SDK; the React SDK is main's frozen tree until its hosts move](./0054-the-react-sdk-is-mains-frozen-tree.md). Amends 0018 on `bloom`.

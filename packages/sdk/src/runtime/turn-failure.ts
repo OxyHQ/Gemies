@@ -27,8 +27,8 @@
  * the saver. So the user message of a failed turn is not in the database, and
  * a retry can simply re-send it through the same path — no second user row is
  * created because no first one was. (Were a turn ever saved before its tail
- * failed, `saveConversation` converges storage on the client's history anyway,
- * by full rewrite on divergence.)
+ * failed, the retry's message is stored once: `saveConversation` appends a
+ * message by its id only when the thread does not hold it.)
  */
 export interface FailedTurn {
   /** The person's message the missing answer belonged to. */

@@ -3,7 +3,7 @@ import type { GemieAgentProfile } from '../runtime/agents';
 import type { Message } from '../runtime/types';
 import { readAgentCharacter } from './agent-character';
 import { ALIA_AVATAR } from './alia-character';
-import { ALIA_GEMIE_ID, hasAgentAvatar } from './alia-gemie';
+import { ALIA_GEMIE_ID } from './alia-gemie';
 
 /** Somebody in the conversation who answers: its lead, a group's member, or a gemie of a conversation between gemies. */
 export interface GemieParticipant {
@@ -16,7 +16,7 @@ export interface GemieParticipant {
   color?: string;
 }
 
-/** The conversation's lead: who greets, whose name is on the composer, who the top toolbar shows first. */
+/** The conversation's lead: who greets, whose name is on the composer, who the header shows first. */
 export interface GemieLead extends GemieParticipant {
   /** Alia herself, rather than an agent the chat was opened on. */
   isAlia: boolean;
@@ -26,17 +26,13 @@ export interface GemieLead extends GemieParticipant {
   starters: Array<{ title: string; prompt: string }>;
 }
 
-/** Who is in the conversation, as the top toolbar draws it: the lead, then whoever has joined. */
+/** Who is in the conversation, as the header draws it: the lead, then whoever has joined. */
 export interface GemieChatParticipants {
   lead: GemieLead;
-  /** The sole actor of a direct conversation, including while its profile is loading. */
-  directGemieId?: string;
   /** The others in it: a group's other members, or the gemie the lead talks to. */
   joined: GemieParticipant[];
-  /** The top toolbar has no resolved Gemie profile to display. */
-  leadPending?: boolean;
   /**
-   * The conversation they are in, so the top toolbar can say live what one of them is doing
+   * The conversation they are in, so the header can say live what one of them is doing
    * ("Pepe is typing…") in place of their names. Absent before the first turn creates one.
    */
   conversationId?: string;
@@ -44,13 +40,13 @@ export interface GemieChatParticipants {
 
 /**
  * The participants of a GROUP conversation: nobody leads it, so the first member stands in as the
- * lead the chat's frame needs (the top toolbar lists them all) and the rest are already in it. Members
+ * lead the chat's frame needs (the header lists them all) and the rest are already in it. Members
  * do not join through flights: they were there when the conversation was made.
  */
 export function groupParticipants(members: readonly GemieParticipant[]): GemieChatParticipants {
   const [first, ...rest] = members;
-  if (first === undefined) return { lead: ALIA_LEAD, joined: [], leadPending: true };
-  return { lead: { ...first, isAlia: !hasAgentAvatar(first), starters: [] }, joined: rest };
+  if (first === undefined) return { lead: ALIA_LEAD, joined: [] };
+  return { lead: { ...first, isAlia: false, starters: [] }, joined: rest };
 }
 
 /** Alia as a lead. */
@@ -72,13 +68,17 @@ export function leadOf(profile: GemieAgentProfile | null | undefined): GemieLead
     handle: profile.handle,
     character: readAgentCharacter(profile.character, profile.color),
     color: profile.color,
-    isAlia: !hasAgentAvatar(profile),
+    isAlia: false,
     greeting: profile.greeting,
     starters: profile.starters,
   };
 }
 
-/** Character data retained for SDK consumers. Only Gemies use it as a visual identity. */
+/**
+ * The character a gemie is drawn as, from what a message carries of it. Alia's gemie carries no
+ * character of its own (her look is the app's, `ALIA_AVATAR`), so she is drawn as herself rather
+ * than as the default a missing character falls back to.
+ */
 export function agentCharacterOf(agentInfo: NonNullable<Message['agentInfo']>): AvatarCharacter {
   return agentInfo.id === ALIA_GEMIE_ID
     ? ALIA_AVATAR

@@ -1,6 +1,6 @@
 {
   "name": "@gemies/sdk",
-  "version": "10.21.0",
+  "version": "10.22.0",
   "description": "The Gemies SDK: the conversation runtime, chat UI, voice calls and dictation for Oxy apps that talk to a gemie",
   "main": "src/index.ts",
   "react-native": "src/index.ts",
@@ -16,12 +16,6 @@
     "./avatar": "./src/avatar.ts",
     "./calls": "./src/calls.ts",
     "./character": "./src/character.ts",
-    "./bloom-island": "./src/components/bloom-island.ts",
-    "./bloom-web-views": "./src/bloom-web-views.ts",
-    "./message-bubble-group-provider": "./src/components/thread/MessageBubbleGroup.tsx",
-    "./composer-suggestions-provider": "./src/components/ComposerSuggestionsDOMProvider.ts",
-    "./welcome-deck-dom": "./src/components/WelcomeDeckDOM.generated.js",
-    "./composer-suggestions-dom": "./src/components/ComposerSuggestionsDOM.generated.js",
     "./connectors": "./src/connectors.ts",
     "./content": "./src/lib/content-utils.ts",
     "./csp": "./src/csp.ts",
@@ -32,10 +26,6 @@
     "./text": "./src/text.ts",
     "./tools": "./src/tools.ts",
     "./voice": "./src/voice.ts",
-    "./voice/ringback.wav": {
-      "types": "./src/lib/voice/gemie-ringback.d.ts",
-      "default": "./src/lib/voice/gemie-ringback.wav"
-    },
     "./voice/messages": "./src/voice-messages.ts",
     "./package.json": "./package.json"
   },
@@ -61,13 +51,10 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "generate:bloom-dom": "bun scripts/generate-bloom-views.mjs",
-    "check:bloom-dom": "bun scripts/generate-bloom-views.mjs --check",
     "check:entries": "node scripts/check-entry-isolation.mjs",
     "check:entry-types": "node scripts/check-entry-types.mjs"
   },
   "dependencies": {
-    "@oxy.so/bloom-language": "2.14.0",
     "socket.io-client": "^4.8.3",
     "zustand": "^5.0.15"
   },
@@ -95,7 +82,7 @@
     "expo-file-system": "^57.0.0 || ^58.0.0",
     "expo-web-browser": "^57.0.0 || ^58.0.0",
     "react-native-audio-api": "^0.13.6",
-    "react-native-qrcode-svg": "^6.3.21"
+    "react-native-qrcode-svg": "^6.3.59"
   },
   "peerDependenciesMeta": {
     "expo-clipboard": {
@@ -103,12 +90,11 @@
     }
   },
   "devDependencies": {
-    "@oxy.so/bloom-language-compiler": "1.22.0",
-    "@types/react-test-renderer": "^19.1.0",
+    "@types/react-test-renderer": "^19.3.1",
     "react-native-audio-api": "0.13.6",
-    "react-native-qrcode-svg": "^6.3.21",
-    "react-test-renderer": "19.3.0",
+    "react-native-qrcode-svg": "^6.3.59",
+    "react-test-renderer": "19.3.1",
     "typescript": "^5.9.3",
-    "vitest": "^4.1.10"
+    "vitest": "^5.1.2"
   }
 }

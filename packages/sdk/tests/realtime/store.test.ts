@@ -1,6 +1,7 @@
 import { type Store, withStore } from '@oxy.so/bloom-data';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { RealtimeConversationRow, RealtimeFrame } from '../../src/realtime/contract';
+import { ALIA_GEMIE_ID } from '../../src/lib/alia-gemie';
 import { applyRealtimeFrame } from '../../src/realtime/store';
 import { bumpConversation, conversationsKey } from '../../src/runtime/data/conversations';
 import type { Conversation, Message } from '../../src/runtime/types';
@@ -71,6 +72,13 @@ describe('a conversation event', () => {
     apply(created);
     apply(created);
     expect(listIds(store)).toEqual(['new', 'a', 'b', 'c']);
+  });
+
+  it('reads Alia’s conversation as it always did, whichever way the wire spells her', () => {
+    apply(event({ conversation: row('c', 40, { agentId: ALIA_GEMIE_ID }), thread: {} }));
+    apply(event({ conversation: row('b', 41, { agentId: 'gemie-1' }), thread: {} }));
+    expect(heldConversation(store, 'c')).toMatchObject({ agentId: null });
+    expect(heldConversation(store, 'b')).toMatchObject({ agentId: 'gemie-1' });
   });
 
   it('leaves a row older than everything held out of a list with more pages', () => {

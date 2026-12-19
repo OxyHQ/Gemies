@@ -35,10 +35,7 @@ describe('@gemies/sdk/csp', () => {
       ),
     );
     expect(named.length).toBeGreaterThan(0);
-    // Opening a Maps link is navigation. It never grants Google API, image or script access.
-    expect(named.filter(({ origin }) => !declared.has(origin))).toEqual([
-      { file: 'src/lib/chat-card-destinations.ts', origin: 'https://www.google.com' },
-    ]);
+    expect(named.filter(({ origin }) => !declared.has(origin))).toEqual([]);
   });
 
   it('declares where the voice worklets come from', () => {
@@ -77,9 +74,8 @@ describe('voice worklets', () => {
   it("are named by their content's hash", () => {
     const bytes = readFileSync(join(PACKAGE, 'worklets', 'voice-processors.js'));
     const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 16);
-    // Changed `worklets/voice-processors.js`? Set VOICE_WORKLETS_REVISION to this hash: the web build
-    // (`deploy/web/build.sh`) serves the file under it, and must keep serving the revision older SDKs
-    // name (`deploy/web/site.test.mjs`).
+    // Changed `worklets/voice-processors.js`? Set VOICE_WORKLETS_REVISION to this hash and run
+    // `bun run --filter @alia/app stamp:voice-worklets` so the web app serves the new revision.
     expect(VOICE_WORKLETS_REVISION).toBe(hash);
   });
 });

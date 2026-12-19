@@ -1,19 +1,17 @@
 import { toast } from '@oxy.so/bloom/toast';
 import { useOxy } from '@oxy.so/services/ui/client';
 import { useStore, withStore } from '@oxy.so/bloom-data';
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef } from 'react';
 import { useGemieActivityStore } from '../lib/activity-store';
 import { turnActivityState } from '../lib/turn-state';
 import { useLabels } from '../lib/labels';
-import { isChatMessageMedia, pollDefinition } from './message-media';
-import type { ChatMessageMedia } from './types';
 import { getTextFromContent } from '../lib/content-utils';
 import type { GemieAttachment } from '../types';
 import { buildMessageContent } from './attachment-utils';
 import type { GemieHostTools } from './host-tools';
 import { useDocumentUpload } from './oxy-files';
 import { useGemieRuntime } from './config';
-import { type DraftEdit, releaseAttachments, useComposerDraftStore } from './composer-draft-store';
+import { releaseAttachments, useComposerDraftStore } from './composer-draft-store';
 import { useConversationStore } from './conversation-store';
 import { splitTurnText } from './thread/diff-comments';
 import {
@@ -38,26 +36,9 @@ import { useGemieRealtime } from '../realtime/react';
 import type { RealtimeData } from '../realtime/contract';
 import { normalizeConversationMessages } from './message-history';
 import type { Message, SendOptions } from './types';
-import {
-  claimOutgoing,
-  clearOutgoing,
-  enqueueOutgoing,
-  moveOutgoing,
-  NO_OUTGOING,
-  outgoingAddress,
-  removeOutgoing,
-  updateOutgoing,
-  useGemieOutbox,
-  useOutgoingTimeline,
-} from './gemie-outbox';
 
 export interface UseConversationThreadOptions {
   conversationId?: string;
-  replyLayout?: 'bubbles';
-  /** Messaging conversations accept follow-up turns while a reply is streaming. */
-  queueMessages?: boolean;
-  ephemeral?: boolean;
-  groupIds?: readonly string[];
   /** The power level (or device model) every turn is sent with. */
   model?: string;
   agentId?: string;
@@ -117,21 +98,8 @@ function inFront(): boolean {
   return typeof document === 'undefined' || document.visibilityState !== 'hidden';
 }
 
-// Read synchronously so two quick taps cannot both get ahead of the stream's loading render.
-const hasPendingCard = (key: string) =>
-  useGemieOutbox
-    .getState()
-    .lanes.get(key)
-    ?.some((turn) => turn.state !== 'failed') === true;
-
-const EMPTY_TRANSCRIPT: Message[] = [];
-
 export function useConversationThread({
   conversationId,
-  replyLayout,
-  queueMessages = false,
-  ephemeral = false,
-  groupIds,
   model,
   agentId,
   clientContext,
@@ -204,7 +172,6 @@ export function useConversationThread({
     turnOptionsOf,
   } = useConversationStream({
     conversationId,
-    replyLayout,
     model,
     agentId,
     clientContext,
@@ -226,51 +193,6 @@ export function useConversationThread({
     [conversationId, setMessages],
   );
   const upload = useDocumentUpload();
-
-  const localThread = useId();
-  const provisionalDestination = useRef<string | null>(null);
-  const recipient = groupIds?.length ? JSON.stringify([...groupIds].sort()) : agentId;
-  const outboxKey = outgoingAddress(
-    user?.id ?? null,
-    conversationId,
-    recipient,
-    ephemeral && !conversationId ? localThread : undefined,
-  );
-  // A card uses the same reliable delivery lane in either conversation. Only messaging
-  // conversations accept another turn before its predecessor has finished.
-  const outgoing = useGemieOutbox((state) => state.lanes.get(outboxKey) ?? NO_OUTGOING);
-  const head = outgoing[0];
-  const owner = useRef<string | null>(null);
-  const stoppedOutgoing = useRef<string | undefined>(undefined);
-  useLayoutEffect(() => {
-    owner.current = outboxKey;
-    return () => {
-      owner.current = null;
-      provisionalDestination.current = null;
-      if (ephemeral && !conversationId) clearOutgoing(outboxKey);
-    };
-  }, [outboxKey, conversationId, ephemeral]);
-
-  // Pending messages are projected into the visible timeline. They stay out of the active
-  // request's private history and its token buffer until the previous turn has finished.
-  // A route can reuse a mounted conversation. Read only the destination's cached rows
-  // until its stream adopts them, so the first commit already has the right transcript.
-  const openingConversation = !!conversationId && lastConversationId.current !== conversationId;
-  const heldMessages = conversation?.messages;
-  const adoptHistory = openingConversation || (messages.length === 0 && !!heldMessages?.length);
-  const openingHistory = useMemo(() => {
-    if (!conversationId || !adoptHistory || !heldMessages) return undefined;
-    if (heldMessages.every((row) => row?.role && row.content !== undefined && row.id)) {
-      return heldMessages;
-    }
-    return heldMessages
-      .filter((row) => row?.role && row.content !== undefined)
-      .map((row, index) => (row.id ? row : { ...row, id: `db-${conversationId}-${index}` }));
-  }, [adoptHistory, conversationId, heldMessages]);
-  const transcriptMessages =
-    openingHistory ??
-    (openingConversation && lastConversationId.current !== null ? EMPTY_TRANSCRIPT : messages);
-  const visibleMessages = useOutgoingTimeline(outboxKey, transcriptMessages, outgoing);
 
   // The turn's lifecycle, published for every "Ask Alia" button (`useGemieActivity`).
   const activitySource = useId();
@@ -315,25 +237,29 @@ export function useConversationThread({
 
   // Sync chatId and load messages when conversation changes or when
   // seeded cache data upgrades to full data (messages go from empty to populated).
-  useLayoutEffect(() => {
-    if (!conversationId) return;
+  useEffect(() => {
+    if (!conversationId || conversationQueryLoading) return;
+
+    const incomingMessages = conversation?.messages || [];
     const isNewConversation = lastConversationId.current !== conversationId;
-    // A reused screen must retire the previous conversation before painting,
-    // even when the new one's first history read is still pending.
-    if (
-      conversationQueryLoading &&
-      !openingHistory &&
-      (!isNewConversation || lastConversationId.current === null)
-    )
-      return;
-    if (!isNewConversation && !openingHistory?.length) return;
+    const isDataUpgrade =
+      !isNewConversation && incomingMessages.length > 0 && messages.length === 0;
+
+    if (!isNewConversation && !isDataUpgrade) return;
 
     if (isNewConversation) {
       lastConversationId.current = conversationId;
       hasSentPendingMessage.current = false;
     }
-    setMessages(openingHistory ?? []);
-  }, [conversationId, conversationQueryLoading, openingHistory, setMessages]);
+
+    const validMessages = incomingMessages
+      .filter((msg) => msg?.role && msg?.content !== undefined)
+      .map((msg, index) => ({
+        ...msg,
+        id: msg.id || `db-${conversationId}-${index}`,
+      }));
+    setMessages(validMessages);
+  }, [conversationId, conversation, conversationQueryLoading, setMessages, messages.length]);
 
   // What this conversation gained elsewhere — a gemie writing on its own, a group member, another
   // device — arrives as the `conversation` event: merged by id, so the copy this device drew under
@@ -378,11 +304,7 @@ export function useConversationThread({
 
     void append(
       { role: 'user', content: pending.content },
-      {
-        mcpServerId: pending.mcpServerId,
-        skillNames: pending.skillNames,
-        replyTo: pending.replyTo,
-      },
+      { mcpServerId: pending.mcpServerId, skillNames: pending.skillNames },
     ).then(async (outcome) => {
       // The request carries the bytes inline now; the temporary URLs behind
       // the tiles have nothing left to show.
@@ -395,29 +317,12 @@ export function useConversationThread({
       // was ever reached, and this guard ran on messages.length === 0, so the row
       // is provably empty. Undo it rather than leave a blank chat in the sidebar.
       // A failed delete still leaves the user whole — it only leaves the row.
-      if (useGemieOutbox.getState().lanes.get(outboxKey)?.length) {
-        // Follow-ups were addressed to this conversation while its first request was out.
-        // Keep its home and restore only the failed first turn to its own composer.
-        useComposerDraftStore.getState().restoreFailed(
-          { ...newChatDraft, target: conversationId },
-          {
-            ...splitTurnText(pending.text),
-            attachments: pending.attachments,
-            mcpServerId: pending.mcpServerId,
-            skillNames: pending.skillNames,
-            replyTo: pending.replyTo,
-          },
-        );
-        toast.error(labels.sendFailed);
-        return;
-      }
       await deleteConversation(conversationId).catch(() => {});
-      useComposerDraftStore.getState().restoreFailed(newChatDraft, {
+      useComposerDraftStore.getState().restore(newChatDraft, {
         ...splitTurnText(pending.text),
         attachments: pending.attachments,
         mcpServerId: pending.mcpServerId,
         skillNames: pending.skillNames,
-        ...(pending.replyTo && { replyTo: pending.replyTo }),
       });
       host.closeConversation?.();
       toast.error(labels.sendFailed);
@@ -425,7 +330,6 @@ export function useConversationThread({
   }, [
     conversationId,
     pendingInitialMessage,
-    outboxKey,
     isLoading,
     messages.length,
     append,
@@ -434,117 +338,26 @@ export function useConversationThread({
     labels,
   ]);
 
-  useEffect(() => {
-    if (
-      !head ||
-      isLoading ||
-      conversationQueryLoading ||
-      conversationQueryError ||
-      (conversationFetching && !conversation?.messages?.length) ||
-      (pendingInitialMessage && pendingInitialMessage.conversationId === conversationId)
-    )
-      return;
-    const id = head.message.id;
-    if (head.state === 'sending') return;
-    // A second mounted view may hear that the prior request ended before it receives its history.
-    // Only a reader with that turn in its transcript can build the next request.
-    if (head.afterMessageId && !messages.some((message) => message.id === head.afterMessageId))
-      return;
-    // The stream may have finished while its screen was off. A persisted row with our id
-    // acknowledges delivery, without starting a second inference.
-    if (
-      messages.some((message) => message.id === id && !message.unsaved) ||
-      conversation?.messages?.some((message) => message.id === id && !message.unsaved)
-    ) {
-      removeOutgoing(outboxKey, id);
-      return;
-    }
-    if (head.state === 'failed') {
-      // This server refusal cannot be retried; the next explicitly sent message may proceed.
-      if (failedTurn?.userMessageId === id && !failedTurn.retryable && outgoing.length > 1)
-        removeOutgoing(outboxKey, id, false);
-      return;
-    }
-    if (!claimOutgoing(outboxKey, head)) return;
-    void (async () => {
-      try {
-        if (head.needsConversation) {
-          const created = await createConversation(
-            groupIds?.length ? { agentIds: groupIds } : { agentId },
-          );
-          if (!created) {
-            updateOutgoing(outboxKey, id, { state: 'failed' });
-            return;
-          }
-          const currentHead = useGemieOutbox.getState().lanes.get(outboxKey)?.[0];
-          if (currentHead?.message.id !== id) return;
-          const destination = outgoingAddress(user?.id ?? null, created.id, recipient);
-          moveOutgoing(outboxKey, destination);
-          if (owner.current === outboxKey) {
-            provisionalDestination.current = destination;
-            host.openConversation?.(created.id);
-          }
-          return;
-        }
-        let content = head.prepared;
-        if (content === undefined) {
-          const built = head.attachments.length
-            ? await buildMessageContent(head.text, head.attachments, upload)
-            : undefined;
-          content = built?.content ?? head.text;
-          reportDroppedAttachments(built?.dropped, labels);
-          updateOutgoing(outboxKey, id, { prepared: content });
-        }
-        if (
-          owner.current !== outboxKey ||
-          useGemieOutbox.getState().lanes.get(outboxKey)?.[0]?.message.id !== id
-        ) {
-          updateOutgoing(outboxKey, id, { state: 'waiting' });
-          return;
-        }
-        if (isEmptyContent(content)) {
-          updateOutgoing(outboxKey, id, { prepared: undefined, state: 'failed' });
-          return;
-        }
-        host.onTurnStart?.();
-        const outcome =
-          failedTurn?.userMessageId === id
-            ? await retry()
-            : await append({ ...head.message, content }, head.options);
-        if (outcome === 'sent' || (outcome === 'aborted' && stoppedOutgoing.current === id)) {
-          // Stop keeps the partial transcript. A cancelled turn needs no retry or delivery receipt.
-          removeOutgoing(outboxKey, id, outcome === 'sent');
-        } else updateOutgoing(outboxKey, id, { state: 'failed' });
-        if (stoppedOutgoing.current === id) stoppedOutgoing.current = undefined;
-      } catch {
-        updateOutgoing(outboxKey, id, { state: 'failed' });
-        if (owner.current === outboxKey) toast.error(labels.sendFailed);
-      }
-    })();
-  }, [
-    head,
-    createConversation,
-    groupIds,
-    recipient,
-    agentId,
-    user?.id,
-    outgoing.length,
-    isLoading,
-    conversationFetching,
-    conversation,
-    conversationQueryLoading,
-    conversationQueryError,
-    pendingInitialMessage,
-    conversationId,
-    outboxKey,
-    messages,
-    failedTurn,
-    upload,
-    labels,
-    host,
-    append,
-    retry,
-  ]);
+  /**
+   * The cut an edit or a regenerate asked for (`truncateFrom`) that no stored turn has made yet: the
+   * server removes the replaced messages only when it stores the turn, and a turn that was stopped or
+   * failed stores nothing, while this thread already shows the cut. The next turn of the thread
+   * carries it until one is stored. `keptBefore` is how many messages stood before the cut, to tell
+   * whether a later edit starts earlier than it.
+   */
+  const pendingCut = useRef<{
+    conversationId: string | undefined;
+    messageId: string;
+    keptBefore: number;
+  } | null>(null);
+  const withPendingCut = useCallback(
+    (options?: SendOptions): SendOptions | undefined => {
+      const cut = pendingCut.current;
+      if (cut === null || cut.conversationId !== conversationId) return options;
+      return { ...options, truncateFrom: cut.messageId };
+    },
+    [conversationId],
+  );
 
   // Actions
   const sendMessage = useCallback(
@@ -553,11 +366,7 @@ export function useConversationThread({
       attachments?: GemieAttachment[],
       options?: SendOptions,
     ): Promise<boolean> => {
-      if (!content.trim() && !attachments?.length) return false;
-      if (queueMessages) {
-        return enqueueOutgoing(outboxKey, content, attachments, options);
-      }
-      if (isLoading || hasPendingCard(outboxKey)) return false;
+      if ((!content.trim() && !attachments?.length) || isLoading) return false;
       const draft = useComposerDraftStore.getState().address(conversationId ?? null);
 
       host.onTurnStart?.();
@@ -568,7 +377,11 @@ export function useConversationThread({
       const messageContent = built ? built.content : content;
       reportDroppedAttachments(built?.dropped, labels);
 
-      const outcome = await append({ role: 'user', content: messageContent }, options);
+      const outcome = await append(
+        { role: 'user', content: messageContent },
+        withPendingCut(options),
+      );
+      if (outcome === 'sent') pendingCut.current = null;
 
       // Nothing was persisted server-side (a turn without an assistant response is
       // never saved), so returning the composer to its pre-send state is the whole
@@ -576,12 +389,11 @@ export function useConversationThread({
       // is `errored` — the turn stays in the thread with its error and a retry,
       // and the composer stays clear because the text is already on screen.
       if (outcome === 'failed') {
-        useComposerDraftStore.getState().restoreFailed(draft, {
+        useComposerDraftStore.getState().restore(draft, {
           ...splitTurnText(content),
           attachments: attachments ?? [],
           mcpServerId: options?.mcpServerId ?? null,
           skillNames: options?.skillNames ?? [],
-          ...(options?.replyTo && { replyTo: options.replyTo }),
         });
         toast.error(labels.sendFailed);
         return false;
@@ -590,41 +402,14 @@ export function useConversationThread({
       releaseAttachments(attachments ?? []);
       return true;
     },
-    [queueMessages, outboxKey, isLoading, append, conversationId, host, labels, upload],
-  );
-
-  const sendRichMessage = useCallback(
-    (media: ChatMessageMedia, options?: SendOptions) => {
-      if (!isChatMessageMedia(media)) return false;
-      const destination = provisionalDestination.current;
-      if (!queueMessages && (isLoading || hasPendingCard(destination ?? outboxKey))) return false;
-      return enqueueOutgoing(
-        destination ?? outboxKey,
-        '',
-        [],
-        options,
-        !conversationId && !ephemeral && destination === null,
-        media.type === 'poll' ? pollDefinition(media) : media,
-      );
-    },
-    [queueMessages, isLoading, outboxKey, conversationId, ephemeral],
+    [isLoading, append, conversationId, host, labels, upload, withPendingCut],
   );
 
   const startConversation = useStartConversation({ agentId });
   const createNewConversation = useCallback(
-    (text: string, attachments?: GemieAttachment[], options?: SendOptions) => {
-      if (!queueMessages) {
-        if (hasPendingCard(provisionalDestination.current ?? outboxKey))
-          return Promise.resolve(false);
-        return startConversation(text, { attachments, options });
-      }
-      if (!text.trim() && !attachments?.length) return Promise.resolve(false);
-      const destination = provisionalDestination.current;
-      return Promise.resolve(
-        enqueueOutgoing(destination ?? outboxKey, text, attachments, options, destination === null),
-      );
-    },
-    [queueMessages, outboxKey, startConversation],
+    (text: string, attachments?: GemieAttachment[], options?: SendOptions) =>
+      startConversation(text, { attachments, options }),
+    [startConversation],
   );
 
   /**
@@ -632,28 +417,21 @@ export function useConversationThread({
    * screen — a new one, created now and shown, so the transcript has a home
    * the moment the call starts. `undefined` when it could not be created.
    */
-  const ensureConversation = useCallback(
-    async (beforeOpen?: (id: string) => boolean): Promise<string | undefined> => {
-      if (conversationId) return conversationId;
-      // A refusal was already told (useCreateConversation's toast).
-      const created = await createConversation({ agentId }).catch(() => undefined);
-      if (created && (beforeOpen?.(created.id) ?? true)) host.openConversation?.(created.id);
-      return created?.id;
-    },
-    [conversationId, createConversation, agentId, host],
-  );
+  const ensureConversation = useCallback(async (): Promise<string | undefined> => {
+    if (conversationId) return conversationId;
+    // A refusal was already told (useCreateConversation's toast).
+    const created = await createConversation({ agentId }).catch(() => undefined);
+    if (created) host.openConversation?.(created.id);
+    return created?.id;
+  }, [conversationId, createConversation, agentId, host]);
 
   /** Leave this thread for an empty one. Nothing is deleted: the conversation stays in the list. */
   const startOver = useCallback(() => {
-    if (!conversationId) {
-      const drafts = useComposerDraftStore.getState();
-      drafts.discardMessageTargets(drafts.address(null));
-    }
     void stop();
     setMessages([]);
     clearFailedTurn();
     host.closeConversation?.();
-  }, [conversationId, stop, setMessages, clearFailedTurn, host]);
+  }, [stop, setMessages, clearFailedTurn, host]);
 
   /**
    * Rewrite a user turn: cut the thread back to it and send the new version.
@@ -669,7 +447,6 @@ export function useConversationThread({
       newContent: EditedContent,
       options?: SendOptions,
       attachments?: GemieAttachment[],
-      editing?: DraftEdit,
     ): Promise<boolean> => {
       // Truncate to messages before the edited one, then re-send.
       // setMessages eagerly syncs messagesRef so append reads truncated history.
@@ -707,9 +484,24 @@ export function useConversationThread({
         return idx < 0 ? prev : prev.slice(0, idx);
       });
 
-      const originalOptions =
-        options?.replyTo === original.replyTo ? options : { ...options, replyTo: original.replyTo };
-      const outcome = await append({ role: 'user', content }, originalOptions);
+      // The server cuts the stored thread back from the same question (only an explicit cut removes
+      // messages), or from an earlier one a turn that was not stored still owes it.
+      const owed = pendingCut.current;
+      const editedAt = beforeEdit.findIndex((msg) => msg.id === messageId);
+      const keepsOwed =
+        owed !== null && owed.conversationId === conversationId && owed.keptBefore <= editedAt;
+      const cut = keepsOwed
+        ? owed
+        : { conversationId, messageId, keptBefore: Math.max(editedAt, 0) };
+      pendingCut.current = cut;
+      const outcome = await append(
+        { role: 'user', content },
+        { ...options, truncateFrom: cut.messageId },
+      );
+      // Stored: the cut is made. Refused before anything was stored: the thread comes back whole
+      // below, and only what was owed before this edit is still owed.
+      if (outcome === 'sent') pendingCut.current = null;
+      if (outcome === 'failed') pendingCut.current = keepsOwed ? owed : null;
 
       // append rolls back to the truncated list; only this scope still knows what
       // was cut, so it restores the rest and returns the edit to the composer.
@@ -718,15 +510,13 @@ export function useConversationThread({
       // the composer gets the text, and the attachments added while editing.
       if (outcome === 'failed') {
         setMessages(beforeEdit);
-        useComposerDraftStore.getState().restoreFailed(draft, {
+        useComposerDraftStore.getState().restore(draft, {
           ...splitTurnText(
             typeof newContent === 'string' ? newContent : getTextFromContent(content),
           ),
           attachments: attachments ?? [],
           mcpServerId: options?.mcpServerId ?? null,
           skillNames: options?.skillNames ?? [],
-          ...(original.replyTo && { replyTo: original.replyTo }),
-          ...(editing && { editing }),
         });
         toast.error(labels.sendFailed);
         return false;
@@ -775,12 +565,8 @@ export function useConversationThread({
   );
 
   const stopGeneration = useCallback(() => {
-    const id = useGemieOutbox.getState().lanes.get(outboxKey)?.[0]?.message.id;
-    stoppedOutgoing.current = id;
-    void stop().then((accepted) => {
-      if (!accepted && stoppedOutgoing.current === id) stoppedOutgoing.current = undefined;
-    });
-  }, [outboxKey, stop]);
+    void stop();
+  }, [stop]);
 
   /**
    * Send the failed turn again. Guarded on `isLoading` like `sendMessage`:
@@ -789,14 +575,12 @@ export function useConversationThread({
    */
   const retryFailedTurn = useCallback(async (): Promise<boolean> => {
     if (isLoading) return false;
-    if (head?.state === 'failed') {
-      updateOutgoing(outboxKey, head.message.id, { state: 'waiting' });
-      return true;
-    }
     host.onTurnStart?.();
     const outcome = await retry();
+    // The retry carries the turn's own options, an edit's cut included: stored, nothing is owed.
+    if (outcome === 'sent') pendingCut.current = null;
     return outcome !== 'failed';
-  }, [isLoading, retry, host, head, outboxKey]);
+  }, [isLoading, retry, host]);
 
   /**
    * Empty the thread — on the server first, then on screen.
@@ -828,7 +612,6 @@ export function useConversationThread({
    * screen's own list is all there is and the local reset is the whole job.
    */
   const clearConversation = useCallback(async (): Promise<boolean> => {
-    const draft = useComposerDraftStore.getState().address(conversationId ?? null);
     if (isLoading && !(await stop())) {
       toast.error(labels.conversationClearFailed);
       return false;
@@ -843,39 +626,22 @@ export function useConversationThread({
       }
     }
 
-    clearOutgoing(outboxKey);
-    useComposerDraftStore.getState().discardMessageTargets(draft);
     setMessages([]);
     // The message the error hung under is gone with the rest.
     clearFailedTurn();
     return true;
-  }, [
-    isLoading,
-    stop,
-    conversationId,
-    clearMessages,
-    setMessages,
-    clearFailedTurn,
-    labels,
-    outboxKey,
-  ]);
+  }, [isLoading, stop, conversationId, clearMessages, setMessages, clearFailedTurn, labels]);
 
-  // A row preview alone cannot tell an empty conversation from a history still being fetched.
+  // True while loading conversation messages (initial fetch or seeded→full upgrade)
   const conversationLoading =
-    visibleMessages.length === 0 &&
-    (conversationQueryLoading ||
-      (conversationFetching &&
-        (conversation?.messages === undefined || !!conversation.lastMessage)) ||
-      (conversation?.messages?.some((message) => message?.role && message.content !== undefined) ??
-        false));
+    conversationQueryLoading ||
+    (conversationFetching && (!conversation?.messages || conversation.messages.length === 0));
 
   return {
     // State
     conversationId,
     conversation,
-    messages: visibleMessages,
-    transcriptMessages,
-    queueMessages,
+    messages,
     isLoading,
     composerPhase,
     conversationLoading,
@@ -883,7 +649,6 @@ export function useConversationThread({
 
     // Actions
     sendMessage,
-    sendRichMessage,
     createNewConversation,
     ensureConversation,
     startOver,
@@ -902,16 +667,7 @@ export function useConversationThread({
     agentRun,
     approvals,
     settleApproval,
-    failedTurn:
-      failedTurn ??
-      (head?.state === 'failed'
-        ? {
-            userMessageId: head.message.id,
-            anchorMessageId: head.message.id,
-            retryable: true,
-            partial: false,
-          }
-        : null),
+    failedTurn,
     retryFailedTurn,
   };
 }

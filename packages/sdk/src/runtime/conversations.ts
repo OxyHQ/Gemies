@@ -26,7 +26,6 @@ import { useGemieRealtime, useRealtimeEvent } from '../realtime/react';
 import type { RealtimeData } from '../realtime/contract';
 import { useGemieApi } from './api';
 import { useGemieRuntime } from './config';
-import { useAnswer } from './data/answer';
 import {
   type ConversationsClient,
   type ConversationsFilter,
@@ -37,7 +36,6 @@ import {
   clearConversation,
   conversation,
   conversationList,
-  gemieExchange,
   conversationsKey,
   createConversation,
   deleteConversation,
@@ -101,11 +99,8 @@ export function useConversations(filter: ConversationsFilter = {}): Conversation
     accountId: string | undefined;
     rows: readonly Conversation[];
   } | null>(null);
-  // A retained server list already owns the rows. Reopening the drawer must
-  // not deserialize the offline message archive just to discard it again.
-  const needsOffline = isAuthenticated && key === 'all' && !view.list && !!offlineStore;
   useEffect(() => {
-    if (!needsOffline) return;
+    if (!isAuthenticated || key !== 'all') return;
     let current = true;
     void new OfflineConversations(offlineStore ?? null)
       .read()
@@ -120,7 +115,7 @@ export function useConversations(filter: ConversationsFilter = {}): Conversation
     return () => {
       current = false;
     };
-  }, [accountId, offlineStore, needsOffline]);
+  }, [accountId, offlineStore, isAuthenticated, key]);
 
   const conversations = useMemo(() => {
     const held = rows.filter((row): row is Conversation => row !== undefined);
@@ -128,21 +123,6 @@ export function useConversations(filter: ConversationsFilter = {}): Conversation
     return offline?.rows ?? held;
   }, [rows, view.list, isAuthenticated, offline, accountId]);
   return { ...view, conversations };
-}
-
-/** Reads only one exchange, optionally without its messages. */
-export function useGemieExchange(
-  id: string | undefined,
-  chainId?: string,
-  summary = false,
-  before?: string | null,
-) {
-  const { canUsePrivateApi } = useOxy();
-  const client = useConversationsClient();
-  return useAnswer(
-    gemieExchange,
-    ...(canUsePrivateApi && id ? [client, id, chainId, summary, before] : [skip]),
-  );
 }
 
 /**
@@ -177,10 +157,7 @@ export function useConversation(
   return {
     ...view,
     value,
-    // The sidebar holds a title and preview before the transcript is read.
-    // They can also arrive while the session is still enabling private reads.
-    isLoading:
-      view.isLoading || (messages === undefined && !!row?.lastMessage && view.status === 'idle'),
+    isLoading: view.isLoading && value === undefined,
   };
 }
 
@@ -248,22 +225,14 @@ export function useRenameConversation(): ActionView<[id: string, title: string],
   return useBoundAction(renameConversation, useConversationsClient());
 }
 
-/** Delete a conversation (`run(id)`). Batch callers can require a server delete and report their own failures. */
-export function useDeleteConversation(options?: {
-  remoteOnly?: boolean;
-  reportFailure?: boolean;
-}): ActionView<[id: string], string> {
+/** Delete a conversation (`run(id)`). */
+export function useDeleteConversation(): ActionView<[id: string], string> {
   const labels = useLabels();
-  const failure = useFailureToast(labels.conversationDeleteFailed);
-  const view = useBoundAction(
+  return useBoundAction(
     deleteConversation,
     useConversationsClient(),
-    options?.reportFailure === false ? undefined : failure,
+    useFailureToast(labels.conversationDeleteFailed),
   );
-  const execute = view.run;
-  const remoteOnly = options?.remoteOnly;
-  const run = useCallback((id: string) => execute(id, remoteOnly), [execute, remoteOnly]);
-  return { ...view, run };
 }
 
 /**

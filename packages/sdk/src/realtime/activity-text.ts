@@ -1,19 +1,13 @@
-import type { GemieChatParticipants } from '../lib/participants';
 import { useLabels } from '../lib/labels';
 import { type ActorActivityEntry, useConversationActivity } from './activity';
 
 /** The words for what the busiest actor is doing, or `null` when nobody is doing anything. */
 export function useConversationActivityText(
   conversationId: string | null | undefined,
-  participants?: GemieChatParticipants,
 ): string | null {
-  const activity = useConversationActivity(conversationId, participants?.directGemieId);
+  const activity = useConversationActivity(conversationId);
   const labels = useLabels();
-  const directName =
-    participants?.directGemieId !== undefined && !participants.leadPending
-      ? participants.lead.name
-      : undefined;
-  return activityText(activity, (name, state) => labels.activity(directName ?? name, state));
+  return activityText(activity, labels.activity);
 }
 
 const RANK: Record<ActorActivityEntry['state'], number> = { thinking: 1, writing: 2, tool: 3 };

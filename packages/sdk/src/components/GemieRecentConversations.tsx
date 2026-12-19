@@ -8,15 +8,7 @@ import { useConversations } from '../runtime/conversations';
 import { createTokenStyles } from '@oxy.so/bloom/theme';
 
 /** How many of the lead's conversations the sheet offers to pick up again. */
-export const RECENT_CONVERSATIONS_SHOWN = 3;
-
-export function useRecentConversations(agentId?: string) {
-  const { app } = useGemieRuntime();
-  return useConversations({
-    ...(agentId === undefined ? {} : { agentId }),
-    ...(app === undefined ? {} : { app }),
-  }).conversations;
-}
+const RECENT_CONVERSATIONS_SHOWN = 3;
 
 /**
  * The person's latest conversations with the sheet's lead, under its greeting: "Ask Sindi" picks
@@ -35,7 +27,11 @@ export function GemieRecentConversations({
 }) {
   const styles = useStyles();
   const labels = useLabels();
-  const conversations = useRecentConversations(agentId);
+  const { app } = useGemieRuntime();
+  const { conversations } = useConversations({
+    ...(agentId === undefined ? {} : { agentId }),
+    ...(app === undefined ? {} : { app }),
+  });
   const recent = useMemo(() => conversations.slice(0, RECENT_CONVERSATIONS_SHOWN), [conversations]);
   const when = useMemo(
     () => new Intl.DateTimeFormat(labels.locale, { day: 'numeric', month: 'short' }),

@@ -83,14 +83,16 @@ export function VoiceControls({
         </Text>
       ) : null}
 
-      <BloomVoiceControls
-        state={voiceStateOf(roomState, agentState)}
-        muted={isMuted}
-        // Called with nothing: Bloom hands its handlers the next value or the press, and
-        // `onToggleMute` / `onEnd` of a session take optional arguments of their own.
-        onMutedChange={roomState === 'connected' ? () => onToggleMute() : undefined}
-        onEnd={() => onEnd()}
-      />
+      {roomState === 'connected' ? (
+        <BloomVoiceControls
+          state={voiceStateOf(roomState, agentState)}
+          muted={isMuted}
+          // Called with nothing: Bloom hands its handlers the next value or the press, and
+          // `onToggleMute` / `onEnd` of a session take optional arguments of their own.
+          onMutedChange={() => onToggleMute()}
+          onEnd={() => onEnd()}
+        />
+      ) : null}
 
       {roomState === 'connecting' || roomState === 'reconnecting' ? (
         <Loading

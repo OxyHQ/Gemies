@@ -17,28 +17,9 @@ export interface ToolInvocation {
 }
 
 /** What a message carries to the model: plain text, or multi-part once images are attached. */
-export type ChatPoll = {
-  type: 'poll';
-  question: string;
-  options: { id: string; label: string; votes?: number; selected?: boolean }[];
-};
-export type ChatMessageMedia =
-  | ChatPoll
-  | { type: 'location'; latitude: number; longitude: number; title?: string; address?: string }
-  | { type: 'contact'; name: string; phone?: string; email?: string };
-
 export type MessageContent = string | Array<{ type: string; [key: string]: unknown }>;
 
-export interface MessageReply {
-  messageId: string;
-  segmentIndex?: number;
-  role: 'user' | 'assistant';
-  authorName?: string;
-  text: string;
-}
-
 export interface Message {
-  replyTo?: MessageReply;
   id: string;
   role: 'user' | 'assistant' | 'system';
   content: MessageContent;
@@ -166,7 +147,6 @@ export interface AgentRun {
 
 /** What a chat turn is sent with. */
 export interface SendOptions {
-  replyTo?: MessageReply;
   /** `null` explicitly withholds MCP tools; omission preserves legacy callers. */
   mcpServerId?: string | null;
   /**
@@ -174,6 +154,12 @@ export interface SendOptions {
    * session; omitted means the person chose none.
    */
   skillNames?: string[];
+  /**
+   * An edit of a question, or asking for an answer again: the id of the person's message the
+   * stored conversation is cut back from (that message and everything after it) before this turn
+   * is stored. The server never removes a message otherwise, whatever history a turn carries.
+   */
+  truncateFrom?: string;
 }
 
 /** A resource an automation acts on or listens to. */

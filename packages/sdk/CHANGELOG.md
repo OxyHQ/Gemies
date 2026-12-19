@@ -1,18 +1,24 @@
 # @gemies/sdk
 
+## 10.22.0
+
+### Alia's conversations read the same whichever way the wire names her
+
+The API is moving to name a conversation's real gemie (ADR 0034 §6): Alia's own conversations will
+carry her gemie's id (`ALIA_GEMIE_ID`) instead of `null`, and only a room (a group, a space's room, a
+conversation between gemies) carries `null`. Conversations that enter the SDK (the list, one
+conversation, a new one, the realtime `conversation` event) read her id back as `null`, so an app
+built on this SDK sees no change across the switch. `legacyConversationAgentId` is exported for an
+app reading the wire itself. Update to this version before the API switches.
+
 ## 10.21.0
 
-- Direct and group chats reuse their Bloom timeline index while text arrives. Writing indicators update from the active replies, and member deltas only inspect the messages they address.
-- Streamed replies use the same Bloom delivery rules on all platforms. Web hosts can
-  load the Bloom DOM message groups alongside composer suggestions. Delivered bubbles
-  keep their identity as the reply grows, including quoted replies and reactions.
-- Gemie conversations support streaming replies across multiple bubbles, quoted
-  replies, reactions, message selection, polls, contacts and locations. Linked
-  agent conversations open from the conversation where they began. The composer
-  also exposes direct-call controls for Gemies and a separate voice action for Alia.
-- The welcome and search suggestions can render from the same Bloom-language
-  view on web and Android. Hosts without the compiled view keep the existing
-  list. Selection still returns the original suggestion, including templates.
+### An edit names where the conversation is cut back
+
+Editing a question and asking for an answer again send `truncateFrom` (the id of the question) with the
+turn: the API now cuts the stored conversation back only when a turn names the cut, and otherwise only
+adds the new message and the reply, whatever history a turn carries. `SendOptions` gains `truncateFrom`.
+A cut whose turn was stopped or failed rides the thread's next turn until one is stored.
 
 ## 10.20.0
 

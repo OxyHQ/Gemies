@@ -20,10 +20,10 @@
  * `packages/app/app.json`.
  */
 
-import { Platform } from 'react-native';
-import type {
-  AudioBufferQueueSourceNode,
+import {
+  type AudioBufferQueueSourceNode,
   AudioContext,
+  AudioManager,
   AudioRecorder,
 } from 'react-native-audio-api';
 import { floatToPcm16, levelOfPcm16, pcm16ToFloat } from './pcm';
@@ -32,7 +32,6 @@ import {
   VoiceAudioEngineError,
   type VoiceAudioEngine,
   type VoiceAudioEngineHandlers,
-  type VoiceAudioEngineOptions,
 } from './voice-audio-engine-types';
 
 export * from './voice-audio-engine-types';
@@ -49,15 +48,11 @@ interface Queued {
   readonly level: number;
 }
 
-export function createVoiceAudioEngine(options: VoiceAudioEngineOptions = {}): VoiceAudioEngine {
-  const callKitOwnsSession = Platform.OS === 'ios' && options.systemAudioManaged === true;
-  let activeAudioManager: typeof import('react-native-audio-api').AudioManager | undefined;
+export function createVoiceAudioEngine(): VoiceAudioEngine {
   let context: AudioContext | null = null;
   let recorder: AudioRecorder | null = null;
   let player: AudioBufferQueueSourceNode | null = null;
   let handlers: VoiceAudioEngineHandlers | null = null;
-  let output: ReturnType<AudioContext['createGain']> | null = null;
-  let outputMuted = false;
   let stopped = false;
 
   /** Buffers handed to the player, oldest (playing) first. */
@@ -98,7 +93,7 @@ export function createVoiceAudioEngine(options: VoiceAudioEngineOptions = {}): V
   const ensurePlayer = (): AudioBufferQueueSourceNode | null => {
     if (player !== null || context === null) return player;
     const node = context.createBufferQueueSource();
-    node.connect(output ?? context.destination);
+    node.connect(context.destination);
     node.onBufferEnded = ({ bufferId }) => {
       if (stopped || node !== player) return;
       const index = queued.findIndex((entry) => entry.id === bufferId);
@@ -148,37 +143,22 @@ export function createVoiceAudioEngine(options: VoiceAudioEngineOptions = {}): V
 
   return {
     async start(nextHandlers: VoiceAudioEngineHandlers): Promise<void> {
-      const { AudioContext, AudioManager, AudioRecorder } = await import('react-native-audio-api');
-      if (stopped) return;
       handlers = nextHandlers;
-      if (!callKitOwnsSession)
-        AudioManager.setAudioSessionOptions({
-          iosCategory: 'playAndRecord',
-          iosMode: 'voiceChat',
-          iosOptions: ['defaultToSpeaker', 'allowBluetoothHFP'],
-        });
+      AudioManager.setAudioSessionOptions({
+        iosCategory: 'playAndRecord',
+        iosMode: 'voiceChat',
+        iosOptions: ['defaultToSpeaker', 'allowBluetoothHFP'],
+      });
       const permission = await AudioManager.requestRecordingPermissions().catch(() => 'Denied');
       if (permission !== 'Granted') throw new VoiceAudioEngineError('mic-denied');
-      if (stopped) return;
-      if (!callKitOwnsSession) {
-        try {
-          activeAudioManager = AudioManager;
-          await AudioManager.setAudioSessionActivity(true);
-        } catch {
-          throw new VoiceAudioEngineError('mic-unavailable');
-        }
+      try {
+        await AudioManager.setAudioSessionActivity(true);
+      } catch {
+        throw new VoiceAudioEngineError('mic-unavailable');
       }
       if (stopped) return;
 
-      context = new AudioContext({
-        sampleRate: VOICE_SAMPLE_RATE,
-        ...(Platform.OS === 'android' && options.systemAudioManaged
-          ? { androidUsage: 'voiceCommunication' as const }
-          : {}),
-      });
-      output = context.createGain();
-      output.gain.value = outputMuted ? 0 : 1;
-      output.connect(context.destination);
+      context = new AudioContext({ sampleRate: VOICE_SAMPLE_RATE });
       recorder = new AudioRecorder();
       const ready = recorder.onAudioReady(
         { sampleRate: VOICE_SAMPLE_RATE, bufferLength: VOICE_FRAME_SAMPLES, channelCount: 1 },
@@ -231,11 +211,6 @@ export function createVoiceAudioEngine(options: VoiceAudioEngineOptions = {}): V
       return heard;
     },
 
-    setOutputMuted(muted): void {
-      outputMuted = muted;
-      if (output) output.gain.value = muted ? 0 : 1;
-    },
-
     stop(): void {
       if (stopped) return;
       stopped = true;
@@ -245,11 +220,8 @@ export function createVoiceAudioEngine(options: VoiceAudioEngineOptions = {}): V
         recorder.clearOnAudioReady();
         void recorder.stop().catch(() => undefined);
       }
-      output?.disconnect();
-      output = null;
       void context?.close().catch(() => undefined);
-      void activeAudioManager?.setAudioSessionActivity(false).catch(() => undefined);
-      activeAudioManager = undefined;
+      void AudioManager.setAudioSessionActivity(false).catch(() => undefined);
       recorder = null;
       context = null;
       handlers = null;

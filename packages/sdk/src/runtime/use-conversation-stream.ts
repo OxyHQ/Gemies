@@ -1,4 +1,3 @@
-import { appendStreamBatch } from './thread/live-timeline';
 import type { ComposerLoaderPhase } from '@oxy.so/bloom/composer-loader';
 import { ASK_USER_QUESTION_TOOL } from '../tools';
 import { useOxy } from '@oxy.so/services/ui/client';
@@ -171,8 +170,6 @@ function artifactOf(
 }
 
 export interface UseConversationStreamOptions {
-  /** A text chat that can display successive bubbles during the same streamed turn. */
-  replyLayout?: 'bubbles';
   /** The conversation the turns belong to; omitted, the server makes the turn's own. */
   conversationId?: string;
   /** The power level (or a device model) every turn is sent with. */
@@ -199,9 +196,13 @@ export interface UseConversationStreamOptions {
 /** The typed end the chat request gives a member still speaking when it closes (ADR 0025). */
 const ROOM_CONTINUES = 'room_continues';
 
+/** The words a message holds, as text: a member's reply is plain text as it streams. */
+function messageWords(message: Message): string {
+  return typeof message.content === 'string' ? message.content : '';
+}
+
 export function useConversationStream({
   conversationId,
-  replyLayout,
   model,
   agentId,
   clientContext,
@@ -304,7 +305,22 @@ export function useConversationStream({
     pendingReasoningRef.current = '';
     pendingAgentContentRef.current = new Map();
 
-    setMessages((prev) => appendStreamBatch(prev, agentContent, content, reasoning));
+    setMessages((prev) => {
+      const updated = prev.map((message) => {
+        const words = agentContent.get(message.id);
+        return words === undefined
+          ? message
+          : { ...message, content: messageWords(message) + words };
+      });
+      const lastMessage = updated[updated.length - 1];
+      if (lastMessage?.role === 'assistant' && (content || reasoning)) {
+        const changes: Partial<Message> = {};
+        if (content) changes.content = lastMessage.content + content;
+        if (reasoning) changes.thinking = (lastMessage.thinking || '') + reasoning;
+        updated[updated.length - 1] = { ...lastMessage, ...changes };
+      }
+      return updated;
+    });
   }, []);
 
   /** Drop everything still batched: the turn it belonged to is being undone. */
@@ -431,10 +447,7 @@ export function useConversationStream({
   }, [accountId, setMessagesAndRef, dropPendingUpdates, setComposerPhase]);
 
   const append = useCallback(
-    async (
-      message: Omit<Message, 'id'> & { id?: string },
-      options?: SendOptions,
-    ): Promise<SendOutcome> => {
+    async (message: Omit<Message, 'id'>, options?: SendOptions): Promise<SendOutcome> => {
       const turnGeneration = ++turnGenerationRef.current;
       setIsLoading(true);
       setComposerPhase('submitting');
@@ -557,9 +570,8 @@ export function useConversationStream({
        */
       const userMessage: Message = {
         ...message,
-        ...(options?.replyTo && { replyTo: options.replyTo }),
-        id: message.id ?? createRandomUuid(),
-        createdAt: message.createdAt ?? new Date().toISOString(),
+        id: createRandomUuid(),
+        createdAt: new Date().toISOString(),
         unsaved: true,
       };
       if (options !== undefined) {
@@ -810,11 +822,7 @@ export function useConversationStream({
          * when the callback was built would send the state the composer had
          * before the person touched it.
          */
-        const {
-          deepResearch: deepResearchMode,
-          personalization,
-          pairedPhones,
-        } = host.turnRequest?.() ?? {};
+        const { deepResearch: deepResearchMode, personalization } = host.turnRequest?.() ?? {};
 
         // The host's tools, and the outcomes of the actions it performed since the last request.
         const outcomes = hostOutcomesRef.current.pending();
@@ -839,17 +847,10 @@ export function useConversationStream({
           body: JSON.stringify({
             turnId: turnControl.id,
             messages: messagesToSend,
-            ...(options?.replyTo && {
-              replyTo: {
-                messageId: options.replyTo.messageId,
-                segmentIndex: options.replyTo.segmentIndex,
-              },
-            }),
             // The reply is stored under the id it is drawn under here, so a vote
             // or a read-aloud on it needs no reload to find it.
             assistantMessageId: assistantMessage.id,
             stream: true,
-            ...(replyLayout && !deepResearchMode && { replyLayout }),
             ...(conversationId && { conversationId }),
             // Only sent when OFF: absent is the server's default.
             ...(personalization === false && { personalization: false }),
@@ -859,8 +860,8 @@ export function useConversationStream({
             ...(options?.skillNames?.length ? { skillIds: options.skillNames } : {}),
             ...(agentId && { agentId }),
             ...(deepResearchMode && { deepResearch: true }),
-            ...(pairedPhones && { pairedPhones: true }),
             ...(options?.mcpServerId === undefined ? {} : { mcpServerId: options.mcpServerId }),
+            ...(options?.truncateFrom === undefined ? {} : { truncateFrom: options.truncateFrom }),
             ...(hostMember === undefined ? {} : { host: hostMember }),
           }),
           signal: controller.signal,
@@ -1705,7 +1706,6 @@ export function useConversationStream({
       appAssertionHeaders,
       store,
       conversationId,
-      replyLayout,
       model,
       agentId,
       clientContext,

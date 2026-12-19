@@ -1,9 +1,14 @@
-import { useCallback, useMemo } from 'react';
+import { ListItem } from '@oxy.so/bloom/list';
+import { Text } from '@oxy.so/bloom/typography';
+import { View } from 'react-native';
 import type { Completion } from '../lib/suggestions';
 import type { GemieSuggestion } from '../types';
-import { ComposerSuggestionsSurface } from './ComposerSuggestionsSurface';
+import { createTokenStyles } from '@oxy.so/bloom/theme';
 
-/** The host keeps the original suggestions, including what selecting a template does. */
+/**
+ * Suggestions over the composer, one line each, the typed part highlighted and the row the
+ * keyboard is on marked. The Alia app and the SDK chat draw exactly this.
+ */
 export function ComposerSuggestions<T extends GemieSuggestion>({
   completions,
   selected,
@@ -13,23 +18,34 @@ export function ComposerSuggestions<T extends GemieSuggestion>({
   selected: number;
   onPick: (suggestion: T) => void;
 }) {
-  const rows = useMemo(
-    () =>
-      completions.map(({ suggestion: { id, text }, matchStart, matchEnd }, index) => ({
-        id,
-        before: text.slice(0, matchStart),
-        match: text.slice(matchStart, matchEnd),
-        after: text.slice(matchEnd),
-        selected: index === selected,
-      })),
-    [completions, selected],
+  const styles = useStyles();
+  if (completions.length === 0) return null;
+  return (
+    <View accessibilityRole="list" style={styles.list}>
+      {completions.map(({ suggestion, matchStart, matchEnd }, index) => {
+        const { text } = suggestion;
+        return (
+          <ListItem
+            key={suggestion.id}
+            active={index === selected}
+            role="button"
+            label={text}
+            onPress={() => onPick(suggestion)}
+            title={
+              <Text numberOfLines={1}>
+                {text.slice(0, matchStart)}
+                <Text style={styles.match}>{text.slice(matchStart, matchEnd)}</Text>
+                {text.slice(matchEnd)}
+              </Text>
+            }
+          />
+        );
+      })}
+    </View>
   );
-  const pick = useCallback(
-    (id: string) => {
-      const row = completions.find(({ suggestion }) => suggestion.id === id);
-      if (row) onPick(row.suggestion);
-    },
-    [completions, onPick],
-  );
-  return rows.length ? <ComposerSuggestionsSurface rows={rows} onPick={pick} /> : null;
 }
+
+const useStyles = createTokenStyles((t) => ({
+  list: { width: '100%', maxWidth: 768, alignSelf: 'center' },
+  match: { fontWeight: 500, color: t.primary },
+}));

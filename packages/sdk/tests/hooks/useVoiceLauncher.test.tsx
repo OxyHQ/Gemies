@@ -11,10 +11,6 @@ const toasts = vi.hoisted(() => ({ error: vi.fn(), info: vi.fn(), warning: vi.fn
 vi.mock('@oxy.so/bloom/toast', () => ({ toast: toasts }));
 
 import { useVoiceLauncher, type UseVoiceLauncherOptions } from '../../src/hooks/useVoiceLauncher';
-import { ALIA_GEMIE_ID } from '../../src/lib/alia-gemie';
-import { startGemieRingback } from '../../src/lib/gemie-ringback';
-vi.mock('../../src/lib/gemie-ringback', () => ({ startGemieRingback: vi.fn(() => vi.fn()) }));
-
 import { GemieChatLabelsProvider, DEFAULT_LABELS } from '../../src/lib/labels';
 import { CALL_REQUEST_TTL_MS, useVoiceCallRequests } from '../../src/lib/voice-call-request';
 
@@ -42,7 +38,6 @@ function mount(
       if (!api) throw new Error('did not render');
       return api;
     },
-    unmount: () => act(() => renderer?.unmount()),
     set(next: UseVoiceLauncherOptions) {
       options = { ...options, ...next };
       act(() => renderer?.update(tree()));
@@ -53,7 +48,6 @@ function mount(
 const start = (h: ReturnType<typeof mount>) => act(async () => h.api.start());
 
 beforeEach(() => {
-  vi.mocked(startGemieRingback).mockClear();
   for (const fn of Object.values(toasts)) fn.mockReset();
   useVoiceCallRequests.getState().clear();
 });
@@ -96,132 +90,7 @@ describe('a call in the open conversation', () => {
   });
 });
 
-describe('outgoing Gemie ringback', () => {
-  it('starts during the press, once, and stops immediately when the agent answers', async () => {
-    const h = mount({ conversationId: 'c1', agentId: 'pepe' });
-    let stop!: () => void;
-    await act(async () => {
-      const first = h.api.start();
-      expect(startGemieRingback).toHaveBeenCalledOnce();
-      stop = vi.mocked(startGemieRingback).mock.results[0]!.value;
-      await h.api.start();
-      await first;
-    });
-    expect(startGemieRingback).toHaveBeenCalledOnce();
-    expect(stop).not.toHaveBeenCalled();
-    act(() => h.api.sessionProps.onAnswered?.());
-    expect(stop).toHaveBeenCalledOnce();
-    act(() => h.api.end());
-    expect(stop).toHaveBeenCalledOnce();
-    await start(h);
-    expect(startGemieRingback).toHaveBeenCalledTimes(2);
-    h.unmount();
-  });
-
-  it('waits for the native audio session and ignores stale activation after hangup', async () => {
-    const h = mount({ conversationId: 'c1', agentId: 'pepe', deferRingbackUntilAudioActive: true });
-    await start(h);
-    expect(startGemieRingback).not.toHaveBeenCalled();
-    act(() => h.api.sessionProps.onAudioActivated?.());
-    expect(startGemieRingback).toHaveBeenCalledOnce();
-    act(() => h.api.sessionProps.onAnswered?.());
-    expect(vi.mocked(startGemieRingback).mock.results[0]!.value).toHaveBeenCalledOnce();
-    act(() => h.api.end());
-    await start(h);
-    act(() => h.api.end());
-    act(() => h.api.sessionProps.onAudioActivated?.());
-    expect(startGemieRingback).toHaveBeenCalledOnce();
-    h.unmount();
-  });
-
-  it.each([undefined, 'alia', ALIA_GEMIE_ID])(
-    'keeps Alia voice mode silent (%s)',
-    async (agentId) => {
-      const h = mount({ conversationId: 'c1', agentId });
-      await start(h);
-      expect(h.api.isActive).toBe(true);
-      expect(startGemieRingback).not.toHaveBeenCalled();
-      h.unmount();
-    },
-  );
-
-  it('never rings a blocked call', async () => {
-    const h = mount({
-      conversationId: 'c1',
-      agentId: 'pepe',
-      canStartVoice: () => 'plan-required',
-    });
-    await start(h);
-    expect(startGemieRingback).not.toHaveBeenCalled();
-    h.unmount();
-  });
-
-  it.each(['session ended', 'blur', 'unmount', 'account change', 'conversation change'])(
-    'stops a still-ringing call on %s',
-    async (reason) => {
-      const h = mount({ conversationId: 'c1', accountId: 'u', agentId: 'pepe' });
-      await start(h);
-      const stop = vi.mocked(startGemieRingback).mock.results[0]!.value;
-      if (reason === 'session ended') act(() => h.api.sessionProps.onEnd());
-      if (reason === 'blur') h.set({ isFocused: false });
-      if (reason === 'unmount') h.unmount();
-      if (reason === 'account change') h.set({ accountId: 'v' });
-      if (reason === 'conversation change') h.set({ conversationId: 'c2' });
-      expect(stop).toHaveBeenCalledOnce();
-      h.unmount();
-    },
-  );
-});
-
 describe('a call on a new-chat screen', () => {
-  it.each(['hangup', 'leave', 'switch-account'])(
-    'shows the caller immediately and discards a late thread on %s',
-    async (action) => {
-      let ready!: (id: string) => boolean;
-      let finish!: (id: string) => void;
-      const asking = mount({
-        agentId: 'pepe',
-        resolveConversation(beforeOpen) {
-          ready = beforeOpen;
-          return new Promise((resolve) => {
-            finish = resolve;
-          });
-        },
-      });
-      let pending!: Promise<void>;
-      act(() => {
-        pending = asking.api.start();
-      });
-      expect(asking.api.isPreparing).toBe(true);
-      expect(asking.api.sessionProps.waitingForConversation).toBe(true);
-      expect(startGemieRingback).not.toHaveBeenCalled();
-      act(() => {
-        if (action === 'hangup') asking.api.end();
-        else if (action === 'leave') asking.unmount();
-        else asking.set({ accountId: 'other' });
-      });
-      expect(ready('late-thread')).toBe(false);
-      await act(async () => {
-        finish('late-thread');
-        await pending;
-      });
-      expect(useVoiceCallRequests.getState().request).toBeNull();
-    },
-  );
-
-  it('creates only one conversation for two quick presses', async () => {
-    const creation = Promise.withResolvers<string>();
-    const resolveConversation = vi.fn(() => creation.promise);
-    const h = mount({ resolveConversation });
-    await act(async () => {
-      const first = h.api.start();
-      const second = h.api.start();
-      creation.resolve('made');
-      await Promise.all([first, second]);
-    });
-    expect(resolveConversation).toHaveBeenCalledOnce();
-  });
-
   it('makes the conversation after the gate, and opens once the screen shows it', async () => {
     const resolveConversation = vi.fn(async () => 'made');
     const h = mount({ resolveConversation });
@@ -244,23 +113,6 @@ describe('a call on a new-chat screen', () => {
     const destination = mount({ conversationId: 'made', accountId: 'u' });
     expect(destination.api.isActive).toBe(true);
     expect(useVoiceCallRequests.getState().request).toBeNull();
-  });
-
-  it('waits for the matching Gemie when the destination initially renders as Alia', async () => {
-    const asking = mount({
-      agentId: 'pepe',
-      resolveConversation: async () => 'made',
-      accountId: 'u',
-    });
-    await start(asking);
-    const destination = mount({ conversationId: 'made', accountId: 'u' });
-    expect(destination.api.isActive).toBe(false);
-    expect(startGemieRingback).not.toHaveBeenCalled();
-    destination.set({ agentId: 'pepe' });
-    expect(destination.api.isActive).toBe(true);
-    expect(startGemieRingback).toHaveBeenCalledOnce();
-    destination.unmount();
-    asking.unmount();
   });
 
   it('does not make a conversation for a call the gate blocks', async () => {

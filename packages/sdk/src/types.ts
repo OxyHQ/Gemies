@@ -1,5 +1,3 @@
-import type { ReactNode } from 'react';
-import type { GemieParticipant } from './lib/participants';
 import type { SharedValue } from 'react-native-reanimated';
 import type { VoiceErrorCode } from './lib/speech-messages';
 import type { VoiceCloseReason } from './lib/voice-protocol';
@@ -123,51 +121,13 @@ export interface VoiceSessionState {
   /** The room is up and the agent is live. */
   isConnected: boolean;
   agentState: AgentState;
-  /** Who is speaking right now. A quiet room reports null. */
-  speaker?: VoiceMessage['role'] | null;
   /** Audio amplitude channel that drives the ambient wave overlay. */
   waveAmplitude: SharedValue<number>;
   /** Transcript so far; the shell adapts it into the chat message list. */
   messages: VoiceMessage[];
 }
 
-/** Host access to the operating system's calling UI and audio session. */
-export interface GemieSystemCallAdapter {
-  open(
-    name: string,
-    actions: {
-      onEnd: () => void;
-      onMute: (muted: boolean) => void;
-      onAudioRoute?: (speaker: boolean, canSwitch: boolean) => void;
-    },
-  ): GemieSystemCallHandle;
-}
-
-export interface GemieSystemCallHandle {
-  /** Resolves when the system has accepted the outgoing call and granted its audio session. */
-  ready: Promise<void>;
-  /** Play the outgoing tone on an OS-owned route. answer/end silence it. */
-  playRingback?(): void;
-  /** Request the loudspeaker, or return to the system's personal listening route. */
-  setSpeaker?(enabled: boolean): void;
-  answer(): void;
-  setMuted(muted: boolean): void;
-  end(): void;
-}
-
 export interface VoiceSessionProps {
-  /** Show an outbound Gemie call before a new thread is ready to receive its transcript. */
-  waitingForConversation?: boolean;
-  /** A sheet can host the controls separately while the live room stays mounted above it. */
-  onControlsChange?: (controls: ReactNode) => void;
-  /** The person explicitly pressed End. A transport failure calls only onEnd. */
-  onEndPressed?: () => void;
-  /** The Gemie being called. Alia voice mode uses its inline controls. */
-  participant?: GemieParticipant;
-  /** The native host presents the same call to its operating system. */
-  systemCalls?: GemieSystemCallAdapter;
-  /** The platform granted audio for this attempt; its outgoing ringback may now play. */
-  onAudioActivated?: () => void;
   /** Gemies API base URL. */
   apiUrl?: string;
   /**
@@ -188,8 +148,6 @@ export interface VoiceSessionProps {
    * to another device, the time limit near. Omitted, Bloom's toast.
    */
   onNotice?: (notice: VoiceNotice) => void;
-  /** The remote agent is ready to talk (the first session.ready). */
-  onAnswered?: () => void;
   /** Called on every room, agent, or transcript change. */
   onStateChange: (state: VoiceSessionState) => void;
   /** The call is over: hung up, failed, ended by the server or dropped. The person was told why. */

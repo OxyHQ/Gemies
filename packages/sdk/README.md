@@ -17,6 +17,12 @@ hooks are named `Gemie*` (`GemieChatContent`, `GemieChatSheet`, `GemieAvatar`, `
 the default API is `https://api.gemies.ai` and the shared web origin is `https://gemies.ai`. The
 mapping is in [`CHANGELOG.md`](./CHANGELOG.md) under 1.0.0.
 
+> **Retiring.** The SDK going forward is the Bloom SDK, `GemiesSDK` (`packages/sdk/bloom` in
+> [OxyHQ/Gemies](https://github.com/OxyHQ/Gemies)). This React package is frozen. It is still
+> published for the Alia app and other React hosts until they move to the Bloom SDK, and the owner
+> decides when. It gets fixes and contract upkeep only, no new UI
+> ([ADR 0054](https://github.com/OxyHQ/Gemies/blob/bloom/docs/adr/0054-the-react-sdk-is-mains-frozen-tree.md)).
+
 ## Install
 
 ```sh
@@ -41,9 +47,11 @@ shrink with the chat up to the shared viewport limit. Bloom coordinates the Scre
 content, safe areas and keyboard clearance. Hosts should not add window-height calculations or a second
 scroll container to make an embedded chat visible.
 
-Gemies show their individual Bloom characters on web and native. Chat components mount
-`AgentAvatarProvider` for them. Alia uses a luminous gradient. Render `AliaLightMark` in a
-compact identity slot or `AliaAskButton` to open her sheet from a button.
+Alia's avatar is Bloom's character (`AgentAvatar`), drawn as SVG on web and native (Bloom
+17.22 and later). There is nothing to host, fetch or configure: the chat components mount Bloom's
+`AgentAvatarProvider` themselves, so the app mounts no avatar provider and passes no URL. The
+`ALIA_CHARACTER_RUNTIME_URL` export, the `characterRuntimeUrl` prop and the optional
+`@oxy.so/bloom-avatar-native` companion were removed in 23.0.0.
 
 A web app with a Content-Security-Policy composes the SDK's into its own instead of listing
 Alia's origins by hand: `@gemies/sdk/csp` exports `GEMIES_SDK_CSP` and `withGemiesSdkCsp(extensions)`
@@ -129,7 +137,7 @@ and its config plugin, then a new native build:
 ```
 
 Dictation needs only `expo-audio` (already a peer). Pass `lang` to both hooks
-(`speechLanguage` to `ConversationInput`) to follow your app's language.
+(`speechLanguage` to `GemieComposer`) to follow your app's language.
 
 ## Use
 
@@ -163,7 +171,7 @@ one is the same conversation in the others.
 | The same, text only | `@gemies/sdk/ask/text` | no |
 | `@gemies/sdk/ask` without Bloom's chart cards: you pass your own (`chartCards`) | `@gemies/sdk/ask/lean` | yes, in the sheet's chunk |
 | Data only: conversations, the stream, the model | `@gemies/sdk/runtime`, `@gemies/sdk/model` | no |
-| Alia’s compact light mark | `@gemies/sdk/avatar` | no |
+| Her face on a button | `@gemies/sdk/avatar` | no |
 | Character parser and runtime URL | `@gemies/sdk/character` | no |
 | Voice error messages without the call | `@gemies/sdk/voice/messages` | no |
 
@@ -205,7 +213,7 @@ resume('sindi', conversationId); // a stored conversation, where the person left
 dismiss(); // e.g. after a host tool changed the page under the sheet
 ```
 
-Mount it from `@gemies/sdk/ask`. It exposes the provider, its hook and the Alia button. The sheet
+Mount it from `@gemies/sdk/ask`: that entry is the provider and its hook alone, and the sheet
 loads with the first `ask` (fetched in the background once the person is signed in), so the chat
 stays out of the app's entry bundle. The root entry exports the same two, with the whole chat
 (its provider imports the sheet statically).
@@ -245,7 +253,7 @@ The sheet offers the person's latest conversations with its lead under the greet
   that agent the conversation's lead: its greeting, name, character and starters
   (`GET /v1/agents/:id/profile`) and the header's first avatar. Omitted, Alia.
 - **The participants.** `GemieChatState.participants` is `{ lead, joined }` — the lead, and a
-  group's other members; draw it with `GemieParticipants` (or `GemieParticipantsTopToolbar` inside
+  group's other members; draw it with `GemieParticipants` (or `GemieParticipantsHeader` inside
   Bloom's AI chat shell) wherever the chrome puts the conversation's title.
 - **Gemies talking to each other** (Gemies ADR 0042). A gemie that writes to another
   (`sendMessage`) draws a card in the chat — "Pepe is talking to Lumen…", live over the
@@ -266,81 +274,21 @@ The sheet offers the person's latest conversations with its lead under the greet
   one, signed in or not. `useConversations({ agentId })` lists the person's conversations with one
   agent.
 
-## Open Alia from a button
+## An "Ask Alia" button with her avatar
 
 ```tsx
-import { AliaAskButton, GemieAskProvider } from '@gemies/sdk/ask';
+import { GemieAvatarIcon, useGemieActivity } from '@gemies/sdk';
 
-<GemieAskProvider>
-  <AliaAskButton label="Ask Alia" />
-</GemieAskProvider>;
+<Button icon={GemieAvatarIcon} onPress={openGemie}>Ask Alia</Button>;
+const state = useGemieActivity(); // 'idle' | 'thinking' | 'working' | 'writing'
 ```
 
-The button opens the sheet from its on-screen position. Pass a translated `label` to localize it.
-For a static mark in a menu or toolbar, use `AliaLightMark` from `@gemies/sdk/avatar`.
+`GemieAvatarIcon` is a Bloom icon component (`BloomIconComponent`): pass it as `icon` /
+`leadingIcon`. Bloom draws her as SVG under its own `AgentAvatarProvider`, so a header that shows
+her fetches nothing. While she thinks or works she plays her working turn; reduced motion keeps
+her still.
 
-A Bloom app depends on the SDK's Bloom package by path (`"GemiesSDK": { "path": "…/Gemies/packages/sdk/bloom" }`),
-configures Alia once, mounts her one sheet at its root (as `GemieAskProvider` does) and opens it from any button:
-
-```swift
-import AskAlia
-
-AskAlia.shared.configure(AskAliaHost(signedIn:, account:, signIn:, access:, locale:, context:, welcome:))
-// At the app's root:
-.sheet(AskAlia.shared.presented, { AskAliaSheet() }, { onDismiss: { AskAlia.shared.dismiss() } })
-// Anywhere (`useAskGemie().ask()`): the app's own button, or the SDK's lit launcher.
-Button { GemieAvatarIcon(); Text("Ask Alia") }.onPress { AskAlia.shared.ask() }
-AskAlia.shared.ask(prompt: "Tell me about @ada")
-AskAliaButton(label: "Ask Alia")
-```
-
-The same sheet opens on any other gemie the app offers, by its id (`useAskGemie().ask(key, turn)`): it then holds that gemie's
-conversation (its name, portrait and thread), kept while the app runs; asking with no gemie is Alia again.
-
-```swift
-AskAlia.shared.ask(gemie: SINDI_ID)                                   // "Ask Sindi"
-AskAlia.shared.ask(gemie: SINDI_ID, prompt: "Is this flat a fair price?")
-AskAlia.shared.openDraft("Flats in Barcelona under 1,200", gemie: SINDI_ID)
-AskAlia.shared.dismiss()                                              // a host tool's page change, once the turn ended
-```
-
-What the app brings to every turn (`app`, `hostTools`, `toolRenderers`, `onFeatureLocked`, `onShare` and the runtime's
-`onTurnStart`/`onTurnEnd`) is ChatKit's two registries, configured once beside `configure` (`import ChatKit`):
-
-```swift
-GemieHost.shared.configure(GemieHostApp(
-  app: "homiio",                          // labels the conversations its turns start; the model sees host_homiio__<name>
-  tools: [GemieHostTool(name: "apply_search", description: "…", inputSchema: schema, perform: { action in
-    // action.toolCallId, action.name, action.input (JSONValue)
-    return GemieHostOutcome(outcome: .applied, detail: "Done: the page under this chat now shows it.")
-  })],
-  onTurnStart: { turn in … },                    // every turn of every chat: turn.conversationId, turn.gemie, turn.turnId
-  onTurnEnd: { turn in if turn.acted { AskAlia.shared.dismiss() } },   // only where a tool changed the page
-  onFeatureLocked: { feature in openUpsell() }, onShare: { link in share(link.url) },
-  suggestions: [GemieSuggestion(id: "unread", text: "What emails need my attention?")],   // optional
-))
-GemieToolRenderers.shared.register("homiio:searchListings") { result in ListingCards(result.output) }
-```
-
-A call reaches `perform` once, after the conversation's calls before it (`applied | inline | rejected | stale | failed`, with a line
-for the model); its outcome rides the conversation's next request, which waits for every call made before it, or, for a tool
-declared with `awaitsResult: true`, is answered at once with its `result`. Limits are counted in UTF-16 units, as the server
-counts them. A request the server refuses (a 400) drops the outcomes it carried, and a tool an `invalid_host` names is left out. A call to
-a tool the app did not declare is `rejected` without asking it, and a declaration the server would refuse is left out and said in
-`GemieHost.shared.refused`. A renderer draws a catalogue tool's result (`oxy_homiio__searchListings` is `homiio:searchListings`)
-in the turn in place of its step; it receives `GemieToolResult` (`app`, `tool`, `toolCallId`, `input`, `output`). What the screen
-shows is the turn's client context (`AskAliaHost.context`). `suggestions` (the React SDK's `welcomeSuggestions`) are the lines an
-empty conversation offers over its composer, in the app's own words; a press puts one in the composer. None (the default) draws nothing. The shared-conversation link is `gemiesSharedConversationUrl(token)`.
-
-`access` is the account's calls to the Gemies API (`TurnAccess`, `clientAPI` over the account's `HTTPClient`). The sheet holds
-Alia's current conversation in the SDK's one conversation view, the one the Gemies app draws: `AliaChat` over `GemieChat`
-(`bloom/components/gemie-chat`: the thread, the composer, the welcome and the turn), which reaches the person through the
-same account (`ChatHost`, which an app that draws conversations of its own configures with a `ChatAccount`). The
-launcher's reading line and voice light on Android and iOS are the native module `AliaLauncherPaint`
-(`bloom/modules/AliaLauncherPaint`).
-
-Hosts that display an activity indicator can subscribe to `useGemieActivity()`. It combines local
-and remote activity.
+`useGemieActivity()` is the busiest of two sources, so a button reacts even with the sheet closed:
 
 - a turn running in this app: every `useConversationThread` publishes its lifecycle to a shared store;
 - her runs for the signed-in person elsewhere (background work, another device): the API's
@@ -392,10 +340,9 @@ a screen of the host's, so it is a link only where `runtime.openAutomation` says
 
 ## The composer
 
-The sheet and screen use `ConversationInput` for drafts, paste and drop, attachment progress,
-dictation and suggestions. It renders `Composer` from `@oxy.so/bloom/composer`. Alia opens voice
-mode from the empty field. Direct and group Gemie conversations use the same component's `chat`
-layout, built on `ChatComposer.Bar`. A direct Gemie conversation offers its phone action in the header.
+The sheet, the screen and the Alia app share one composer, `GemieComposer`: Bloom's
+`ComposerPill` with files by paste and drop (read with real progress, retried, refused with a
+sentence), dictation, suggestions over the field and Alia's questions docked above it.
 `GemieChatSheet` and `GemieChatScreen` render it with photos, voice and suggestions, and
 `GemieChatSheet` focuses it once the sheet has presented. The conversation also owns the draft
 (per conversation and account), sending, rewriting a question already sent, the questions Alia
@@ -405,9 +352,9 @@ give it an `addMenu` (rows and what pressing one does) and that menu replaces th
 pass what the surface has:
 
 ```tsx
-import { ConversationInput } from '@gemies/sdk';
+import { GemieComposer } from '@gemies/sdk';
 
-<ConversationInput
+<GemieComposer
   value={draft}
   onValueChange={setDraft}
   onSubmit={send}

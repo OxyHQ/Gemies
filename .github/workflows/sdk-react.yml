@@ -1,0 +1,80 @@
+name: React SDK
+
+# The TypeScript React SDK (`@gemies/sdk`, packages/sdk outside packages/sdk/bloom) on `bloom`: its typecheck, its tests and
+# its entry checks, the SDK steps of ci.yml's `Lint & Test` (which runs only for `main`). On `bloom` this is main's frozen tree,
+# published to npm for the Alia app and other React hosts until they move to the Bloom SDK (ADR 0054); the bloom → main cutover
+# merges it, and main's ci.yml runs these same steps, so they hold here first.
+#
+# It runs on every pull request to `bloom`, so it can be a required check: when the change reaches neither the React SDK nor
+# what it installs from, the job reports success without installing anything.
+
+on:
+  pull_request:
+    branches: [bloom]
+  push:
+    branches: [bloom]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: sdk-react-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  sdk:
+    name: React SDK (typecheck and tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        if: github.event_name == 'pull_request'
+        id: filter
+        with:
+          predicate-quantifier: every
+          filters: |
+            sdk:
+              - '**'
+              - '!packages/sdk/bloom/**'
+              - '!packages/native/**'
+              - '!packages/api/**'
+              - '!packages/integrations/**'
+              - '!packages/gemies-os/**'
+              - '!packages/cli/**'
+              - '!docs/**'
+
+      - uses: oven-sh/setup-bun@v2
+        if: steps.filter.outputs.sdk == 'true' || github.event_name != 'pull_request'
+        with:
+          # `packageManager` in package.json is the one pin (scripts/check-bun-pin.mjs).
+          bun-version-file: package.json
+
+      - uses: actions/setup-node@v4
+        if: steps.filter.outputs.sdk == 'true' || github.event_name != 'pull_request'
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        if: steps.filter.outputs.sdk == 'true' || github.event_name != 'pull_request'
+        run: bun install --frozen-lockfile
+
+      - name: Typecheck
+        if: steps.filter.outputs.sdk == 'true' || github.event_name != 'pull_request'
+        run: bun run --filter @gemies/sdk typecheck
+
+      - name: Test
+        if: steps.filter.outputs.sdk == 'true' || github.event_name != 'pull_request'
+        run: bun run --filter @gemies/sdk test
+
+      # @gemies/sdk ships raw source: the voice call stays behind ./voice, and each entry compiles for a consumer alone.
+      - name: Entry isolation
+        if: steps.filter.outputs.sdk == 'true' || github.event_name != 'pull_request'
+        run: bun run --filter @gemies/sdk check:entries
+
+      - name: Entry types
+        if: steps.filter.outputs.sdk == 'true' || github.event_name != 'pull_request'
+        run: bun run --filter @gemies/sdk check:entry-types

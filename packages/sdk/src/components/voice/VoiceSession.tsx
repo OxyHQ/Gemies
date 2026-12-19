@@ -9,57 +9,30 @@
  * surface that offers a call gets this one, so they cannot disagree.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { useVoiceRoom } from '../../hooks/useVoiceRoom';
 import { toastNotice } from '../../hooks/useVoiceLauncher';
 import { useAudioLevelMonitor } from '../../hooks/useAudioLevelMonitor';
 import { useAudioLevels } from '../../hooks/useAudioLevels';
-import { isGemieCall } from '../../lib/alia-gemie';
 import { useLabels } from '../../lib/labels';
-import { GemieCallScreen } from './GemieCallScreen';
 import { VoiceControls } from './VoiceControls';
-import type { GemieSystemCallHandle, VoiceSessionProps } from '../../types';
+import type { VoiceSessionProps } from '../../types';
 
 export function VoiceSession({
   apiUrl,
   conversationId,
-  waitingForConversation = false,
   agentId,
-  participant: requestedParticipant,
-  systemCalls,
-  onAudioActivated,
   locale,
   voice,
   onMessagesSaved,
-  onAnswered,
   onNotice = toastNotice,
   onStateChange,
-  onControlsChange,
-  onEndPressed,
   onEnd,
 }: VoiceSessionProps) {
   const labels = useLabels();
-  const participant =
-    isGemieCall(agentId) && requestedParticipant?.id === agentId ? requestedParticipant : undefined;
-  const systemHandle = useRef<GemieSystemCallHandle | null>(null);
-  const systemMuted = useRef(false);
-  const [audioRoute, setAudioRoute] = useState({ speaker: false, canSwitch: false });
-  const setSpeaker = useCallback(
-    (enabled: boolean) => systemHandle.current?.setSpeaker?.(enabled),
-    [],
-  );
-  const speakerRoute = useMemo(
-    () => (systemCalls ? { ...audioRoute, setSpeaker } : undefined),
-    [audioRoute, setSpeaker, systemCalls],
-  );
-  const reportAnswered = useCallback(() => {
-    onAnswered?.();
-    systemHandle.current?.answer();
-  }, [onAnswered]);
   const {
     room,
     callState,
-    currentSpeaker,
     roomState,
     agentState,
     isMuted,
@@ -68,16 +41,10 @@ export function VoiceSession({
     endingSoonMs,
     messages,
     isConnected,
-    isAnswered,
-    outputMuted,
-    toggleOutputMuted,
     connect,
-    setMuted,
     toggleMute,
   } = useVoiceRoom({
     apiUrl,
-    systemAudioManaged: participant !== undefined && systemCalls !== undefined,
-    onAnswered: reportAnswered,
     ...(conversationId === undefined ? {} : { conversationId }),
     ...(agentId === undefined ? {} : { agentId }),
     ...(locale === undefined ? {} : { lang: locale }),
@@ -93,87 +60,18 @@ export function VoiceSession({
     isConnected,
   });
 
-  // One mounted session is one call. Updating its labels or participant must not redial.
-  const target = useRef({ systemCalls, participant });
-  const handlers = useRef({ connect, setMuted, onEnd, onAudioActivated, labels, onNotice });
-  handlers.current = { connect, setMuted, onEnd, onAudioActivated, labels, onNotice };
+  // Dial out once per mount. The ref keeps a new `connect` identity from
+  // placing a second call on top of the live one.
+  const dialedRef = useRef(false);
   useEffect(() => {
-    if (waitingForConversation) return;
-    const { systemCalls, participant } = target.current;
-    if (!systemCalls || !participant) {
-      void handlers.current.connect();
-      return;
-    }
-
-    let live = true;
-    let handle: GemieSystemCallHandle | undefined;
-    const dial = async () => {
-      // Strict Mode may dispose the first mount before any OS call has been placed.
-      await Promise.resolve();
-      if (!live) return;
-      try {
-        handle = systemCalls.open(participant.name, {
-          onEnd: () => {
-            if (!live) return;
-            live = false;
-            handlers.current.onEnd();
-          },
-          onAudioRoute: (speaker, canSwitch) => {
-            if (live)
-              setAudioRoute((previous) =>
-                previous.speaker === speaker && previous.canSwitch === canSwitch
-                  ? previous
-                  : { speaker, canSwitch },
-              );
-          },
-          onMute: (muted) => {
-            if (!live) return;
-            systemMuted.current = muted;
-            handlers.current.setMuted(muted);
-          },
-        });
-        systemHandle.current = handle;
-        await handle.ready;
-        if (!live) return;
-        if (handle.playRingback) handle.playRingback();
-        else handlers.current.onAudioActivated?.();
-        const connection = handlers.current.connect();
-        // A mute requested from the system before it activated audio belongs to this call.
-        if (systemMuted.current) handlers.current.setMuted(true);
-        await connection;
-      } catch {
-        if (!live) return;
-        live = false;
-        const { onNotice, labels, onEnd } = handlers.current;
-        onNotice({ kind: 'error', text: labels.voiceError('voice-unavailable') });
-        onEnd();
-      }
-    };
-    void dial();
-    return () => {
-      live = false;
-      systemHandle.current = null;
-      systemMuted.current = false;
-      handle?.end();
-    };
-  }, [waitingForConversation]);
+    if (dialedRef.current) return;
+    dialedRef.current = true;
+    void connect();
+  }, [connect]);
 
   useEffect(() => {
-    if (systemHandle.current && systemMuted.current !== isMuted) {
-      systemMuted.current = isMuted;
-      systemHandle.current.setMuted(isMuted);
-    }
-  }, [isMuted]);
-
-  useEffect(() => {
-    onStateChange({
-      isConnected,
-      agentState,
-      speaker: currentSpeaker === 'primary' ? 'assistant' : currentSpeaker,
-      waveAmplitude,
-      messages,
-    });
-  }, [isConnected, agentState, currentSpeaker, waveAmplitude, messages, onStateChange]);
+    onStateChange({ isConnected, agentState, waveAmplitude, messages });
+  }, [isConnected, agentState, waveAmplitude, messages, onStateChange]);
 
   // The call is about to reach its time limit: said once, and shown in the bar.
   const notice = endingSoonMs === null ? null : labels.voiceEndingSoon;
@@ -207,56 +105,16 @@ export function VoiceSession({
     }
   }, [errorCode, endedReason, roomState, onEnd, onNotice, labels]);
 
-  const endFromControls = useCallback(() => {
-    onEnd();
-    onEndPressed?.();
-  }, [onEnd, onEndPressed]);
-  const controls = useMemo(
-    () => (
-      <VoiceControls
-        roomState={roomState}
-        agentState={agentState}
-        isMuted={isMuted}
-        onToggleMute={toggleMute}
-        onEnd={endFromControls}
-        notice={notice}
-        callState={callState}
-        labels={labels.voiceControls}
-      />
-    ),
-    [
-      roomState,
-      agentState,
-      isMuted,
-      toggleMute,
-      endFromControls,
-      notice,
-      callState,
-      labels.voiceControls,
-    ],
+  return (
+    <VoiceControls
+      roomState={roomState}
+      agentState={agentState}
+      isMuted={isMuted}
+      onToggleMute={toggleMute}
+      onEnd={onEnd}
+      notice={notice}
+      callState={callState}
+      labels={labels.voiceControls}
+    />
   );
-  useEffect(() => {
-    onControlsChange?.(controls);
-  }, [controls, onControlsChange]);
-  useEffect(() => () => onControlsChange?.(null), [onControlsChange]);
-
-  if (participant) {
-    return (
-      <GemieCallScreen
-        participant={participant}
-        answered={isAnswered}
-        agentState={agentState}
-        waveAmplitude={waveAmplitude}
-        reconnecting={roomState === 'reconnecting'}
-        isMuted={isMuted}
-        speakerRoute={speakerRoute}
-        outputMuted={outputMuted}
-        onToggleOutput={toggleOutputMuted}
-        onToggleMute={toggleMute}
-        onEnd={onEnd}
-        notice={notice}
-      />
-    );
-  }
-  return onControlsChange ? null : controls;
 }

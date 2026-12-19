@@ -32,10 +32,8 @@ const rea = vi.hoisted(() => ({
 }));
 
 const appState = vi.hoisted(() => ({
-  platform: 'web',
-  version: 31,
   current: 'active' as string,
-  listeners: new Set<() => void>(),
+  listener: null as null | ((state: string) => void),
 }));
 
 vi.mock('react-native-reanimated', async () => {
@@ -78,19 +76,7 @@ vi.mock('react-native-reanimated', async () => {
   };
 });
 
-vi.mock('@oxy.so/bloom/hooks', async () => {
-  const { useSyncExternalStore } = await import('react');
-  const subscribe = (notify: () => void) => {
-    appState.listeners.add(notify);
-    return () => {
-      appState.listeners.delete(notify);
-    };
-  };
-  return {
-    usePrefersReducedMotion: () => rea.reduce,
-    useAppForeground: () => useSyncExternalStore(subscribe, () => appState.current === 'active'),
-  };
-});
+vi.mock('@oxy.so/bloom/hooks', () => ({ usePrefersReducedMotion: () => rea.reduce }));
 
 vi.mock('react-native', async () => {
   const ReactModule = await import('react');
@@ -98,12 +84,18 @@ vi.mock('react-native', async () => {
     ...(await import('../support/style-stubs')).reactNativeStyles,
     View: ({ children, ...props }: React.PropsWithChildren<Record<string, unknown>>) =>
       ReactModule.createElement('View', props, children),
-    Platform: {
-      get OS() {
-        return appState.platform;
+    Platform: { OS: 'web' },
+    AppState: {
+      get currentState() {
+        return appState.current;
       },
-      get Version() {
-        return appState.version;
+      addEventListener: (_event: string, listener: (state: string) => void) => {
+        appState.listener = listener;
+        return {
+          remove: () => {
+            appState.listener = null;
+          },
+        };
       },
     },
   };
@@ -166,61 +158,11 @@ function mount(props: React.ComponentProps<typeof AmbientField> = {}) {
 }
 
 beforeEach(() => {
-  appState.platform = 'web';
-  appState.version = 31;
   rea.reduce = false;
   rea.cancelled.clear();
   rea.values = [];
   appState.current = 'active';
-  appState.listeners.clear();
-});
-
-describe('the Android field texture', () => {
-  it.each(['sheet', 'screen'] as const)('keeps the %s composition at screen scale', (layout) => {
-    const props = { layout, pointerX: { value: 1 } as never };
-    const full = mount(props);
-    appState.platform = 'android';
-    const small = mount(props);
-    const texture = small.renderer.root.find(
-      (node) =>
-        node.type === ('View' as never) && node.props.renderToHardwareTextureAndroid === true,
-    );
-    const { width, height, filter, transform, transformOrigin } = texture.props.style;
-    const upscale = transform[0].scale;
-    expect(upscale).toBeGreaterThan(1);
-    expect([width * upscale, height * upscale, filter[0].blur * upscale]).toEqual([1000, 800, 70]);
-    expect(transformOrigin).toEqual([0, 0, 0]);
-    // Compare the actual laid-out circles, their resting translations and their
-    // pointer reach with the full-resolution renderer.
-    function geometry(renderer: ReactTestRenderer, scale: number) {
-      return renderer.root.findAllByType('AnimatedView' as never).flatMap((node) => {
-        const [box, pose] = node.props.style;
-        if (typeof box.width === 'number') {
-          return [
-            box.left,
-            box.top,
-            box.width,
-            box.height,
-            pose.transform[0].translateX,
-            pose.transform[1].translateY,
-          ].map((n) => n * scale);
-        }
-        if (box.width === '100%' && !box.mixBlendMode) {
-          return [pose.transform[0].translateX * scale, pose.transform[1].translateY * scale];
-        }
-        return [];
-      });
-    }
-    expect(geometry(small.renderer, upscale)).toEqual(geometry(full.renderer, 1));
-  });
-
-  it('retains full resolution on Android releases without RenderEffect', () => {
-    appState.platform = 'android';
-    appState.version = 30;
-    expect(
-      mount().renderer.root.findAllByProps({ renderToHardwareTextureAndroid: true }),
-    ).toHaveLength(0);
-  });
+  appState.listener = null;
 });
 
 describe('AmbientField is decoration', () => {
@@ -275,16 +217,10 @@ describe('AmbientField stops while nobody can see it', () => {
     const field = mount();
     const loops = field.loops();
 
-    appState.current = 'background';
-    act(() => {
-      for (const notify of appState.listeners) notify();
-    });
+    act(() => appState.listener?.('background'));
     for (const loop of loops) expect(rea.cancelled.has(loop)).toBe(true);
 
-    appState.current = 'active';
-    act(() => {
-      for (const notify of appState.listeners) notify();
-    });
+    act(() => appState.listener?.('active'));
     for (const loop of loops) expect(isResume(loop.value)).toBe(true);
   });
 

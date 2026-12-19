@@ -49,7 +49,7 @@ export const SPANISH_LABELS: GemieChatLabels = {
   addMenuGroup: 'Adjuntar',
   addPhotos: 'Fotos',
   addDocuments: 'Archivos',
-  startVoice: 'Activar modo voz',
+  startVoice: 'Iniciar llamada',
   voiceEndingSoon: 'Queda un minuto de llamada',
   composerMessage: 'Mensaje',
   composerAddMenu: 'Añadir al chat',
