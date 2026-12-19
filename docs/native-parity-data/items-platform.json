@@ -704,18 +704,19 @@
       "id": "platform.shared-conversation",
       "item": "Conversación compartida de solo lectura (/shared/<token>), sin sesión y no indexable",
       "ref": "packages/app/app/(biglayout)/shared/[token].tsx#SharedConversationScreen",
-      "status": "partial",
+      "status": "done",
       "native": [
         "packages/sdk/bloom/components/gemie-chat/ChatBody.bloom#SharedConversation",
-        "packages/sdk/bloom/lib/api/Client.bloom#shared"
+        "packages/sdk/bloom/lib/api/Client.bloom#shared",
+        "packages/native/app/shared/[token].bloom#SharedScreen"
       ],
       "size": "S",
       "blocker": "none",
       "noSession": true,
-      "verified": "web",
+      "verified": "code",
       "impact": 3,
       "wave": 2,
-      "note": "Con token inválido sale «Este enlace ya no funciona» (visto en beta). No se ha leído un enlace válido real ni sus artefactos de canvas; falta noindex (meta robots)."
+      "note": "Con token inválido sale «Este enlace ya no funciona» (visto en beta). La pantalla lleva <meta name=\"robots\" content=\"noindex, nofollow\"> (documentMeta, como el original) y el origen de documentos responde noindex. No se ha leído un enlace válido real."
     },
     {
       "id": "platform.share-mint-link",

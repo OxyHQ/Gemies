@@ -17,6 +17,17 @@ test("only the user's and the gemie's words are read from a conversation") {
   #expect(messages[1].author == "Craft")
 }
 
+test("a stored reply carries the bubble it replied to") {
+  let text = "{\"id\":\"c1\",\"messages\":[{\"id\":\"1\",\"role\":\"assistant\",\"content\":\"One\\u2029Two\"},{\"id\":\"2\",\"role\":\"user\",\"content\":\"Why?\",\"replyTo\":{\"messageId\":\"1\",\"segmentIndex\":1,\"role\":\"assistant\",\"authorName\":\"Craft\",\"text\":\"Two\"}}]}"
+  let conversation = try JSON.decode(ApiConversation.self, from: text)
+  let messages = chatMessages(conversation)
+  #expect(messages[0].reply == none)
+  #expect(messages[1].reply?.messageId == "1")
+  #expect(messages[1].reply?.segment == 1)
+  #expect(messages[1].reply?.author == "Craft")
+  #expect(messages[1].quote == none)
+}
+
 test("a shared conversation's messages take their position as their id") {
   let text = "{\"title\":\"T\",\"messages\":[{\"role\":\"user\",\"content\":\"Hi\"},{\"role\":\"assistant\",\"content\":\"Hello\"}]}"
   let shared = try JSON.decode(ApiSharedConversation.self, from: text)

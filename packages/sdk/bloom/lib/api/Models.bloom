@@ -331,6 +331,18 @@ public struct ApiMessage: Codable, Equatable, Identifiable {
   public let toolInvocations: [ApiToolInvocation]?
   /// The emoji left on it (`client-message.ts`: only when there are some).
   public var reactions: [String]? = none
+  /// The bubble it replied to (`Message.replyTo`): only a message sent as a reply has one.
+  public var replyTo: ApiMessageReply? = none
+}
+
+/// The bubble a message replied to, as the server keeps it (`MessageReply`): its message, which bubble of it (none: the first), who said it and the
+/// words quoted.
+public struct ApiMessageReply: Codable, Equatable {
+  public let messageId: String
+  public var segmentIndex: Int? = none
+  public let role: String
+  public var authorName: String? = none
+  public let text: String
 }
 
 /// A tool call of a reply: its id, the tool, `partial-call`, `call` or `result`, what it was called with and what it returned (shaped by the tool).

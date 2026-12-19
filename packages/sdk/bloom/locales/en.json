@@ -259,6 +259,7 @@
       "linkCopied": "Link copied",
       "more": "Conversation actions",
       "newChat": "New Chat",
+      "notifications": "Notifications",
       "rename": "Rename",
       "search": "Search this thread",
       "share": "Share link",
@@ -267,7 +268,9 @@
       "shareStopped": "Sharing stopped",
       "shareStoppedDescription": "The link no longer opens this conversation.",
       "shareText": "A conversation with Alia",
-      "stopSharing": "Stop sharing"
+      "startGroup": "Start a group chat",
+      "stopSharing": "Stop sharing",
+      "usage": "Usage and context"
     },
     "moreActions": "More message actions",
     "newChat": "New chat",

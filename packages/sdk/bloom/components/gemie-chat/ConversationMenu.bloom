@@ -228,6 +228,13 @@ public struct ConversationMenu: View {
         }
         .title(String(localized: "chat.menu.inThisConversation", locale: prefs.locale))
       }
+      // The person's notifications, signed in (`onOpenNotifications`), and a new group (`onStartGroup`).
+      if let notifications = prefs.openNotifications, prefs.signedIn {
+        Item(String(localized: "chat.menu.notifications", locale: prefs.locale)).icon(.notification).onPress { notifications() }
+      }
+      if let group = prefs.startGroup {
+        Item(String(localized: "chat.menu.startGroup", locale: prefs.locale)).icon(.group).onPress { group() }
+      }
       if let search = onSearch {
         Item(String(localized: "chat.menu.search", locale: prefs.locale)).icon(.search).onPress { search() }
       }
@@ -236,6 +243,10 @@ public struct ConversationMenu: View {
       }
       if let list = onTurns {
         Item(String(localized: "chat.turns.title", locale: prefs.locale)).icon(.listUnordered).onPress { list() }
+      }
+      // The plan's limits and how full the conversation's context is (the original's credits panel: Settings → Usage and limits here).
+      if let usage = prefs.openUsage {
+        Item(String(localized: "chat.menu.usage", locale: prefs.locale)).icon(.dashboard).onPress { usage() }
       }
       if let rename = onRename { Item(words.rename).icon(.edit).onPress { rename() } }
       if shareable {

@@ -294,6 +294,10 @@ func gemiesChatAccount() -> ChatAccount {
     // A usage limit's dialog: the plans, and Settings → Usage to buy credits.
     openPlans: { push(Route.subscribe) },
     openCredits: { gemiesSettings.show("usage") },
+    // The conversation's menu: notifications, a new group, and Settings → Usage and limits (the plan's limits, the context window).
+    openNotifications: { push(Route.notifications) },
+    startGroup: { GroupPickerState.shared.show() },
+    openUsage: { gemiesSettings.show("limits") },
     onUsage: { usage in noteTurnUsage(usage) },
     onCreditsFallback: { CreditNotices.shared.setFallback(true) },
     composerNotice: { creditsFallbackNotice() },

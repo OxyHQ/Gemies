@@ -1,8 +1,9 @@
 import GemieChat
 
-/// A conversation someone shared (`/shared/<token>`), read-only.
+/// A conversation someone shared (`/shared/<token>`), read-only and never indexed (`<meta name="robots" content="noindex, nofollow">` of
+/// main's `shared/[token].tsx`; the document origin also answers it `noindex`).
 struct SharedScreen: View {
   let token: String
 
-  var body: some View { SharedConversation(token: token) }
+  var body: some View { SharedConversation(token: token).documentMeta("robots", "noindex, nofollow") }
 }
