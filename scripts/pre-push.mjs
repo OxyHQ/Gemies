@@ -6,10 +6,10 @@
  *
  * It is the FIRST filter, not the gate: CI still runs everything, because a hook
  * can be skipped and differs per machine. It runs only what costs seconds and
- * needs no network or database.
+ * needs no database (the only network call, the pull request's base, may fail).
  *
  *   git push                         git runs it (core.hooksPath = .githooks)
- *   bun scripts/pre-push.mjs --all   by hand, against origin/<default branch>
+ *   bun scripts/pre-push.mjs --all   by hand, against the branch's base (see baseFor)
  *   OXY_SKIP_PRE_PUSH=1 git push     skip it, once
  *
  * What it runs: Biome on the files the push changes, then the repo's own
@@ -36,7 +36,7 @@ export const BIOME = 'node_modules/.bin/biome';
 export const INSTALL = 'bun install --frozen-lockfile';
 const run = (cmd, args, opts = {}) =>
   spawnSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], ...opts });
-const git = (...args) => run('git', args);
+const git = (args, cwd) => run('git', args, { cwd });
 
 function packageScripts() {
   try {
@@ -101,20 +101,61 @@ export function pushedRefs(stdin) {
   return out;
 }
 
-function baseFor({ localSha, remoteSha }) {
-  if (remoteSha && !ZERO.test(remoteSha) && git('cat-file', '-e', remoteSha).status === 0) {
+/** Where a merge-base with `ref` is, or null when `ref` is unknown here. */
+function mergeBase(sha, ref, cwd) {
+  const r = git(['merge-base', sha, ref], cwd);
+  return r.status === 0 && r.stdout.trim() ? r.stdout.trim() : null;
+}
+
+/** The base branch of the open pull request for `branch`, or null (no `gh`, no network, no PR). */
+function prBaseRef(branch, cwd) {
+  if (!branch) return null;
+  const r = run('gh', ['pr', 'view', branch, '--json', 'baseRefName', '-q', '.baseRefName'], {
+    cwd,
+    timeout: 10_000,
+  });
+  const name = r.status === 0 ? r.stdout.trim() : '';
+  return name ? `origin/${name}` : null;
+}
+
+/** The repo's long-lived lines a branch can be cut from: the default branch, main, master, bloom, release/*. */
+export const LINE = /^refs\/remotes\/origin\/(HEAD|main|master|bloom|release\/.+)$/;
+
+/**
+ * The commit a push is compared with, so the checks see only what it changes. A branch the
+ * remote has: its remote sha (only the new commits). A new one: the merge-base with the
+ * branch's real base, never assumed to be the default branch (a branch cut from bloom compared
+ * with main would carry all of bloom's changes): its upstream, else its open pull request's
+ * base, else the long-lived line whose merge-base is nearest the pushed commit.
+ */
+export function baseFor({ localSha, remoteSha }, { cwd, prBase = prBaseRef } = {}) {
+  if (remoteSha && !ZERO.test(remoteSha) && git(['cat-file', '-e', remoteSha], cwd).status === 0) {
     return remoteSha;
   }
-  const refs = ['origin/HEAD', 'origin/main', 'origin/master'];
-  for (const ref of refs) {
-    const mb = git('merge-base', localSha, ref);
-    if (mb.status === 0 && mb.stdout.trim()) return mb.stdout.trim();
+  const upstream = git(['rev-parse', '--symbolic-full-name', '@{upstream}'], cwd).stdout.trim();
+  const fromUpstream = upstream && mergeBase(localSha, upstream, cwd);
+  if (fromUpstream) return fromUpstream;
+
+  const branch = git(['symbolic-ref', '--quiet', '--short', 'HEAD'], cwd).stdout.trim();
+  const pr = prBase(branch, cwd);
+  const fromPr = pr && mergeBase(localSha, pr, cwd);
+  if (fromPr) return fromPr;
+
+  const lines = git(['for-each-ref', '--format=%(refname)', 'refs/remotes/origin/'], cwd)
+    .stdout.split('\n')
+    .filter((ref) => LINE.test(ref));
+  let nearest = null;
+  for (const ref of lines) {
+    const mb = mergeBase(localSha, ref, cwd);
+    if (!mb) continue;
+    const ahead = Number(git(['rev-list', '--count', `${mb}..${localSha}`], cwd).stdout.trim());
+    if (!nearest || ahead < nearest.ahead) nearest = { mb, ahead };
   }
-  return null;
+  return nearest?.mb ?? null;
 }
 
 function changedFiles(base, head) {
-  const r = git('diff', '--name-only', '--diff-filter=ACMR', base, head);
+  const r = git(['diff', '--name-only', '--diff-filter=ACMR', base, head]);
   return r.status === 0 ? r.stdout.split('\n').filter(Boolean) : null;
 }
 
@@ -122,7 +163,7 @@ function main() {
   const args = process.argv.slice(2);
   if (process.env.OXY_SKIP_PRE_PUSH === '1' || process.env.CI) return 0;
 
-  const head = git('rev-parse', 'HEAD').stdout.trim();
+  const head = git(['rev-parse', 'HEAD']).stdout.trim();
   let refs;
   if (args.includes('--all')) {
     refs = [{ localSha: head, remoteSha: '0' }];
