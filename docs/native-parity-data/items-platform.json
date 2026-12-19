@@ -627,7 +627,7 @@
         "packages/app/modules/gemie-device-actions/ios/GemieDeviceActionsModule.swift"
       ],
       "size": "XL",
-      "blocker": ["bloom:bloom-dial-intent"],
+      "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 3,
@@ -638,7 +638,7 @@
         "Comprobar permisos actuales del sistema (systemAccess) y concesiones por gemie (mayExecute)",
         "Emparejar el teléfono y guardar la clave en el almacén seguro"
       ],
-      "note": "Con sesión, en Android e iOS y con la app al frente, el teléfono pide la siguiente acción por HTTP (POST /devices/:id/next, cada 2,5 a 12 s; tras un fallo hasta 30 s) solo si la persona dejó algún gemie y alguna capacidad, la hace una sola vez y la contesta (…/actions/:id/result). Contactos (DeviceContacts), calendario (DeviceCalendar, una semana como máximo) y ubicación (Geolocation) solo con el permiso del sistema ya dado; llamada y mensaje abren tel: y sms: con Browser.open. Cada acción se comprueba contra los interruptores antes de hacerse y antes de salir su respuesta. Falta: en Android, Browser.open de tel: y sms: pasa por una Custom Tab y no abre el marcador ni el redactor (bloom-dial-intent, Bloom lo está arreglando). Sin probar en un dispositivo.",
+      "note": "Con sesión, en Android e iOS y con la app al frente, el teléfono pide la siguiente acción por HTTP (POST /devices/:id/next, cada 2,5 a 12 s; tras un fallo hasta 30 s) solo si la persona dejó algún gemie y alguna capacidad, la hace una sola vez y la contesta (…/actions/:id/result). Contactos (DeviceContacts), calendario (DeviceCalendar, una semana como máximo) y ubicación (Geolocation) solo con el permiso del sistema ya dado; llamada y mensaje abren tel: y sms: con Browser.open. Cada acción se comprueba contra los interruptores antes de hacerse y antes de salir su respuesta. En Android, Browser.open da tel: al marcador (ACTION_DIAL) y sms: al redactor (ACTION_SENDTO), como Linking.openURL (Bloom #2356). Falta verlo con cuenta en un dispositivo: sin probar en uno.",
       "native": [
         "packages/native/lib/device-connection/DeviceServing.bloom#followThisPhone",
         "packages/native/lib/device-connection/DeviceServing.bloom#perform",
@@ -653,12 +653,12 @@
       "ref": "packages/app/src/shared/platform/device-info.ts#getDeviceInfo",
       "status": "partial",
       "size": "S",
-      "blocker": ["bloom:bloom-device-name"],
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 1,
       "wave": 4,
-      "note": "Device.current da modelo y sistema con versión para emparejar y para la ficha. Falta el nombre que la persona puso al dispositivo (deviceName de expo-device): Bloom no lo tiene, así que el nombre es el modelo. El deviceInfo de la herramienta getDeviceInfo del chat no se envía aún.",
+      "note": "Device.current da el nombre que la persona puso al dispositivo (Device.current.name, Bloom #2357: en Android Settings.Global.DEVICE_NAME, si no el de Bluetooth; en iOS UIDevice.name, que desde iOS 16 dice el modelo), el modelo y el sistema con versión: el teléfono emparejado se registra y se ve con ese nombre (el modelo si no tiene), como deviceName de expo-device. Falta: el deviceInfo de la herramienta getDeviceInfo del chat no se envía aún.",
       "native": ["packages/native/lib/device-connection/DeviceConnection.bloom#describePhone"]
     },
     {
@@ -1029,15 +1029,15 @@
       "id": "platform.connection-banner",
       "item": "Aviso de conexión perdida/recuperada",
       "ref": "packages/app/src/shared/api/query-client.ts#followDataEnvironment",
-      "status": "partial",
+      "status": "done",
       "native": ["packages/native/bloom.json#app"],
       "size": "S",
-      "blocker": ["bloom:platform-connection-notice-web"],
+      "blocker": "none",
       "noSession": true,
       "verified": "code",
       "impact": 3,
       "wave": 2,
-      "note": "Android: el MainActivity que genera Bloom envuelve la app en ConnectionFrame (runtime/android ConnectionFrame.kt, con su prueba ConnectionFrameTest), que avisa de la conexión perdida y recuperada con los textos de bloom_connection_messages; iOS tiene su anfitrión. La web no: el runtime DOM no dibuja ningún aviso de conexión."
+      "note": "Android: el MainActivity que genera Bloom envuelve la app en ConnectionFrame (runtime/android ConnectionFrame.kt, con su prueba ConnectionFrameTest), que avisa de la conexión perdida y recuperada con los textos de bloom_connection_messages; iOS tiene su anfitrión. La web: el runtime DOM dibuja el mismo aviso (#bloom-connection, Bloom #1731) con navigator.onLine y sus eventos online y offline."
     },
     {
       "id": "platform.api-client-auth",
@@ -1551,14 +1551,6 @@
       "origin": "packages/app/app.json#ios.infoPlist.UIBackgroundModes",
       "items": ["platform.manifest-permissions"],
       "existing": ""
-    },
-    {
-      "id": "platform-connection-notice-web",
-      "title": "La web no avisa de la conexión perdida",
-      "needs": "El aviso de conexión perdida y recuperada de ConnectionFrame (Android) en el runtime DOM, con navigator.onLine y sus eventos online y offline",
-      "origin": "packages/app/src/shared/api/query-client.ts#followDataEnvironment",
-      "items": ["platform.connection-banner"],
-      "existing": "ConnectionFrame.kt (Android) y el anfitrión de conexión de Swift"
     },
     {
       "id": "platform-audio-playback",

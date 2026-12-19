@@ -271,11 +271,11 @@
     {
       "name": "expo-device",
       "kind": "extern-native",
-      "replacement": "Device.current de la std (modelo, sistema y versión)",
-      "status": "partial",
+      "replacement": "Device.current de la std (nombre, modelo, sistema y versión)",
+      "status": "done",
       "size": "S",
-      "blocker": "bloom:bloom-device-name",
-      "note": "Lo usa describePhone (lib/device-connection). Falta el nombre del dispositivo."
+      "blocker": "none",
+      "note": "Lo usa describePhone (lib/device-connection): el nombre que la persona dio al dispositivo es Device.current.name (Bloom #2357)."
     },
     {
       "name": "expo-document-picker",
@@ -578,10 +578,10 @@
       "name": "gemie-device-actions (módulo propio)",
       "kind": "extern-native",
       "replacement": "Browser.canOpen y Browser.open de tel: y sms: (DeviceServing)",
-      "status": "partial",
+      "status": "done",
       "size": "M",
-      "blocker": "bloom:bloom-dial-intent",
-      "note": "available es Browser.canOpen con queries tel y sms; en Android, Browser.open los abre aún en una Custom Tab en vez del marcador y el redactor."
+      "blocker": "none",
+      "note": "available es Browser.canOpen con queries tel y sms; en Android, Browser.open da tel: al marcador y sms: al redactor (Bloom #2356)."
     },
     {
       "name": "gemies-bloom (islas Android)",

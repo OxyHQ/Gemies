@@ -1853,8 +1853,8 @@
       "id": "agents.session-activity",
       "item": "Actividad de una sesión del agente: tarea, estado, pasos, amenazas y cronología expandible",
       "ref": "packages/app/app/(app)/agents/session/[sessionId].tsx#SessionActivityScreen",
-      "status": "missing",
-      "blocker": ["session"],
+      "status": "na",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 1,
@@ -1865,7 +1865,7 @@
       ],
       "size": "M",
       "wave": 4,
-      "note": "Cada evento (acción, observación, error, amenaza, plan, archivo…) es una tarjeta con insignia y duración; tirar para recargar."
+      "note": "La pantalla de la ruta huérfana /agents/session/:id: no aplica para el corte (coordinador, 2026-12-19)."
     },
     {
       "id": "agents.workspace-panel",

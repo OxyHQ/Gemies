@@ -33,13 +33,15 @@ public struct PhoneDescription: Equatable {
 /// Whether this app can connect the phone it runs on: Android and iOS. The web lists phones and disconnects them.
 public func pairsHere() -> Bool { Device.current.platform != .web }
 
-/// What this phone is: its model (the system's name where it has none) and its system with its version.
+/// What this phone is (`describeDevice`): the name the person gave it (its model where it has none), its model (the system's name where it
+/// has none) and its system with its version.
 public func describePhone() -> PhoneDescription {
   let current = Device.current
   let system = current.os.displayName
   let model = current.model ?? system
   let os = [system, current.osVersion ?? ""].filter { part in !part.isEmpty }.joined(separator: " ")
-  return PhoneDescription(name: model, model: model, os: os)
+  let given = current.name ?? ""
+  return PhoneDescription(name: given.isEmpty ? model : given, model: model, os: os)
 }
 
 /// The device's own lock for the phone's keys, one entry per account.
