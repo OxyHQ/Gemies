@@ -1548,24 +1548,8 @@ Con el pin de Bloom de `bloom-pin/bloom` (Bloom `338736bd`), el chat usa lo que 
 ## CI
 
 - `.github/workflows/native-purity.yml` (PR/push que toquen `packages/native/**` o el gate): pruebas sintéticas
-  del gate, que `packages/native` no tenga JS ni `package.json`, y que los catálogos web estén al día. **No construye el
-  APK**: Bloom no publica `bloom`/`bloom-native` (se compilan de las fuentes Rust). Con `a60bf349` el builder oficial ya
-  construye la app (huecos 2 y 4 cerrados). Lo que falta para construir en CI: (a) que `bloom`/`bloom-native` de esa versión
-  estén en seldon; (b) JDK 17, Android SDK y Gradle 9.4.1 (ya están en seldon).
-- **Enganche en `oxy/.github/workflows/android-release.yml`** (propuesta, no editado): en el paso «Build the signed AAB and
-  APKs (Bloom)», tras `bunx --no-install bloomc build android --target native --store`, el AAB y las APK por ABI quedan en
-  `.bloom/dist/android/`. Insertar, antes de «Archive the build on seldon»:
-
-  ```bash
-  if [ "$BUILDER" = bloom-native ] && [ -x "scripts/check-apk-purity.sh" ]; then
-    for apk in "$out"/apk/release/app-*-release.apk "$out"/bundle/release/app-release.aab; do
-      "$GITHUB_WORKSPACE/scripts/check-apk-purity.sh" "$apk"
-    done
-  fi
-  ```
-
-  El repo que llama (Gemies) aporta el script; el workflow reutilizable no debe fallar si no está. Con `app-dir:
-  packages/native`, `builder: bloom-native`, `expect-package: ai.gemies.app`. El gate debería ser obligatorio para el
-  `bloom-native` de cualquier app, y la propuesta es subir el script a oxy cuando se estabilice (hoy solo vive aquí).
-  `--target native` ya existe (hueco 4 cerrado); falta comprobar que `play-track` no publica sobre `ai.gemies.app` hasta decidir
-  el reemplazo.
+  del gate y que `packages/native` no tenga JS ni `package.json`. No construye la app: eso lo hace el release.
+- **La puerta sobre el binario real**: `android-release.yml` (aquí) y `android-internal-bloom.yml` (en `main`) pasan
+  `artifact-check: scripts/check-apk-purity.sh` al `android-release.yml` de oxy (oxy #2783), que lo corre en seldon sobre el AAB
+  firmado y cada APK justo después de compilar, antes de archivar, guardar el artefacto o subir a Play: un binario que la puerta
+  rechaza no va a ningún sitio. El script y su lista de `.so` son los del commit que se compila.

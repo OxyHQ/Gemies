@@ -162,6 +162,9 @@ jobs:
       expect-package: ai.gemies.app
       # The AAB and APKs as the run's artifact for three days, to install the signed build on a test phone.
       upload-artifacts: true
+      # The native-purity gate on the signed AAB and every APK, before anything is archived or uploaded: no JavaScript runtime,
+      # React Native or Expo, every .so on scripts/apk-purity-allowed-libs.txt, the arm64 APK under 15 MiB.
+      artifact-check: scripts/check-apk-purity.sh
       version: ${{ needs.plan.outputs.version }}
       release-notes: ${{ needs.plan.outputs.notes }}
 

@@ -1107,15 +1107,15 @@
       "id": "platform.native-purity-gate",
       "item": "Puerta de pureza del binario: ni JavaScript ni librerías RN/Expo en el APK/AAB",
       "ref": "packages/app/package.json#expo-updates",
-      "status": "partial",
-      "native": ["packages/native/bloom.json#app"],
+      "status": "done",
+      "native": ["packages/native/bloom.json#app", ".github/workflows/android-release.yml"],
       "size": "S",
       "blocker": "none",
       "noSession": true,
       "verified": "code",
       "impact": 3,
       "wave": 2,
-      "note": "scripts/check-apk-purity.sh y su workflow native-purity.yml existen y se prueban con archivos sintéticos; el workflow NO construye el APK real (comprobado a mano, 1,73 MiB)."
+      "note": "El binario firmado real pasa por scripts/check-apk-purity.sh en seldon antes de archivarse o subirse a Play: android-release.yml (bloom) y android-internal-bloom.yml (main) pasan artifact-check al android-release.yml de oxy (oxy #2783, que se fusiona primero). native-purity.yml sigue probando la puerta con archivos sintéticos."
     },
     {
       "id": "platform.app-identity",
@@ -1152,12 +1152,12 @@
       "status": "partial",
       "native": ["packages/native/bloom.json#splash"],
       "size": "S",
-      "blocker": "none",
+      "blocker": ["bloom:bloom-splash"],
       "noSession": true,
       "verified": "device",
       "impact": 2,
       "wave": 3,
-      "note": "Nativo: color liso #004403 (splash:). El original lleva el logo (212 dp) y la oculta cuando las fuentes están cargadas."
+      "note": "Nativo: la compilación Android de Bloom escribe el fondo de la ventana de arranque fijo (blanco; negro en TV) e ignora splash y splashImage de bloom.json, así que el logo del original (212 dp) no se puede declarar. El ocultado al estar lista es de Bloom: retiene el arranque hasta el primer contenido."
     },
     {
       "id": "platform.app-icon",
@@ -1261,24 +1261,28 @@
       "verified": "code",
       "impact": 3,
       "wave": 2,
-      "note": "Original: ~174 usos de accessibilityLabel/Role. Nativo: ~56 .label(...) y .backLabel; sin auditoría con lector de pantalla."
+      "note": "Revisado en código: todo botón de solo icono lleva .label y las filas pulsables leen su texto; las fotos del hilo leen su descripción o «Foto». Falta la pasada con TalkBack en el Pixel (sin dispositivo en esta sesión)."
     },
     {
       "id": "platform.accessibility-motion-focus",
       "item": "Movimiento reducido y foco de teclado (restoreOpenerFocus, useFocusWhenPresented)",
       "ref": "packages/sdk/src/lib/focus-return.ts#restoreOpenerFocus",
-      "status": "missing",
+      "status": "partial",
       "covers": [
         "packages/sdk/src/hooks/useFocusWhenPresented.ts",
         "packages/app/src/shared/platform/use-keyboard-on-open.ts"
       ],
       "size": "M",
-      "blocker": "none",
+      "blocker": ["bloom:bloom-composer-focus"],
       "noSession": true,
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "Original: 6 usos de reduce motion y devolución del foco al abrir paneles. El nativo no lo comprueba."
+      "note": "Movimiento reducido: lo honran los nodos de Bloom (AmbientField, .animation y .keyframes en web y Android), como Reanimated en el original. Foco: los diálogos enfocan su campo al abrir (.autoFocus, useKeyboardOnOpen). Falta que el compositor tome el foco al presentarse la hoja (useFocusWhenPresented): el Composer de Bloom no lo ofrece. restoreOpenerFocus es del panel de pensamiento (otro paquete).",
+      "native": [
+        "packages/native/components/drawer/DrawerSpaces.bloom#autoFocus",
+        "packages/native/components/shell/AppBackground.bloom#AmbientField"
+      ]
     },
     {
       "id": "platform.predictive-back",
@@ -1335,7 +1339,7 @@
       "id": "platform.desktop-sidebar",
       "item": "Barra lateral persistente en escritorio con colapso, historial, gemies, espacios y menús contextuales",
       "ref": "packages/app/src/shell/sidebar.tsx#Sidebar",
-      "status": "partial",
+      "status": "done",
       "covers": [
         "packages/app/src/shell/sidebar-conversations.ts",
         "packages/app/src/shell/sidebar-history.ts",
@@ -1356,7 +1360,7 @@
       "size": "L",
       "blocker": "none",
       "noSession": false,
-      "verified": "web",
+      "verified": "code",
       "impact": 4,
       "wave": 2,
       "slices": [
@@ -1364,7 +1368,7 @@
         "Espacios y proyectos en la barra (otro agente)",
         "Colapsar a iconos y ancho redimensionable en escritorio"
       ],
-      "note": "A 1280 px la barra del nativo es el mismo cajón fijo (Connectors, Gemies, New…), plegable a su carril, con los menús de cada fila, los espacios y los proyectos y carpetas (TreeSection de BloomUI). Falta el ancho redimensionable."
+      "note": "A 1280 px la barra del nativo es el mismo cajón fijo (Connectors, Gemies, New…), plegable a su carril, con historial y búsqueda, los menús de cada fila, la selección, los espacios y los proyectos y carpetas (TreeSection de BloomUI). El ancho de la barra del original es fijo: en AiChatShell de @oxy.so/bloom 24.5.0 solo el panel derecho se redimensiona (panelResizable), no la barra."
     },
     {
       "id": "platform.workspace-panel",

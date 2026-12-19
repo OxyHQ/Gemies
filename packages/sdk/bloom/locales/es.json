@@ -168,7 +168,7 @@
       "writingFile": "Escribiendo"
     },
     "cancelSelection": "Cancelar la selección",
-    "choose": "Seleccionar mensaje",
+    "choose": "Seleccionar mensaje: %{text}",
     "composerMessage": "Mensaje",
     "contact": {
       "call": "Llamar",
@@ -287,7 +287,15 @@
     "typingSuffix": "está escribiendo…",
     "working": "Trabajando",
     "yesterday": "Ayer",
-    "you": "Tú"
+    "you": "Tú",
+    "attachment": {
+      "file": "Archivo adjunto",
+      "photo": "Foto"
+    },
+    "empty": {
+      "message": "Escribe el primer mensaje abajo.",
+      "title": "Aún no se ha dicho nada"
+    }
   },
   "composer": {
     "canvas": "Lienzo",

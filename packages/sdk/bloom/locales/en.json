@@ -168,7 +168,7 @@
       "writingFile": "Writing"
     },
     "cancelSelection": "Cancel selection",
-    "choose": "Select message",
+    "choose": "Select message: %{text}",
     "composerMessage": "Message",
     "contact": {
       "call": "Call",
@@ -287,7 +287,15 @@
     "typingSuffix": "is typing…",
     "working": "Working",
     "yesterday": "Yesterday",
-    "you": "You"
+    "you": "You",
+    "attachment": {
+      "file": "Attachment",
+      "photo": "Photo"
+    },
+    "empty": {
+      "message": "Write the first message below.",
+      "title": "Nothing said yet"
+    }
   },
   "composer": {
     "canvas": "Canvas",
