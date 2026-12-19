@@ -14,17 +14,29 @@ import Session
 import Settings
 import ShellKit
 
-/// The spaces, read for the account in front; nothing signed out.
+/// The spaces, read for the account in front; nothing signed out. Until they are read, the account's offline copy is drawn (`useSpaces`'
+/// persisted answer): without network it is what the drawer shows, and a read that fails keeps it.
 @MainActor
 public func loadSpaces() async {
   let store = SpacesStore.shared
-  if !Session.shared.signedIn {
+  guard let account = Session.shared.accountId, Session.shared.signedIn else {
     store.load([])
     return
   }
-  if store.spaces.isEmpty { store.show(.loading) }
-  do { store.load(try await Session.shared.api().spaces()) } catch { store.show(.failed) }
+  let copy = spacesCopy(account)
+  if store.spaces.isEmpty {
+    let kept = copy.value(Array.codec(ApiSpace.self), for: "spaces") ?? []
+    if kept.isEmpty { store.show(.loading) } else { store.load(kept) }
+  }
+  do {
+    let spaces = try await Session.shared.api().spaces()
+    store.load(spaces)
+    copy.setValue(Array.codec(ApiSpace.self), spaces, for: "spaces")
+  } catch { if store.spaces.isEmpty { store.show(.failed) } }
 }
+
+/// The account's offline copy of its spaces, beside its gemies' (`myGemiesCopy`).
+func spacesCopy(_ account: String) -> KeyValueStore { accountStore("gemies.offline-spaces", account) }
 
 /// After a change: the spaces, the person's gemies and their conversations, read again (`useRefreshSpaces`).
 @MainActor

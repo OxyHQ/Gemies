@@ -686,7 +686,7 @@
       "verified": "code",
       "impact": 3,
       "wave": 2,
-      "note": "Faltan /agents/computer/:id, /agents/session/:id, /skills/create, /skills/edit/:id, /reset-password. /authorize, /channel-auth, /invite/:code y /org-invite/:token ya resuelven (paquete 9). Backend: el origen de documentos de gemies.ai (APP_SCREENS de routes/webDocuments.ts en main) aún responde 404 a esas cuatro."
+      "note": "Ya resuelven /skills/create, /skills/import, /skills/edit/:id y /agents/computer/:id, además de /authorize, /channel-auth, /invite/:code y /org-invite/:token. Faltan tres: /agents/session/:sessionId (route:/agents/session/:sessionId; nada del original enlaza a ella, solo un enlace directo) y /forgot-password y /reset-password, que en el original llaman a /auth/forgot-password y /auth/reset-password, rutas que la API ya no sirve (el acceso es de Oxy): están muertas también allí."
     },
     {
       "id": "platform.app-links-https",
@@ -974,7 +974,7 @@
       "id": "platform.offline-conversations",
       "item": "Copia sin conexión de las conversaciones por cuenta y lista del cajón que sale antes de leerla",
       "ref": "packages/app/src/features/chat/runtime/offline-conversations.ts#offlineConversations",
-      "status": "partial",
+      "status": "done",
       "covers": [
         "packages/app/src/shared/api/query-client.ts",
         "packages/app/src/shared/api/create-query.ts"
@@ -990,11 +990,13 @@
         "Dibujar la copia antes de la lectura y refrescar encima (hecho; faltan los espacios)",
         "Cola de lecturas y escrituras que esperan red (networkMode offlineFirst)"
       ],
-      "note": "Hecho: la copia por cuenta de las conversaciones (chat.offline-conversations), la primera página del cajón y su archivado, y los gemies propios, que se dibujan antes de leerlos y se quedan sin red. Falta: los espacios no se guardan, y no hay cola de lecturas y escrituras que esperen a la red (networkMode offlineFirst).",
+      "note": "La copia por cuenta de las conversaciones (chat.offline-conversations), la primera página del cajón y su archivado, los gemies propios y los espacios (la respuesta persistida de useSpaces) se dibujan antes de leerlos y se quedan sin red; una lectura que falla no los borra. Al volver la conexión se leen otra vez las conversaciones, los espacios, los gemies y los dispositivos (refetchOnReconnect). El original no tiene cola de escrituras: networkMode offlineFirst con retry: false hace cada escritura una vez y sin red falla, como aquí.",
       "native": [
         "packages/sdk/bloom/state/chat-kit/OfflineCopy.bloom#OfflineConversations",
         "packages/sdk/bloom/state/chat-kit/ChatHistoryStore.bloom#ChatHistoryStore",
-        "packages/native/components/catalog/CatalogScreens.bloom#loadMyGemies"
+        "packages/native/components/catalog/CatalogScreens.bloom#loadMyGemies",
+        "packages/native/components/drawer/DrawerSpaces.bloom#loadSpaces",
+        "packages/native/lib/app-realtime/AppRealtime.bloom#followAppRealtime"
       ]
     },
     {
@@ -1021,12 +1023,12 @@
       "status": "partial",
       "native": ["packages/native/bloom.json#app"],
       "size": "S",
-      "blocker": "none",
+      "blocker": ["bloom:platform-connection-notice-web"],
       "noSession": true,
       "verified": "code",
       "impact": 3,
       "wave": 2,
-      "note": "Lo dibuja el ConnectionFrame de Bloom que envuelve la App en el MainActivity generado (doc): no hay código propio ni prueba de que se vea; el original usa NetInfo y bloom-data."
+      "note": "Android: el MainActivity que genera Bloom envuelve la app en ConnectionFrame (runtime/android ConnectionFrame.kt, con su prueba ConnectionFrameTest), que avisa de la conexión perdida y recuperada con los textos de bloom_connection_messages; iOS tiene su anfitrión. La web no: el runtime DOM no dibuja ningún aviso de conexión."
     },
     {
       "id": "platform.api-client-auth",
@@ -1094,14 +1096,15 @@
       "id": "platform.android-release-ci",
       "item": "Publicar el Android desde CI (android-release.yml con builder bloom-native)",
       "ref": "packages/app/eas.json#production",
-      "status": "missing",
+      "status": "done",
       "size": "M",
       "blocker": "none",
       "noSession": true,
       "verified": "code",
       "impact": 3,
       "wave": 2,
-      "note": "El workflow actual compila la app RN (ai.gemies.app). El enganche del nativo (bloom-native + check-apk-purity) es solo propuesta en el doc; falta bloom en seldon."
+      "note": "android-release.yml (en bloom) publica ai.gemies.app con el workflow reutilizable de oxy, builder bloom-native y la puerta de pureza (artifact-check: scripts/check-apk-purity.sh) desde main tras fusionar bloom, como Mention. Hasta entonces android-internal-bloom.yml (en main) construye la cabeza de bloom en seldon para la pista interna de Play con la misma puerta: la ejecución del 2026-12-18 terminó en verde.",
+      "native": [".github/workflows/android-release.yml", "scripts/check-apk-purity.sh"]
     },
     {
       "id": "platform.native-purity-gate",
@@ -1138,12 +1141,12 @@
       "status": "partial",
       "native": ["packages/native/bloom.json#permissions"],
       "size": "M",
-      "blocker": "none",
+      "blocker": ["bloom:platform-ios-background-modes"],
       "noSession": true,
       "verified": "code",
       "impact": 3,
       "wave": 3,
-      "note": "Package.bloom solo nombra los dos permisos de Oxy. Falta MODIFY_AUDIO_SETTINGS, POST_NOTIFICATIONS, contactos, calendario, ubicación y UIBackgroundModes (audio, voip, remote-notification)."
+      "note": "Android: Bloom escribe los <uses-permission> de lo que la app usa (compiler android.rs): CAMERA, RECORD_AUDIO, MODIFY_AUDIO_SETTINGS (AudioStream), POST_NOTIFICATIONS y RECEIVE_BOOT_COMPLETED, más los dos de Oxy de bloom.json; así lo lleva el manifiesto generado. Contactos, calendario y ubicación llegan solos cuando la app llama a DeviceContacts, DeviceCalendar o Geolocation, que solo usaría platform.device-connection (las acciones de dispositivo de device-hardware.ts), aún sin portar. Falta iOS: el proyecto de Swift de Bloom no escribe UIBackgroundModes (audio, voip, remote-notification)."
     },
     {
       "id": "platform.splash",
@@ -1496,7 +1499,7 @@
       "id": "platform.diff-web-only-features",
       "item": "Funciones solo web en el original: paleta, atajos, Get the app, /download, créditos de pago, descarga de auditoría, web push",
       "ref": "packages/app/app/(app)/_layout.tsx#CommandPalette",
-      "status": "partial",
+      "status": "done",
       "native": ["packages/native/components/drawer/Drawer.bloom#GemiesSidebar"],
       "size": "S",
       "blocker": "none",
@@ -1504,7 +1507,7 @@
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "Nativo: «Get the app» y la cabecera web ya salen solo en DOM (DrawerChrome.web.bloom). El resto, ítems propios; los créditos de pago no existen en tiendas."
+      "note": "Cada función tiene su fila: «Get the app» y la cabecera web solo en el DOM (DrawerChrome.web.bloom); /download es n/a (platform.download-page); los créditos se compran en la web y una build de tienda dice que no vende (creditsSoldHere de UsageScreen); web push con su clave VAPID (settings.push-web); la paleta y el diálogo de atajos (platform.command-palette, platform.keyboard-shortcuts-dialog, hueco platform-keyboard-shortcuts) y la descarga de auditoría (settings.security-audit-export) siguen en sus filas."
     },
     {
       "id": "platform.diff-native-only-features",
@@ -1531,6 +1534,22 @@
     }
   ],
   "gaps": [
+    {
+      "id": "platform-ios-background-modes",
+      "title": "El proyecto de iOS no declara modos de fondo",
+      "needs": "Que el proyecto de Swift de Bloom escriba UIBackgroundModes en Info.plist, de bloom.json o de lo que la app usa: audio (una llamada de voz sigue con la pantalla apagada), voip y remote-notification",
+      "origin": "packages/app/app.json#ios.infoPlist.UIBackgroundModes",
+      "items": ["platform.manifest-permissions"],
+      "existing": ""
+    },
+    {
+      "id": "platform-connection-notice-web",
+      "title": "La web no avisa de la conexión perdida",
+      "needs": "El aviso de conexión perdida y recuperada de ConnectionFrame (Android) en el runtime DOM, con navigator.onLine y sus eventos online y offline",
+      "origin": "packages/app/src/shared/api/query-client.ts#followDataEnvironment",
+      "items": ["platform.connection-banner"],
+      "existing": "ConnectionFrame.kt (Android) y el anfitrión de conexión de Swift"
+    },
     {
       "id": "platform-websocket",
       "title": "Socket.IO sobre el WebSocket de la std",
