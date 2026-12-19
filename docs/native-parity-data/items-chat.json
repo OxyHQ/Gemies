@@ -194,16 +194,17 @@
         "packages/sdk/src/lib/attachment-tiles.ts"
       ],
       "size": "M",
-      "blocker": "session",
+      "blocker": ["bloom:chat-file-messages", "session"],
       "noSession": false,
       "native": [
         "packages/sdk/bloom/state/chat-kit/ChatMedia.bloom#imageParts",
-        "packages/sdk/bloom/state/chat-kit/ChatModel.bloom#readMessage"
+        "packages/sdk/bloom/state/chat-kit/ChatMedia.bloom#fileParts",
+        "packages/sdk/bloom/components/gemie-chat/ChatFiles.bloom#ChatFiles"
       ],
       "verified": "code",
       "impact": 4,
       "wave": 2,
-      "note": "Las partes image_url del historial (y de la conversación compartida) se leen y se dibujan con ImageMessage, y el texto ya no lleva «[image]». Faltan los archivos de Oxy Files (file_id: su URL es privada y la da la sesión de Oxy), stickers y notas de voz."
+      "note": "Las partes image_url se dibujan con ImageMessage, y ahora también las fotos de Oxy Files (file_id): su URL privada la da la cuenta de la app (ChatHost.fileURL, oxyFileURL de oxy) al dibujarla, y se abre al pulsarla. Faltan los stickers (StickerMessage no se dibuja en el DOM ni en Compose, gap chat-file-messages) y las notas de voz (chat.voice-notes); las fotos de Oxy Files van tras las inline, no intercaladas con otros archivos."
     },
     {
       "id": "chat.message-files",
@@ -215,12 +216,12 @@
         "packages/sdk/src/runtime/attachment-utils.ts"
       ],
       "size": "M",
-      "blocker": "session",
+      "blocker": ["bloom:chat-file-messages", "session"],
       "noSession": false,
       "verified": "code",
       "impact": 3,
       "wave": 2,
-      "note": "El modelo de mensaje no tiene partes de archivo; hace falta leerlas del API y una ficha que abra el enlace."
+      "note": "Las partes file ya se leen (fileParts) y su URL la da la cuenta (ChatHost.fileURL); falta la ficha: FileMessage no se dibuja en el DOM ni en Compose (gap chat-file-messages)."
     },
     {
       "id": "chat.voice-notes",
@@ -465,7 +466,7 @@
       "id": "chat.tool-cards",
       "item": "Tarjetas de resultado de herramienta: tiempo, mercado, FairCoin y tarea programada",
       "ref": "packages/sdk/src/components/thread/ToolResultCard.tsx#ToolResultCard",
-      "status": "partial",
+      "status": "done",
       "covers": [
         "packages/sdk/src/runtime/thread/tool-cards.ts",
         "packages/sdk/src/lib/tool-renderers.tsx",
@@ -474,7 +475,7 @@
         "packages/sdk/src/lib/tool-icons.ts"
       ],
       "size": "L",
-      "blocker": ["session"],
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 3,
@@ -487,12 +488,7 @@
         "packages/sdk/bloom/state/chat-kit/ChatWork.bloom#readTools",
         "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatTailCards"
       ],
-      "note": "La tarjeta se lee del resultado guardado (cardOf, por su nombre) en el historial y del flujo en cuanto llega el resultado; va antes de las palabras en el hilo de Alia y sobre la burbuja en el de un gemie, una vez por mensaje, y una respuesta con solo tarjeta se muestra. Tiempo (°C/°F, previsión) y tarea programada (objetivo, disparador en palabras, Programada/Pausada) como el original. Mercado y FairCoin son LineChartCard de BloomUI (Bloom #2162) con un periodo por serie guardada de dos puntos o más, el precio en su moneda y el eje compacto, y sus notas debajo (apertura, máximo y mínimo del día, volumen; la procedencia de FairCoin siempre); sin periodo dibujable, el precio en palabras. La tarea programada no se abre: la app no tiene pantalla de automatizaciones (sin openAutomation, como un host del original que no la da). Los renderizadores propios de un host (tool-renderers, catalogue-tool) no están.",
-      "slices": [
-        "Leer card.type y data del resultado de herramienta guardado con el mensaje",
-        "Tarjeta del tiempo y tarea programada (Card/Item)",
-        "Tarjetas de mercado y FairCoin con gráfico de precio"
-      ]
+      "note": "La tarjeta se lee del resultado guardado (cardOf, por su nombre) en el historial y del flujo en cuanto llega el resultado; va antes de las palabras en el hilo de Alia y sobre la burbuja en el de un gemie, una vez por mensaje, y una respuesta con solo tarjeta se muestra. Tiempo (°C/°F, previsión) y tarea programada (objetivo, disparador en palabras, Programada/Pausada) como el original. Mercado y FairCoin son LineChartCard de BloomUI (Bloom #2162) con un periodo por serie guardada de dos puntos o más, el precio en su moneda y el eje compacto, y sus notas debajo (apertura, máximo y mínimo del día, volumen; la procedencia de FairCoin siempre); sin periodo dibujable, el precio en palabras. La tarea programada no se abre: la app no tiene pantalla de automatizaciones (sin openAutomation, como un host del original que no la da). Los renderizadores propios de un host van por GemieToolRenderers (<app>:<tool>), antes de cualquier tarjeta del SDK."
     },
     {
       "id": "chat.work-summary",
@@ -508,12 +504,12 @@
         "packages/sdk/src/runtime/use-agent-activity.ts"
       ],
       "size": "L",
-      "blocker": ["session"],
+      "blocker": ["bloom:chat-websearch-brand", "session"],
       "noSession": false,
       "verified": "code",
       "impact": 4,
       "wave": 1,
-      "note": "Portado de work-log.ts y ThreadRow: «Trabajó N min», TaskList de BloomUI (una tarea por llamada que no es web, sus argumentos como chips, el archivo de generateFile, error o sin terminar; plegada al acabar) y WebSearch (búsquedas con su recuento, páginas leídas, investigación con sus fuentes citadas; las fuentes con el favicon que trae el resultado), contados por lo que de verdad llegó (Bloom #2162). Mientras el turno trabaja: AgentProgress con las tareas y el rastro con «Trabajando». Faltan: la línea no abre el panel de pensamiento (chat.thought-panel), una página leída sin favicon del resultado lleva el punto (la SDK de Bloom de Clarity no tiene resolveFaviconUrl), la marca de cada sitio (WebSearch no la dibuja aún) y el progreso en vivo de una investigación antes de guardarse (researchProgress). Probado con pruebas; no visto con cuenta.",
+      "note": "Portado de work-log.ts y ThreadRow: «Trabajó N min», TaskList de BloomUI (una tarea por llamada que no es web, sus argumentos como chips, el archivo de generateFile, error o sin terminar; plegada al acabar) y WebSearch (búsquedas con su recuento, páginas leídas, investigación con sus fuentes citadas; las fuentes con el favicon que trae el resultado), contados por lo que de verdad llegó (Bloom #2162). Mientras el turno trabaja: AgentProgress con las tareas y el rastro con «Trabajando». Faltan: la línea no abre el panel de pensamiento (chat.thought-panel), una página leída sin favicon del resultado lleva el punto (la SDK de Bloom de Clarity no tiene resolveFaviconUrl), la marca de cada sitio (WebSearch no la dibuja aún). Probado con pruebas; no visto con cuenta. El progreso en vivo de una investigación (alia.research_progress) ya es su paso del rastro hasta que se guarda, con sus fuentes del último fotograma. Los pasos de un agente externo son su propio registro (chat.agent-work).",
       "slices": [
         "Guardar las llamadas de herramienta del mensaje en ChatMessage (historial y flujo)",
         "Etiquetas de herramienta y estado (hecho, en curso, error)",
@@ -645,18 +641,22 @@
       "id": "chat.agent-work",
       "item": "Trabajo de un agente de código: filas de pasos, archivos editados y salida",
       "ref": "packages/sdk/src/components/thread/AgentWork.tsx#AgentWork",
-      "status": "missing",
+      "status": "done",
       "covers": [
         "packages/sdk/src/runtime/thread/agent-work.ts",
         "packages/sdk/src/components/thread/GemieWorking.tsx"
       ],
       "size": "M",
-      "blocker": ["session"],
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "wave": 4,
-      "note": "Solo existe el «Pepe is typing…» (ThreadWorking) y la cabecera; sin filas de trabajo. Ya no espera a Bloom: AgentWork usa Item y Loading, que Bloom dibuja; falta portarlo (agent-work.ts)."
+      "note": "AgentWork portado (agent-work.ts): una fila «Trabajó 12 s · 5 pasos» que se abre en los pasos del agente externo (ext_, sin el punto de control), cada uno con su glifo, objetivo, estado (en curso, hecho, falló, rechazado, detenido), duración y, una edición, sus +/−; el reloj corre mientras algo corre. En el hilo de Alia tras el resumen y en el de un gemie sobre la burbuja, guardado y en vivo; sus pasos ya no salen en el resumen de trabajo. La edición no abre el visor (chat.diff-viewer). Probado con pruebas; no visto con cuenta.",
+      "native": [
+        "packages/sdk/bloom/components/gemie-chat/ChatAgentWork.bloom#ChatAgentWork",
+        "packages/sdk/bloom/state/chat-kit/AgentWork.bloom#agentWorkLog"
+      ]
     },
     {
       "id": "chat.agent-result-card",
@@ -679,15 +679,19 @@
       "id": "chat.command-output",
       "item": "Salida de un comando del agente (ANSI limpiada, en vivo y guardada)",
       "ref": "packages/sdk/src/components/thread/CommandOutput.tsx#CommandOutput",
-      "status": "missing",
+      "status": "partial",
       "covers": ["packages/sdk/src/runtime/thread/command-output.ts"],
       "size": "S",
-      "blocker": "session",
+      "blocker": ["bloom:chat-scroll-follow", "session"],
       "noSession": false,
       "verified": "code",
       "impact": 1,
       "wave": 4,
-      "note": "Bloque monoespaciado con stripAnsi; se alimenta del tema de salida en vivo (WebSocket)."
+      "note": "La línea de un comando se abre en su salida: stripAnsi y los \\r de una barra de progreso como el original, su cola de 32 KB, Pre de BloomUI en un ScrollArea de 240 con Copiar y el aviso de salida recortada; la guardada tras recargar, y la de un comando en curso por su tema step-output:<conversación>:<llamada> mientras la línea está abierta. Falta seguir el final y «Ir al final» (gap chat-scroll-follow).",
+      "native": [
+        "packages/sdk/bloom/components/gemie-chat/ChatAgentWork.bloom#ChatCommandOutput",
+        "packages/sdk/bloom/state/chat-kit/AgentWork.bloom#displayOutput"
+      ]
     },
     {
       "id": "chat.file-changes-card",
@@ -701,12 +705,12 @@
         "packages/sdk/src/runtime/thread/file-tree.ts"
       ],
       "size": "M",
-      "blocker": "session",
+      "blocker": ["bloom:chat-patch-view", "session"],
       "noSession": false,
       "verified": "code",
       "impact": 1,
       "wave": 4,
-      "note": "Solo con agentes de código; fileChangesFrom lee los parches de las llamadas de edición."
+      "note": "La ficha abre el visor de cambios, que necesita la vista de parche de Bloom (gap chat-patch-view): sin ella sería una pulsación muerta. Los +/− por paso ya salen en el trabajo del agente."
     },
     {
       "id": "chat.diff-viewer",
@@ -724,12 +728,12 @@
         "packages/app/src/features/chat/ui/diff/diffs-assets.ts"
       ],
       "size": "L",
-      "blocker": "session",
+      "blocker": ["bloom:chat-patch-view", "session"],
       "noSession": false,
       "verified": "code",
       "impact": 1,
       "wave": 4,
-      "note": "En la web usa la librería diffs; PatchLines (RN) es la vía nativa y se puede escribir en .bloom con Text monoespaciado.",
+      "note": "PatchLines y el visor de cambios son un patrón de UI que debe vivir en Bloom (Code); gap chat-patch-view.",
       "slices": [
         "Parser de parche unificado a líneas (añadida, borrada, contexto)",
         "Vista de líneas con numeración y paginación (PatchLines)",
@@ -748,12 +752,12 @@
         "packages/sdk/src/runtime/thread/diff-comments.ts"
       ],
       "size": "M",
-      "blocker": "session",
+      "blocker": ["bloom:chat-patch-view", "session"],
       "noSession": false,
       "verified": "code",
       "impact": 1,
       "wave": 4,
-      "note": "Depende del visor de cambios; los chips aparecen sobre el compositor."
+      "note": "Los comentarios se eligen en las líneas del visor (gap chat-patch-view)."
     },
     {
       "id": "chat.turn-checkpoints",
@@ -762,12 +766,12 @@
       "status": "missing",
       "covers": ["packages/app/src/features/chat/runtime/turn-checkpoints.ts"],
       "size": "M",
-      "blocker": "session",
+      "blocker": ["bloom:chat-patch-view", "session"],
       "noSession": false,
       "verified": "code",
       "impact": 1,
       "wave": 4,
-      "note": "ADR 0052 de Gemies; solo conversaciones propias con agente de código."
+      "note": "Deshacer el turno vive en la cabecera del visor de cambios del turno (TurnChangesViewer), que espera la vista de parche (gap chat-patch-view)."
     },
     {
       "id": "chat.question-card",
@@ -2784,6 +2788,43 @@
       "needs": "Un parámetro de ConversationLines (BloomUI) con la línea que se pide mostrar (un id que la lista lleva a la vista y devuelve como none, como hace con su botón «Nuevos mensajes» por .scrollPosition), y el resalte de esa línea: buscar en la conversación, la lista de turnos y la búsqueda en el hilo saltan a un mensaje",
       "origin": "packages/sdk/src/components/thread/GemieThread.tsx#GemieThread",
       "items": ["chat.find-in-thread", "chat.turn-list", "chat.search-thread"],
+      "existing": ""
+    },
+    {
+      "id": "chat-patch-view",
+      "title": "Sin vista de parche en BloomUI",
+      "needs": "Un nodo de parche unificado (en Code): líneas con el número antiguo o nuevo, las añadidas y las borradas teñidas (successSubtle, errorSubtle), cabeceras de hunk y notas, ajuste de línea o desplazamiento lateral, de 400 en 400 líneas con «Mostrar N más», y elegir una línea o un tramo por su número para comentarla; y el visor de cambios sobre él (una sección plegable por archivo con su operación y +/−, árbol de archivos, plegar o abrir todo, unificado o dividido).",
+      "origin": "packages/sdk/src/components/diff/PatchLines.tsx#PatchLines",
+      "items": [
+        "chat.file-changes-card",
+        "chat.diff-viewer",
+        "chat.diff-comments",
+        "chat.turn-checkpoints"
+      ],
+      "existing": ""
+    },
+    {
+      "id": "chat-scroll-follow",
+      "title": "ScrollArea no sigue el final",
+      "needs": "Que un ScrollArea acotado siga su final mientras el lector está en él (defaultScrollAnchor(.bottom) solo lo toma VirtualList) y ofrezca «Ir al final» cuando se aparta, para la salida de un comando que llega en vivo.",
+      "origin": "packages/sdk/src/components/thread/CommandOutput.tsx#CommandOutput",
+      "items": ["chat.command-output"],
+      "existing": ""
+    },
+    {
+      "id": "chat-file-messages",
+      "title": "FileMessage y StickerMessage sin dibujar",
+      "needs": "FileMessage (ficha de archivo con su tipo, que se pulsa) y StickerMessage en el DOM y en Compose: hoy el DOM da B0960 y Kotlin dice «not supported by this backend yet».",
+      "origin": "packages/sdk/src/components/thread/TurnAttachments.tsx#TurnAttachments",
+      "items": ["chat.message-files", "chat.message-images"],
+      "existing": ""
+    },
+    {
+      "id": "chat-websearch-brand",
+      "title": "WebSearch sin marca de sitio",
+      "needs": "La marca de cada fuente en WebSearch de BloomUI (WebSearchBrand del kit: github, gitlab, bitbucket…, por dominio registrable), en lugar del punto.",
+      "origin": "packages/sdk/src/lib/work-log.ts#webSearchLog",
+      "items": ["chat.work-summary"],
       "existing": ""
     }
   ],

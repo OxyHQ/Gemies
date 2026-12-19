@@ -43,6 +43,9 @@ public struct ChatAccount {
   public var onCreditsFallback: () -> Void = {}
   /// What the app says over the composer (the credits fallback's banner, `composerStatus`); none says nothing.
   public var composerNotice: () -> ChatNotice? = { none }
+  /// The URL of a file in the person's Oxy Files that Oxy answers the signed-in caller (`useFileDownloadUrl`): files are private, never a public
+  /// address. None while nobody is signed in or Oxy says no.
+  public var fileURL: (String) async -> String? = { _ in none }
 }
 
 /// A line the app puts over the composer, with the one thing to do about it (`CreditsFallbackBanner`).
@@ -122,6 +125,12 @@ public final class ChatHost {
   }
 
   public func gemie(_ id: String) -> ApiAgent? { account?.gemie(id) }
+
+  /// A file of the person's Oxy Files, as the app's account reads it (`ChatAccount.fileURL`).
+  public func fileURL(_ id: String) async -> String? {
+    guard let host = account else { return none }
+    return await host.fileURL(id)
+  }
 
   /// Where a limit's dialog sends the person, when the app has the place.
   public var openPlans: (() -> Void)? {

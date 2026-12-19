@@ -6,6 +6,8 @@ func workCopy(_ key: String) -> String {
     "chat.bloom.searchedWeb": "Searched the web for",
     "chat.bloom.visited": "Visited",
     "chat.bloom.researched": "Researched",
+    "chat.bloom.researching": "Researching",
+    "chat.bloom.sourceCount.other": "%{count} sources",
     "chat.bloom.resultCount.one": "1 result",
     "chat.bloom.resultCount.other": "%{count} results",
     "chat.bloom.searchCount.other": "%{count} searches",
@@ -100,4 +102,22 @@ test("a task carries its arguments as chips and how it ended; one still arriving
   #expect(work.tasks[1].steps[1].label == "Returned an error")
   #expect(work.tasks[2].steps[1].label == "Didn't finish")
   #expect(work.revealed == 2 + 3 + 3)
+}
+
+test("a research on its way is its own step until its answer is stored, and keeps the sources its last frame brought") {
+  let first = nextResearch(none, try! JSON.decode(JSONValue.self, from: "{\"phase\":\"searching\",\"currentQuery\":\"gpus\",\"sourcesFound\":3}"))
+  let done = nextResearch(
+    first,
+    try! JSON.decode(JSONValue.self, from: "{\"phase\":\"complete\",\"sources\":[{\"id\":2,\"url\":\"https://b.org/x\"},{\"id\":1,\"url\":\"https://a.org\",\"title\":\"A\"}]}"),
+  )
+  let after = nextResearch(done, try! JSON.decode(JSONValue.self, from: "{\"phase\":\"complete\"}"))
+  #expect(after.sources.count == 2)
+  let live = webWork([], workCopy, research: first)
+  #expect(live.count == 1)
+  #expect(live[0].label == "Researching")
+  #expect(live[0].query == "gpus")
+  #expect(live[0].meta == "3 sources")
+  let finished = webWork([], workCopy, research: done)
+  #expect(finished[0].label == "Researched")
+  #expect(finished[0].sources.map { $0.title } == ["A", "b.org"])
 }

@@ -5,6 +5,7 @@
 // thread of Alia shows work: a gemie's thread reads as any chat does (`showsWork`).
 
 import AgentLog
+import Api
 import AgentTurn
 import ChatKit
 import Conversation
@@ -174,13 +175,14 @@ struct ChatWorkSummary: View {
 /// they arrive (a call done once its result is in), and its trail with the working line at its foot.
 struct ChatTailWork: View {
   let tools: [ChatTool]
+  var research: LiveResearch? = none
   private let prefs = ChatHost.shared
 
   var body: some View {
     let locale = prefs.locale
     let work = workTools(tools)
     let tasks = work.filter { !isWebTool($0) }
-    let web = webWork(work, workT(locale))
+    let web = webWork(work, workT(locale), research: research)
     if !tasks.isEmpty || !web.isEmpty {
       VStack(alignment: .leading, spacing: .sm) {
         if !tasks.isEmpty {

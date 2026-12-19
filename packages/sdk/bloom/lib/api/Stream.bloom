@@ -60,6 +60,25 @@ public struct PlanStep: Equatable {
   public var description: String = ""
 }
 
+/// A deep research's progress while it runs (`alia.research_progress`, the SDK's `researchProgress`): before the answer is stored there is no
+/// `deepResearch` call yet, so this is its step. The final frame carries the sources; a frame without them keeps the earlier ones.
+public struct LiveResearch: Equatable {
+  public var isComplete: Bool = false
+  public var currentQuery: String? = none
+  public var sourcesFound: Int? = none
+  public var sources: [JSONValue] = []
+}
+
+/// The progress after one `alia.research_progress` frame.
+public func nextResearch(_ prev: LiveResearch?, _ body: JSONValue) -> LiveResearch {
+  LiveResearch(
+    isComplete: body["phase"]?.string == "complete",
+    currentQuery: body["currentQuery"]?.string,
+    sourcesFound: body["sourcesFound"]?.number.map { found in Int(found) },
+    sources: body["sources"]?.array ?? prev?.sources ?? [],
+  )
+}
+
 /// The steps of an `alia.plan_preview` frame (`steps`, each with its `action` and `description`); a step with no action is left out.
 public func readPlanSteps(_ body: JSONValue) -> [PlanStep] {
   var out: [PlanStep] = []
@@ -89,6 +108,8 @@ public struct ChatStreamState: Equatable {
   public private(set) var reasoned: Bool = false
   /// The plan the agent showed before it worked (`alia.plan_preview`), drawn as a card over the reply.
   public private(set) var plan: [PlanStep] = []
+  /// A deep research's progress (`alia.research_progress`), none before its first frame.
+  public private(set) var research: LiveResearch? = none
   /// The tool calls the reply made so far, with their results: what its work summary lists, and the questions it asked.
   var calls: [ApiToolInvocation] = []
   /// A call's arguments arrive in pieces after its first one, which names it: which call each `index` is, and the text so far.
@@ -251,6 +272,8 @@ public struct ChatStreamState: Equatable {
         }
       } else if name == "alia.plan_preview" {
         plan = readPlanSteps(body)
+      } else if name == "alia.research_progress" {
+        research = nextResearch(research, body)
       } else if name == "alia.agent_turn" {
         if let run = body["turnId"]?.string {
           if !run.isEmpty {

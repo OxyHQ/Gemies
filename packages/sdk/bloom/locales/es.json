@@ -123,6 +123,7 @@
       "createdFile": "Creó",
       "noResults": "Sin resultados",
       "researched": "Investigó",
+      "researching": "Investigando",
       "resultCount": {
         "one": "1 resultado",
         "other": "%{count} resultados"
@@ -133,6 +134,10 @@
       },
       "searchedWeb": "Buscó en la web",
       "searchFailed": "La búsqueda falló",
+      "sourceCount": {
+        "one": "1 fuente",
+        "other": "%{count} fuentes"
+      },
       "taskFailed": "Devolvió un error",
       "taskInput": "Con",
       "taskStopped": "No terminó",
@@ -563,5 +568,27 @@
         "title": "Repasa tu semana"
       }
     }
+  },
+  "work": {
+    "copy": "Copiar salida",
+    "declined": "Rechazado",
+    "exitCode": "Código de salida %{code}",
+    "failed": "Falló",
+    "failedCount": {
+      "one": "1 con error",
+      "other": "%{count} con error"
+    },
+    "interrupted": "Detenido",
+    "noOutput": "Sin salida",
+    "outputTruncated": "No se muestra la salida anterior",
+    "steps": {
+      "one": "1 paso",
+      "other": "%{count} pasos"
+    },
+    "waitingOutput": "Aún sin salida",
+    "worked": "Trabajó · %{steps}",
+    "workedFor": "Trabajó durante %{elapsed} · %{steps}",
+    "working": "Trabajando · %{steps}",
+    "workingFor": "Trabajando durante %{elapsed} · %{steps}"
   }
 }

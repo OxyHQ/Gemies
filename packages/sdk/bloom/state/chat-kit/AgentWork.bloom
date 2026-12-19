@@ -1,0 +1,211 @@
+// What a coding agent did in a turn (`runtime/thread/agent-work.ts`): the tool calls of an external agent (Codex, Claude Code, OpenCode on the
+// person's computer, ADR 0043 §5) in the order they started, each a step with what it is, where it stands and how long it took; and a command's
+// output as the thread draws it (`runtime/thread/command-output.ts`): plain text, escapes removed, bounded. A turn has ONE log. Pure: the tests
+// run it.
+
+import Api
+
+/// An external agent's step is stored under its CLI's own id with this prefix (the API's `EXTERNAL_STEP_PREFIX`).
+public let EXTERNAL_STEP_PREFIX = "ext_"
+
+/// The step a turn's checkpoint is stored as (the API's `external_turn_checkpoints`): what the whole turn changed, not something the agent did.
+public let CHECKPOINT_STEP_PREFIX = "ext_checkpoint_"
+
+public func isExternalStep(_ tool: ChatTool) -> Bool { tool.id.hasPrefix(EXTERNAL_STEP_PREFIX) }
+
+public func isCheckpointStep(_ tool: ChatTool) -> Bool { tool.id.hasPrefix(CHECKPOINT_STEP_PREFIX) }
+
+/// "3 files changed +42 −7" of a list of changes: distinct paths, and the lines added and removed.
+public struct FileChangeTotals: Equatable {
+  public let files: Int
+  public let additions: Int
+  public let deletions: Int
+}
+
+/// One step of the log (`AgentStep`).
+public struct AgentWorkStep: Equatable, Identifiable {
+  /// The stored call's id: its realtime topic, its row.
+  public let id: String
+  /// `command`, `read`, `edit`, `search`, `web` or `tool`: its glyph, and whether it has output to show.
+  public let kind: String
+  /// The tool the CLI named (`Bash`, `Read`, `Edit`…).
+  public let tool: String
+  /// What it acts on: the command, the path, the pattern.
+  public var target: String? = none
+  /// `running`, `ok`, `failed`, `declined` or `interrupted` (it never finished and its turn is over).
+  public let status: String
+  /// Epoch ms the step began, when the server said; how long it ran, once it finished.
+  public var startedAt: Double? = none
+  public var durationMs: Double? = none
+  public var exitCode: Int? = none
+  /// What a command printed, as stored (bounded), and whether its start was dropped. None for a step with none.
+  public var output: String? = none
+  public var truncated: Bool = false
+  /// Whether the step's output is something to show: a command's, running or finished.
+  public var hasOutput: Bool = false
+  /// The files an edit changed, none for any other step.
+  public var changes: FileChangeTotals? = none
+}
+
+/// The turn's log (`AgentWork`): its steps, how many run and failed, and the first start and the last end the server stamped.
+public struct AgentWorkLog: Equatable {
+  public let steps: [AgentWorkStep]
+  public let running: Int
+  public let failed: Int
+  public var startedAt: Double? = none
+  public var endedAt: Double? = none
+}
+
+/// The tool names of each kind of work; names differ by CLI (`Bash`, `Shell`, `exec_command`).
+let STEP_KINDS: [(String, [String])] = [
+  ("command", ["bash", "shell", "exec", "execcommand", "command", "terminal", "run", "powershell"]),
+  ("read", ["read", "view", "cat", "open"]),
+  ("edit", ["edit", "write", "multiedit", "notebookedit", "patch", "applypatch", "filechange"]),
+  ("search", ["grep", "glob", "ls", "find", "list", "search", "codesearch"]),
+  ("web", ["websearch", "webfetch", "fetch", "browse", "browser"]),
+]
+
+/// The kind of work a CLI's tool name is (`stepKind`): its letters, lower-cased, looked up; `tool` for any other.
+public func stepKind(_ tool: String) -> String {
+  var name = ""
+  for c in tool.lowercased().characters { if c >= "a" && c <= "z" { name += c } }
+  for entry in STEP_KINDS { if entry.1.contains(name) { return entry.0 } }
+  return "tool"
+}
+
+/// A string member that says something.
+func stepText(_ value: JSONValue?) -> String? {
+  guard let text = value?.string else { return none }
+  return text.isEmpty ? none : text
+}
+
+/// The files a finished call's `changes` list (`fileChangesFrom`): each with a path and a known operation; a count that is not one is zero.
+public func changeTotals(_ changes: JSONValue?) -> FileChangeTotals? {
+  var paths: [String] = []
+  var additions = 0
+  var deletions = 0
+  var any = false
+  for change in changes?.array ?? [] {
+    guard let path = stepText(change["path"]) else { continue }
+    let operation = change["operation"]?.string ?? ""
+    if !["add", "update", "delete", "rename"].contains(operation) { continue }
+    any = true
+    if !paths.contains(path) { paths.append(path) }
+    if let added = change["additions"]?.number, added >= 0.0 { additions += Int(added) }
+    if let removed = change["deletions"]?.number, removed >= 0.0 { deletions += Int(removed) }
+  }
+  return any ? FileChangeTotals(files: paths.count, additions: additions, deletions: deletions) : none
+}
+
+/// Where a step stands (`statusOf`): declined when the person said no; running or interrupted while it has no result; failed on an error or a
+/// non-zero exit; else ok.
+func stepStatus(_ tool: ChatTool, live: Bool, exitCode: Int?) -> String {
+  let reported = tool.result?["status"]?.string ?? ""
+  if reported == "declined" || reported == "denied" { return "declined" }
+  let base = toolStatus(tool, live: live)
+  if base == "running" || base == "interrupted" { return base }
+  if base == "error" || reported == "error" { return "failed" }
+  if let code = exitCode, code != 0 { return "failed" }
+  return "ok"
+}
+
+/// One stored call as a step (`agentStepOf`).
+public func agentWorkStep(_ tool: ChatTool, live: Bool) -> AgentWorkStep {
+  let result = tool.state == "result" ? tool.result : none
+  let kind = stepKind(tool.name)
+  let exitCode = result?["exitCode"]?.number.map { code in Int(code) }
+  let stored = stepText(result?["output"])
+  let startedAt = stepText(tool.args?["startedAt"]).flatMap { iso in Date.parse(iso8601: iso) }.map { date in date.timeIntervalSince1970 * 1000.0 }
+  return AgentWorkStep(
+    id: tool.id,
+    kind: kind,
+    tool: tool.name,
+    target: stepText(tool.args?["summary"]) ?? stepText(result?["summary"]),
+    status: stepStatus(tool, live: live, exitCode: exitCode),
+    startedAt: startedAt,
+    durationMs: result?["durationMs"]?.number,
+    exitCode: exitCode,
+    output: stored,
+    truncated: result?["outputTruncated"]?.bool == true,
+    hasOutput: kind == "command" || stored != none,
+    changes: result.flatMap { held in changeTotals(held["changes"]) },
+  )
+}
+
+/// The turn's log, or none when an external agent did nothing in it (`buildAgentWork`). `live`: the turn still runs, so a call with no result is
+/// running, and interrupted after. A turn's checkpoint is not a step.
+public func agentWorkLog(_ tools: [ChatTool], live: Bool) -> AgentWorkLog? {
+  var steps: [AgentWorkStep] = []
+  for tool in tools {
+    if isExternalStep(tool) && !isCheckpointStep(tool) { steps.append(agentWorkStep(tool, live: live)) }
+  }
+  if steps.isEmpty { return none }
+  var started: Double? = none
+  var ended: Double? = none
+  var running = 0
+  var failed = 0
+  for step in steps {
+    if started == none { started = step.startedAt }
+    if let start = step.startedAt, let took = step.durationMs {
+      let end = start + took
+      if ended == none || end > (ended ?? 0.0) { ended = end }
+    }
+    if step.status == "running" { running += 1 }
+    if step.status == "failed" { failed += 1 }
+  }
+  return AgentWorkLog(steps: steps, running: running, failed: failed, startedAt: started, endedAt: ended)
+}
+
+/// How long the work took (`workElapsedMs`): to its last finished step, or to `now` while one runs; none when the server stamped nothing.
+public func workElapsedMs(_ work: AgentWorkLog, now: Double) -> Double? {
+  guard let start = work.startedAt else { return none }
+  let end: Double? = work.running > 0 ? now : work.endedAt
+  guard let stop = end else { return none }
+  return max(0.0, stop - start)
+}
+
+/// A step's duration as its row prints it (`formatStepDuration`): `340ms`, `2.4s`, `1m 5s`, `1h 2m`.
+public func formatStepDuration(_ ms: Double) -> String {
+  if ms < 1000.0 { return "\(Int(max(0.0, ms.rounded())))ms" }
+  if ms < 10000.0 { return "\((ms / 1000.0).formatted(digits: 1, locale: "en"))s" }
+  let total = Int((ms / 1000.0).rounded())
+  let hours = total / 3600
+  let minutes = (total % 3600) / 60
+  let seconds = total % 60
+  if hours > 0 { return "\(hours)h \(minutes)m" }
+  if minutes > 0 { return "\(minutes)m \(seconds)s" }
+  return "\(seconds)s"
+}
+
+/// Characters of output the thread holds and draws at most (the server sends no more than its tail).
+public let COMMAND_OUTPUT_VIEW_CHARS = 32 * 1024
+
+/// Terminal escapes and control characters (`stripAnsi`): Control Sequence Introducer, Operating System Command, the two-character escapes,
+/// and every control character but tab, newline and `\r` (handled on its own). Rendering escapes is how terminal output puts things on a
+/// person's screen, so they are removed rather than drawn.
+let ANSI_OSC = Regex(pattern: "\\x1b\\][^\\x07\\x1b]*(?:\\x07|\\x1b\\\\)", flags: "g")
+let ANSI_CSI = Regex(pattern: "\\x1b\\[[0-?]*[ -/]*[@-~]", flags: "g")
+let ANSI_SHORT = Regex(pattern: "\\x1b[@-Z\\\\-_=>]", flags: "g")
+let ANSI_CONTROLS = Regex(pattern: "[\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]", flags: "g")
+
+/// `text` without terminal escapes, bells and the like.
+public func stripAnsi(_ text: String) -> String {
+  text.replacing(ANSI_OSC, with: "").replacing(ANSI_CSI, with: "").replacing(ANSI_SHORT, with: "").replacing(ANSI_CONTROLS, with: "")
+}
+
+/// A line a progress bar redrew with `\r` is the last thing it drew; `\r\n` is a newline.
+func settleCarriageReturns(_ text: String) -> String {
+  if !text.contains("\u{0D}") { return text }
+  var lines: [String] = []
+  for line in text.replacingOccurrences(of: "\u{0D}\n", with: "\n").components(separatedBy: "\n") {
+    let parts = line.components(separatedBy: "\u{0D}")
+    lines.append(parts[parts.count - 1])
+  }
+  return lines.joined(separator: "\n")
+}
+
+/// What the thread draws for a step's output (`displayOutput`): escapes removed, redrawn lines settled, its tail.
+public func displayOutput(_ raw: String) -> String {
+  let text = settleCarriageReturns(stripAnsi(raw))
+  return text.count > COMMAND_OUTPUT_VIEW_CHARS ? String(text.suffix(COMMAND_OUTPUT_VIEW_CHARS)) : text
+}
