@@ -1,0 +1,58 @@
+import Api
+import DeviceConnection
+
+// What a gemie may ask this phone for, checked as the original's `device-types.ts` checks it (its tests in
+// `device-connection.test.ts`): a request runs only for a gemie and a capability the person turned on, and only with an input
+// that is exactly what it says.
+
+func action(_ agent: String, _ capability: String) -> ApiDeviceAction {
+  ApiDeviceAction(id: "x1", agentId: agent, capability: capability, input: none)
+}
+
+test("a request runs only when the phone is connected and both its gemie and its capability are on") {
+  let phone = LocalDevice(id: "d1", credential: "k", linked: true, agentIds: ["a1"], capabilities: ["contacts"])
+  #expect(mayExecute(phone, action("a1", "contacts")))
+  #expect(!mayExecute(phone, action("a2", "contacts")))
+  #expect(!mayExecute(phone, action("a1", "calls")))
+  #expect(!mayExecute(LocalDevice(id: "d1", credential: "k", linked: false, agentIds: ["a1"], capabilities: ["contacts"]), action("a1", "contacts")))
+  #expect(!mayExecute(none, action("a1", "contacts")))
+}
+
+test("a number is only a destination") {
+  #expect(try phoneNumber(String.encode("+34 (600) 12-34.56")) == "+34600123456")
+  #expect(try phoneNumber(String.encode("112")) == "112")
+  for bad in ["12", "+1234567890123456", "*21*600123456#", "600123456,1234", "600123456;ext=1", "tel:600123456", ""] {
+    #expect((try? phoneNumber(String.encode(bad))) == none)
+  }
+  #expect((try? phoneNumber(none)) == none)
+}
+
+test("a contact query is a name, never a pattern") {
+  #expect(try contactQuery(String.encode("  Ana  ")) == "Ana")
+  for bad in ["A", "An%", "A_a", "An*", "An?"] {
+    #expect((try? contactQuery(String.encode(bad))) == none)
+  }
+}
+
+test("a calendar range starts before it ends and spans a week at most") {
+  let week = jsonObject(["start": String.encode("2026-12-01T00:00:00.000Z"), "end": String.encode("2026-12-08T00:00:00.000Z")])
+  #expect(try calendarRange(week).end.iso8601 == "2026-12-08T00:00:00.000Z")
+  let longer = jsonObject(["start": String.encode("2026-12-01T00:00:00.000Z"), "end": String.encode("2026-12-08T00:00:01.000Z")])
+  #expect((try? calendarRange(longer)) == none)
+  let backwards = jsonObject(["start": String.encode("2026-12-02T00:00:00.000Z"), "end": String.encode("2026-12-01T00:00:00.000Z")])
+  #expect((try? calendarRange(backwards)) == none)
+  #expect((try? calendarRange(none)) == none)
+}
+
+test("a message's text is optional and at most 2,000 characters") {
+  #expect(try smsBody(none) == "")
+  #expect(try smsBody(String.encode("On my way")) == "On my way")
+  #expect((try? smsBody(String.encode(String.repeating("a", count: 2001)))) == none)
+}
+
+test("a gemie's request decodes as the server leases it") {
+  let text = "{\"action\":{\"id\":\"x1\",\"agentId\":\"a1\",\"capability\":\"calendar\",\"input\":{\"start\":\"2026-12-01T00:00:00.000Z\",\"end\":\"2026-12-02T00:00:00.000Z\"}}}"
+  let next = try JSON.decode(ApiDeviceNext.self, from: text)
+  #expect(next.action?.capability == "calendar")
+  #expect(try JSON.decode(ApiDeviceNext.self, from: "{\"action\":null}").action == none)
+}

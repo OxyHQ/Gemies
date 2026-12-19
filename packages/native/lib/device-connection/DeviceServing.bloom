@@ -1,0 +1,334 @@
+// What the person's gemies ask this phone for, served while the app is in front: the original's `serveDevice` and
+// `executeOnDevice` (features/connections/runtime/). The phone asks the server for the next request (`POST /devices/:id/next`, over
+// HTTP: there is no socket for it), does it, and answers (`POST /devices/:id/actions/:actionId/result`). It asks only while someone
+// is signed in to the account it is connected for, the app is in front, and the person allowed at least one gemie and one
+// capability; with nothing waiting it asks less often (2.5 s, up to 12 s), and after a failure it waits longer (up to 30 s).
+//
+// A request is done once and only once: what it found is kept until the server has it, and a request whose lease ran out (409,
+// 410) is dropped, never done again (a dialer opened twice would be the person's surprise). Each request is checked against the
+// person's switches right before it runs and again before its answer leaves: a gemie or a capability turned off meanwhile gets
+// `access_revoked`, and what the system stopped allowing meanwhile `permission_denied`. A server that no longer knows this phone
+// (403, 404) makes it forget itself.
+
+import Api
+import Session
+
+/// What the phone answers a request with: whether it was done and what came of it.
+public struct PhoneAnswer: Equatable {
+  public let ok: Bool
+  public let result: JSONValue
+}
+
+/// Why a request was not done, as the server's tool reads it.
+public enum PhoneActionError: Error, Equatable {
+  /// What the gemie sent is not a request this phone does (a number with a dial code, a query of one letter, a range over a week).
+  case invalidInput
+  /// The system does not allow it (contacts, the calendar, the location), or nothing on the phone opens a call or a text.
+  case permissionDenied
+  /// The person turned that gemie or that capability off, or another account came to the front.
+  case accessRevoked
+  /// Anything else.
+  case unavailable
+}
+
+func failure(_ error: PhoneActionError) -> PhoneAnswer {
+  let code = switch error {
+  case .invalidInput:
+    "invalid_input"
+  case .permissionDenied:
+    "permission_denied"
+  case .accessRevoked:
+    "access_revoked"
+  case .unavailable:
+    "unavailable"
+  }
+  return PhoneAnswer(ok: false, result: jsonObject(["error": String.encode(code)]))
+}
+
+/// Whether the person allowed `action` on this phone: it is connected, and both its gemie and its capability are on.
+public func mayExecute(_ device: LocalDevice?, _ action: ApiDeviceAction) -> Bool {
+  guard let phone = device else { return false }
+  return phone.linked && phone.agentIds.contains(action.agentId) && phone.capabilities.contains(action.capability)
+}
+
+/// A number to dial or to text: only a destination, 3 to 15 digits with an optional `+`, spaces, brackets, dots and dashes
+/// dropped. Dial codes, extensions, pauses and URI parameters do something else on some dialers, so they never pass.
+public func phoneNumber(_ input: JSONValue?) throws -> String {
+  guard let raw = input?.string else { throw PhoneActionError.invalidInput }
+  if raw.count > 45 { throw PhoneActionError.invalidInput }
+  let number = try Regex("[ ().-]").replacing(in: raw, with: "")
+  if !(try Regex("^\\+?[0-9]{3,15}$").isMatch(number)) { throw PhoneActionError.invalidInput }
+  return number
+}
+
+/// A name to look up in the contacts: 2 to 100 characters, without the wildcards an address book would read as a pattern.
+public func contactQuery(_ input: JSONValue?) throws -> String {
+  guard let raw = input?.string else { throw PhoneActionError.invalidInput }
+  let query = raw.trimmed()
+  if query.count < 2 || query.count > 100 { throw PhoneActionError.invalidInput }
+  if try Regex("[%_*?]").isMatch(query) { throw PhoneActionError.invalidInput }
+  return query
+}
+
+/// The calendar range a gemie asked for: a start before an end, a week at most.
+public func calendarRange(_ input: JSONValue?) throws -> CalendarRange {
+  let fields = input?.object ?? [:]
+  guard let start = Date.parse(iso8601: fields["start"]?.string ?? ""), let end = Date.parse(iso8601: fields["end"]?.string ?? "") else {
+    throw PhoneActionError.invalidInput
+  }
+  let span = end.millisecondsSince1970 - start.millisecondsSince1970
+  if !(span > 0.0 && span <= 7.0 * 86_400_000.0) { throw PhoneActionError.invalidInput }
+  return CalendarRange(start: start, end: end)
+}
+
+/// A start and an end, a week apart at most.
+public struct CalendarRange: Equatable {
+  public let start: Date
+  public let end: Date
+}
+
+/// The text of a message to prepare: at most 2,000 characters, none when the gemie sent none.
+public func smsBody(_ input: JSONValue?) throws -> String {
+  guard let value = input else { return "" }
+  if jsonIsAbsentOrNull(value) { return "" }
+  guard let text = value.string else { throw PhoneActionError.invalidInput }
+  if text.count > 2000 { throw PhoneActionError.invalidInput }
+  return text
+}
+
+/// Does `action` on this phone. `authorize` throws `accessRevoked` once the person turned it off; it is asked again right before
+/// anything is read or opened.
+@MainActor
+func perform(_ action: ApiDeviceAction, _ authorize: () throws -> Void) async throws -> JSONValue {
+  if !(await systemAccess(action.capability, ask: false)) { throw PhoneActionError.permissionDenied }
+  let input = action.input?.object ?? [:]
+  switch action.capability {
+  case "contacts":
+    let query = try contactQuery(input["query"])
+    try authorize()
+    var found: [DeviceContact] = []
+    do { found = try await DeviceContacts.search(query, limit: 10) } catch let refused as DeviceContactsError {
+      throw refused == .denied ? PhoneActionError.permissionDenied : PhoneActionError.unavailable
+    }
+    return jsonObject([
+      "contacts": Array.encode(found) { contact in
+        jsonObject([
+          "name": String.encode(contact.name),
+          "phoneNumbers": Array.encode(contact.phoneNumbers.prefix(5)) { number in String.encode(number) },
+        ])
+      },
+    ])
+  case "calendar":
+    let range = try calendarRange(action.input)
+    try authorize()
+    var events: [CalendarEvent] = []
+    do { events = try await DeviceCalendar.events(from: range.start, to: range.end, limit: 20) } catch let refused as DeviceCalendarError {
+      throw refused == .denied ? PhoneActionError.permissionDenied : PhoneActionError.unavailable
+    }
+    return jsonObject([
+      "events": Array.encode(events) { event in
+        jsonObject([
+          "title": String.encode(event.title),
+          "start": String.encode(event.start.iso8601),
+          "end": String.encode(event.end.iso8601),
+        ])
+      },
+    ])
+  case "location":
+    try authorize()
+    do {
+      let here = try await Geolocation.current(highAccuracy: false)
+      return jsonObject([
+        "latitude": Double.encode(here.latitude),
+        "longitude": Double.encode(here.longitude),
+        "accuracyMeters": Double.encode(here.accuracy),
+      ])
+    } catch let refused as GeolocationError {
+      throw refused == .denied ? PhoneActionError.permissionDenied : PhoneActionError.unavailable
+    }
+  case "calls":
+    let number = try phoneNumber(input["number"])
+    guard let dial = URL.parse("tel:\(number)") else { throw PhoneActionError.invalidInput }
+    try authorize()
+    if !Browser.open(dial) { throw PhoneActionError.unavailable }
+    return jsonObject(["status": String.encode("dialer_opened")])
+  case "messages":
+    let number = try phoneNumber(input["number"])
+    let text = try smsBody(input["text"])
+    let query = text.isEmpty ? "" : "?body=\(percentEncoded(text))"
+    guard let compose = URL.parse("sms:\(number)\(query)") else { throw PhoneActionError.invalidInput }
+    try authorize()
+    if !Browser.open(compose) { throw PhoneActionError.unavailable }
+    return jsonObject(["status": String.encode("composer_opened")])
+  default:
+    throw PhoneActionError.invalidInput
+  }
+}
+
+/// A request done and its answer, kept until the server has it: it is never done again.
+struct PhoneDelivery {
+  let device: String
+  let action: ApiDeviceAction
+  let answer: PhoneAnswer
+}
+
+/// This phone serving one account's gemies; `followThisPhone` starts it and stops it.
+@MainActor
+final class PhoneServer {
+  let account: String
+  var closed = false
+  var running = false
+  var wakeAgain = false
+  /// The server refused the phone (401, 403, 404): it waits until the person changes it.
+  var blocked = false
+  var delay = 2.5
+  var timer: Task<Unit>? = none
+  var pending: PhoneDelivery? = none
+
+  init(account: String) {
+    self.account = account
+  }
+
+  func active() -> Bool {
+    !closed && AppLifecycle.isForeground && Session.shared.accountId == account
+  }
+
+  func wake() {
+    timer?.cancel()
+    timer = none
+    delay = 2.5
+    if running {
+      wakeAgain = true
+    } else if active() && !blocked {
+      later(0.0)
+    }
+  }
+
+  func later(_ seconds: Double) {
+    timer = Task.run { signal in
+      try await sleep(for: .milliseconds(Int(seconds * 1000.0)), cancellation: signal)
+      await self.step()
+    }
+  }
+
+  /// Something to serve: a delivery that still owes its answer, or a connected phone with a gemie and a capability on.
+  func wanted() -> Bool {
+    if pending != none { return true }
+    guard let device = ThisPhone.of(account).linked else { return false }
+    return !device.agentIds.isEmpty && !device.capabilities.isEmpty
+  }
+
+  func step() async {
+    if running || !active() || blocked { return }
+    running = true
+    var polled = false
+    do {
+      if let device = ThisPhone.of(account).linked, wanted() {
+        polled = true
+        try await serve(device)
+      }
+    } catch {
+      polled = true
+      failed(error)
+    }
+    running = false
+    if wakeAgain {
+      wakeAgain = false
+      wake()
+    } else if polled && active() && !blocked && wanted() {
+      later(delay)
+    }
+  }
+
+  func serve(_ device: LocalDevice) async throws {
+    let api = Session.shared.api(deviceKey: device.credential)
+    if pending == none {
+      guard let action = try await api.nextDeviceAction(device.id) else {
+        delay = min(max(2.5, delay * 1.5), 12.0)
+        return
+      }
+      if !active() { return }
+      let phone = ThisPhone.of(account)
+      let authorize = {
+        if !self.active() || phone.linked?.id != device.id || !mayExecute(phone.linked, action) {
+          throw PhoneActionError.accessRevoked
+        }
+      }
+      var answer = failure(.unavailable)
+      do {
+        try authorize()
+        answer = PhoneAnswer(ok: true, result: try await perform(action, authorize))
+      } catch let reason as PhoneActionError {
+        answer = failure(reason)
+      } catch {
+        answer = failure(.unavailable)
+      }
+      pending = PhoneDelivery(device: device.id, action: action, answer: answer)
+    }
+    guard let owed = pending else { return }
+    if closed || owed.device != device.id {
+      pending = none
+      return
+    }
+    let delivery = PhoneDelivery(device: owed.device, action: owed.action, answer: await stillAllowed(owed))
+    if closed { return }
+    pending = delivery
+    try await api.answerDeviceAction(device.id, action: delivery.action.id, ok: delivery.answer.ok, result: delivery.answer.result)
+    pending = none
+    delay = 2.5
+  }
+
+  /// The answer a request leaves with: what was found before a switch or the system's permission was turned off never leaves the
+  /// phone.
+  func stillAllowed(_ owed: PhoneDelivery) async -> PhoneAnswer {
+    if !owed.answer.ok { return owed.answer }
+    let capability = owed.action.capability
+    if capability != "calls" && capability != "messages" {
+      if !active() || !(await systemAccess(capability, ask: false)) { return failure(.permissionDenied) }
+    }
+    if !mayExecute(ThisPhone.of(account).linked, owed.action) { return failure(.accessRevoked) }
+    return owed.answer
+  }
+
+  func failed(_ error: Error) {
+    if closed || Session.shared.accountId != account { return }
+    let status = error.httpStatus ?? 0
+    if status == 401 || status == 403 || status == 404 {
+      blocked = true
+      pending = none
+      let phone = ThisPhone.of(account)
+      if status != 401 && !phone.busy { phone.forget() }
+    } else if pending != none && (status == 409 || status == 410) {
+      // The lease ran out: never do the request again.
+      pending = none
+    } else {
+      delay = min(delay * 2.0, 30.0)
+    }
+  }
+
+  func close() {
+    closed = true
+    timer?.cancel()
+    timer = none
+    pending = none
+  }
+}
+
+/// Serves `account`'s gemies on this phone from now on, waking when the app comes to the front and when the person changes the
+/// phone; returns the call that stops it. The root holds it while someone is signed in.
+@MainActor
+public func followThisPhone(account: String) -> () -> Void {
+  if !pairsHere() { return {} }
+  let server = PhoneServer(account: account)
+  let stopLife = AppLifecycle.onChange { _ in server.wake() }
+  let stopPhone = ThisPhone.of(account).watch {
+    server.blocked = false
+    server.wake()
+  }
+  server.wake()
+  return {
+    server.close()
+    stopLife()
+    stopPhone()
+  }
+}

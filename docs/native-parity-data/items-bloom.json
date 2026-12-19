@@ -74,6 +74,14 @@
       "origin": "packages/app/src/features/connections/runtime/device-hardware.ts#describeDevice",
       "items": ["platform.device-info"],
       "existing": ""
+    },
+    {
+      "id": "bloom-dial-intent",
+      "title": "Abrir el marcador y el redactor de SMS (tel:, sms:) en Android",
+      "needs": "Browser.open(\"tel:…\") y Browser.open(\"sms:…?body=…\") abren en Android una Custom Tab en vez del marcador (Intent.ACTION_DIAL) y el redactor (Intent.ACTION_SENDTO con smsto: y sms_body). Browser.canOpen ya responde por esos intents (queries tel y sms en bloom.json). Bloom lo está arreglando.",
+      "origin": "packages/app/modules/gemie-device-actions/android/src/main/java/expo/modules/gemiedeviceactions/GemieDeviceActionsModule.kt",
+      "items": ["platform.device-connection"],
+      "existing": ""
     }
   ],
   "merge": [
