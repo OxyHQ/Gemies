@@ -102,6 +102,9 @@ jobs:
       public-apks: false
       expect-package: ai.gemies.app
       upload-artifacts: true
+      # The native-purity gate (bloom's scripts/check-apk-purity.sh, at the commit built) on the signed AAB and every APK, before
+      # anything is archived or uploaded: no JavaScript runtime, React Native or Expo, every .so on its allow-list.
+      artifact-check: scripts/check-apk-purity.sh
       release-notes: >-
         [{"language":"en-US","text":"The new Gemies, built on Bloom: faster, a fresh design, live updates and calls with your gemies."},
         {"language":"es-ES","text":"El nuevo Gemies, hecho con Bloom: más rápido, nuevo diseño, novedades al momento y llamadas con tus gemies."}]
