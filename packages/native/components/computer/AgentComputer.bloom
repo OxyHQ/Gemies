@@ -5,8 +5,8 @@
 // Read again every few seconds only while the screen is in front and the app is (`useAgentComputer`'s `live`: the screen on show and
 // the app active): a view left open behind another screen, or in the background, must not keep the gemie's computer awake.
 //
-// The live browser (`browser-live-view.tsx`: its screenshot polled and pressed at a point of the page) is not here: Bloom draws no image
-// from the API's base64 bytes and gives no press position yet (the parity matrix's `agents.computer-browser`, `bloom:ag-browser-view`).
+// Its browser, live (`browser-live-view.tsx`): the page's picture read every second and a half while the browser is open and the screen
+// in front, a tap on it a click at the same point of the page, and the address, text, keys and scroll that do the rest.
 
 import Api
 import ComputerKit
@@ -17,6 +17,12 @@ import Settings
 let COMPUTER_STATUS_POLL = Duration.seconds(5)
 /// How often its receipts are read while the screen is in front.
 let COMPUTER_RECEIPTS_POLL = Duration.seconds(10)
+/// How often the browser's picture is read while it is open and the screen in front (`SCREENSHOT_POLL_MS`).
+let BROWSER_SCREENSHOT_POLL = Duration.milliseconds(1500)
+/// How long a browser action may wait: a navigation (25 s) on a host that was asleep (`ACTION_TIMEOUT_MS`).
+let BROWSER_ACTION_TIMEOUT = Duration.seconds(90)
+/// The most text the type field takes at once.
+let BROWSER_TYPE_MAX = 2000
 /// The page's column on a wide screen (`widePage`).
 let COMPUTER_COLUMN = 960.0
 let COMPUTER_SKELETON_MARK = 20.0
@@ -40,6 +46,9 @@ public struct AgentComputer: View {
   @State private var live: Bool = true
   @State private var path: String = WORKSPACE_ROOT
   @State private var starting: Bool = false
+  /// A browser action is on its way, and what the last one that failed said.
+  @State private var busy: Bool = false
+  @State private var actionError: String? = none
   private let prefs = Preferences.shared
   private let session = Session.shared
 
@@ -70,6 +79,30 @@ public struct AgentComputer: View {
     try await Session.shared.api().agentComputerFiles(id: agentId, path: path)
   }
 
+  /// The browser's picture, only read while it is open and the screen in front; the last one stays drawn while the next one comes.
+  @Query(
+    key: ["agent-computer", agentId, "screenshot"],
+    enabled: live && computer.value?.browser.state == "open",
+    refetchInterval: live ? BROWSER_SCREENSHOT_POLL : none,
+    retry: .never,
+  ) private var screenshot: ApiBrowserScreenshot = {
+    try await Session.shared.api().browserScreenshot(id: agentId)
+  }
+
+  /// One of the browser's actions, as the person (`useComputerActions`): its failure said under the picture, then everything read again.
+  func act(_ action: (AuthedAPI) async throws -> ApiBrowserStatus) {
+    busy = true
+    actionError = none
+    Task {
+      do { _ = try await action(session.api(timeout: BROWSER_ACTION_TIMEOUT)) } catch {
+        let reason = error.httpBody.flatMap { body in refusalText(body) } ?? String.common(.failed)
+        actionError = computerText("browser.actionFailed", prefs.locale).replacingOccurrences(of: "%{reason}", with: reason)
+      }
+      busy = false
+      QueryCache.shared.invalidate(["agent-computer", agentId])
+    }
+  }
+
   /// Turns the computer on, then reads it again.
   func start() {
     starting = true
@@ -90,6 +123,19 @@ public struct AgentComputer: View {
               Text(computerText("subtitle", locale)).foregroundStyle(.muted)
               Chip(computerText("state.\(found.computer.state)", locale)).size(.lg)
               if !found.granted { Text(computerText("notGranted", locale)).foregroundStyle(.muted) }
+            }
+            SettingsSection(computerText("browser.title", locale)) {
+              BrowserLiveView(
+                browser: found.browser,
+                screenshot: screenshot.value,
+                screenshotFailed: screenshot.error != none,
+                busy: busy,
+                error: actionError,
+                onInput: { input in act { api in try await api.browserInput(id: agentId, input: input) } },
+                onControl: { controller in act { api in try await api.browserControl(id: agentId, controller: controller) } },
+                onNavigate: { url in act { api in try await api.browserNavigate(id: agentId, url: url) } },
+                onOpen: { url in act { api in try await api.browserOpen(id: agentId, url: url) } },
+              )
             }
             SettingsSection(computerText("files.title", locale)) {
               WorkspaceFiles(
@@ -145,6 +191,155 @@ struct ComputerSkeleton: View {
     .frame(width: .full, maxWidth: COMPUTER_COLUMN)
     .padding(.md)
     .label("Loading")
+  }
+}
+
+/// The gemie's browser, live, for the person it works for (`BrowserLiveView`): a picture of the page and the person's hands on it. The page's
+/// own code never runs here: this draws a JPEG and sends points. Taking control is how a sign-in or a captcha gets done (the gemie's own
+/// actions are refused until it is handed back); any input from here acts as the owner.
+struct BrowserLiveView: View {
+  let browser: ApiBrowserStatus
+  let screenshot: ApiBrowserScreenshot?
+  let screenshotFailed: Bool
+  let busy: Bool
+  let error: String?
+  let onInput: (JSONValue) -> Void
+  let onControl: (String) -> Void
+  let onNavigate: (String) -> Void
+  let onOpen: (String?) -> Void
+  @State private var address: String = ""
+  @State private var text: String = ""
+  /// The picture's drawn size: a tap's point is read against it.
+  @State private var drawnWidth: Double = 0.0
+  @State private var drawnHeight: Double = 0.0
+  private let prefs = Preferences.shared
+
+  /// The address field's page: navigated to in an open browser, else opened at.
+  func submitAddress() {
+    guard let url = browserAddress(address) else { return }
+    if browser.state == "open" { onNavigate(url) } else { onOpen(url) }
+    address = ""
+  }
+
+  func sendText() {
+    if text.isEmpty || busy { return }
+    onInput(browserType(text))
+    text = ""
+  }
+
+  /// A tap on the picture, a click at the same point of the page.
+  func tap(_ x: Double, _ y: Double) {
+    if busy || screenshot == none { return }
+    if let point = viewportPoint(x: x, y: y, width: drawnWidth, height: drawnHeight) { onInput(browserClick(x: point.x, y: point.y)) }
+  }
+
+  /// The address field and its button.
+  func addressRow(_ placeholder: String, _ button: () -> View) -> some View {
+    let locale = prefs.locale
+    HStack(alignment: .bottom, spacing: .sm) {
+      TextField(Binding(get: address, set: { value in address = value }), computerText("browser.urlLabel", locale))
+      .placeholder(placeholder)
+      .keyboard(.url)
+      .autocapitalize(.none)
+      .autocorrect(false)
+      .onSubmit { submitAddress() }
+      .grow()
+      button()
+    }
+  }
+
+  var body: some View {
+    let locale = prefs.locale
+    if browser.state != "open" {
+      VStack(alignment: .leading, spacing: .md) {
+        Text(computerText("browser.closed", locale)).font(.body).weight(.medium)
+        Text(computerText("browser.closedHint", locale)).foregroundStyle(.muted)
+        addressRow(computerText("browser.urlPlaceholder", locale)) {
+          Button(Icon(.globalLine), Text(computerText("browser.openButton", locale)))
+          .disabled(busy)
+          .onPress { if browserAddress(address) != none { submitAddress() } else { onOpen(none) } }
+        }
+        if let said = error { Text(said) }
+      }
+    } else {
+      let owner = browser.controller == "owner"
+      VStack(alignment: .leading, spacing: .md) {
+        HStack(alignment: .center, spacing: .sm) {
+          Chip(computerText(owner ? "browser.youInControl" : "browser.agentInControl", locale)).size(.lg)
+          if owner {
+            Button(computerText("browser.handBack", locale)).disabled(busy).onPress { onControl("agent") }
+          } else {
+            Button(computerText("browser.takeControl", locale)).style(.outline).tint(.neutral).disabled(busy).onPress { onControl("owner") }
+          }
+        }
+        .wrap()
+        .justify(.between)
+        if !owner { Text(computerText("browser.takeControlHint", locale)).foregroundStyle(.muted) }
+        addressRow(browser.url.flatMap { url in url.isEmpty ? none : url } ?? computerText("browser.urlPlaceholder", locale)) {
+          Button(computerText("browser.go", locale))
+          .style(.outline)
+          .tint(.neutral)
+          .disabled(busy || browserAddress(address) == none)
+          .onPress { submitAddress() }
+        }
+        // The page's picture at the page's shape; a tap on it is a click at the same point (`viewportPoint`).
+        VStack(alignment: .center, spacing: .none) {
+          if let shot = screenshot {
+            Image(imageSource(base64: shot.data, mimeType: shot.mimeType), computerText("browser.screenLabel", locale))
+            .contentFit(.contain)
+            .frame(width: .full, height: .full)
+          } else {
+            Skeleton("rect").frame(width: .full, height: .full)
+          }
+        }
+        .frame(width: .full)
+        .aspectRatio(BROWSER_VIEWPORT_WIDTH / BROWSER_VIEWPORT_HEIGHT)
+        .corner(.md)
+        .clipped()
+        .when(busy) { v in v.opacity("60") }
+        .label(computerText("browser.screenLabel", locale))
+        .onLayout { e in
+          drawnWidth = e.nativeEvent.layout.width
+          drawnHeight = e.nativeEvent.layout.height
+        }
+        .onTap { point in tap(point.x, point.y) }
+        if screenshotFailed { Text(computerText("browser.disconnected", locale)).foregroundStyle(.muted) }
+        if let said = error { Text(said) }
+        HStack(alignment: .bottom, spacing: .sm) {
+          TextField(Binding(get: text, set: { value in text = value }), computerText("browser.typeLabel", locale))
+          .placeholder(computerText("browser.typePlaceholder", locale))
+          .autocapitalize(.none)
+          .autocorrect(false)
+          .maxLength(BROWSER_TYPE_MAX)
+          .onSubmit { sendText() }
+          .grow()
+          Button(computerText("browser.send", locale)).disabled(busy || text.isEmpty).onPress { sendText() }
+        }
+        HStack(alignment: .center, spacing: .sm) {
+          for key in LIVE_VIEW_KEYS {
+            Button(computerText("browser.keys.\(key)", locale))
+            .size(.sm)
+            .style(.outline)
+            .tint(.neutral)
+            .disabled(busy)
+            .onPress { onInput(browserKey(key)) }
+          }
+          Button(Icon(.arrowUp), Text(computerText("browser.scrollUp", locale)))
+          .size(.sm)
+          .style(.outline)
+          .tint(.neutral)
+          .disabled(busy)
+          .onPress { onInput(browserScroll(-BROWSER_SCROLL_STEP)) }
+          Button(Icon(.arrowDown), Text(computerText("browser.scrollDown", locale)))
+          .size(.sm)
+          .style(.outline)
+          .tint(.neutral)
+          .disabled(busy)
+          .onPress { onInput(browserScroll(BROWSER_SCROLL_STEP)) }
+        }
+        .wrap()
+      }
+    }
   }
 }
 

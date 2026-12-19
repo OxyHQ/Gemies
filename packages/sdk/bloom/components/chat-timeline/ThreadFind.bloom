@@ -16,7 +16,8 @@ public func matchingMessages(
   var matches = [String]()
   if needle.isEmpty { return matches }
   for (index, row) in rows.enumerated() {
-    if searchableText(index).contains(needle) { matches.append(row.id) }
+    // Ignoring case and accents, as every search of the apps does (`localizedStandardContains`): «reunion» finds «Reunión».
+    if searchableText(index).localizedStandardContains(needle) { matches.append(row.id) }
   }
   return matches
 }

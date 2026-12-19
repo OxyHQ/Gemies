@@ -911,8 +911,8 @@ struct GemieActivity: View {
         .endDate(today)
         .weekStart(1)
         .levels(activityLevels(read.maxCount ?? 0))
-        // The pressed day is the runtime's own (no type the language declares), so its count is read from the gemie's days by its date.
-        .onPressDay { day in toast.info(activityDayLine(day.date, activityCountOn(read.grid, day.date))) }
+        // The pressed day (`ActivityHeatmapDay`): its date and its count.
+        .onPressDay { day in toast.info(activityDayLine(day.date, day.count)) }
       } else {
         Skeleton("rect").frame(width: .full, height: ACTIVITY_SKELETON_HEIGHT).corner(.md)
       }

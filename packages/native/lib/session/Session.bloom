@@ -130,4 +130,11 @@ public final class Session {
     let owned = client().scoped()
     return clientAPI({ owned })
   }
+
+  /// The same calls, each waiting up to `timeout` for its answer instead of the client's 30 seconds: an action that may wake a sleeping
+  /// host and wait for a page to load (the gemie's browser, `ACTION_TIMEOUT_MS`).
+  public func api(timeout: Duration) -> AuthedAPI {
+    let owned = client().timeout(timeout).scoped()
+    return clientAPI({ owned })
+  }
 }

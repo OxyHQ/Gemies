@@ -73,6 +73,34 @@
         },
         "title": "Actividad reciente"
       },
+      "browser": {
+        "actionFailed": "No funcionó: %{reason}",
+        "agentInControl": "El Gemie tiene el control",
+        "closed": "El navegador del Gemie está cerrado.",
+        "closedHint": "Se abre cuando el Gemie navega, o puedes abrirlo para iniciar sesión en un sitio por él.",
+        "disconnected": "La pantalla no se está actualizando. Se reintentará.",
+        "go": "Ir",
+        "handBack": "Devolver al Gemie",
+        "keys": {
+          "Backspace": "Borrar",
+          "Enter": "Intro",
+          "Escape": "Esc",
+          "Tab": "Tab"
+        },
+        "openButton": "Abrir navegador",
+        "screenLabel": "El navegador del Gemie. Toca para hacer clic.",
+        "scrollDown": "Bajar",
+        "scrollUp": "Subir",
+        "send": "Enviar",
+        "takeControl": "Tomar el control",
+        "takeControlHint": "Toma el control para iniciar sesión o resolver un captcha. Tus clics y lo que escribas van a la página; no se guarda nada de lo que escribes.",
+        "title": "Navegador",
+        "typeLabel": "Texto a escribir",
+        "typePlaceholder": "Escribe en el campo seleccionado",
+        "urlLabel": "Dirección",
+        "urlPlaceholder": "Dirección de la página",
+        "youInControl": "Tienes el control — el Gemie espera"
+      },
       "files": {
         "empty": "Esta carpeta está vacía.",
         "off": "El ordenador está apagado. Enciéndelo para ver sus archivos.",

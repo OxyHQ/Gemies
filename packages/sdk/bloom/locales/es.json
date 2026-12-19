@@ -197,6 +197,14 @@
       "title": "No se pudo leer la conversación"
     },
     "feedbackFailed": "No se ha podido guardar tu opinión.",
+    "find": {
+      "count": "%{current} de %{total}",
+      "loadedOnly": "Solo se busca en los mensajes cargados aquí.",
+      "newer": "Coincidencia siguiente",
+      "none": "Sin coincidencias",
+      "older": "Coincidencia anterior",
+      "placeholder": "Buscar en la conversación"
+    },
     "followUp": {
       "queued": "Esperando para enviar tu mensaje…",
       "steering": "Enviando tu respuesta a %{agent}…"
@@ -217,6 +225,7 @@
       "export": "Exportar como Markdown",
       "exportFailed": "No se pudo exportar esta conversación.",
       "failed": "No funcionó. Inténtalo de nuevo.",
+      "find": "Buscar en la conversación",
       "inThisConversation": "En esta conversación",
       "linkCopied": "Enlace copiado",
       "more": "Acciones de la conversación",
@@ -289,7 +298,9 @@
     "turnFailedRetryHint": "Inténtalo de nuevo.",
     "turnInterrupted": "Alia se interrumpió antes de terminar.",
     "turns": {
-      "loadEarlier": "Cargar mensajes anteriores"
+      "attachment": "Adjunto",
+      "loadEarlier": "Cargar mensajes anteriores",
+      "title": "Ir a un turno"
     },
     "typing": "Respondiendo",
     "typingSuffix": "está escribiendo…",

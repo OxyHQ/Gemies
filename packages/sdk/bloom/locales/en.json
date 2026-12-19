@@ -197,6 +197,14 @@
       "title": "The conversation could not be read"
     },
     "feedbackFailed": "Your feedback couldn't be saved.",
+    "find": {
+      "count": "%{current} of %{total}",
+      "loadedOnly": "Only the messages loaded here are searched.",
+      "newer": "Next match",
+      "none": "No matches",
+      "older": "Previous match",
+      "placeholder": "Find in conversation"
+    },
     "followUp": {
       "queued": "Waiting to send your message…",
       "steering": "Sending your reply to %{agent}…"
@@ -217,6 +225,7 @@
       "export": "Export as Markdown",
       "exportFailed": "Couldn't export this conversation.",
       "failed": "That did not work. Try again.",
+      "find": "Find in conversation",
       "inThisConversation": "In this conversation",
       "linkCopied": "Link copied",
       "more": "Conversation actions",
@@ -289,7 +298,9 @@
     "turnFailedRetryHint": "Try again.",
     "turnInterrupted": "Alia was interrupted before finishing.",
     "turns": {
-      "loadEarlier": "Load earlier messages"
+      "attachment": "Attachment",
+      "loadEarlier": "Load earlier messages",
+      "title": "Jump to a turn"
     },
     "typing": "Replying",
     "typingSuffix": "is typing…",
