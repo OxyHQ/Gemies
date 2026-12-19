@@ -24,9 +24,12 @@ It is a cheaper subset of `bun run check` (what CI runs) on purpose: `check` typ
 every workspace and runs every suite, minutes rather than seconds, and a hook that slow
 gets skipped. Run `bun run check` yourself before a change you want to land first time.
 
-- It fails closed only when a check fails, or when the pinned Bun cannot be had (below).
-  Any other missing tool, no base to compare with or an unexpected error lets the push
-  through with a warning.
+- It fails closed when a check fails, when the pinned Bun cannot be had (below), or when
+  the worktree has no node_modules: Biome is always the repo's own (`node_modules/.bin/biome`,
+  the `@biomejs/biome` the root `package.json` pins), never `bunx biome`, which without
+  node_modules runs an unrelated npm package named `biome`. Run `bun install --frozen-lockfile`
+  in the worktree. No base to compare with or an unexpected error lets the push through with
+  a warning.
 - The checks read the working tree, so they speak only for the commit that is checked out.
 - `git push origin HEAD` is understood; deleting a branch and pushing a tag are never checked.
 
