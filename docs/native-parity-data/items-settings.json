@@ -744,14 +744,14 @@
       "id": "settings.power-entitlement",
       "item": "El selector de potencia solo si el plan lo permite (power-selector)",
       "ref": "packages/app/src/features/billing/runtime/legacy-power-entitlement.ts#canSelectAliaPower",
-      "status": "done",
+      "status": "partial",
       "covers": ["packages/app/src/features/billing/runtime/use-billing.ts"],
       "native": [
         "packages/native/components/billing/UsageScreen.bloom#loadEntitlements",
         "packages/native/app/_layout.bloom#canSelectPower"
       ],
       "size": "S",
-      "blocker": "none",
+      "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 3,
@@ -815,14 +815,14 @@
       "id": "settings.connectors",
       "item": "Conectados (/settings/connectors): cuentas de conectores con estado, quién las usa, reconectar, renombrar y desconectar",
       "ref": "packages/app/src/features/settings/ui/connectors-section.tsx#ConnectorsSection",
-      "status": "done",
+      "status": "partial",
       "native": [
         "packages/native/components/connectors/ConnectorsScreens.bloom#ConnectedPage",
         "packages/native/components/connectors/ConnectorsScreens.bloom#ConnectionRow",
         "packages/native/components/connectors/ConnectorsScreens.bloom#RenameDialog"
       ],
       "size": "M",
-      "blocker": "none",
+      "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 3,
@@ -952,12 +952,12 @@
       "ref": "packages/app/src/features/settings/ui/security-section.tsx#handleExport",
       "status": "missing",
       "size": "M",
-      "blocker": "bloom:settings-share-file",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 1,
       "wave": 4,
-      "note": "Web descarga un Blob; móvil usa la hoja de compartir con el texto. Faltan campo de fecha y guardar/compartir fichero."
+      "note": "Web descarga un Blob; móvil usa la hoja de compartir con el texto. Bloom ya da saveFile y FileBytes.share (#2260) y el campo de fechas (DateRangePicker, #2281), en el pin: falta el trabajo de la app."
     },
     {
       "id": "settings.personalization",
@@ -1069,7 +1069,7 @@
       "id": "settings.memory",
       "item": "Memoria (/settings/memory): dónde viven las memorias y si Alia las usa",
       "ref": "packages/app/src/features/settings/ui/memory-section.tsx#MemorySection",
-      "status": "done",
+      "status": "partial",
       "covers": [
         "packages/app/src/features/settings/ui/MemorySettings.bloom",
         "packages/app/src/features/settings/ui/MemorySettings.d.bloom.ts",
@@ -1084,7 +1084,7 @@
         "packages/native/state/assistant-kit/AssistantModel.bloom#recallEnabled"
       ],
       "size": "S",
-      "blocker": "none",
+      "blocker": ["session"],
       "noSession": false,
       "verified": "preview",
       "impact": 3,
@@ -1536,7 +1536,7 @@
       "id": "settings.activity-feed",
       "item": "Activity: bandeja de notificaciones agrupada por día con avatar, título, edad y resumen",
       "ref": "packages/app/app/(app)/(own-toolbar)/(tabs)/notifications.tsx#NotificationsScreen",
-      "status": "done",
+      "status": "partial",
       "covers": [
         "packages/app/src/features/notifications/model/notification-feed.ts",
         "packages/app/src/features/notifications/model/notification-center-items.ts",
@@ -1548,7 +1548,7 @@
         "packages/native/state/activity-kit/ActivityModel.bloom#feedEntries"
       ],
       "size": "M",
-      "blocker": "none",
+      "blocker": ["session"],
       "noSession": false,
       "verified": "preview",
       "impact": 4,
@@ -1695,25 +1695,25 @@
       "status": "partial",
       "native": ["packages/native/app/_layout.bloom#TabBadge"],
       "size": "M",
-      "blocker": ["bloom:notification-bell"],
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "Nativo: pestaña Activity con punto de no leídas. La campana de Bloom (NotificationBell, #2305) existe, pero falta un sitio del shell al final de cada barra raíz para ponerla como el original (gap notification-bell)."
+      "note": "Nativo: pestaña Activity con punto de no leídas. La campana con contador y su centro desplegable ya existen en BloomUI (NotificationBell, NotificationCenter, en el pin): falta usarlos en la app."
     },
     {
       "id": "settings.notifications-realtime",
       "item": "Notificación nueva en vivo (evento del socket invalida la bandeja y el contador)",
       "ref": "packages/app/src/features/notifications/runtime/use-notifications.ts#useNotifications",
-      "status": "done",
+      "status": "partial",
       "covers": ["packages/app/src/features/notifications/runtime/use-notifications.ts"],
       "native": [
         "packages/native/lib/app-realtime/AppRealtime.bloom#followAppRealtime",
         "packages/native/components/activity/ActivityScreen.bloom#startActivity"
       ],
       "size": "M",
-      "blocker": "none",
+      "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 4,
@@ -1818,7 +1818,8 @@
         "packages/native/lib/device-push/DevicePush.bloom#sendPushToken",
         "packages/sdk/bloom/lib/api/Client.bloom#registerWebPush",
         "packages/native/bloom.json"
-      ]
+      ],
+      "blocker": ["session"]
     },
     {
       "id": "settings.push-web-click",
@@ -1834,7 +1835,8 @@
       "native": [
         "packages/native/lib/device-push/DevicePush.bloom#pushTarget",
         "packages/native/lib/device-push/DevicePush.bloom#followDevicePush"
-      ]
+      ],
+      "blocker": ["session"]
     },
     {
       "id": "settings.local-notifications",
@@ -1859,14 +1861,6 @@
       "existing": ""
     },
     {
-      "id": "settings-share-file",
-      "title": "Guardar o compartir un fichero generado",
-      "needs": "API de la std para descargar un fichero en web y compartirlo con la hoja del sistema en móvil (más un campo de fecha).",
-      "origin": "packages/app/src/features/settings/ui/security-section.tsx#SecuritySection",
-      "items": ["settings.security-audit-export"],
-      "existing": ""
-    },
-    {
       "id": "settings-plan-card",
       "title": "Tarjeta del plan de Ajustes",
       "needs": "Un nodo SettingsPlanCard en el lenguaje (el original lo usa de @oxy.so/bloom/settings-modal/pages, con su ilustración); hoy la app compone una Card.",
@@ -1880,14 +1874,6 @@
       "needs": "El selector USD/EUR/FAIR de Oxy (DisplayCurrencySelector, useDisplayPrice) como nodo o módulo de Bloom.",
       "origin": "packages/app/src/features/billing/ui/subscribe-shared.tsx#BillingToggle",
       "items": ["route:/subscribe"],
-      "existing": ""
-    },
-    {
-      "id": "notification-bell",
-      "title": "Un sitio del shell para la campana al final de cada barra",
-      "needs": "NotificationBell (NotificationCenter, Bloom #2305) ya existe. Falta dónde ponerla como el original: al final de la barra de cada página, tras sus propias acciones (_layout.tsx: «The bell is every page's»), y en la de la conversación salvo en compacto. Bloom no tiene para el final de las barras raíz lo que .rootToolbarLeading da para su principio (un entorno del shell, p. ej. .rootToolbarTrailing { … }); ponerla pantalla por pantalla sería pegamento de la app.",
-      "origin": "packages/app/src/features/notifications/ui/notifications-bell.tsx#NotificationsBell",
-      "items": ["settings.notifications-bell"],
       "existing": ""
     }
   ]

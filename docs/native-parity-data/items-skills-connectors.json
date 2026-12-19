@@ -400,8 +400,8 @@
       "id": "connectors.store",
       "item": "Tienda de conectores (/connectors): buscar, categorías, lista con logo, insignia y número de herramientas",
       "ref": "packages/app/app/(app)/connectors.tsx#ConnectorsScreen",
-      "status": "done",
-      "blocker": "none",
+      "status": "partial",
+      "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 3,
@@ -508,8 +508,8 @@
       "id": "connectors.load-more",
       "item": "Paginación: «N más» al pie de la lista de conectores",
       "ref": "packages/sdk/src/components/connectors/GemieConnectorsStore.tsx#GemieConnectorsStore",
-      "status": "done",
-      "blocker": "none",
+      "status": "partial",
+      "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 2,
@@ -517,13 +517,14 @@
         "packages/native/components/connectors/ConnectorsScreens.bloom#ConnectorsCatalogue",
         "packages/native/components/connectors/ConnectorsScreens.bloom#loadStore"
       ],
-      "note": "Pide 30 por página (nextOffset) y pone el botón con el resto; el estado «cargando más» es del botón. Con cuenta real no se ha ejecutado."
+      "note": "Pide 30 por página (nextOffset) y pone el botón con el resto; el estado «cargando más» es del botón. Con cuenta real no se ha ejecutado.",
+      "size": "S"
     },
     {
       "id": "connectors.connect",
       "item": "Conectar una cuenta: inicio de sesión del proveedor y vuelta a la app (gemies://connectors); «añadir otra cuenta»",
       "ref": "packages/sdk/src/runtime/connectors.ts#connectConnector",
-      "status": "done",
+      "status": "partial",
       "noSession": false,
       "verified": "code",
       "impact": 4,
@@ -541,7 +542,7 @@
       "size": "M",
       "wave": 2,
       "note": "Portado de runtime/connectors.ts: POST /mcp/connect con returnTo (/connectors en la web, gemies://connectors en la app) y Browser.openAuthSession; la vuelta termina con POST /mcp/oauth/complete y se queda donde estaba; «Añadir cuenta» si ya hay cuentas. Sin probar con un proveedor real (necesita sesión).",
-      "blocker": "none"
+      "blocker": ["session"]
     },
     {
       "id": "connectors.custom-server",
@@ -611,8 +612,8 @@
       "id": "connectors.disconnect",
       "item": "Desconectar una cuenta: confirmación y borrado (puede fallar con 502 y reintentarse)",
       "ref": "packages/sdk/src/runtime/connectors.ts#disconnectConnector",
-      "status": "done",
-      "blocker": "none",
+      "status": "partial",
+      "blocker": ["session"],
       "noSession": false,
       "verified": "preview",
       "impact": 3,
@@ -620,13 +621,14 @@
         "packages/native/components/connectors/ConnectorsScreens.bloom#ConnectedPage",
         "packages/sdk/bloom/lib/api/Client.bloom#disconnectConnector"
       ],
-      "note": "Diálogo destructivo; en la vista previa quita la fila sin llamar al API. Con cuenta real es código leído."
+      "note": "Diálogo destructivo; en la vista previa quita la fila sin llamar al API. Con cuenta real es código leído.",
+      "size": "S"
     },
     {
       "id": "connectors.reconnect",
       "item": "Reconectar una cuenta cuyo acceso caducó",
       "ref": "packages/sdk/src/runtime/connectors.ts#reconnectConnector",
-      "status": "done",
+      "status": "partial",
       "noSession": false,
       "verified": "code",
       "impact": 3,
@@ -638,7 +640,7 @@
       "size": "S",
       "wave": 2,
       "note": "Ajustes › Conectados: «Reconectar» sólido si la cuenta no está conectada y de contorno si lo está; POST /mcp/:id/reconnect con la misma sesión de autenticación que connectors.connect. Sin probar con sesión.",
-      "blocker": "none"
+      "blocker": ["session"]
     },
     {
       "id": "connectors.rename",
@@ -693,8 +695,8 @@
       "id": "accounts.page",
       "item": "Ajustes › Cuentas conectadas (WhatsApp y Telegram): pantalla y estados",
       "ref": "packages/sdk/src/components/accounts/GemieConnectedAccounts.tsx#GemieConnectedAccounts",
-      "status": "done",
-      "blocker": "none",
+      "status": "partial",
+      "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 2,

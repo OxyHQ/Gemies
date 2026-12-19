@@ -75,19 +75,9 @@
       "from": ["chat-webview", "rt-webview"]
     },
     {
-      "id": "bloom-websocket-socketio",
-      "title": "Socket.IO sobre el WebSocket de la std",
-      "from": ["platform-websocket"]
-    },
-    {
       "id": "bloom-audio-playback",
       "title": "Reproductor de audio en la std",
       "from": ["chat-audio-playback", "platform-audio-playback"]
-    },
-    {
-      "id": "bloom-share-sheet",
-      "title": "Hoja de compartir y guardar ficheros del sistema",
-      "from": ["chat-share-sheet", "platform-share-sheet", "settings-share-file"]
     }
   ]
 }
