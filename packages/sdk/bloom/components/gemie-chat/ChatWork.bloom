@@ -111,7 +111,10 @@ func webSearchSteps(_ steps: [WorkWebStep]) -> [WebSearchStep] {
       query: step.query,
       icon: webStepGlyph(step.kind),
       meta: step.meta,
-      sources: step.sources.map { WebSearchSource(title: $0.title, domain: $0.domain, href: $0.href, faviconUrl: $0.faviconUrl) },
+      // A known site draws its brand's mark (`brandOf` in the kit's work log); Bloom's set has no Instagram logo, which keeps its favicon.
+      sources: step.sources.map {
+        WebSearchSource(title: $0.title, domain: $0.domain, href: $0.href, faviconUrl: $0.faviconUrl, brand: webSearchBrand(of: $0.domain))
+      },
     )
   }
 }

@@ -7,20 +7,17 @@
 
 import ChatKit
 
-/// How many photos one pick offers. The original lets the person choose any number (`allowsMultipleSelection`); Bloom's picker asks for a count.
-let PHOTO_PICK_LIMIT = 20
-
 /// What a pick, a drop or a paste gave: the photos that joined, the names of those that could not be read, and the names of the files that are no
-/// photo (a video from the picker, a PDF dropped or pasted), which the app does not attach yet.
+/// photo (a video or a PDF dropped or pasted), which the app does not attach yet.
 public struct PickedPhotos {
   public let attachments: [ChatAttachment]
   public let unreadable: [String]
   public let others: [String]
 }
 
-/// Shows the photo picker; none when the person cancels.
+/// Shows the photo picker, photos only and as many as the person chooses (`mediaTypes: Images`, `allowsMultipleSelection`); none when the person cancels.
 public func pickPhotos() async -> PickedPhotos {
-  await photoAttachments(await PhotoPicker.pick(limit: PHOTO_PICK_LIMIT))
+  await photoAttachments(await PhotoPicker.pick(limit: none, filter: .images))
 }
 
 /// The pictures among `files` as attachments. A photo is read into the `data:` URL the turn carries (scaled down, `ATTACH_IMAGE_SIDE`); one that

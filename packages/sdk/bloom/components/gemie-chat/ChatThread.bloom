@@ -249,7 +249,7 @@ func bubbleArrival(_ order: Int, outgoing: Bool) -> BubbleArrival {
   let wait = Double(order) * ARRIVAL_STAGGER
   return BubbleArrival(
     fade: KeyframeTrack.opacity(from: 0.0, arrivalFrames(0.0, 1.0, wait, 240.0)),
-    // A gemie's bubble does not come in from the side: its `x` never plays (`ChatArrival`).
+    // A gemie's bubble does not come in from the side: `ChatArrival` never plays its `x`.
     x: KeyframeTrack.x(from: 0.0, arrivalFrames(0.0, 0.0, wait, 240.0)),
     y: KeyframeTrack.y(from: 9.0, arrivalFrames(9.0, 0.0, wait, 240.0)),
     grow: KeyframeTrack.scale(from: 0.965, arrivalFrames(0.965, 1.0, wait, 240.0)),
@@ -257,8 +257,9 @@ func bubbleArrival(_ order: Int, outgoing: Bool) -> BubbleArrival {
 }
 
 /// A bubble as it arrives (`GemieBubbleArrival`): played once, when it is drawn while its arrival lasts; `order` is its place in its delivery
-/// (-1: it was already there, and draws still). It grows about its centre: the original's corner (`transformOrigin`) waits for Compose's
-/// `.anchor` on a stack. Reduced motion plays nothing (the runtime's `.keyframes`).
+/// (-1: it was already there, and draws still). It grows from its bottom corner on its own side (`transformOrigin`), a gemie's from the
+/// leading one, the person's from the trailing one, and only the person's comes in from the side. Reduced motion plays nothing (the runtime's
+/// `.keyframes`).
 struct ChatArrival: View {
   let order: Int
   var outgoing: Bool = false
@@ -267,13 +268,21 @@ struct ChatArrival: View {
   var body: some View {
     if order < 0 {
       content()
-    } else {
-      let play = bubbleArrival(order, outgoing: outgoing)
+    } else if outgoing {
+      let play = bubbleArrival(order, outgoing: true)
       VStack(alignment: .leading, spacing: .none) { content() }
       .keyframes(play.fade, true)
-      .keyframes(play.x, outgoing)
+      .keyframes(play.x, true)
       .keyframes(play.y, true)
       .keyframes(play.grow, true)
+      .anchor(.bottomTrailing)
+    } else {
+      let play = bubbleArrival(order, outgoing: false)
+      VStack(alignment: .leading, spacing: .none) { content() }
+      .keyframes(play.fade, true)
+      .keyframes(play.y, true)
+      .keyframes(play.grow, true)
+      .anchor(.bottomLeading)
     }
   }
 }
@@ -1061,6 +1070,8 @@ struct ChatLines: View {
       // Gemies' own look: the animated colour field behind the lines (Allo's and Mention's chats keep the theme's background).
       ambient: true,
       newMessagesLabel: String(localized: "chat.newMessages", locale: ChatHost.shared.locale),
+      // Down to the end whenever the reader is above it (`ScrollToBottomButton` with `useAtBottom`), also while a reply grows.
+      latestLabel: String(localized: "chat.scrollToLatest", locale: ChatHost.shared.locale),
     )
   }
 }

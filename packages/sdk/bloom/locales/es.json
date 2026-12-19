@@ -315,6 +315,7 @@
     "richBlocks": {
       "source": "Fuente: %{source}"
     },
+    "scrollToLatest": "Ir a los últimos mensajes",
     "search": {
       "backToLatest": "Volver a lo último",
       "empty": "No hay coincidencias.",

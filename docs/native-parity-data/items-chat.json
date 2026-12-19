@@ -51,7 +51,7 @@
       "verified": "code",
       "impact": 2,
       "wave": 4,
-      "note": "Como GemieBubbleArrival: la pregunta de la persona entra desde su lado (185 ms), las burbujas de un gemie suben y crecen (240 ms) y las que llegan juntas se escalonan 110 ms; cada burbuja que el stream termina entra en la cola y no vuelve a entrar al guardarse, las respuestas de Alia (plain) no se animan, y leer o cambiar de conversación no reproduce nada (arrivingMessages). Una línea que sale de la vista y vuelve no entra otra vez; con movimiento reducido nada se mueve. Diferencia: crece desde su centro y no desde su esquina (transformOrigin), porque Compose no da .anchor a un VStack. No visto en dispositivo.",
+      "note": "Como GemieBubbleArrival: la pregunta de la persona entra desde su lado (185 ms), las burbujas de un gemie suben y crecen (240 ms) y las que llegan juntas se escalonan 110 ms; cada burbuja que el stream termina entra en la cola y no vuelve a entrar al guardarse, las respuestas de Alia (plain) no se animan, y leer o cambiar de conversación no reproduce nada (arrivingMessages). Una línea que sale de la vista y vuelve no entra otra vez; con movimiento reducido nada se mueve. Crece desde su esquina inferior de su lado (transformOrigin): la de un gemie desde la inicial y la de la persona desde la final (.anchor, también en Android desde Bloom #2355). Diferencia: en RTL la esquina no se invierte (un transform de Bloom nunca se refleja). No visto en dispositivo.",
       "native": [
         "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatArrival",
         "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#arrivingLines"
@@ -513,12 +513,12 @@
         "packages/sdk/src/runtime/use-agent-activity.ts"
       ],
       "size": "L",
-      "blocker": ["bloom:chat-websearch-brand", "session"],
+      "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 4,
       "wave": 1,
-      "note": "Portado de work-log.ts y ThreadRow: «Trabajó N min», TaskList de BloomUI (una tarea por llamada que no es web, sus argumentos como chips, el archivo de generateFile, error o sin terminar; plegada al acabar) y WebSearch (búsquedas con su recuento, páginas leídas, investigación con sus fuentes citadas; las fuentes con el favicon que trae el resultado), contados por lo que de verdad llegó (Bloom #2162). Mientras el turno trabaja: AgentProgress con las tareas y el rastro con «Trabajando». Faltan: una página leída sin favicon del resultado lleva el punto (la SDK de Bloom de Clarity no tiene resolveFaviconUrl), la marca de cada sitio (WebSearch no la dibuja aún). Probado con pruebas; no visto con cuenta. El progreso en vivo de una investigación (alia.research_progress) ya es su paso del rastro hasta que se guarda, con sus fuentes del último fotograma. Los pasos de un agente externo son su propio registro (chat.agent-work).",
+      "note": "Portado de work-log.ts y ThreadRow: «Trabajó N min», TaskList de BloomUI (una tarea por llamada que no es web, sus argumentos como chips, el archivo de generateFile, error o sin terminar; plegada al acabar) y WebSearch (búsquedas con su recuento, páginas leídas, investigación con sus fuentes citadas; las fuentes con el favicon que trae el resultado), contados por lo que de verdad llegó (Bloom #2162). Mientras el turno trabaja: AgentProgress con las tareas y el rastro con «Trabajando». Un sitio conocido lleva su marca en su color (WebSearchSource(brand: webSearchBrand(of:)), Bloom #2312; GitHub, GitLab, X, Reddit…); Instagram no: Bloom deja su logo fuera del juego a petición de Meta, así que lleva su favicon. Falta: una página leída sin favicon del resultado lleva el punto (la SDK de Bloom de Clarity no tiene resolveFaviconUrl). Probado con pruebas; no visto con cuenta. El progreso en vivo de una investigación (alia.research_progress) ya es su paso del rastro hasta que se guarda, con sus fuentes del último fotograma. Los pasos de un agente externo son su propio registro (chat.agent-work).",
       "slices": [
         "Guardar las llamadas de herramienta del mensaje en ChatMessage (historial y flujo)",
         "Etiquetas de herramienta y estado (hecho, en curso, error)",
@@ -1603,15 +1603,15 @@
       "id": "chat.scroll-latest",
       "item": "Botón «Volver a lo último» cuando se ha subido; el hilo sigue al final al llegar texto",
       "ref": "packages/sdk/src/hooks/useAtBottom.ts#useAtBottom",
-      "status": "partial",
+      "status": "done",
       "size": "S",
-      "blocker": ["bloom:chat-scroll-latest"],
+      "blocker": "none",
       "noSession": false,
       "native": ["packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatThread"],
-      "verified": "preview",
+      "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "Abre en lo último y lo sigue mientras la persona está al final (ConversationLines); si sube, nada se mueve bajo ella. El botón «Nuevos mensajes» de ConversationLines solo sale si llegan líneas nuevas estando arriba: no mientras una respuesta crece en la cola ni al subir sin novedades. El original (ScrollToBottomButton con useAtBottom) lo enseña siempre que la persona está a más de 50 px del final."
+      "note": "Abre en lo último y lo sigue mientras la persona está al final (ConversationLines); si sube, nada se mueve bajo ella. Lejos del final sale el botón «Ir a los últimos mensajes» (ConversationLines(latestLabel:), Bloom #2349), también mientras una respuesta crece en la cola y sin líneas nuevas, como ScrollToBottomButton con useAtBottom; si llegaron líneas estando arriba dice «Nuevos mensajes». No visto en dispositivo."
     },
     {
       "id": "chat.date-stamps",
@@ -2162,9 +2162,9 @@
       "id": "chat.attach-photos",
       "item": "Menú «+»: Fotos (elegir de la galería, varias)",
       "ref": "packages/app/src/features/chat/ui/composer/add-menu.tsx#useComposerAddMenu",
-      "status": "partial",
+      "status": "done",
       "size": "S",
-      "blocker": ["bloom:chat-photo-picker"],
+      "blocker": "none",
       "noSession": false,
       "native": [
         "packages/sdk/bloom/components/gemie-chat/ChatBody.bloom#AddMenu",
@@ -2174,7 +2174,7 @@
       "verified": "code",
       "impact": 4,
       "wave": 1,
-      "note": "Fotos abre el selector del sistema (PhotoPicker de Bloom), lee cada foto a data: URL reducida (como la cámara) y la deja como miniatura del borrador; la que no se lee se dice y no se añade. Sin probar en dispositivo. Diferencias: el selector de Bloom pide un número (20; el original no limita) y puede ofrecer vídeos, que se descartan (Bloom: PhotoPicker solo imágenes y sin tope)."
+      "note": "Fotos abre el selector del sistema solo con imágenes y sin tope (PhotoPicker.pick(limit: none, filter: .images), Bloom #2353; mediaTypes Images y allowsMultipleSelection del original), lee cada foto a data: URL reducida (como la cámara) y la deja como miniatura del borrador; la que no se lee se dice y no se añade. Sin probar en dispositivo."
     },
     {
       "id": "chat.attach-files",
@@ -2307,12 +2307,12 @@
         "packages/app/src/features/chat/runtime/save-image.ts"
       ],
       "size": "L",
-      "blocker": "none",
+      "blocker": ["bloom:chat-gallery-panel"],
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "wave": 4,
-      "note": "«Lienzo» en el «+» abre la hoja del lienzo con el último artefacto de la conversación que no es una imagen (CodePanel), o «Los archivos que Alia escriba en este chat aparecerán aquí». Los artefactos se leen de los mensajes y de la respuesta en curso, así que una conversación recargada también los tiene (el original solo guardaba los del flujo). Falta la galería de imágenes con guardar en el dispositivo (saveImage).",
+      "note": "«Lienzo» en el «+» abre la hoja del lienzo con el último artefacto de la conversación que no es una imagen (CodePanel), o «Los archivos que Alia escriba en este chat aparecerán aquí». Los artefactos se leen de los mensajes y de la respuesta en curso, así que una conversación recargada también los tiene (el original solo guardaba los del flujo). Falta la galería de imágenes con guardar en el dispositivo (saveImage): PhotoLibrary.save (Bloom #2360) ya guarda, pero BloomUI no tiene el panel de galería (gap chat-gallery-panel).",
       "slices": ["Galería de imágenes con guardar en el dispositivo (saveImage)"],
       "native": [
         "packages/sdk/bloom/components/gemie-chat/ChatBody.bloom#AddMenu",
@@ -2864,22 +2864,6 @@
   ],
   "gaps": [
     {
-      "id": "chat-scroll-latest",
-      "title": "ConversationLines no ofrece volver a lo último al subir",
-      "needs": "Que ConversationLines enseñe su botón de ir al final siempre que la persona está lejos del final (el original: a más de 50 px), también mientras una respuesta crece en la cola y sin líneas nuevas; hoy solo sale cuando llegan ids nuevos estando arriba",
-      "origin": "packages/sdk/src/components/GemieChatContent.tsx#ScrollToBottomButton",
-      "items": ["chat.scroll-latest"],
-      "existing": "ConversationLines(newMessagesLabel:) y ConversationNewMessages, con onAwayFromBottom"
-    },
-    {
-      "id": "chat-photo-picker",
-      "title": "PhotoPicker sin filtro de imágenes ni selección sin tope",
-      "needs": "PhotoPicker.pick que ofrezca solo imágenes y deje elegir sin tope (el original: expo-image-picker con mediaTypes Images y allowsMultipleSelection); hoy pide un límite y ofrece también vídeos, que la app descarta",
-      "origin": "packages/app/src/shared/platform/use-image-picker.ts#useImagePicker",
-      "items": ["chat.attach-photos"],
-      "existing": "PhotoPicker.pick(limit:source:)"
-    },
-    {
       "id": "chat-markdown-extend",
       "title": "Markdown de Bloom sin extensiones",
       "needs": "Un gancho para bloques con valla propia (```compactlist), enlazar [n] de citas, resaltado y botón de copiar en el bloque de código de Markdown(...) (las tablas GFM ya las dibuja, Bloom #2250)",
@@ -2953,11 +2937,11 @@
     },
     {
       "id": "chat-patch-view",
-      "title": "Sin visor de cambios en BloomUI",
-      "needs": "PatchView (Code, Bloom #2310 y #2327) ya dibuja el parche de un archivo y toma comentarios de línea. Falta el visor de cambios sobre él (ChangesViewer: una sección plegable por archivo con su operación, +/− y copiar la ruta, árbol de archivos, plegar o abrir todo, unificado o dividido).",
+      "title": "El ChangesViewer de Bloom no deja comentar líneas",
+      "needs": "ChangesViewer (Code, Bloom #2342) dibuja su propio PatchView en cada ChangedFileSection, sin forma de pasarle selection, onSelectLines, annotated y annotation. El visor del original comenta líneas en cada archivo (AnnotatedPatch dentro de FileChangeSection, con DiffCommentsProvider) y el chat lo hace hoy (ChatAnnotatedPatch): falta que ChangesViewer y ChangedFileSection tomen esos cuatro de PatchView por archivo (o un constructor del parche por archivo con su layout y wrap). Hasta entonces el diálogo propio sigue.",
       "origin": "packages/sdk/src/components/diff/PatchLines.tsx#PatchLines",
       "items": ["chat.file-changes-card", "chat.diff-viewer", "chat.turn-checkpoints"],
-      "existing": ""
+      "existing": "ChangesViewer(changes:header:onCopyPath:), ChangedFileSection, ChangesFileTree, PatchView(layout: .split) (Bloom #2342)"
     },
     {
       "id": "chat-composer-content",
@@ -2968,12 +2952,12 @@
       "existing": ""
     },
     {
-      "id": "chat-websearch-brand",
-      "title": "WebSearch sin marca de sitio",
-      "needs": "La marca de cada fuente en WebSearch de BloomUI (WebSearchBrand del kit: github, gitlab, bitbucket…, por dominio registrable), en lugar del punto.",
-      "origin": "packages/sdk/src/lib/work-log.ts#webSearchLog",
-      "items": ["chat.work-summary"],
-      "existing": ""
+      "id": "chat-gallery-panel",
+      "title": "Sin panel de galería en BloomUI",
+      "needs": "El panel de galería del kit (AiChatGalleryPanel) en BloomUI para web, Android e iOS: las imágenes del lienzo de la conversación y luego las de la Biblioteca en mosaico, ampliar y reducir una, descargar cada una (onDownload, que la app hará con PhotoLibrary.save(_:name:mimeType:) o save(bytes:)) y su menú «más» (abrir, borrar una de la Biblioteca). Hoy AiChatGalleryPanel es solo un nodo del objetivo React, sin runtime de Android.",
+      "origin": "packages/app/src/shell/workspace-panel.tsx#GalleryPanel",
+      "items": ["chat.canvas-open"],
+      "existing": "AiChatGalleryPanel (solo objetivo React), Gallery (visor a pantalla completa), PhotoLibrary.save (Bloom #2360)"
     }
   ],
   "ignorePrefixes": [
