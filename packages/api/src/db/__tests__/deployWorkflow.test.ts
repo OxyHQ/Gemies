@@ -547,6 +547,9 @@ describe('runtime secrets live in SSM only; no workflow writes one', () => {
     // The QA account's key: the runner signs it in for one run (`scripts/canary-qa-session.mjs`)
     // and signs it out after. Never runtime configuration, never written anywhere.
     'production-chat-canary.yml': ['ALIA_CANARY_OXY_QA_KEY'],
+    // The test account's password: the Android release signs it in for its signed-in smoke on an emulator (oxy#2785).
+    'android-release.yml': ['OXY_TEST_ACCOUNT_PASSWORD'],
+    'android-internal-bloom.yml': ['OXY_TEST_ACCOUNT_PASSWORD'],
   };
 
   it('read every deploy workflow', () => {
