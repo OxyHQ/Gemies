@@ -193,3 +193,107 @@ public func fileParts(_ content: JSONValue?) -> [ChatFile] {
 /// The files the thread draws: pictures that are not a channel's sticker. A sticker and any other file wait for Bloom's `StickerMessage` and
 /// `FileMessage` on the DOM and Compose, a voice note for audio playback.
 public func storedPictures(_ files: [ChatFile]) -> [ChatFile] { files.filter { file in file.mime.hasPrefix("image/") && file.kind != "sticker" } }
+
+/// One option of a poll being written in the share form: its id (`1`, `2`… in the order they were added) and its label.
+public struct RichOption: Equatable, Identifiable {
+  public let id: String
+  public var label: String = ""
+}
+
+/// What the share form holds (`RichMessageForm`'s fields): a poll's question and options, a contact's name, phone and email, a place's coordinates,
+/// name and address. A poll starts with two empty options.
+public struct RichFields: Equatable {
+  public var question: String = ""
+  public var options: [RichOption] = [RichOption(id: "1"), RichOption(id: "2")]
+  public var name: String = ""
+  public var phone: String = ""
+  public var email: String = ""
+  public var latitude: String = ""
+  public var longitude: String = ""
+  public var title: String = ""
+  public var address: String = ""
+
+  public init() {}
+}
+
+/// The fewest and most options a poll has.
+public let POLL_MIN_OPTIONS = 2
+public let POLL_MAX_OPTIONS = 10
+
+/// The card the share form sends (`readForm`): a `poll`, `contact` or `location` part, its words trimmed; none until it is one a thread draws
+/// (`isChatMessageMedia`: lengths, a phone or an email, coordinates on the globe, two to ten distinct options).
+public func richMedia(_ kind: String, _ fields: RichFields) -> JSONValue? {
+  if kind == "poll" {
+    let question = fields.question.trimmed()
+    if !boundedLabel(question, 300) || fields.options.count < POLL_MIN_OPTIONS || fields.options.count > POLL_MAX_OPTIONS { return none }
+    var seen: [String] = []
+    var options: [JSONValue] = []
+    for option in fields.options {
+      let label = option.label.trimmed()
+      if !boundedLabel(label, 100) || seen.contains(label.lowercased()) { return none }
+      seen.append(label.lowercased())
+      options.append(jsonObject(["id": String.encode(option.id), "label": String.encode(label)]))
+    }
+    return jsonObject(["type": String.encode("poll"), "question": String.encode(question), "options": Array.encode(options, { o in o })])
+  }
+  if kind == "contact" {
+    let name = fields.name.trimmed()
+    let phone = fields.phone.trimmed()
+    let email = fields.email.trimmed()
+    if !boundedLabel(name, 120) || (phone.isEmpty && email.isEmpty) { return none }
+    if !phone.isEmpty && (phone.count < 3 || phone.count > 40) { return none }
+    if !email.isEmpty && !contactEmail(email) { return none }
+    var card: [String: JSONValue] = ["type": String.encode("contact"), "name": String.encode(name)]
+    if !phone.isEmpty { card["phone"] = String.encode(phone) }
+    if !email.isEmpty { card["email"] = String.encode(email) }
+    return jsonObject(card)
+  }
+  guard let latitude = degrees(fields.latitude), let longitude = degrees(fields.longitude) else { return none }
+  if latitude > 90.0 || latitude < -90.0 || longitude > 180.0 || longitude < -180.0 { return none }
+  let title = fields.title.trimmed()
+  let address = fields.address.trimmed()
+  if title.count > 120 || address.count > 300 { return none }
+  var card: [String: JSONValue] = ["type": String.encode("location"), "latitude": Double.encode(latitude), "longitude": Double.encode(longitude)]
+  if !title.isEmpty { card["title"] = String.encode(title) }
+  if !address.isEmpty { card["address"] = String.encode(address) }
+  return jsonObject(card)
+}
+
+/// A card's words: one to `max` characters once trimmed.
+func boundedLabel(_ text: String, _ max: Int) -> Bool { !text.isEmpty && text.count <= max }
+
+/// An email a contact card takes (`isContactEmail`): no spaces, one `@` after something, a dot after the domain's first character and before the end.
+public func contactEmail(_ value: String) -> Bool {
+  if value.count > 254 || value.contains(" ") { return false }
+  let halves = value.components(separatedBy: "@")
+  if halves.count != 2 || halves[0].isEmpty { return false }
+  let domain = halves[1]
+  var index = 0
+  for character in domain {
+    if index >= 1 && character == "." { return index < domain.count - 1 }
+    index += 1
+  }
+  return false
+}
+
+/// Decimal degrees as typed (`degrees`): an optional sign, digits with one point, a comma taken as the point (keyboards that write one); none for
+/// anything else.
+public func degrees(_ text: String) -> Double? {
+  var value = text.trimmed().replacingOccurrences(of: ",", with: ".")
+  if value.hasPrefix("+") || value.hasPrefix("-") {
+    let sign = value.hasPrefix("-") ? "-" : ""
+    value = sign + String(value.dropFirst())
+  }
+  let digits = value.hasPrefix("-") ? String(value.dropFirst()) : value
+  if digits.isEmpty || digits == "." { return none }
+  var points = 0
+  for character in digits {
+    if character == "." {
+      points += 1
+    } else if !"0123456789".contains(character) {
+      return none
+    }
+  }
+  if points > 1 { return none }
+  return Double(value)
+}

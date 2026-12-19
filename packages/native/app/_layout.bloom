@@ -19,6 +19,8 @@ import LocalModelsKit
 import Navigation
 import OxyAccountCenter
 import OxyAccountSheet
+import OxyCore
+import OxyHost
 import Routes
 import Session
 import Settings
@@ -295,7 +297,18 @@ func gemiesChatAccount() -> ChatAccount {
     onCreditsFallback: { CreditNotices.shared.setFallback(true) },
     composerNotice: { creditsFallbackNotice() },
     fileURL: { id in await oxyFileURL(session.account, id) },
+    uploadDocument: { document in try await uploadChatDocument(session.account, document) },
   )
+}
+
+/// A document a turn carries, put in the person's Oxy Files, private, as it is (`uploadToOxyFiles`): the id its `file` part names. An answer that
+/// names no file is a refusal.
+@MainActor
+func uploadChatDocument(_ account: OxyAccount, _ document: PickedDocument) async throws -> String {
+  guard let file = try await uploadOxyFile(account, document, visibility: "private", onProgress: { _ in }), !file.id.isEmpty else {
+    throw unexpectedAnswer()
+  }
+  return file.id
 }
 
 /// A turn's usage frame (`onUsage` of `use-alia-host.ts`): the last word on how it was served (one without the fallback ends the banner), the

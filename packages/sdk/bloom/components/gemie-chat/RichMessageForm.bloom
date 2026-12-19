@@ -1,0 +1,126 @@
+// The "+" menu's Share (`RichMessageForm.tsx`): a poll, a contact or a place, written in a dialog and sent as the message's one card (`enqueueOutgoing`'s
+// `media`). Send stays off until the card is one a thread draws (`richMedia`); a send that did not go says so and keeps what was written.
+
+import ChatKit
+
+struct RichMessageForm: View {
+  /// `poll`, `contact` or `location`.
+  let kind: String
+  @Binding var open: Bool
+  /// Sends the card: false when it did not go.
+  let onSend: (JSONValue) -> Bool
+  @State private var fields: RichFields = RichFields()
+  @State private var nextOption: Int = 3
+  @State private var failed: Bool = false
+  private let prefs = ChatHost.shared
+
+  func send() {
+    guard let media = richMedia(kind, fields) else { return }
+    if onSend(media) {
+      open = false
+    } else {
+      failed = true
+    }
+  }
+
+  func words(_ key: String) -> String { String(localized: "attach.rich.\(key)", locale: prefs.locale) }
+
+  func numbered(_ key: String, _ index: Int) -> String { words(key).replacingOccurrences(of: "%{count}", with: "\(index + 1)") }
+
+  /// A field's text; typing clears a failed send's line.
+  func bound(_ value: String, _ set: (String) -> Void) -> Binding<String> {
+    Binding(
+      get: value,
+      set: { text in
+        set(text)
+        failed = false
+      },
+    )
+  }
+
+  /// The poll's option `id` relabelled.
+  func relabel(_ id: String, _ label: String) {
+    fields.options = fields.options.map { option in option.id == id ? RichOption(id: id, label: label) : option }
+  }
+
+  func poll() -> some View {
+    VStack(alignment: .leading, spacing: .md) {
+      TextField(bound(fields.question) { text in fields.question = text }, words("question")).floatingLabel().maxLength(300)
+      for index in 0..<fields.options.count {
+        let option = fields.options[index]
+        HStack(spacing: .xs) {
+          TextField(bound(option.label) { text in relabel(option.id, text) }, numbered("option", index)).floatingLabel().maxLength(100).grow()
+          if fields.options.count > POLL_MIN_OPTIONS {
+            Button(Icon(.close))
+            .shape(.circle)
+            .style(.subtle)
+            .tint(.neutral)
+            .size(.compact)
+            .label(numbered("removeOption", index))
+            .onPress { fields.options = fields.options.filter { held in held.id != option.id } }
+          }
+        }
+        .id(option.id)
+      }
+      if fields.options.count < POLL_MAX_OPTIONS {
+        Button(words("addOption"))
+        .size(.compact)
+        .style(.outline)
+        .onPress {
+          fields.options = fields.options + [RichOption(id: "\(nextOption)")]
+          nextOption += 1
+        }
+      }
+    }
+  }
+
+  func contact() -> some View {
+    VStack(alignment: .leading, spacing: .md) {
+      TextField(bound(fields.name) { text in fields.name = text }, words("name")).floatingLabel().maxLength(120).autocapitalize(.words)
+      TextField(bound(fields.phone) { text in fields.phone = text }, words("phone")).floatingLabel().maxLength(40).keyboard(.phonePad)
+      TextField(bound(fields.email) { text in fields.email = text }, words("email"))
+      .floatingLabel()
+      .maxLength(254)
+      .keyboard(.emailAddress)
+      .autocapitalize(.none)
+      .autocorrect(false)
+      Text(words("contactHint")).font(.caption1)
+    }
+  }
+
+  func location() -> some View {
+    VStack(alignment: .leading, spacing: .md) {
+      TextField(bound(fields.latitude) { text in fields.latitude = text }, words("latitude")).floatingLabel().maxLength(32).keyboard(.numeric)
+      TextField(bound(fields.longitude) { text in fields.longitude = text }, words("longitude")).floatingLabel().maxLength(32).keyboard(.numeric)
+      TextField(bound(fields.title) { text in fields.title = text }, words("title")).floatingLabel().maxLength(120)
+      TextField(bound(fields.address) { text in fields.address = text }, words("address")).floatingLabel().maxLength(300)
+      Text(words("locationHint")).font(.caption1)
+    }
+  }
+
+  var body: some View {
+    Dialog(
+      VStack(alignment: .leading, spacing: .md) {
+        if kind == "poll" {
+          poll()
+        } else if kind == "contact" {
+          contact()
+        } else {
+          location()
+        }
+        if failed { Text(words("sendFailed")).font(.caption1).liveRegion(.polite) }
+      },
+    )
+    .title(String(localized: "attach.\(kind)", locale: prefs.locale))
+    .presentAt(.bottom, { md: .center })
+    .frame(maxWidth: "420")
+    .scrollable()
+    .buttons(
+      [
+        { label: String.common(.cancel), color: "cancel" },
+        { label: String.common(.send), disabled: richMedia(kind, fields) == none, shouldCloseOnPress: false, onPress: { send() } },
+      ],
+    )
+    .presented($open)
+  }
+}

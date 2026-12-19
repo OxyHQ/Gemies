@@ -10,8 +10,9 @@ import ChatKit
 
 /// Starts a turn: the words are added to `store`'s thread, the conversation is started when there is none,
 /// and the reply is read. `agent` is the gemie's id, none for Alia. The person must be signed in.
-/// The turn carries what the composer holds (its pictures, which it then empties) unless `draft` is false: a message the app writes itself ("New gemie") leaves
-/// the composer's alone. With `power` (Alia's own chat, where the selector is) it asks for the conversation's choice of power; else for the API's default.
+/// The turn carries what the composer holds (its pictures and documents, which it then empties) unless `draft` is false: a message the app writes itself
+/// ("New gemie") leaves the composer's alone. With `power` (Alia's own chat, where the selector is) it asks for the conversation's choice of power; else
+/// for the API's default.
 public func startTurn(
   _ store: ChatStore,
   _ text: String,
@@ -22,11 +23,23 @@ public func startTurn(
 ) async -> String? {
   let images = draft ? ChatDraft.shared.images() : []
   let pictures = draft ? ChatDraft.shared.pictures() : []
+  let documents = draft ? ChatDraft.shared.documents() : []
   if draft { ChatDraft.shared.clear() }
-  return await sendTurn(store, text, agent: agent, reply: reply, images: images, pictures: pictures, power: power)
+  return await sendTurn(
+    store,
+    text,
+    agent: agent,
+    reply: reply,
+    images: images,
+    pictures: pictures,
+    documents: documents,
+    power: power,
+  )
 }
 
-/// The same turn with its own pictures (`startTurn` takes the composer's).
+/// The same turn with its own pictures (`startTurn` takes the composer's). The person's words join the thread at once; its documents then go to their
+/// Oxy Files and the question carries each as a `file` part (`buildMessageContent`). `content` is a question that already has its whole `content` (a
+/// card, or a question asked again as it was sent).
 func sendTurn(
   _ store: ChatStore,
   _ text: String,
@@ -34,6 +47,8 @@ func sendTurn(
   reply: ChatReply?,
   images: [String],
   pictures: [String],
+  documents: [ChatAttachment] = [],
+  content: JSONValue? = none,
   power: Bool,
   messageId: String = newUUID(),
 ) async -> String? {
@@ -45,12 +60,38 @@ func sendTurn(
     reply: reply,
     images: images,
     pictures: pictures,
+    content: content,
   )
+  if !documents.isEmpty {
+    let files = await uploadedFiles(documents)
+    if !files.isEmpty { store.carry(questionContent(text, images: images, files: files)) }
+  }
   return await runTurn(store, agent, power: power)
 }
 
+/// The documents of a turn put in the person's Oxy Files (`ChatHost.uploadDocument`), each the `file` part that names it. One that does not go is said
+/// and left out (`reportDroppedAttachments`): an app with no upload sends no documents, and a refused upload could not be read.
+func uploadedFiles(_ documents: [ChatAttachment]) async -> [TurnFile] {
+  let words = attachText(ChatHost.shared.locale)
+  var files: [TurnFile] = []
+  for document in documents {
+    guard let picked = document.file else { continue }
+    if let upload = ChatHost.shared.uploadDocument {
+      do {
+        files.append(TurnFile(id: try await upload(picked), name: document.name, mime: document.mimeType))
+      } catch {
+        toast.error(words.unreadable.replacingOccurrences(of: "%{name}", with: document.name))
+      }
+    } else {
+      toast.error(words.notSent.replacingOccurrences(of: "%{name}", with: document.name))
+    }
+    picked.release()
+  }
+  return files
+}
+
 /// What the composer sent while a turn is on its way: it waits at the end of the thread (`ChatStore.enqueue`), with the composer's
-/// pictures (which it then empties), and goes once the turns before it have ended (`runInOrder`).
+/// pictures and documents (which it then empties), and goes once the turns before it have ended (`runInOrder`).
 public func queueTurn(_ store: ChatStore, _ text: String, reply: ChatReply? = none) {
   let waiting = WaitingTurn(
     id: newUUID(),
@@ -58,6 +99,7 @@ public func queueTurn(_ store: ChatStore, _ text: String, reply: ChatReply? = no
     reply: reply,
     images: ChatDraft.shared.images(),
     pictures: ChatDraft.shared.pictures(),
+    documents: ChatDraft.shared.documents(),
   )
   ChatDraft.shared.clear()
   store.enqueue(waiting)
@@ -97,6 +139,8 @@ public func sendWaiting(_ store: ChatStore, agent: String?, power: Bool, onBack:
       reply: next.reply,
       images: next.images,
       pictures: next.pictures,
+      documents: next.documents,
+      content: next.content,
       power: power,
       messageId: next.id,
     )
@@ -114,6 +158,7 @@ public func regenerateTurn(_ store: ChatStore, _ replyId: String, agent: String?
     reply: prompt.reply,
     images: prompt.images,
     pictures: prompt.pictures,
+    content: prompt.sent,
     power: power,
   )
 }

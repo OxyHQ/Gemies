@@ -2110,7 +2110,7 @@
       "id": "chat.attach-files",
       "item": "Menú «+»: Archivos (documentos), con aviso de vacío o demasiado grande",
       "ref": "packages/app/src/features/chat/ui/composer/add-menu.tsx#useComposerAddMenu",
-      "status": "stub",
+      "status": "partial",
       "covers": [
         "packages/sdk/src/hooks/useAttachmentIntake.ts",
         "packages/sdk/src/hooks/useDocumentPicker.ts",
@@ -2124,16 +2124,18 @@
         "packages/app/src/shared/platform/use-document-picker.ts"
       ],
       "size": "M",
-      "blocker": "none",
+      "blocker": ["bloom:chat-file-messages"],
       "noSession": false,
       "native": [
-        "packages/sdk/bloom/components/gemie-chat/ChatBody.bloom#AddMenu",
-        "packages/sdk/bloom/state/chat-kit/Attachment.bloom#attachmentVerdict"
+        "packages/sdk/bloom/components/gemie-chat/AttachPick.bloom#pickFiles",
+        "packages/sdk/bloom/components/gemie-chat/ChatSending.bloom#uploadedFiles",
+        "packages/sdk/bloom/lib/api/Turn.bloom#questionContent",
+        "packages/native/app/_layout.bloom#uploadChatDocument"
       ],
-      "verified": "preview",
+      "verified": "code",
       "impact": 4,
       "wave": 2,
-      "note": "Solo está el modelo (attachmentVerdict, tope de 20 MiB) y el aviso; DocumentPicker.pick existe en la std y falta leer, mostrar y enviar el archivo."
+      "note": "«Archivos» abre el selector (varios, cualquier tipo); un archivo vacío o de más de 20 MiB se dice con un toast; el resto espera en el compositor (también al soltarlo o pegarlo) y al enviar se sube a Oxy Files, privado, y viaja como parte file. Falta dibujarlo en la burbuja enviada: FileMessage no se dibuja en el DOM ni en Compose (gap chat-file-messages). Sin probar en dispositivo."
     },
     {
       "id": "chat.attachment-tiles",
@@ -2169,7 +2171,7 @@
       "id": "chat.rich-message-form",
       "item": "Compartir una encuesta, un contacto o una ubicación desde «+ → Compartir» con su formulario",
       "ref": "packages/sdk/src/components/RichMessageForm.tsx#RichMessageForm",
-      "status": "stub",
+      "status": "done",
       "covers": [
         "packages/sdk/src/lib/deferred/rich-message-form.ts",
         "packages/sdk/src/lib/deferred/rich-message-form.web.ts"
@@ -2177,16 +2179,15 @@
       "size": "L",
       "blocker": "none",
       "noSession": false,
-      "native": ["packages/sdk/bloom/components/gemie-chat/ChatBody.bloom#AddMenu"],
-      "verified": "preview",
+      "native": [
+        "packages/sdk/bloom/components/gemie-chat/RichMessageForm.bloom#RichMessageForm",
+        "packages/sdk/bloom/state/chat-kit/ChatMedia.bloom#richMedia",
+        "packages/sdk/bloom/components/gemie-chat/GemieChat.bloom#sendCard"
+      ],
+      "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "Las tres filas del submenú existen y avisan «aún no»; el turno nativo no envía partes poll/contact/location.",
-      "slices": [
-        "Formulario de encuesta (pregunta y 2-10 opciones) y envío como parte poll",
-        "Formulario de contacto (nombre, teléfono, correo) como parte contact",
-        "Formulario de ubicación (título, dirección, coordenadas) como parte location"
-      ]
+      "note": "«+ → Compartir» abre el diálogo de encuesta (pregunta y 2-10 opciones distintas), contacto (nombre y teléfono o correo) o ubicación (coordenadas, nombre y dirección); Enviar se activa cuando la tarjeta es válida, el mensaje es solo esa parte y el hilo la dibuja como tarjeta. Sin probar en dispositivo."
     },
     {
       "id": "chat.mode-deep-research",
@@ -2812,7 +2813,7 @@
       "title": "FileMessage y StickerMessage sin dibujar",
       "needs": "FileMessage (ficha de archivo con su tipo, que se pulsa) y StickerMessage en el DOM y en Compose: hoy el DOM da B0960 y Kotlin dice «not supported by this backend yet».",
       "origin": "packages/sdk/src/components/thread/TurnAttachments.tsx#TurnAttachments",
-      "items": ["chat.message-files", "chat.message-images"],
+      "items": ["chat.message-files", "chat.message-images", "chat.attach-files"],
       "existing": ""
     },
     {

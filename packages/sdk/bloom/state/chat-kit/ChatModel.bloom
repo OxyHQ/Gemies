@@ -36,6 +36,9 @@ public struct ChatMessage: Equatable, Identifiable {
   public var reactions: [String] = []
   /// The cards it carries: polls, places, contacts.
   public var media: [ChatMedia] = []
+  /// A question that carried more than its words and pictures (documents kept in Oxy Files, a card shared from the "+"): its `content` as it was
+  /// sent, what asking its reply again sends once more. None for words and pictures alone.
+  public var sent: JSONValue? = none
   /// The tool calls it made (with their questions, when it asked any).
   public var tools: [ChatTool] = []
   /// The canvases a shared conversation's reply drew (`artifacts`), drawn in the reply: a link has no canvas sheet to open them in.
@@ -151,8 +154,19 @@ func readMessage(_ message: ApiMessage) -> ChatMessage? {
     files: files,
     reactions: message.reactions ?? [],
     media: cards,
+    sent: message.role == "user" ? carriedContent(message.content) : none,
     tools: tools,
   )
+}
+
+/// The parts a question carries beyond words and pictures (`file`, `poll`, `contact`, `location`): its whole `content` when it has any, none otherwise.
+public func carriedContent(_ content: JSONValue?) -> JSONValue? {
+  guard let parts = content?.array else { return none }
+  for part in parts {
+    let kind = part["type"]?.string ?? ""
+    if kind != "text" && kind != "image_url" { return content }
+  }
+  return none
 }
 
 /// A page of a thread's history as messages, oldest first: **the open conversation's own are dropped**, which are already on screen held by the stream and the only ones

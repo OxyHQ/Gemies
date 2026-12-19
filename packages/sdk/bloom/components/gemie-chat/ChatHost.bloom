@@ -46,6 +46,9 @@ public struct ChatAccount {
   /// The URL of a file in the person's Oxy Files that Oxy answers the signed-in caller (`useFileDownloadUrl`): files are private, never a public
   /// address. None while nobody is signed in or Oxy says no.
   public var fileURL: (String) async -> String? = { _ in none }
+  /// Puts a picked document in the person's Oxy Files, private, and answers its id (`useDocumentUpload`): what a turn's `file` part names. None:
+  /// the chat sends no documents, and says so of each one attached (`buildMessageContent`'s `unsupported`).
+  public var uploadDocument: ((PickedDocument) async throws -> String)? = none
 }
 
 /// A line the app puts over the composer, with the one thing to do about it (`CreditsFallbackBanner`).
@@ -149,6 +152,11 @@ public final class ChatHost {
       hooks.onCreditsFallback = host.onCreditsFallback
     }
     return hooks
+  }
+
+  /// The app's upload of a turn's documents to Oxy Files (`ChatAccount.uploadDocument`); none when it brings none.
+  public var uploadDocument: ((PickedDocument) async throws -> String)? {
+    account?.uploadDocument
   }
 
   /// The app's line over the composer, now.

@@ -65,6 +65,8 @@ public struct GemieChat: View {
   @State private var reply: ChatReply? = none
   /// The line over the composer: why a send or a stop did not go through.
   @State private var notice: String? = none
+  /// The share form open from the "+" (`poll`, `contact`, `location`), none while none is.
+  @State private var sharing: String? = none
   /// What the gemie's profile and features say (`useAgentProfile`, `useAgentFeatures`): the starters its empty chat offers, and what of
   /// Alia's features it offers the person present, read each time the chat opens on it (a gate moves with the person's plan).
   @State private var starters: [String] = []
@@ -115,6 +117,23 @@ public struct GemieChat: View {
       return
     }
     run { await startTurn(store, words, agent: gemie, reply: target, power: power) }
+  }
+
+  /// Sends a card from the share form as its own message (`submitRichMessage`): the card is the message's whole `content`, drawn as the thread draws
+  /// it. False when it cannot go (signed out, or the thread is still being read); a turn on its way first, it waits for its turn as words do.
+  func sendCard(_ media: JSONValue) -> Bool {
+    if reading() || !host.signedIn { return false }
+    let content = Array.encode([media], { part in part })
+    let gemie = agent
+    let power = offersPower()
+    if queues() && (store.busy || !store.outbox.isEmpty) {
+      store.enqueue(WaitingTurn(id: newUUID(), text: "", content: content))
+      sendWaiting(store, agent: gemie, power: power, onBack: { back in draft = back })
+      return true
+    }
+    if store.busy { return false }
+    run { await sendTurn(store, "", agent: gemie, reply: none, images: [], pictures: [], content: content, power: power) }
+    return true
   }
 
   /// The name the CLI's questions and the follow-up line say: the conversation's gemie, or Alia.
@@ -315,6 +334,10 @@ public struct GemieChat: View {
       if store.pendingApproval != none { ChatApprovalBar(store: store, agentName: askerName()) }
       // A usage limit's dialog: presented over the screen while the turn's limit stands.
       ChatUsageLimitDialog(store: store)
+      // The "+"'s share form, presented over the screen while it is open.
+      if let kind = sharing {
+        RichMessageForm(kind: kind, open: Binding(get: sharing != none, set: { on in if !on { sharing = none } }), onSend: { media in sendCard(media) }).id(kind)
+      }
       // The app's line (the credits fallback's).
       if let said = host.composerNotice { ChatComposerNotice(notice: said) }
       GemieComposer(
@@ -343,6 +366,7 @@ public struct GemieChat: View {
         images: offer(GEMIE_FEATURE_IMAGES),
         documents: offer(GEMIE_FEATURE_DOCUMENTS),
         onCanvas: { canvasOpen = true },
+        onShare: { kind in sharing = kind },
       )
     }
   }

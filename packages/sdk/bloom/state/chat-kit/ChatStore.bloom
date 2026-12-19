@@ -95,6 +95,8 @@ public final class ChatStore {
   public private(set) var lastReply: ChatReply? = none
   /// The `data:` URLs of the pictures the last turn carried, kept for a retry.
   public private(set) var lastImages: [String] = []
+  /// The last question's `content` when it carried more than its words and pictures (`begin`'s `content`), kept for a retry.
+  public private(set) var lastContent: JSONValue? = none
   /// The open conversation as the server holds it (`TurnHistory`): every message in the shape a turn sends it back, the thread's own turns added as they
   /// happen. A turn carries what comes before its question (`turnHistory`); the server writes a history that differs over the stored one, so it is
   /// never a part of the conversation.
@@ -355,9 +357,10 @@ public final class ChatStore {
     pictures: [String] = [],
     content: JSONValue? = none,
   ) {
-    messages = messages + [questionMessage(id: messageId, text: text, reply: reply, images: images, pictures: pictures)]
+    messages = messages + [questionMessage(id: messageId, text: text, reply: reply, images: images, pictures: pictures, content: content)]
     lastReply = reply
     lastImages = images
+    lastContent = content
     let asked = historyMessage(id: messageId, role: "user", content: content ?? questionContent(text, images: images))
     lastWire = asked
     history = history + [asked]
@@ -372,6 +375,21 @@ public final class ChatStore {
     self.turnId = turnId
     replyId = newUUID()
     resume()
+  }
+
+  /// The last question's `content` once its documents are in Oxy Files (they are uploaded after its words joined the thread): what its turn, a retry
+  /// and asking its reply again send.
+  public func carry(_ content: JSONValue) {
+    lastContent = content
+    let asked = historyMessage(id: lastMessageId, role: "user", content: content)
+    history = historyWithout(history, lastMessageId) + [asked]
+    lastWire = asked
+    messages = messages.map { message in
+      if message.id != lastMessageId { return message }
+      var next = message
+      next.sent = content
+      return next
+    }
   }
 
   /// Sends the turn again (after a failure): the thread is cut back to the person's words, so the reply that had arrived goes and the new one lands in
@@ -411,7 +429,7 @@ public final class ChatStore {
 
   /// The messages waiting, as the thread draws them after the reply.
   public var waitingMessages: [ChatMessage] {
-    outbox.map { w in questionMessage(id: w.id, text: w.text, reply: w.reply, images: w.images, pictures: w.pictures) }
+    outbox.map { w in questionMessage(id: w.id, text: w.text, reply: w.reply, images: w.images, pictures: w.pictures, content: w.content) }
   }
 
   /// Stop was pressed.
@@ -736,6 +754,7 @@ public final class ChatStore {
     lastMessageId = ""
     lastReply = none
     lastImages = []
+    lastContent = none
     lastWire = none
     pendingCut = none
     cutFrom = none
@@ -769,13 +788,35 @@ public struct WaitingTurn: Equatable {
   /// The pictures as the turn sends them (`data:` URLs), and as the thread draws them.
   public var images: [String] = []
   public var pictures: [String] = []
+  /// The documents it carries, put in the person's Oxy Files when its turn comes (`buildMessageContent` at the outbox's head).
+  public var documents: [ChatAttachment] = []
+  /// Its whole `content` when it is a card shared from the "+" (`enqueueOutgoing`'s `media`).
+  public var content: JSONValue? = none
 }
 
-/// The person's question as the thread draws it: its words, the bubble it replies to (quoted over it) and its pictures.
-func questionMessage(id: String, text: String, reply: ChatReply?, images: [String], pictures: [String]) -> ChatMessage {
+/// The person's question as the thread draws it: its words, the bubble it replies to (quoted over it), its pictures and the cards its `content`
+/// carries (a poll, a contact, a place shared from the "+").
+func questionMessage(
+  id: String,
+  text: String,
+  reply: ChatReply?,
+  images: [String],
+  pictures: [String],
+  content: JSONValue? = none,
+) -> ChatMessage {
   var quote: String? = none
   if let target = reply { quote = "\(target.author): \(target.text)" }
-  return ChatMessage(id: id, role: "user", text: text, quote: quote, pictures: pictures, images: images, reply: reply)
+  return ChatMessage(
+    id: id,
+    role: "user",
+    text: text,
+    quote: quote,
+    pictures: pictures,
+    images: images,
+    reply: reply,
+    media: mediaParts(content, id),
+    sent: content,
+  )
 }
 
 /// `list` with `emoji` left on the message `id`, or taken back if it was there: the list, and whether the emoji is on the message now.
@@ -806,6 +847,7 @@ func mergedMessage(_ held: ChatMessage, _ stored: ChatMessage) -> ChatMessage {
   next.quote = held.quote
   next.reply = held.reply
   next.images = held.images
+  if held.sent != none { next.sent = held.sent }
   if !held.pictures.isEmpty { next.pictures = held.pictures }
   next.plan = held.plan
   next.reasoned = held.reasoned

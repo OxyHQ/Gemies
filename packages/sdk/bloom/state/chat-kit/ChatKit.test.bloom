@@ -246,6 +246,60 @@ test("a file is turned away when it is empty or too large, and an image is told 
   #expect(attachmentVerdict(name: "dropped.PNG", mimeType: "", size: 10) == "image")
   #expect(attachmentVerdict(name: "notes.pdf", mimeType: "application/pdf", size: 10) == "document")
   #expect(attachmentVerdict(name: "README", mimeType: "", size: 10) == "document")
+  #expect(attachmentVerdict(name: "picked.pdf", mimeType: "application/pdf", size: none) == "document")
+}
+
+test("a share form's card is sent only once it is one a thread draws") {
+  var poll = RichFields()
+  poll.question = " Lunch? "
+  #expect(richMedia("poll", poll) == none)
+  poll.options = [RichOption(id: "1", label: "Pizza"), RichOption(id: "2", label: " pizza ")]
+  #expect(richMedia("poll", poll) == none)
+  poll.options = [RichOption(id: "1", label: "Pizza"), RichOption(id: "2", label: "Salad")]
+  let card = richMedia("poll", poll)
+  #expect(card?["question"]?.string == "Lunch?")
+  #expect(card?["options"]?[1]?["label"]?.string == "Salad")
+  #expect(mediaParts(Array.encode([card!], { part in part }), "m").count == 1)
+
+  var contact = RichFields()
+  contact.name = "Ada"
+  #expect(richMedia("contact", contact) == none)
+  contact.email = "ada@x"
+  #expect(richMedia("contact", contact) == none)
+  contact.email = "ada@example.org"
+  #expect(richMedia("contact", contact)?["email"]?.string == "ada@example.org")
+  #expect(richMedia("contact", contact)?["phone"] == none)
+
+  var place = RichFields()
+  place.latitude = "40,4"
+  place.longitude = "-3.7"
+  #expect(richMedia("location", place)?["latitude"]?.number == 40.4)
+  place.longitude = "-190"
+  #expect(richMedia("location", place) == none)
+}
+
+test("degrees take a sign, digits and one point or comma, and nothing else") {
+  #expect(degrees("+12.5") == 12.5)
+  #expect(degrees("-0,25") == -0.25)
+  #expect(degrees(".5") == 0.5)
+  #expect(degrees("1e3") == none)
+  #expect(degrees("1.2.3") == none)
+  #expect(degrees("") == none)
+}
+
+test("a stored question that carried a document or a card keeps its content to be asked again") {
+  #expect(carriedContent(JSON.parse("\"Hi\"")) == none)
+  #expect(carriedContent(JSON.parse("[{\"type\":\"text\",\"text\":\"a\"},{\"type\":\"image_url\",\"image_url\":{\"url\":\"u\"}}]")) == none)
+  #expect(carriedContent(JSON.parse("[{\"type\":\"text\",\"text\":\"a\"},{\"type\":\"file\",\"file\":{\"file_id\":\"f\"}}]")) != none)
+}
+
+test("a question's documents join its content once they are uploaded, for the turn and a retry") {
+  let store = ChatStore()
+  store.begin(text: "Read", messageId: "q1", turnId: "t1")
+  let content = questionContent("Read", files: [TurnFile(id: "f1", name: "a.pdf", mime: "application/pdf")])
+  store.carry(content)
+  #expect(store.lastContent?[1]?["file"]?["file_id"]?.string == "f1")
+  #expect(store.messages.last?.sent != none)
 }
 
 test("the draft's attachments keep their order, never repeat one and lose the one whose cross is pressed") {

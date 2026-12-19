@@ -331,7 +331,7 @@ struct PowerSlot: View {
 /// text only for now: the turn it sends has no attachments or message parts, and a poll, a contact and a location need
 /// the cards of `ChatAttachments` and their sheets (docs/native-migration.md, S2).
 struct AddMenu: View {
-  let onPick: () -> Void
+  let onFiles: () -> Void
   let onPhotos: () -> Void
   let onCamera: () -> Void
   /// What the lead offers of each attachment (`useAttachMenu`'s `offers`): Alia every one; a gemie what its features list. An absent one
@@ -341,6 +341,8 @@ struct AddMenu: View {
   var onLocked: (String) -> Void = { _ in }
   /// Opens the canvas sheet (`onOpenCanvas`): Canvas opens it, it is not on or off.
   var onCanvas: (() -> Void)? = none
+  /// Opens the share form of a card (`poll`, `contact`, `location`); none: the chat shares none (`onSendRichMessage` absent), and there is no Share.
+  var onShare: ((String) -> Void)? = none
   private let prefs = ChatHost.shared
 
   var body: some View {
@@ -353,14 +355,16 @@ struct AddMenu: View {
         Item(words.photos).onPress { if images == .locked { onLocked(GEMIE_FEATURE_IMAGES) } else { onPhotos() } }.icon(.mediaAttachment)
       }
       if documents != .absent {
-        Item(words.files).onPress { if documents == .locked { onLocked(GEMIE_FEATURE_DOCUMENTS) } else { onPick() } }.icon(.fileText)
+        Item(words.files).onPress { if documents == .locked { onLocked(GEMIE_FEATURE_DOCUMENTS) } else { onFiles() } }.icon(.fileText)
       }
-      Submenu(words.share) {
-        Item(words.poll).onPress { onPick() }.icon(.barChartBox)
-        Item(words.contact).onPress { onPick() }.icon(.user)
-        Item(words.location).onPress { onPick() }.icon(.mapPin)
+      if let share = onShare {
+        Submenu(words.share) {
+          Item(words.poll).onPress { share("poll") }.icon(.barChartBox)
+          Item(words.contact).onPress { share("contact") }.icon(.user)
+          Item(words.location).onPress { share("location") }.icon(.mapPin)
+        }
+        .icon(.share)
       }
-      .icon(.share)
       if let open = onCanvas {
         Item(String(localized: "composer.canvas", locale: prefs.locale))
         .subtitle(String(localized: "composer.canvasDescription", locale: prefs.locale))
@@ -382,11 +386,15 @@ struct AttachWords {
   let poll: String
   let contact: String
   let location: String
-  let soon: String
+  let others: String
   let unreadable: String
   /// Over the composer while files are dragged onto it: they will be attached, or they cannot be now (`dropHint`, `dropUnavailable`).
   let dropHint: String
   let dropUnavailable: String
+  let notSent: String
+  let fileEmpty: String
+  let fileTooLarge: String
+  let pickFailed: String
 }
 
 func attachText(_ locale: String) -> AttachWords {
@@ -400,10 +408,14 @@ func attachText(_ locale: String) -> AttachWords {
     poll: String(localized: "attach.poll", locale: locale),
     contact: String(localized: "attach.contact", locale: locale),
     location: String(localized: "attach.location", locale: locale),
-    soon: String(localized: "attach.soon", locale: locale),
+    others: String(localized: "attach.others", locale: locale),
     unreadable: String(localized: "attach.unreadable", locale: locale),
     dropHint: String(localized: "attach.dropHint", locale: locale),
     dropUnavailable: String(localized: "attach.dropUnavailable", locale: locale),
+    notSent: String(localized: "attach.notSent", locale: locale),
+    fileEmpty: String(localized: "attach.fileEmpty", locale: locale),
+    fileTooLarge: String(localized: "attach.fileTooLarge", locale: locale),
+    pickFailed: String(localized: "attach.pickFailed", locale: locale),
   )
 }
 
