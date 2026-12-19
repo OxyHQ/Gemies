@@ -1,0 +1,117 @@
+import Api
+import ChatKit
+
+func thoughtCopy(_ key: String) -> String {
+  let copy: [String: String] = [
+    "thought.audit.agent": "Gemie: %{name}",
+    "thought.audit.plan": "Plan",
+    "thought.audit.planSteps.one": "1 step",
+    "thought.audit.planSteps.other": "%{count} steps",
+    "thought.audit.fileGenerated": "File generated",
+    "thought.tool.webSearch": "Searching the web",
+  ]
+  return copy[key] ?? key
+}
+
+func thoughtCall(_ json: String) -> ApiToolInvocation {
+  try! JSON.decode(ApiToolInvocation.self, from: json)
+}
+
+func reply(_ tools: [ApiToolInvocation], text: String = "Here", reasoned: Bool = false) -> ChatMessage {
+  ChatMessage(id: "m1", role: "assistant", text: text, tools: readTools(tools), reasoned: reasoned)
+}
+
+test("a finished turn's steps are its reasoning, each call with a search's sources, and Done") {
+  let message = reply(
+    [
+      thoughtCall(
+        "{\"toolCallId\":\"s\",\"toolName\":\"webSearch\",\"state\":\"result\",\"args\":{\"query\":\"gpus\"},\"result\":{\"results\":[{\"url\":\"https://www.pcgamer.com/a\",\"title\":\"A\"},{\"title\":\"no url\"}]}}",
+      ),
+      thoughtCall("{\"toolCallId\":\"f\",\"toolName\":\"generateFile\",\"state\":\"result\",\"result\":{\"filename\":\"plan.md\"}}"),
+    ],
+    reasoned: true,
+  )
+  let ending = turnEnding(message, failedId: none)
+  #expect(ending == TurnEnding.completed)
+  let steps = thoughtSteps(message, ending)
+  #expect(steps.map { $0.kind } == [ThoughtStepKind.thinking, ThoughtStepKind.tool, ThoughtStepKind.tool, ThoughtStepKind.done])
+  #expect(steps[1].sources.map { $0.domain } == ["pcgamer.com"])
+  #expect(steps[2].sources.isEmpty)
+}
+
+test("a turn ends failed where its failure is anchored, stopped where a call never returned, and on nothing it is not Done") {
+  let stopped = reply([thoughtCall("{\"toolCallId\":\"c\",\"toolName\":\"browse\",\"state\":\"call\"}")])
+  #expect(turnEnding(stopped, failedId: none) == TurnEnding.cancelled)
+  #expect(thoughtSteps(stopped, .cancelled).last?.kind == ThoughtStepKind.cancelled)
+  #expect(turnEnding(reply([]), failedId: "m1") == TurnEnding.failed)
+  #expect(thoughtSteps(reply([], text: ""), .completed).isEmpty)
+}
+
+test("a turn's sources are each page once and its outputs the files it made") {
+  let tools = readTools(
+    [
+      thoughtCall(
+        "{\"toolName\":\"webSearch\",\"state\":\"result\",\"result\":{\"results\":[{\"url\":\"https://a.io/x\",\"title\":\"X\"},{\"url\":\"https://b.org\"}]}}",
+      ),
+      thoughtCall("{\"toolName\":\"webScraper\",\"state\":\"result\",\"result\":{\"url\":\"https://a.io/x\"}}"),
+      thoughtCall("{\"toolName\":\"browse\",\"state\":\"result\",\"result\":{\"action\":\"read\",\"url\":\"https://www.c.net/p\",\"title\":\"P\"}}"),
+      thoughtCall("{\"toolName\":\"deepResearch\",\"state\":\"result\",\"result\":{\"sources\":[{\"id\":1,\"url\":\"https://d.dev\",\"title\":\" \"}]}}"),
+      thoughtCall("{\"toolCallId\":\"g\",\"toolName\":\"generateFile\",\"state\":\"result\",\"result\":{\"title\":\"Report\"}}"),
+      thoughtCall("{\"toolCallId\":\"k\",\"toolName\":\"canvas\",\"state\":\"result\",\"result\":{\"artifact\":{\"type\":\"code\"}}}"),
+      thoughtCall("{\"toolCallId\":\"n\",\"toolName\":\"generateFile\",\"state\":\"call\"}"),
+    ],
+  )
+  let sources = thoughtSources(tools)
+  #expect(sources.map { $0.href } == ["https://a.io/x", "https://b.org", "https://www.c.net/p", "https://d.dev"])
+  #expect(sources[2].domain == "c.net")
+  #expect(sources[3].title == "d.dev")
+  let outputs = thoughtOutputs(tools)
+  #expect(outputs.map { $0.id } == ["g", "k"])
+  #expect(outputs.map { $0.name } == ["Report", ""])
+}
+
+test("a call's side is its string, or JSON two spaces a level, cut with a marker") {
+  #expect(thoughtCallText(none) == "")
+  #expect(thoughtCallText(String.encode("plain")) == "plain")
+  #expect(thoughtCallText(JSON.parse("{\"a\":1}")) == "{\n  \"a\": 1\n}")
+  let long = thoughtCallText(String.encode(String.repeating("x", count: 4100)))
+  #expect(long.count == 4002)
+  #expect(long.hasSuffix("\n…"))
+}
+
+test("the audit trail lists who answered, the plan, each call with its argument and each file, a call that never returned interrupted") {
+  var first = reply(
+    [
+      thoughtCall("{\"toolCallId\":\"s\",\"toolName\":\"webSearch\",\"state\":\"result\",\"args\":{\"query\":\"gpus\"}}"),
+      thoughtCall("{\"toolCallId\":\"g\",\"toolName\":\"generateFile\",\"state\":\"result\",\"result\":{\"filename\":\"a.md\"}}"),
+    ],
+  )
+  first.author = "Craft"
+  first.plan = [PlanStep(action: "Look"), PlanStep(action: "Write")]
+  let second = ChatMessage(
+    id: "m2",
+    role: "assistant",
+    text: "",
+    tools: readTools([thoughtCall("{\"toolCallId\":\"u\",\"toolName\":\"mcp_notion__search\",\"state\":\"call\",\"args\":{\"url\":\"https://n.so\"}}")]),
+  )
+  let entries = thoughtAudit([ChatMessage(id: "q", role: "user", text: "hi"), first, second], thoughtCopy)
+  #expect(entries.map { $0.label } == ["Gemie: Craft", "Plan", "Searching the web", "thought.tool.generateFile", "File generated", "mcp_notion__search"])
+  #expect(entries[1].description == "2 steps")
+  #expect(entries[2].description == "gpus")
+  #expect(entries[4].description == "a.md")
+  #expect(entries[5].interrupted)
+  #expect(entries[5].description == "https://n.so")
+}
+
+test("a connector's tool is the account whose name, letters and digits kept, is its slug") {
+  let list = try! JSON.decode(
+    ApiConnectionList.self,
+    from: "{\"servers\":[{\"id\":\"1\",\"name\":\"notion\",\"displayName\":\"Notion\",\"status\":\"running\"},{\"id\":\"2\",\"name\":\"notion-2\",\"displayName\":\"Notion (work)\",\"status\":\"running\"}]}",
+  )
+  #expect(connectorSlug("mcp_notion_2__search") == "notion_2")
+  #expect(connectorSlug("webSearch") == none)
+  #expect(connectorSlug("mcp___x") == none)
+  #expect(connectionOfTool(list.servers, "mcp_notion_2__search")?.id == "2")
+  #expect(connectionOfTool(list.servers, "mcp_notion__search")?.id == "1")
+  #expect(connectionOfTool(list.servers, "mcp_slack__post") == none)
+}

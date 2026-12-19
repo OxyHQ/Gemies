@@ -117,6 +117,8 @@ struct ChatHandlers {
   /// Asks for the last reply again: the id of the message that may be (empty: none), and what it does.
   let regenerateId: String
   let onRegenerate: (ChatRow) -> Void
+  /// Opens the thought panel on a reply (its message's id), where the screen has one; none draws the status line as plain text.
+  let onThought: ((String) -> Void)?
 }
 
 /// The words of the row's actions and of the selection.
@@ -341,10 +343,15 @@ struct ChatPlainTurn: View {
             } else {
               if row.first && !row.plan.isEmpty { ChatPlanCard(steps: row.plan).padding(.vertical, .sm) }
               if row.first && !workTools(row.tools).isEmpty {
-                ChatWorkSummary(row: row)
+                ChatWorkSummary(row: row, onThought: handlers.onThought)
               } else if row.first && row.reasoned {
-                // A turn that reasoned without tools: its reasoning (`thought.reasoning`); the app has no thought panel to open from it.
-                TurnStatusLine(label: String(localized: "thought.reasoning", locale: prefs.locale), hint: "", onPress: none).padding(.bottom, .xs)
+                // A turn that reasoned without tools: its reasoning (`thought.reasoning`), a press away.
+                TurnStatusLine(
+                  label: String(localized: "thought.reasoning", locale: prefs.locale),
+                  hint: String(localized: "thought.viewDetails", locale: prefs.locale),
+                  onPress: thoughtOpener(row, handlers.onThought),
+                )
+                .padding(.bottom, .xs)
               }
               // What a coding agent did, whoever's turn it is (`AgentWork`), one row.
               if row.first, let work = agentWorkLog(row.tools, live: false) { ChatAgentWork(work: work) }
@@ -527,6 +534,8 @@ public struct ChatThread: View {
   /// Asks for the reply again (the message's id), which only the last reply of the thread may; none leaves it out, as does an empty `regenerateId`.
   var onRegenerate: ((String) -> Void)? = none
   var regenerateId: String = ""
+  /// Opens the thought panel on a reply (its message's id): its status line opens it; none draws the line as plain text.
+  var onThought: ((String) -> Void)? = none
   /// The stored conversation the "…" menu acts on (none: a thread with no id yet has no menu), and what the screen does once it was emptied or deleted.
   var conversationId: String? = none
   var onCleared: (() -> Void)? = none
@@ -573,6 +582,7 @@ public struct ChatThread: View {
       onVote: { row, vote in onVote?.(row.messageId, vote) },
       regenerateId: onRegenerate == none ? "" : regenerateId,
       onRegenerate: { row in onRegenerate?.(row.messageId) },
+      onThought: onThought,
     )
     ChatLines(
       rows: rows,
@@ -673,6 +683,7 @@ struct ChatLines: View {
       onVote: { _, _ in },
       regenerateId: "",
       onRegenerate: { _ in },
+      onThought: none,
     )
   }
 

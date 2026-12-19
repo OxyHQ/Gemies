@@ -1,0 +1,266 @@
+// What the thought panel shows of a turn (`runtime/thread/thought-utils.ts`): its steps, the files it produced, the sources it read, and the
+// conversation's audit trail. Pure: the panel (`ChatThought` of GemieChat) draws it, the tests run it. `t` is the catalog's template for a key.
+//
+// A message of the thread is a turn that ended: the reply joins the thread once its stream finished (`ChatStore.finishTurn`) or failed
+// (`failTurn`), the turn in flight being the thread's tail, which opens no panel (`ThreadRow` draws the status line only once the turn is over).
+// So a message's lifecycle (`turnLifecycle`) is how it ended, and nothing here is live.
+
+import Api
+
+/// How a turn ended (`TurnLifecycle` of a turn that is over).
+public enum TurnEnding: Equatable {
+  case completed
+  /// The turn got no answer: its failed card is anchored on this message.
+  case failed
+  /// A tool that never returned: a run interrupted before it finished.
+  case cancelled
+}
+
+/// How `message` ended (`turnLifecycle`): failed when its turn's failure is anchored on it (`failedId`, the store's `partialId`) or the room
+/// said so, cancelled when a tool never returned, completed otherwise.
+public func turnEnding(_ message: ChatMessage, failedId: String?) -> TurnEnding {
+  if message.failed || message.id == failedId { return .failed }
+  return message.tools.contains(where: { $0.state != "result" }) ? .cancelled : .completed
+}
+
+/// What a step is: a phase of the work, a tool call, or how the turn ended (`ThoughtStep.type`).
+public enum ThoughtStepKind: Equatable {
+  case thinking
+  case tool
+  case done
+  case failed
+  case cancelled
+}
+
+/// One step of a turn (`ThoughtStep`): a tool step carries its call and, for a search or a research, the sources it returned.
+public struct ThoughtStep: Equatable {
+  public let kind: ThoughtStepKind
+  public var tool: ChatTool? = none
+  public var sources: [WorkSource] = []
+}
+
+/// The host of a URL without its `www.` (`getDomain`).
+func thoughtDomain(_ url: String) -> String { workDomain(url, stripWww: true) }
+
+func thoughtSource(_ url: String, title: String?) -> WorkSource {
+  WorkSource(title: title ?? thoughtDomain(url), domain: thoughtDomain(url), href: url)
+}
+
+/// The sources a research run read (`researchInvocationSources`): each URL once, a title or the site's name.
+func researchSources(_ tool: ChatTool) -> [WorkSource] {
+  var out: [WorkSource] = []
+  for raw in tool.result?["sources"]?.array ?? [] {
+    guard let url = raw["url"]?.string, !url.isEmpty else { continue }
+    if out.contains(where: { $0.href == url }) { continue }
+    out.append(thoughtSource(url, title: workText(raw["title"])))
+  }
+  return out
+}
+
+/// A search's results with an address, in the order it returned them.
+func searchResults(_ tool: ChatTool) -> [WorkSource] {
+  var out: [WorkSource] = []
+  for item in tool.result?["results"]?.array ?? [] {
+    guard let url = item["url"]?.string, !url.isEmpty else { continue }
+    out.append(thoughtSource(url, title: workText(item["title"])))
+  }
+  return out
+}
+
+/// A search that returned: `webSearch`, or `browse` whose result says it searched.
+func searchedOn(_ tool: ChatTool) -> Bool {
+  tool.name == "webSearch" || (tool.name == "browse" && tool.result?["action"]?.string == "search")
+}
+
+/// The steps of a turn (`buildSteps`): its reasoning, each tool call (a search's or a research's with its sources), and the step its ending
+/// closes the list with. A turn that ended on nothing at all gets no "Done" about nothing.
+public func thoughtSteps(_ message: ChatMessage, _ ending: TurnEnding) -> [ThoughtStep] {
+  var steps: [ThoughtStep] = []
+  if message.reasoned { steps.append(ThoughtStep(kind: .thinking)) }
+  for tool in message.tools {
+    var sources: [WorkSource] = []
+    if tool.state == "result" {
+      if tool.name == "deepResearch" {
+        sources = researchSources(tool)
+      } else if searchedOn(tool) {
+        sources = searchResults(tool)
+      }
+    }
+    steps.append(ThoughtStep(kind: .tool, tool: tool, sources: sources))
+  }
+  switch ending {
+  case .completed:
+    if !steps.isEmpty || !message.text.isEmpty { steps.append(ThoughtStep(kind: .done)) }
+  case .failed:
+    steps.append(ThoughtStep(kind: .failed))
+  case .cancelled:
+    steps.append(ThoughtStep(kind: .cancelled))
+  }
+  return steps
+}
+
+/// The sources a turn read (`extractSources`): its searches' results, the pages it read and its research's sources, each URL once.
+public func thoughtSources(_ tools: [ChatTool]) -> [WorkSource] {
+  var found: [WorkSource] = []
+  for tool in tools {
+    if tool.state != "result" || tool.result == none { continue }
+    if tool.name == "deepResearch" {
+      found += researchSources(tool)
+      continue
+    }
+    let action = tool.result?["action"]?.string
+    if searchedOn(tool) { found += searchResults(tool) }
+    if (tool.name == "browse" && action == "read") || tool.name == "webScraper" {
+      if let url = tool.result?["url"]?.string, !url.isEmpty { found.append(thoughtSource(url, title: workText(tool.result?["title"]))) }
+    }
+  }
+  var out: [WorkSource] = []
+  for source in found { if !out.contains(where: { $0.href == source.href }) { out.append(source) } }
+  return out
+}
+
+/// A file a turn produced (`OutputFile`): its call's id, which is the canvas's id when one was made, and its name (empty: the tool's label).
+public struct ThoughtOutput: Equatable {
+  public let id: String
+  public let name: String
+  public let toolName: String
+}
+
+/// The files a turn's tools produced (`extractOutputs`): a finished `generateFile` names its file, any other call that returned an
+/// `artifact` names that. A call that did not return is a step, not an output.
+public func thoughtOutputs(_ tools: [ChatTool]) -> [ThoughtOutput] {
+  var out: [ThoughtOutput] = []
+  for tool in tools {
+    guard tool.state == "result", let result = tool.result, result.object != none else { continue }
+    var name: String? = none
+    if tool.name == "generateFile" {
+      name = workText(result["filename"]) ?? workText(result["title"]) ?? ""
+    } else if result["artifact"]?.object != none {
+      name = workText(result["artifact"]?["title"]) ?? ""
+    }
+    guard let named = name else { continue }
+    out.append(ThoughtOutput(id: tool.id, name: named, toolName: tool.name))
+  }
+  return out
+}
+
+/// How much of one side of a call an open step prints (`TOOL_TEXT_LIMIT`).
+let THOUGHT_TEXT_LIMIT = 4000
+
+/// One side of a call, its arguments or its result, as text (`toolCallText`): a string as it is, anything else as JSON two spaces a level;
+/// cut with a marker past the limit, so a fragment never reads as the whole.
+public func thoughtCallText(_ value: JSONValue?) -> String {
+  guard let held = value, held != JSONValue.null else { return "" }
+  let text = held.string ?? JSON.stringify(held, indent: 2)
+  return text.count > THOUGHT_TEXT_LIMIT ? "\(text.prefix(THOUGHT_TEXT_LIMIT))\n…" : text
+}
+
+/// The tools the panel has words of its own for (`TRANSLATED_TOOLS`, the registry's): `thought.tool.<name>`. Any other is named as it is.
+let THOUGHT_TOOL_NAMES: [String] = [
+  "webSearch",
+  "scrapeURL",
+  "getTimeline",
+  "searchKnowledgeBase",
+  "webScraper",
+  "browse",
+  "sendAccountMessage",
+  "listAccountChats",
+  "readAccountMessages",
+  "sendTelegramMessage",
+  "getCurrentDate",
+  "generateFile",
+  "saveUserMemory",
+  "updateUserPreferences",
+  "updateUserContext",
+]
+
+/// A tool's label in the reader's language, where the panel has one (`toolLabel` of thought-utils).
+public func thoughtToolLabel(_ name: String, _ t: (String) -> String) -> String {
+  THOUGHT_TOOL_NAMES.contains(name) ? t("thought.tool.\(name)") : name
+}
+
+/// One line of the conversation's audit trail (`AuditEntry`). `interrupted` is a call that never returned in a turn that is over.
+public struct ThoughtAuditEntry: Equatable {
+  public let id: String
+  public let label: String
+  public var description: String = ""
+  public var interrupted: Bool = false
+}
+
+/// The first 50 characters of an argument, marked when cut.
+func auditArgument(_ text: String) -> String { text.count > 50 ? "\(text.prefix(50))..." : text }
+
+/// The conversation's audit trail, oldest first (`buildAuditTimeline`): who answered for another gemie, each plan it showed, each tool call and
+/// each file it generated.
+public func thoughtAudit(_ messages: [ChatMessage], _ t: (String) -> String) -> [ThoughtAuditEntry] {
+  var out: [ThoughtAuditEntry] = []
+  for message in messages {
+    if message.role != "assistant" { continue }
+    if let name = message.author {
+      out
+      .append(
+        ThoughtAuditEntry(
+          id: "agent-\(message.id)",
+          label: fillCardWords(t("thought.audit.agent"), ["name": name]),
+          description: String(message.text.prefix(80)),
+        ),
+      )
+    }
+    if !message.plan.isEmpty {
+      out
+      .append(
+        ThoughtAuditEntry(
+          id: "plan-\(message.id)",
+          label: t("thought.audit.plan"),
+          description: workCount("thought.audit.planSteps", message.plan.count, t),
+        ),
+      )
+    }
+    for tool in message.tools {
+      let argument = workText(tool.args?["query"]) ?? workText(tool.args?["url"]) ?? ""
+      out
+      .append(
+        ThoughtAuditEntry(
+          id: tool.id,
+          label: thoughtToolLabel(tool.name, t),
+          description: auditArgument(argument),
+          interrupted: tool.state != "result",
+        ),
+      )
+      if tool.name == "generateFile" && tool.state == "result" && tool.result != none {
+        out
+        .append(
+          ThoughtAuditEntry(
+            id: "artifact-\(tool.id)",
+            label: t("thought.audit.fileGenerated"),
+            description: workText(tool.result?["filename"]) ?? workText(tool.result?["title"]) ?? "",
+          ),
+        )
+      }
+    }
+  }
+  return out
+}
+
+/// The connector slug a tool name carries (`toolSlug`): `mcp_notion_2__search` is `notion_2`; none for a tool that is not a connector's.
+public func connectorSlug(_ toolName: String) -> String? {
+  if !toolName.hasPrefix("mcp_") { return none }
+  guard let end = toolName.firstIndex(of: "__"), end > 4 else { return none }
+  return toolName.prefix(end).droppingPrefix("mcp_")
+}
+
+let CONNECTOR_SLUG_CHARACTERS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+
+/// The account a tool name belongs to (`connectionOfTool`): the connection whose name, every character but a letter or a digit as `_`, is the
+/// tool's slug (the API builds tool names that way).
+public func connectionOfTool(_ connections: [ApiConnection], _ toolName: String) -> ApiConnection? {
+  guard let slug = connectorSlug(toolName) else { return none }
+  return connections
+  .first(where: { connection in
+    var name = ""
+    for c in connection.name.characters {
+      if CONNECTOR_SLUG_CHARACTERS.contains(c) { name += c } else { name += "_" }
+    }
+    return name == slug
+  })
+}

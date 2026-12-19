@@ -462,7 +462,52 @@
     }
   },
   "thought": {
+    "activity": "Activity",
+    "audit": {
+      "agent": "Gemie: %{name}",
+      "fileGenerated": "File generated",
+      "plan": "Plan",
+      "planSteps": {
+        "one": "1 step",
+        "other": "%{count} steps"
+      }
+    },
+    "cancelled": "Stopped",
+    "done": "Done",
+    "failed": "Failed",
+    "input": "Input",
+    "loadFailed": "This conversation couldn't be loaded",
+    "messageGone": "This message is no longer in the conversation",
+    "noActivity": "No actions recorded yet",
+    "noOutputs": "No files generated",
+    "noSources": "No sources used",
+    "noSteps": "No steps to display",
+    "openOutput": "Open %{name} in the canvas",
+    "output": "Output",
+    "outputs": "Outputs",
     "reasoning": "Reasoning",
+    "sourceLabel": "Source %{n}: %{title}",
+    "sources": "Sources",
+    "steps": "Steps",
+    "thinking": "Thinking",
+    "tool": {
+      "browse": "Browsing the web",
+      "generateFile": "Generating file",
+      "getCurrentDate": "Getting current date",
+      "getTimeline": "Getting timeline",
+      "listAccountChats": "Loading chats",
+      "readAccountMessages": "Reading messages",
+      "saveUserMemory": "Saving to memory",
+      "scrapeURL": "Reading URL",
+      "searchKnowledgeBase": "Searching knowledge base",
+      "sendAccountMessage": "Sending a message",
+      "sendTelegramMessage": "Sending Telegram message",
+      "updateUserContext": "Updating context",
+      "updateUserPreferences": "Updating preferences",
+      "webScraper": "Reading web page",
+      "webSearch": "Searching the web"
+    },
+    "viewDetails": "View details",
     "worked": "Worked",
     "workedFor": "Worked for %{elapsed}"
   },
