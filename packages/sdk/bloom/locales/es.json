@@ -140,6 +140,7 @@
       "sendFailed": "No se pudo enviar tu respuesta. Inténtalo de nuevo.",
       "title": "%{agent} quiere ejecutar %{tool}"
     },
+    "askLead": "Pregúntale lo que quieras a %{name}",
     "blockFailed": "Esta parte de la respuesta no se ha podido mostrar.",
     "bloom": {
       "createdFile": "Creó",
@@ -168,6 +169,7 @@
     },
     "cancelSelection": "Cancelar la selección",
     "choose": "Seleccionar mensaje",
+    "composerMessage": "Mensaje",
     "contact": {
       "call": "Llamar",
       "email": "Correo"
@@ -175,10 +177,6 @@
     "copiedToClipboard": "Copiado al portapapeles",
     "dislike": "No me gusta",
     "dismiss": "Descartar",
-    "empty": {
-      "message": "Escribe el primer mensaje abajo.",
-      "title": "Aún no se ha dicho nada"
-    },
     "exchange": {
       "group": "%{count} Gemies",
       "one": "%{count} mensaje",
@@ -195,6 +193,8 @@
       "queued": "Esperando para enviar tu mensaje…",
       "steering": "Enviando tu respuesta a %{agent}…"
     },
+    "greeting": "Hola, ¿qué tienes en mente?",
+    "greetingNamed": "Hola %{name}, ¿qué tienes en mente?",
     "like": "Me gusta",
     "menu": {
       "clear": "Vaciar la conversación",

@@ -1220,7 +1220,7 @@
       "verified": "preview",
       "impact": 3,
       "wave": 2,
-      "note": "Seis emojis rápidos, guardado vía API y retroceso si falla, también sobre mensajes de conversaciones anteriores del hilo (su propia conversación); la píldora no alterna al tocarla ni hay selector completo."
+      "note": "Seis emojis rápidos, guardado vía API y retroceso si falla, también sobre mensajes de conversaciones anteriores del hilo; tocar una píldora la quita (ThreadReactions de BloomUI). Falta probarlo con una cuenta; el selector completo es la fila del selector de emoji."
     },
     {
       "id": "chat.emoji-picker",
@@ -1656,16 +1656,20 @@
       "id": "chat.welcome-greeting",
       "item": "Saludo del chat vacío de un gemie: su retrato y «Hola, Nate, ¿en qué piensas?»",
       "ref": "packages/sdk/src/components/GemieWelcomeMessage.tsx#GemieWelcomeMessage",
-      "status": "partial",
+      "status": "done",
       "covers": ["packages/sdk/src/lib/greeting.ts"],
       "size": "S",
       "blocker": "none",
       "noSession": false,
-      "native": ["packages/sdk/bloom/components/gemie-chat/ChatBody.bloom#ChatBody"],
+      "native": [
+        "packages/sdk/bloom/components/gemie-chat/ChatBody.bloom#ChatBody",
+        "packages/sdk/bloom/components/gemie-chat/ChatText.bloom#greetingLines",
+        "packages/sdk/bloom/components/group-welcome/GroupWelcome.bloom#GroupWelcome"
+      ],
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "El chat vacío de un gemie muestra un EmptyState con icono y frase fija, sin su retrato ni el nombre de la persona."
+      "note": "El chat vacío saluda con el retrato del gemie (88) sobre «Hola Nate, ¿qué tienes en mente?» en dos líneas (el nombre del perfil de Oxy; sin sesión, sin nombre), con la misma bienvenida que la de un grupo. Sin probar en dispositivo."
     },
     {
       "id": "chat.group-welcome",
@@ -2420,11 +2424,14 @@
       "size": "S",
       "blocker": "none",
       "noSession": false,
-      "native": ["packages/sdk/bloom/components/gemie-chat/ChatText.bloom#chatText"],
+      "native": [
+        "packages/sdk/bloom/components/gemie-chat/ChatText.bloom#leadPlaceholder",
+        "packages/sdk/bloom/components/gemie-chat/GemieChat.bloom#GemieChat"
+      ],
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "Un solo placeholder («Pregúntame»); faltan los de grupo, edición, aprobación pendiente y límite de uso."
+      "note": "Límite de uso, responder a la pregunta del agente, grupo («Mensaje») y gemie («Pregúntale lo que quieras a Craft») como el original. Falta «Edita tu mensaje», que llega con la edición (banner de editar, bloqueado en Bloom)."
     },
     {
       "id": "chat.realtime-socket",

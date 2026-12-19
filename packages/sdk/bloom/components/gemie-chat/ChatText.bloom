@@ -8,8 +8,9 @@ public struct ChatText {
   public let signedOutTitle: String
   public let signedOutMessage: String
   public let signedOutAction: String
-  public let emptyTitle: String
-  public let emptyMessage: String
+  /// The empty chat's greeting (`greeting`, `greetingNamed`): "Hi, what's on your mind?", or with the person's name.
+  public let greeting: String
+  public let greetingNamed: String
   public let failedTitle: String
   public let failedMessage: String
   public let notFoundTitle: String
@@ -31,8 +32,8 @@ public func chatText(_ locale: String) -> ChatText {
     signedOutTitle: String(localized: "chat.signedOut.title", locale: locale),
     signedOutMessage: String(localized: "chat.signedOut.message", locale: locale),
     signedOutAction: String(localized: "chat.signedOut.action", locale: locale),
-    emptyTitle: String(localized: "chat.empty.title", locale: locale),
-    emptyMessage: String(localized: "chat.empty.message", locale: locale),
+    greeting: String(localized: "chat.greeting", locale: locale),
+    greetingNamed: String(localized: "chat.greetingNamed", locale: locale),
     failedTitle: String(localized: "chat.failed.title", locale: locale),
     failedMessage: String(localized: "chat.failed.message", locale: locale),
     notFoundTitle: String(localized: "chat.notFound.title", locale: locale),
@@ -175,4 +176,36 @@ public func chatTail(
     onRetry: retry,
     onDismiss: dismiss,
   )
+}
+
+/// The empty chat's greeting for the person: with their name when it is known, else the plain one.
+public func chatGreeting(_ text: ChatText, name: String?) -> String {
+  guard let named = name, !named.trimmed().isEmpty else { return text.greeting }
+  return text.greetingNamed.replacingOccurrences(of: "%{name}", with: named.trimmed())
+}
+
+/// The greeting set as a headline (`greetingLines`): the address on its own line ("Hi Nate,") and the rest under it, split at the first comma of any
+/// script; one line when there is none or nothing follows it.
+public func greetingLines(_ greeting: String) -> [String] {
+  var first = ""
+  var rest = ""
+  var split = false
+  for character in greeting {
+    if split {
+      rest += String(character)
+    } else {
+      first += String(character)
+      if ",，、،".contains(character) { split = true }
+    }
+  }
+  let after = rest.trimmed()
+  return split && !after.isEmpty ? [first, after] : [greeting]
+}
+
+/// The composer's words in a gemie's or a group's chat (`placeholder(lead.name)`, `composerMessage`): a group's says Message, a gemie's asks it by
+/// name; none keeps the screen's own.
+public func leadPlaceholder(members: Int, lead: String?, _ locale: String) -> String? {
+  if members > 1 { return String(localized: "chat.composerMessage", locale: locale) }
+  guard let name = lead, !name.isEmpty else { return none }
+  return String(localized: "chat.askLead", locale: locale).replacingOccurrences(of: "%{name}", with: name)
 }

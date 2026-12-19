@@ -1,11 +1,12 @@
-/// The existing animated portraits retain their flight anchors while this view arranges the welcome.
+/// The welcome of an empty chat (`GemieGroupWelcome`, `GemieWelcomeMessage`): the portraits over the heading, both centred. The existing animated
+/// portraits retain their flight anchors while this view arranges the welcome; Alia's own greets with no portrait.
 public struct GroupWelcome: View {
   let heading: String
-  let portraits: View
+  var portraits: View? = none
 
   var body: some View {
     VStack {
-      portraits
+      if let faces = portraits { faces }
       Text(heading)
         .font("36").leading("40px").textAlign(.center).role(.header)
         .frame(maxWidth: "448")

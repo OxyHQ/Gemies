@@ -353,7 +353,7 @@ public struct GemieChat: View {
           ? String(localized: "usageLimit.inputDisabledPlaceholder", locale: host.locale)
           : decliningOption() != none
             ? String(localized: "chat.approval.replyPlaceholder", locale: host.locale).replacingOccurrences(of: "%{agent}", with: askerName())
-            : placeholder,
+            : leadPlaceholder(members: members.count, lead: lead.flatMap { g in agentName(g) }, host.locale) ?? placeholder,
         // Stop gives way to send while a reply would decline the question the agent waits on, and in a chat that queues while there is
         // something to send (it waits for its turn).
         busy: foot.busy && (draft.trimmed().isEmpty && ChatDraft.shared.attachments.isEmpty || !queues() && decliningOption() == none),

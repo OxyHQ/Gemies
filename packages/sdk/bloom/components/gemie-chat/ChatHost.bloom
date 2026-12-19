@@ -51,6 +51,8 @@ public struct ChatAccount {
   /// Puts a picked document in the person's Oxy Files, private, and answers its id (`useDocumentUpload`): what a turn's `file` part names. None:
   /// the chat sends no documents, and says so of each one attached (`buildMessageContent`'s `unsupported`).
   public var uploadDocument: ((PickedDocument) async throws -> String)? = none
+  /// The signed-in person's name as an empty chat greets them (`getAccountDisplayName`); none while it is unknown.
+  public var personName: () -> String? = { none }
 }
 
 /// A line the app puts over the composer, with the one thing to do about it (`CreditsFallbackBanner`).
@@ -123,6 +125,11 @@ public final class ChatHost {
   }
 
   public func signIn() { account?.signIn() }
+
+  /// The person's name an empty chat greets, none signed out.
+  public var personName: String? {
+    signedIn ? account?.personName() : none
+  }
 
   public var context: String? {
     account?.context()

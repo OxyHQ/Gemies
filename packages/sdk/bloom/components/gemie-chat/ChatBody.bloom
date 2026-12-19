@@ -256,7 +256,12 @@ struct ChatBody: View {
           )
           .padding(.top, .xl)
         } else if state == .empty {
-          EmptyState(text.emptyTitle).icon(.sparkling).description(text.emptyMessage)
+          // An empty chat greets the person (`GemieWelcomeMessage`): a gemie's portrait over "Hi Nate, what's on your mind?" in two lines.
+          GroupWelcome(
+            heading: greetingLines(chatGreeting(text, name: prefs.personName)).joined(separator: "\n"),
+            portraits: lead.map { gemie in GemieMark(agent: gemie, size: WELCOME_MARK) },
+          )
+          .padding(.top, .xl)
         } else if missing {
           EmptyState(text.notFoundTitle).icon(.link).description(text.notFoundMessage)
         } else {
@@ -435,6 +440,9 @@ func connectorLogo(_ path: String?) -> String? {
   guard let logo = path, !logo.isEmpty else { return none }
   return URL.parse(ChatHost.shared.apiURL).flatMap { base in URL.resolve(logo, against: base) }?.absoluteString
 }
+
+/// The portrait over an empty chat's greeting (`markSize`).
+let WELCOME_MARK = 88
 
 struct AttachWords {
   let camera: String
