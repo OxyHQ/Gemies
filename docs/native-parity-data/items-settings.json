@@ -869,7 +869,7 @@
       "id": "settings.storage",
       "item": "Almacenamiento (/settings/storage): tabla de archivos de la biblioteca",
       "ref": "packages/app/src/features/settings/ui/storage-section.tsx#StorageSection",
-      "status": "partial",
+      "status": "done",
       "covers": ["packages/app/app/(app)/settings/storage.tsx"],
       "native": [
         "packages/native/components/assistant/StoragePage.bloom#StoragePage",
@@ -886,7 +886,7 @@
         "Filtro por tipo y orden",
         "Menú por archivo: abrir, copiar enlace, borrar"
       ],
-      "note": "DataTable de Bloom como SettingsStoragePage: «Guardado en» y el recuento, tipo, orden y búsqueda; casillas, columnas que ordenan (nombre, fecha, tamaño), 6 por página, borrar y menú. Una tabla de menos de 480 puntos quita la fecha y el tamaño como el original (DataColumn.hiddenBelow). Falta la animación de filas (DataTable(animatesRows:), Bloom #2340)."
+      "note": "DataTable de Bloom como SettingsStoragePage: «Guardado en» y el recuento, tipo, orden y búsqueda; casillas, columnas que ordenan (nombre, fecha, tamaño), 6 por página, borrar y menú. Una tabla de menos de 480 puntos quita la fecha y el tamaño como el original (DataColumn.hiddenBelow). Las filas entran al subir un archivo y salen al borrarlo como las AnimatedRow del original (DataTable(animatesRows: true), Bloom #2340)."
     },
     {
       "id": "settings.storage-file-actions",

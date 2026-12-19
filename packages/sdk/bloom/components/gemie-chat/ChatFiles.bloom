@@ -3,7 +3,7 @@
 // (`StoredFile`, BloomUI's `FileMessage` of MessageMedia), its kind's disc, its name and type, which opens it. A file is private to its person:
 // its URL is the one Oxy answers the signed-in caller (`ChatHost.fileURL`), read when it is drawn, never a public one; Bloom draws its own frame
 // for an empty source meanwhile, and a chip opens once the URL is known. A voice note waits for audio playback (chat.voice-notes):
-// `drawnFiles` keeps only what is drawn.
+// `drawnFiles` keeps only what is drawn. A person's files are in their bubble, in its ink (`tone`).
 
 import ChatKit
 import MessageMedia
@@ -11,10 +11,14 @@ import MessageMedia
 struct ChatFiles: View {
   let files: [ChatFile]
   let mine: Bool
+  /// The ink of the bubble the files are in: `outgoing` in the person's painted bubble.
+  var tone: MessageTone = .incoming
+  /// A file's chip fills a narrow bubble (`compact`) rather than taking its own width.
+  var style: FileMessageStyle = .bubble
 
   var body: some View {
     VStack(alignment: mine ? .trailing : .leading, spacing: .xs) {
-      for file in files { ChatStoredFile(file: file).id(file.id) }
+      for file in files { ChatStoredFile(file: file, tone: tone, style: style).id(file.id) }
     }
   }
 }
@@ -22,6 +26,8 @@ struct ChatFiles: View {
 /// One file of Oxy Files: its picture, its sticker or its chip.
 struct ChatStoredFile: View {
   let file: ChatFile
+  let tone: MessageTone
+  let style: FileMessageStyle
   @State private var url: String? = none
   @Environment(\.openURL) private var openURL
   private let host = ChatHost.shared
@@ -43,7 +49,14 @@ struct ChatStoredFile: View {
         .label(named(String(localized: "chat.attachment.photo", locale: host.locale)))
         .onPress { open() }
       } else {
-        FileMessage(name: file.filename, mimeType: file.mime, label: named(file.filename), onPress: url == none ? none : { open() })
+        FileMessage(
+          name: file.filename,
+          mimeType: file.mime,
+          tone: tone,
+          style: style,
+          label: named(file.filename),
+          onPress: url == none ? none : { open() },
+        )
       }
     }
     .task(id: file.id) { url = await ChatHost.shared.fileURL(file.id) }

@@ -397,7 +397,7 @@ struct ChatBubble: View {
               onReact: { emoji in handlers.onReact(row, emoji) },
               reactionLabel: words.reaction,
               // Words alone (no picture, no card): one to three emoji are drawn large with no bubble (BloomUI's `JumboEmoji`).
-              words: row.pictures.isEmpty && row.files.isEmpty && row.media.isEmpty ? row.text : "",
+              words: row.pictures.isEmpty && row.files.isEmpty && row.media.isEmpty && row.diffComments.isEmpty ? row.text : "",
               endsRun: endsRun,
               afterSeparator: afterSeparator,
             )
@@ -440,9 +440,17 @@ struct ChatPlainTurn: View {
               }
               if mine {
                 if row.pictures.count > 0 { ImageMessage(row.pictures) }
-                if !row.files.isEmpty { ChatFiles(files: row.files, mine: true) }
-                if !row.text.isEmpty {
-                  AiChatUserMessage(AiChatMessageLine(row.text), { animate: false })
+                // A sent document's chip and the comments on diff lines are in the person's card with their words (`TurnAttachments`,
+                // `TurnDiffComments`), the chip filling the card: the card is half the column at most.
+                if !row.files.isEmpty || !row.diffComments.isEmpty || !row.text.isEmpty {
+                  AiChatUserMessage(
+                    VStack(alignment: .stretch, spacing: .sm) {
+                      if !row.files.isEmpty { AiChatMessageLine(ChatFiles(files: row.files, mine: true, style: .compact)) }
+                      if !row.diffComments.isEmpty { AiChatMessageLine(ChatTurnDiffComments(comments: row.diffComments)) }
+                      if !row.text.isEmpty { AiChatMessageLine(row.text) }
+                    },
+                    { animate: false },
+                  )
                 }
               } else {
                 if row.first && !row.plan.isEmpty { ChatPlanCard(steps: row.plan).padding(.vertical, .sm) }
@@ -541,7 +549,8 @@ struct ChatBubbleWords: View {
     VStack(alignment: .leading, spacing: .xs) {
       if mine {
         if row.pictures.count > 0 { ImageMessage(row.pictures) }
-        if !row.files.isEmpty { ChatFiles(files: row.files, mine: true) }
+        if !row.files.isEmpty { ChatFiles(files: row.files, mine: true, tone: .outgoing) }
+        if !row.diffComments.isEmpty { ChatTurnDiffComments(comments: row.diffComments, ink: .onPrimary) }
         if !row.text.isEmpty { Text(row.text).font(.body) }
       } else {
         if !row.files.isEmpty { ChatFiles(files: row.files, mine: false) }

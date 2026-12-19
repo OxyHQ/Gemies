@@ -1,13 +1,15 @@
-// What each composer holds before it is sent (the SDK's `composer-draft-store.ts`): its words, its attachments and the turn's own choices (the
-// skills and the connector its "+" chose). One draft per conversation, named by its target (`draftTarget`), so what is written or attached in one
+// What each composer holds before it is sent (the SDK's `composer-draft-store.ts`): its words, its attachments, the comments on an agent's changes
+// it carries (`DiffComment`) and the turn's own choices (the skills and the connector its "+" chose). One draft per conversation, named by its target (`draftTarget`), so what is written or attached in one
 // chat stays there and is found again on coming back, and never shows in the composer of the next. One set of drafts per account (Bloom's
 // `AccountScoped`): another account's are its own, kept as it left them, and what was typed signed out carries over to the account that signs in
 // (the original's `bindAccount`). Not persisted: a picture is a local file or a `data:` URL, megabytes not worth writing on every keystroke.
 
-/// One composer's draft: its words, the files and pictures waiting, and the skills and connector the next message names.
+/// One composer's draft: its words, the files and pictures waiting, the comments on diff lines, and the skills and connector the next message names.
 public struct ComposerDraft {
   public var text: String = ""
   public var attachments: [ChatAttachment] = []
+  /// The comments on diff lines the next message carries (`composeTurnText`).
+  public var diffComments: [DiffComment] = []
   public var skillNames: [String] = []
   /// The connector chosen for the next message; none: the account's default.
   public var connectorId: String? = none
@@ -16,7 +18,7 @@ public struct ComposerDraft {
 
   /// Nothing is held: the draft can be let go.
   public var isEmpty: Bool {
-    text.isEmpty && attachments.isEmpty && skillNames.isEmpty && connectorId == none
+    text.isEmpty && attachments.isEmpty && diffComments.isEmpty && skillNames.isEmpty && connectorId == none
   }
 
   /// The draft's documents, in order: each goes to the person's Oxy Files when its turn is sent (`file` parts).
@@ -111,6 +113,22 @@ public final class ChatDraft {
     var draft = of(target)
     for item in draft.attachments { if item.id == id { item.file?.release() } }
     draft.attachments = withoutAttachment(draft.attachments, id)
+    put(target, draft)
+  }
+
+  public func diffComments(_ target: String) -> [DiffComment] { of(target).diffComments }
+
+  /// A comment on an agent's changes joins the next message.
+  public func addDiffComment(_ comment: DiffComment, to target: String) {
+    var draft = of(target)
+    draft.diffComments.append(comment)
+    put(target, draft)
+  }
+
+  /// A comment's ✕: it leaves the next message.
+  public func removeDiffComment(_ id: String, from target: String) {
+    var draft = of(target)
+    draft.diffComments = draft.diffComments.filter { comment in comment.id != id }
     put(target, draft)
   }
 

@@ -371,14 +371,18 @@ public struct GemieComposer: View {
       // The web's drop and paste of files onto the composer (`FileDrop`); a phone's files come from the "+".
       // While files are dragged over it, the hint over it says whether they will be taken (`ComposerDropOverlay`).
       composer: {
-        FileDrop(
-          onDrop: { files in receive(files) },
-          onPaste: { files in receive(files) },
-          onTargetChange: { over in dropping = over },
-        ) {
-          field()
-          .disabled(disabled)
-          .overlay(ComposerDropHint(shown: dropping && (images != .absent || documents != .absent), accepts: acceptsFiles(), words: attachText(prefs.locale)))
+        VStack(alignment: .stretch, spacing: .none) {
+          // The comments on diff lines the next message carries, over the composer (`DiffCommentChips`).
+          ChatDiffCommentChips(comments: drafts.diffComments(target), onRemove: { id in drafts.removeDiffComment(id, from: target) })
+          FileDrop(
+            onDrop: { files in receive(files) },
+            onPaste: { files in receive(files) },
+            onTargetChange: { over in dropping = over },
+          ) {
+            field()
+            .disabled(disabled)
+            .overlay(ComposerDropHint(shown: dropping && (images != .absent || documents != .absent), accepts: acceptsFiles(), words: attachText(prefs.locale)))
+          }
         }
       },
     )

@@ -1,0 +1,86 @@
+// A comment on diff lines as data (the SDK's `diff-comments.test.ts`): it travels as a block after the person's words and reads back exactly,
+// whatever the path, the code or the comment spell; anything that is not such a block at the end of a message is the person's own text.
+
+import ChatKit
+import Code
+
+let DIFF_PATCH = "diff --git a/src/a.ts b/src/a.ts\n--- a/src/a.ts\n+++ b/src/a.ts\n@@ -1,4 +1,4 @@\n one\n-two\n-three\n+TWO\n+THREE\n four\n@@ -10,2 +10,2 @@\n ten\n-eleven\n+ELEVEN\n\\ No newline at end of file\n"
+
+func diffAt(_ fromSide: DiffSide, _ fromLine: Int, _ toSide: DiffSide, _ toLine: Int) -> DiffLineRange {
+  DiffLineRange(from: DiffLinePoint(side: fromSide, line: fromLine), to: DiffLinePoint(side: toSide, line: toLine))
+}
+
+func diffCommentOn(_ range: DiffLineRange, _ text: String = "Why?", path: String = "src/a.ts") -> DiffComment {
+  createDiffComment(path, selectDiffLines(DIFF_PATCH, range)!, text)
+}
+
+/// The same comment read back: its id is the reader's own.
+func sameComments(_ read: [DiffComment], _ written: [DiffComment]) -> Bool {
+  if read.count != written.count { return false }
+  for (index, comment) in read.enumerated() {
+    let other = written[index]
+    if comment.path != other.path || comment.range != other.range || comment.lines != other.lines { return false }
+    if comment.snippet != other.snippet || comment.text != other.text { return false }
+  }
+  return true
+}
+
+test("a comment keeps to this file's lines while the patch still holds them as they were") {
+  let here = diffCommentOn(diffAt(.new, 2, .new, 2))
+  let elsewhere = diffCommentOn(diffAt(.new, 2, .new, 2), path: "src/b.ts")
+  #expect(diffCommentsOn([here, elsewhere], path: "src/a.ts", patch: DIFF_PATCH) == [here])
+  #expect(diffCommentsOn([here], path: "src/a.ts", patch: DIFF_PATCH.replacingOccurrences(of: "+TWO", with: "+2")).isEmpty)
+}
+
+test("a message with a comment is the words and then a block the gemie can read") {
+  let comment = diffCommentOn(diffAt(.old, 2, .new, 2), "  Keep the old name.  ")
+  #expect(
+    composeTurnText("Look at this", [comment]) ==
+      "Look at this\n\n<diff_comment file=\"src/a.ts\" lines=\"new:2-2\" from=\"old:2\" to=\"new:2\">\n```diff\n-two\n-three\n+TWO\n```\nKeep the old name.\n</diff_comment>",
+  )
+}
+
+test("a message without comments is only its words") {
+  #expect(composeTurnText("Hello", []) == "Hello")
+  #expect(splitTurnText("Hello") == TurnText(text: "Hello", diffComments: []))
+}
+
+test("a message's comments read back as they were written, with words or none") {
+  let comments = [diffCommentOn(diffAt(.new, 2, .new, 2), "First\n\nwith a second paragraph"), diffCommentOn(diffAt(.old, 11, .old, 11), "Second")]
+  for words in ["Two things.\n\nSee below:", ""] {
+    let read = splitTurnText(composeTurnText(words, comments))
+    #expect(read.text == words)
+    #expect(sameComments(read.diffComments, comments))
+  }
+}
+
+test("a path, code and a comment that spell the format itself read back") {
+  let patch = "@@ -0,0 +1,3 @@\n+```ts\n+</diff_comment>\n+````\n"
+  let comments = [
+    createDiffComment(
+      "a \"b\" & <c> &quot;.ts",
+      selectDiffLines(patch, diffAt(.new, 1, .new, 3))!,
+      "Drop </diff_comment> and <\\/diff_comment>\n\n<diff_comment file=\"x\">\n```",
+    ),
+    diffCommentOn(diffAt(.new, 2, .new, 2)),
+  ]
+  let read = splitTurnText(composeTurnText("x", comments))
+  #expect(read.text == "x")
+  #expect(sameComments(read.diffComments, comments))
+}
+
+test("a tag the person wrote themselves stays their text") {
+  let quoted = composeTurnText("", [diffCommentOn(diffAt(.new, 2, .new, 2))])
+  for words in ["\(quoted)\n\nand more after it", "inline \(quoted)", "<diff_comment file=\"x\">\nnot one\n</diff_comment>"] {
+    #expect(splitTurnText(words) == TurnText(text: words, diffComments: []))
+  }
+}
+
+test("a comment's chip says its file, its lines and the start of what it says") {
+  let comment = diffCommentOn(diffAt(.old, 2, .new, 2), "  a   long\ncomment  ")
+  #expect(diffLinesLabel(comment.lines, "en") == "Line 2")
+  #expect(diffLinesLabel(DiffLineSpan(side: .old, start: 2, end: 3), "en") == "Removed lines 2–3")
+  #expect(diffCommentWhere(comment, "en") == "a.ts, Line 2")
+  #expect(diffCommentPreview("  a   long\ncomment  ") == "a long comment")
+  #expect(diffCommentPreview("xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx").count == 40)
+}

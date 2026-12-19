@@ -215,7 +215,7 @@
       "id": "chat.message-files",
       "item": "Archivos adjuntos del mensaje como ficha que abre el archivo (Oxy Files, canal)",
       "ref": "packages/sdk/src/components/thread/TurnAttachments.tsx#TurnAttachments",
-      "status": "partial",
+      "status": "done",
       "covers": [
         "packages/sdk/src/runtime/oxy-files.ts",
         "packages/sdk/src/runtime/attachment-utils.ts"
@@ -226,7 +226,7 @@
       "verified": "code",
       "impact": 3,
       "wave": 2,
-      "note": "Cada archivo de Oxy Files que no es foto, sticker ni audio es su ficha (FileMessage de MessageMedia: el disco de su tipo, el nombre y «PDF»…), nombrada por su descripción o su nombre, que abre el archivo con la URL privada que da la cuenta (ChatHost.fileURL) en cuanto se conoce. Diferencia: el original la pone dentro de la burbuja (tone outgoing con la tinta de la burbuja, onColor); aquí va encima, como las fotos, en el tono incoming, porque FileMessage de Bloom no tiene onColor. Sin probar con cuenta real.",
+      "note": "Cada archivo de Oxy Files que no es foto, sticker ni audio es su ficha (FileMessage de MessageMedia: el disco de su tipo, el nombre y «PDF»…), nombrada por su descripción o su nombre, que abre el archivo con la URL privada que da la cuenta (ChatHost.fileURL) en cuanto se conoce. La ficha de un documento enviado va dentro de la burbuja de la persona con sus palabras, como TurnAttachments: en la burbuja pintada, con la tinta de la burbuja (tone: .outgoing); en el hilo de Alia, dentro de su tarjeta (AiChatUserMessage) y compacta para llenarla, porque esa tarjeta mide como mucho media columna. Sin probar con cuenta real.",
       "native": [
         "packages/sdk/bloom/components/gemie-chat/ChatFiles.bloom#ChatStoredFile",
         "packages/sdk/bloom/state/chat-kit/ChatMedia.bloom#drawnFiles"
@@ -730,7 +730,7 @@
       "verified": "code",
       "impact": 1,
       "wave": 4,
-      "note": "Bajo el turno, «3 archivos cambiados +42 −7» como Chip que abre el visor (ChatFileChangesViewer) de los cambios del turno, los de sus puntos de control cuando los tiene (turnFileChanges); la línea de una edición en el trabajo del agente lo abre con sus archivos. Con un punto de control el original abre TurnChangesViewer, con deshacer el turno: eso es chat.turn-checkpoints. El +/− del chip va en el color del texto: el Chip de Bloom solo lleva un Text. Sin probar con cuenta real.",
+      "note": "Bajo el turno, «3 archivos cambiados +42 −7» como Chip que abre el visor (ChatFileChangesViewer) de los cambios del turno, los de sus puntos de control cuando los tiene (turnFileChanges); la línea de una edición en el trabajo del agente lo abre con sus archivos. El +N y el −M van en verde y rojo (successText, errorText, seminegrita) como el original. Con un punto de control el original abre TurnChangesViewer, con deshacer el turno: eso es chat.turn-checkpoints. Sin probar con cuenta real.",
       "native": [
         "packages/sdk/bloom/components/gemie-chat/ChatFileChanges.bloom#ChatFileChanges",
         "packages/sdk/bloom/state/chat-kit/AgentWork.bloom#turnFileChanges"
@@ -772,7 +772,7 @@
       "id": "chat.diff-comments",
       "item": "Comentarios sobre líneas del diff que viajan con el siguiente mensaje",
       "ref": "packages/sdk/src/components/diff/DiffCommentCards.tsx#DiffCommentEditor",
-      "status": "missing",
+      "status": "partial",
       "covers": [
         "packages/sdk/src/components/diff/DiffCommentChips.tsx",
         "packages/sdk/src/components/diff/diff-comments-context.ts",
@@ -780,12 +780,19 @@
         "packages/sdk/src/runtime/thread/diff-comments.ts"
       ],
       "size": "M",
-      "blocker": ["bloom:chat-patch-view", "session"],
+      "blocker": ["bloom:chat-composer-content", "session"],
       "noSession": false,
       "verified": "code",
       "impact": 1,
       "wave": 4,
-      "note": "Los comentarios se eligen en las líneas del visor (gap chat-patch-view)."
+      "note": "Donde escucha un compositor (diffCommentsPlace), el número de una línea del parche la elige y otro extiende el tramo (PatchView de Bloom #2327: selection, onSelectLines, annotated, annotation; selectDiffLines); bajo su última línea se escribe el comentario (Cancelar, Añadir al mensaje, Cmd/Ctrl+Enter, Escape) y los del mensaje en curso quedan bajo sus líneas con su ✕. Viven en el borrador del compositor (ComposerDraft.diffComments), se muestran como chips sobre él y viajan como un bloque <diff_comment> cada uno tras las palabras (composeTurnText); el hilo los lee (splitTurnText) y los dibuja en la burbuja de la persona (TurnDiffComments), y un envío que un filtro devuelve los devuelve al borrador. Falta enviar solo comentarios sin palabras: el Composer de Bloom solo cuenta texto y adjuntos (gap chat-composer-content). Sin probar con cuenta real.",
+      "native": [
+        "packages/sdk/bloom/components/gemie-chat/ChatFileChanges.bloom#ChatAnnotatedPatch",
+        "packages/sdk/bloom/components/gemie-chat/ChatFileChanges.bloom#ChatDiffCommentChips",
+        "packages/sdk/bloom/components/gemie-chat/ChatFileChanges.bloom#ChatTurnDiffComments",
+        "packages/sdk/bloom/state/chat-kit/DiffComments.bloom#composeTurnText",
+        "packages/sdk/bloom/state/chat-kit/DiffComments.bloom#splitTurnText"
+      ]
     },
     {
       "id": "chat.turn-checkpoints",
@@ -799,7 +806,7 @@
       "verified": "code",
       "impact": 1,
       "wave": 4,
-      "note": "Deshacer el turno vive en la cabecera del visor de cambios del turno (TurnChangesViewer), que espera la vista de parche (gap chat-patch-view)."
+      "note": "Deshacer el turno vive en la cabecera del visor de cambios del turno (TurnChangesViewer), que espera el ChangesViewer de Bloom (gap chat-patch-view)."
     },
     {
       "id": "chat.question-card",
@@ -2946,16 +2953,19 @@
     },
     {
       "id": "chat-patch-view",
-      "title": "Sin visor de cambios ni comentarios de línea en BloomUI",
-      "needs": "PatchView (Code, Bloom #2310) ya dibuja el parche de un archivo. Falta elegir una línea o un tramo por su número para comentarla, y el visor de cambios sobre él (ChangesViewer: una sección plegable por archivo con su operación, +/− y copiar la ruta, árbol de archivos, plegar o abrir todo, unificado o dividido).",
+      "title": "Sin visor de cambios en BloomUI",
+      "needs": "PatchView (Code, Bloom #2310 y #2327) ya dibuja el parche de un archivo y toma comentarios de línea. Falta el visor de cambios sobre él (ChangesViewer: una sección plegable por archivo con su operación, +/− y copiar la ruta, árbol de archivos, plegar o abrir todo, unificado o dividido).",
       "origin": "packages/sdk/src/components/diff/PatchLines.tsx#PatchLines",
-      "items": [
-        "chat.file-changes-card",
-        "chat.diff-viewer",
-        "chat.diff-comments",
-        "chat.turn-checkpoints"
-      ],
-      "existing": "Bloom #2310 (PatchView, en el pin c7cabad4). Bloom #2327 (PatchView con comentarios: elegir líneas) está en main de Bloom pero no en el pin: cerrarlo pide mover el pin."
+      "items": ["chat.file-changes-card", "chat.diff-viewer", "chat.turn-checkpoints"],
+      "existing": ""
+    },
+    {
+      "id": "chat-composer-content",
+      "title": "El Composer no sabe de lo que lleva el borrador además del texto y los adjuntos",
+      "needs": "Una opción del Composer de BloomUI que diga que el borrador tiene contenido aunque el texto esté vacío y no haya adjuntos (los comentarios de líneas del diff), para que muestre enviar en lugar del micrófono o de su emptyAction, como hasContent del original (value, attachments o diffComments).",
+      "origin": "packages/sdk/src/components/ConversationInput.tsx#ConversationInput",
+      "items": ["chat.diff-comments"],
+      "existing": ""
     },
     {
       "id": "chat-websearch-brand",

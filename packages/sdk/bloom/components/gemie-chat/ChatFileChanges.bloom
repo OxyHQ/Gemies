@@ -1,8 +1,9 @@
 // The files an agent changed (`components/diff/FileChangesCard.tsx`, `FileChangesViewer.tsx`, `FileChangeSection.tsx`): under the turn,
 // "3 files changed +42 −7", a chip that opens the viewer (an edit's step opens it on its own files), a dialog of every file, each its operation,
-// its path and how much, then its patch as BloomUI's `PatchView` (Code) draws it, numbered and tinted, 400 lines at a time, wrapped or scrolled sideways. Folding
-// a file, its tree, opening or folding them all and the split layout are Bloom's ChangesViewer's, still to come; so are a line's comments
-// (chat.diff-comments) and the turn's checkpoint (chat.turn-checkpoints).
+// its path and how much, then its patch as BloomUI's `PatchView` (Code) draws it, numbered and tinted, 400 lines at a time, wrapped or scrolled sideways.
+// Where a composer listens (`diffCommentsPlace`), a line's number picks it and a second one extends the run (`AnnotatedPatch`): the comment is written
+// under the run's last line, and the message being written carries it (`DiffComment`), drawn under its lines until it is sent. Folding a file, its
+// tree, opening or folding them all and the split layout are Bloom's ChangesViewer's, still to come; so is the turn's checkpoint (chat.turn-checkpoints).
 
 import ChatKit
 import Code
@@ -11,6 +12,17 @@ import Code
 let FILE_CHANGES_WIDTH = 1040.0
 /// The column of an operation's letter.
 let FILE_CHANGE_MARK_WIDTH = 16.0
+
+/// Where the diff viewers under it put comments (`DiffCommentsProvider`): the account's drafts and the composer's draft. A thread with no composer
+/// (a shared conversation, one between gemies) sets none, and its viewers only show the changes.
+public struct DiffCommentsPlace: Equatable {
+  public var takes: Bool = false
+  public var account: String = ""
+  public var target: String = ""
+}
+
+/// The place the conversation's composer gives the diff viewers of its thread.
+public let diffCommentsPlace = EnvironmentKey("diffCommentsPlace", default: DiffCommentsPlace())
 
 /// A turn's words of the changes: its key's plural, filled with the counts.
 func changesWord(_ key: String, _ totals: FileChangeTotals) -> String {
@@ -28,7 +40,12 @@ struct ChatFileChanges: View {
     if !changes.isEmpty {
       let totals = fileChangeTotals(changes)
       VStack(alignment: .leading, spacing: .none) {
-        Chip(Icon(.code), Text("\(changesWord("chat.fileChanges.chip", totals))  +\(totals.additions)  −\(totals.deletions)"))
+        Chip(
+          Icon(.code),
+          Text(changesWord("chat.fileChanges.chip", totals)),
+          Text("+\(totals.additions)").weight(.semibold).foreground(.successText),
+          Text("−\(totals.deletions)").weight(.semibold).foreground(.errorText),
+        )
         .size(.md)
         .label(changesWord("chat.fileChanges.open", totals))
         .onPress { open = true }
@@ -45,12 +62,14 @@ struct ChatFileChangesViewer: View {
   let changes: [FileChange]
   @Binding var open: Bool
   @State private var wrap: Bool = false
+  @Environment(\.diffCommentsPlace) private var place
 
   var body: some View {
     let locale = ChatHost.shared.locale
     Dialog(
       VStack(alignment: .leading, spacing: .lg) {
         Chip(Text(String.localized("chat.fileChanges.wrap", locale: locale))).size(.sm).toggle($wrap)
+        if place.takes { Text(String.localized("chat.diffComments.hint", locale: locale)).font(.xs).foreground(.muted) }
         for change in changes { ChatFileChangeSection(change: change, wrap: wrap).id(change.id) }
       },
     )
@@ -67,6 +86,7 @@ struct ChatFileChangesViewer: View {
 struct ChatFileChangeSection: View {
   let change: FileChange
   let wrap: Bool
+  @Environment(\.diffCommentsPlace) private var place
 
   var body: some View {
     let locale = ChatHost.shared.locale
@@ -93,9 +113,59 @@ struct ChatFileChangeSection: View {
       if let note = fileChangeNote(change) {
         Text(String.localized(note, locale: locale)).font(.sm).foreground(.muted).padding(.horizontal, .md).padding(.vertical, .sm)
       } else if let patch = change.patch {
-        PatchView(patch: patch, wrap: wrap)
+        if place.takes {
+          ChatAnnotatedPatch(patch: patch, path: change.path, wrap: wrap, drafts: ChatDraft.of(place.account), target: place.target)
+        } else {
+          PatchView(patch: patch, wrap: wrap)
+        }
       }
     }
+  }
+}
+
+/// One file's patch taking comments (`AnnotatedPatch`): a line's number picks it and a second one extends the run; each comment of the message being
+/// written is under the last line it is about, and the editor under the run just picked.
+struct ChatAnnotatedPatch: View {
+  let patch: String
+  let path: String
+  let wrap: Bool
+  /// The account's drafts and the composer's draft the comments go to.
+  let drafts: ChatDraft
+  let target: String
+  /// The lines just picked, whose comment is being written, and its words.
+  @State private var selection: DiffSelection? = none
+  @State private var words: String = ""
+
+  func close() {
+    words = ""
+    selection = none
+  }
+
+  func add(_ text: String) {
+    if let picked = selection { drafts.addDiffComment(createDiffComment(path, picked, text), to: target) }
+    close()
+  }
+
+  var body: some View {
+    let comments = diffCommentsOn(drafts.diffComments(target), path: path, patch: patch)
+    let annotated: [DiffLinePoint] = comments.map { $0.range.to } + (selection.map { [$0.range.to] } ?? [])
+    PatchView(
+      patch: patch,
+      wrap: wrap,
+      selection: selection?.range,
+      onSelectLines: { range in if let picked = selectDiffLines(patch, range) { selection = picked } },
+      annotated: annotated,
+      annotation: { point in
+        ChatDiffNotes(
+          comments: comments.filter { $0.range.to == point },
+          editing: selection.flatMap { picked in picked.range.to == point ? picked : none },
+          words: $words,
+          onRemove: { id in drafts.removeDiffComment(id, from: target) },
+          onCancel: { close() },
+          onAdd: { text in add(text) },
+        )
+      },
+    )
   }
 }
 
@@ -139,4 +209,145 @@ func fileChangeNote(_ change: FileChange) -> String? {
   guard let patch = change.patch else { return change.truncated ? "chat.fileChanges.tooLarge" : "chat.fileChanges.unrecorded" }
   if change.additions == 0 && change.deletions == 0 && patchLines(patch).isEmpty { return "chat.fileChanges.noContent" }
   return none
+}
+
+/// What is drawn under a commented line (`AnnotatedPatch`'s notes): the comments of the message being written that end there, and the editor
+/// when the run just picked ends there.
+struct ChatDiffNotes: View {
+  let comments: [DiffComment]
+  let editing: DiffSelection?
+  @Binding var words: String
+  let onRemove: (String) -> Void
+  let onCancel: () -> Void
+  let onAdd: (String) -> Void
+
+  var body: some View {
+    VStack(alignment: .stretch, spacing: .xsPlus) {
+      for comment in comments {
+        ChatDiffCommentNote(comment: comment, onRemove: { onRemove(comment.id) }).id(comment.id)
+      }
+      if let picked = editing {
+        ChatDiffCommentEditor(lines: picked.lines, words: $words, onCancel: onCancel, onAdd: onAdd)
+      }
+    }
+    .padding(.horizontal, .md)
+    .padding(.vertical, .sm)
+  }
+}
+
+/// A comment of the message being written, under the lines it is about (`DiffCommentNote`): its lines, a way to take it out, and what it says.
+struct ChatDiffCommentNote: View {
+  let comment: DiffComment
+  let onRemove: () -> Void
+
+  var body: some View {
+    let locale = ChatHost.shared.locale
+    let lines = diffLinesLabel(comment.lines, locale)
+    Card {
+      VStack(alignment: .stretch, spacing: .xsPlus) {
+        HStack(alignment: .center, spacing: .sm) {
+          Text(lines).font(.xs).foreground(.muted).grow()
+          Button(Icon(.close))
+          .size(.compact)
+          .style(.plain)
+          .tint(.neutral)
+          .label(fillCardWords(String.localized("chat.diffComments.remove", locale: locale), ["lines": lines]))
+          .onPress { onRemove() }
+        }
+        Text(comment.text).font(.sm).selectable()
+      }
+    }
+    .style(.outline)
+  }
+}
+
+/// Where a comment is written (`DiffCommentEditor`): adding it puts it in the message, Cmd or Ctrl and Enter add it, Escape gives it up.
+struct ChatDiffCommentEditor: View {
+  let lines: DiffLineSpan
+  @Binding var words: String
+  let onCancel: () -> Void
+  let onAdd: (String) -> Void
+
+  var body: some View {
+    let locale = ChatHost.shared.locale
+    let label = diffLinesLabel(lines, locale)
+    let ready = !words.trimmed().isEmpty
+    Card {
+      VStack(alignment: .stretch, spacing: .xsPlus) {
+        Text(label).font(.xs).foreground(.muted)
+        TextEditor($words, fillCardWords(String.localized("chat.diffComments.field", locale: locale), ["lines": label]))
+        .placeholder(String.localized("chat.diffComments.placeholder", locale: locale))
+        .rows(2)
+        .autoResize()
+        .autoFocus()
+        .maxLength(DIFF_COMMENT_MAX_CHARS)
+        HStack(alignment: .center, spacing: .sm) {
+          Button(String.localized("chat.diffComments.cancel", locale: locale)).size(.compact).style(.plain).tint(.neutral).onPress { onCancel() }
+          Button(String.localized("chat.diffComments.add", locale: locale))
+          .size(.compact)
+          .tint(.action)
+          .disabled(!ready)
+          .onPress { if ready { onAdd(words) } }
+        }
+        .justify(.end)
+      }
+    }
+    .style(.outline)
+    .keyboardShortcut("Mod+Enter", "textFields", "scoped") { if ready { onAdd(words) } }
+    .onExitCommand { onCancel() }
+  }
+}
+
+/// The comments on diff lines a sent turn carried, in its bubble (`TurnDiffComments`): where each one is and what it says, behind a rule. The
+/// excerpt the gemie reads is not repeated: the change is in the conversation above. In a painted bubble, its ink (`ink`).
+struct ChatTurnDiffComments: View {
+  let comments: [DiffComment]
+  var ink: Color? = none
+
+  var body: some View {
+    let locale = ChatHost.shared.locale
+    VStack(alignment: .stretch, spacing: .sm) {
+      for comment in comments {
+        VStack(alignment: .leading, spacing: .xxs) {
+          Text(diffCommentWhere(comment, locale)).font(.xs).foreground(ink ?? .muted).lines(1)
+          Text(comment.text).font(.sm).foreground(ink ?? .foreground).selectable()
+        }
+        .padding(.leading, .sm)
+        .border(ink ?? .border, .thick, .leading)
+        .id(comment.id)
+      }
+    }
+    .padding(.bottom, .xs)
+  }
+}
+
+/// The comments on diff lines the next message carries, over the composer (`DiffCommentChips`): the file and lines each is on and the start of what
+/// it says, with a way to take it out. Nothing while there are none.
+struct ChatDiffCommentChips: View {
+  let comments: [DiffComment]
+  let onRemove: (String) -> Void
+
+  var body: some View {
+    let locale = ChatHost.shared.locale
+    if !comments.isEmpty {
+      HStack(alignment: .center, spacing: .xsPlus) {
+        for comment in comments {
+          let place = diffCommentWhere(comment, locale)
+          Chip(Icon(.chat3), Text("\(place) · \(diffCommentPreview(comment.text))"))
+          .size(.sm)
+          .onClose(
+            { onRemove(comment.id) },
+            fillCardWords(
+              String.localized("chat.diffComments.removeFrom", locale: locale),
+              ["file": comment.path.components(separatedBy: "/").last ?? comment.path, "lines": diffLinesLabel(comment.lines, locale)],
+            ),
+          )
+          .id(comment.id)
+        }
+      }
+      .wrap()
+      .padding(.horizontal, .sm)
+      .padding(.bottom, .sm)
+    }
+  }
 }

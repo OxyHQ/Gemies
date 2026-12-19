@@ -294,13 +294,13 @@ struct SkillEditorFields: View {
       Field(skillText("displayNameLabel", locale)) {
         TextField($displayName, skillText("displayNameLabel", locale)).placeholder(none)
       }
-      // The server refuses a description over 1024 characters, so the field stops there. The original counts toward it (`showCount`):
-      // Bloom draws that count on the web, not yet in Compose (bloom:sc-textarea-count), so it waits for both.
+      // The server refuses a description over 1024 characters, so the field stops there and counts toward it (`showCount`), as the original.
       TextEditor($description, skillText("descriptionLabel", locale))
       .description(skillText("descriptionHint", locale))
       .rows(5)
       .autoResize()
       .maxLength(SKILL_DESCRIPTION_MAX)
+      .showCount()
       TextEditor($instructions, skillText("bodyLabel", locale))
       .description(skillText("bodyHint", locale))
       .rows(13)

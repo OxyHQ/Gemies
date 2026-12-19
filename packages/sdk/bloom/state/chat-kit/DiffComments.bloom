@@ -1,0 +1,197 @@
+// A comment a person leaves on lines of a change an agent made, and how it travels to the gemie (the SDK's `diff-comments.ts`). Comments are
+// draft context: they wait in the composer's draft (`ComposerDraft.diffComments`) until the next message is sent, and are then part of that
+// message's own words, one tagged block each after what the person wrote (`composeTurnText`). The model reads the file, the lines and the comment
+// as text, so nothing on the server knows about them; the thread reads the blocks back (`splitTurnText`) to draw a sent comment with its turn.
+// Choosing the lines is BloomUI's (`PatchView`'s `onSelectLines`, `selectDiffLines`, Code); the comment and its block are the app's.
+
+import Api
+import Code
+
+/// A comment on a run of one file's patch: where it is, the excerpt it is about and what it says.
+public struct DiffComment: Equatable, Identifiable {
+  public let id: String
+  public let path: String
+  /// The run's ends in the patch's order, each named by the side its line is on.
+  public let range: DiffLineRange
+  public let lines: DiffLineSpan
+  /// The picked lines, each behind its `+`, `-` or space.
+  public let snippet: String
+  public let text: String
+}
+
+/// The longest comment the editor takes.
+public let DIFF_COMMENT_MAX_CHARS = 4000
+
+/// A comment on a selection of `path`'s patch.
+public func createDiffComment(_ path: String, _ selection: DiffSelection, _ text: String) -> DiffComment {
+  DiffComment(id: newUUID(), path: path, range: selection.range, lines: selection.lines, snippet: selection.snippet, text: text.trimmed())
+}
+
+/// The comments of `comments` about lines this patch of `path` still holds, as written.
+public func diffCommentsOn(_ comments: [DiffComment], path: String, patch: String) -> [DiffComment] {
+  comments.filter { comment in comment.path == path && selectDiffLines(patch, comment.range)?.snippet == comment.snippet }
+}
+
+/// "Line 4", "Lines 3–5", or the same of removed lines (`diffLinesLabel`).
+public func diffLinesLabel(_ span: DiffLineSpan, _ locale: String) -> String {
+  let kind = span.side == .old ? "removed" : "current"
+  let count = span.start == span.end ? "line" : "lines"
+  return fillCardWords(
+    String.localized("chat.diffComments.\(kind).\(count)", locale: locale),
+    ["line": "\(span.start)", "start": "\(span.start)", "end": "\(span.end)"],
+  )
+}
+
+/// "app.ts, Lines 3–5": the file a comment is on and its lines.
+public func diffCommentWhere(_ comment: DiffComment, _ locale: String) -> String {
+  let name = comment.path.components(separatedBy: "/").last ?? comment.path
+  return fillCardWords(
+    String.localized("chat.diffComments.chip", locale: locale),
+    ["file": name, "lines": diffLinesLabel(comment.lines, locale)],
+  )
+}
+
+/// How much of a comment its chip shows.
+let DIFF_COMMENT_PREVIEW_CHARS = 40
+
+/// The start of a comment on one line, cut with an ellipsis.
+public func diffCommentPreview(_ text: String) -> String {
+  var line = ""
+  var space = false
+  for character in text.trimmed() {
+    if character == " " || character == "\n" || character == "\t" {
+      space = true
+    } else {
+      if space { line += " " }
+      space = false
+      line += String(character)
+    }
+  }
+  return line.count > DIFF_COMMENT_PREVIEW_CHARS ? "\(line.prefix(DIFF_COMMENT_PREVIEW_CHARS - 1))…" : line
+}
+
+/// An attribute's characters and their entities, `&` first so writing them in order and reading them back in reverse keeps a path that spells one.
+let DIFF_ATTRIBUTE_ENTITIES: [[String]] = [["&", "&amp;"], ["\"", "&quot;"], ["<", "&lt;"], [">", "&gt;"], ["\n", "&#10;"]]
+
+func escapeDiffAttribute(_ value: String) -> String {
+  var out = value
+  for pair in DIFF_ATTRIBUTE_ENTITIES { out = out.replacingOccurrences(of: pair[0], with: pair[1]) }
+  return out
+}
+
+func unescapeDiffAttribute(_ value: String) -> String {
+  var out = value
+  for pair in DIFF_ATTRIBUTE_ENTITIES.reversed() { out = out.replacingOccurrences(of: pair[1], with: pair[0]) }
+  return out
+}
+
+/// A comment that spells the closing tag keeps it as words: each `</diff_comment` (behind any backslashes) gains one backslash, and
+/// `unescapeDiffText` takes one away.
+func shiftDiffCloser(_ text: String, more: Bool) -> String {
+  guard let closer = try? Regex.compile(more ? "<(\\\\*)/diff_comment" : "<\\\\(\\\\*)/diff_comment", flags: "g") else { return text }
+  var out = ""
+  var at = 0
+  for hit in closer.matches(in: text) {
+    out += String(text[at..<hit.start])
+    out += "<\(more ? "\\" : "")\(hit.group(1) ?? "")/diff_comment"
+    at = hit.end
+  }
+  return out + String(text[at...])
+}
+
+func escapeDiffText(_ text: String) -> String { shiftDiffCloser(text, more: true) }
+func unescapeDiffText(_ text: String) -> String { shiftDiffCloser(text, more: false) }
+
+/// Longer than any run of backticks in the snippet, so nothing in it closes the fence.
+func diffFence(_ snippet: String) -> String {
+  var longest = 0
+  var run = 0
+  for character in snippet {
+    run = character == "`" ? run + 1 : 0
+    longest = max(longest, run)
+  }
+  var fence = ""
+  for _ in 0..<max(3, longest + 1) { fence += "`" }
+  return fence
+}
+
+func diffSideName(_ side: DiffSide) -> String { side == .old ? "old" : "new" }
+
+func diffPointName(_ point: DiffLinePoint) -> String { "\(diffSideName(point.side)):\(point.line)" }
+
+func diffCommentBlock(_ comment: DiffComment) -> String {
+  let fence = diffFence(comment.snippet)
+  let span = comment.lines
+  return [
+    "<diff_comment file=\"\(escapeDiffAttribute(comment.path))\" lines=\"\(diffSideName(span.side)):\(span.start)-\(span.end)\" from=\"\(diffPointName(comment.range.from))\" to=\"\(diffPointName(comment.range.to))\">",
+    "\(fence)diff",
+    comment.snippet,
+    fence,
+    escapeDiffText(comment.text),
+    "</diff_comment>",
+  ]
+  .joined(separator: "\n")
+}
+
+/// The words of a message that carries `comments`: what the person wrote, then a block for each.
+public func composeTurnText(_ words: String, _ comments: [DiffComment]) -> String {
+  if comments.isEmpty { return words }
+  var parts: [String] = words.isEmpty ? [] : [words]
+  for comment in comments { parts.append(diffCommentBlock(comment)) }
+  return parts.joined(separator: "\n\n")
+}
+
+/// A message's words and the comments it carries.
+public struct TurnText: Equatable {
+  public let text: String
+  public let diffComments: [DiffComment]
+}
+
+/// One block at the start of what it is given, and what follows it up to the next block or the end.
+let DIFF_COMMENT_BLOCK =
+  "^<diff_comment file=\"([^\"\\n]*)\" lines=\"(old|new):(\\d+)-(\\d+)\" from=\"(old|new):(\\d+)\" to=\"(old|new):(\\d+)\">\\n(`{3,})diff\\n([\\s\\S]*?)\\n\\9\\n([\\s\\S]*?)\\n</diff_comment>(?:\\n\\n|\\s*$)"
+
+func diffSideOf(_ name: String?) -> DiffSide { name == "old" ? .old : .new }
+
+/// Every block from `start` to the end of `content`, or none when something else is there too.
+func diffBlocksFrom(_ content: String, _ start: Int) -> [DiffComment]? {
+  guard let block = try? Regex.compile(DIFF_COMMENT_BLOCK, flags: "") else { return none }
+  var comments: [DiffComment] = []
+  var at = start
+  while at < content.count {
+    let rest = String(content[at...])
+    guard let hit = block.firstMatch(in: rest), hit.start == 0, hit.end > 0 else { return none }
+    comments.append(
+      DiffComment(
+        id: newUUID(),
+        path: unescapeDiffAttribute(hit.group(1) ?? ""),
+        range: DiffLineRange(
+          from: DiffLinePoint(side: diffSideOf(hit.group(5)), line: Int(hit.group(6) ?? "") ?? 0),
+          to: DiffLinePoint(side: diffSideOf(hit.group(7)), line: Int(hit.group(8) ?? "") ?? 0),
+        ),
+        lines: DiffLineSpan(side: diffSideOf(hit.group(2)), start: Int(hit.group(3) ?? "") ?? 0, end: Int(hit.group(4) ?? "") ?? 0),
+        snippet: hit.group(10) ?? "",
+        text: unescapeDiffText(hit.group(11) ?? ""),
+      ),
+    )
+    at += hit.end
+  }
+  return comments
+}
+
+/// A message's words and the comments it carries: the inverse of `composeTurnText`. Only blocks at the end of the message count; a tag
+/// anywhere else is something the person wrote.
+public func splitTurnText(_ content: String) -> TurnText {
+  let tag = "<diff_comment "
+  var after = 0
+  while let found = String(content[after...]).firstIndex(of: tag) {
+    let start = after + found
+    if start == 0 || String(content[(start - 2)..<start]) == "\n\n" {
+      if let comments = diffBlocksFrom(content, start), !comments.isEmpty {
+        return TurnText(text: String(content[..<max(0, start - 2)]), diffComments: comments)
+      }
+    }
+    after = start + 1
+  }
+  return TurnText(text: content, diffComments: [])
+}
