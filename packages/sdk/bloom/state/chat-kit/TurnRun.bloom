@@ -131,7 +131,8 @@ func runHostedTurn(
 ) async -> String? {
   // The turn's context window is the account's that sent it, wherever the app is when it arrives.
   let usage = ContextUsageStore.shared
-  if store.conversationId == none {
+  // Ghost mode stores nothing: its turns go with no conversation, the thread they carry the whole of it.
+  if store.conversationId == none && !store.ephemeral {
     do {
       let started = try await access.api.newConversation(agent: agent)
       store.setConversation(started.id, fresh: true)
@@ -166,6 +167,7 @@ func runHostedTurn(
     history: store.turnHistory,
     truncateFrom: store.cutFrom,
     host: GemieHost.shared.request(outcomes),
+    options: store.lastOptions,
   )
   var refreshed = false
   while true {

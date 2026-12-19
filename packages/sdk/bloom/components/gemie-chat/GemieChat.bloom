@@ -110,13 +110,19 @@ public struct GemieChat: View {
     let power = offersPower()
     let target = reply
     reply = none
+    // Alia's composer sends what its "+" chose for the message (its skills, its app, deep research), and the message takes its skills and app along.
+    var options = TurnOptions()
+    if power {
+      options = TurnChoices.shared.options()
+      TurnChoices.shared.spend()
+    }
     // Behind a turn on its way, or behind what already waits: in order.
     if queues() && (store.busy || !store.outbox.isEmpty) {
-      queueTurn(store, words, reply: target)
+      queueTurn(store, words, reply: target, options: options)
       sendWaiting(store, agent: gemie, power: power, onBack: { back in draft = back })
       return
     }
-    run { await startTurn(store, words, agent: gemie, reply: target, power: power) }
+    run { await startTurn(store, words, agent: gemie, reply: target, power: power, options: options) }
   }
 
   /// Sends a card from the share form as its own message (`submitRichMessage`): the card is the message's whole `content`, drawn as the thread draws

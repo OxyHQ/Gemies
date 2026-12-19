@@ -281,6 +281,7 @@ func gemiesChatAccount() -> ChatAccount {
     power: { prefs.power },
     setPower: { level in prefs.setPower(level) },
     canSelectPower: { session.signedIn && BillingStore.shared.entitled("power-selector") },
+    canDeepResearch: { session.signedIn && BillingStore.shared.entitled("deep-research") },
     deviceModels: { AccountRuntimesStore.shared.models },
     gemie: { id in knownGemie(id) },
     // While a conversation is on screen: the plan read again (`useEntitlements` refetches on every mount, so a plan bought since

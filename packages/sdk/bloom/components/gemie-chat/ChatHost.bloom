@@ -25,6 +25,8 @@ public struct ChatAccount {
   /// Whether the account may choose (its plan's `power-selector`, the original's `canSelectPowerLevel`): until the app says so there is
   /// no selector and Alia stays on Auto.
   public var canSelectPower: () -> Bool = { false }
+  /// Whether the account's plan includes deep research (`deep-research`): switching it on needs the plan, switching it off never does.
+  public var canDeepResearch: () -> Bool = { false }
   /// The models of the person's own devices, offered after the levels (`deviceModels`); none while they are still being listed.
   public var deviceModels: () -> [DeviceModel]? = { [] }
   /// A gemie the app knows, by id (the person's own and the catalogue's): its portrait and name in a thread.
@@ -79,6 +81,11 @@ public final class ChatHost {
   /// Whether the composer offers a choice of power: the account may choose (`ChatAccount.canSelectPower`).
   public var canSelectPower: Bool {
     account?.canSelectPower() ?? false
+  }
+
+  /// Whether the plan lets the person switch deep research on (`ChatAccount.canDeepResearch`).
+  public var canDeepResearch: Bool {
+    account?.canDeepResearch() ?? false
   }
 
   /// The person's device models the selector offers after the levels; none while they are still being listed.
