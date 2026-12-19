@@ -60,6 +60,12 @@ struct AssistantText {
   let deviceDisconnect: String
   let deviceConfirm: String
   let deviceConfirmInfo: String
+  let deviceThisPhone: String
+  let deviceConnect: String
+  let deviceConnectInfo: String
+  let deviceForeground: String
+  let deviceGrantFailed: String
+  let deviceOpenSettings: String
 }
 
 func assistantText(_ locale: String) -> AssistantText {
@@ -125,6 +131,12 @@ func assistantText(_ locale: String) -> AssistantText {
     deviceDisconnect: String(localized: "settings.devices.disconnect", locale: locale),
     deviceConfirm: String(localized: "settings.devices.confirm", locale: locale),
     deviceConfirmInfo: String(localized: "settings.devices.confirmInfo", locale: locale),
+    deviceThisPhone: String(localized: "settings.devices.thisDevice", locale: locale),
+    deviceConnect: String(localized: "settings.devices.connect", locale: locale),
+    deviceConnectInfo: String(localized: "settings.devices.connectInfo", locale: locale),
+    deviceForeground: String(localized: "settings.devices.foreground", locale: locale),
+    deviceGrantFailed: String(localized: "settings.devices.grantFailed", locale: locale),
+    deviceOpenSettings: String(localized: "settings.devices.openSettings", locale: locale),
   )
 }
 

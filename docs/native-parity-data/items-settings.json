@@ -1368,7 +1368,7 @@
       "id": "settings.devices",
       "item": "Dispositivos (/settings/devices): lista, ficha, permisos, gemies permitidos, emparejar este teléfono, desconectar",
       "ref": "packages/app/src/features/settings/ui/devices-section.tsx#DevicesSection",
-      "status": "partial",
+      "status": "done",
       "covers": [
         "packages/app/src/features/settings/ui/settings-access-pages.ts",
         "packages/app/app/(app)/settings/devices.tsx",
@@ -1385,15 +1385,16 @@
       ],
       "native": [
         "packages/native/components/assistant/AssistantScreens.bloom#DevicesPage",
-        "packages/native/components/assistant/AssistantScreens.bloom#DevicePage"
+        "packages/native/components/assistant/AssistantScreens.bloom#DevicePage",
+        "packages/native/lib/device-connection/DeviceConnection.bloom#ThisPhone"
       ],
       "size": "M",
-      "blocker": "native:device-actions",
+      "blocker": "none",
       "noSession": false,
       "verified": "preview",
       "impact": 3,
       "wave": 3,
-      "note": "Lista, ficha y desconectar con confirmación (lo importa de packages/app/bloom). Permisos y gemies se ven pero no se cambian; este teléfono no se empareja."
+      "note": "Lista, ficha y desconectar con confirmación; en un teléfono, «Este dispositivo»: conectarlo y, en su ficha, los interruptores de cada capacidad y de cada gemie (ajuste de la persona, no un permiso de Oxy). Se relee al volver la app al frente."
     },
     {
       "id": "settings.devices-list",
@@ -1444,26 +1445,31 @@
       "id": "settings.devices-permissions-edit",
       "item": "Activar o quitar permisos (contactos, llamadas, ubicación, calendario, mensajes) y los gemies permitidos",
       "ref": "packages/app/src/features/settings/ui/devices-section.tsx#updateCapability",
-      "status": "missing",
+      "status": "done",
       "size": "M",
-      "blocker": "native:device-actions",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 3,
       "wave": 3,
-      "note": "PATCH /devices/:id exige la clave del propio teléfono (X-Gemies-Device-Key), guardada en el almacén seguro del dispositivo."
+      "note": "Solo en el propio teléfono: PATCH /devices/:id con su clave (X-Gemies-Device-Key, Session.api(deviceKey:)). Apagar se aplica antes en el teléfono; encender contactos, calendario o ubicación pide antes el permiso del sistema (Permissions.request), y si no se da, el aviso con «Abrir ajustes del sistema» (Permissions.openSettings).",
+      "native": [
+        "packages/native/components/assistant/AssistantScreens.bloom#DevicePage",
+        "packages/native/lib/device-connection/DeviceConnection.bloom#setPhoneAccess",
+        "packages/native/lib/device-connection/DeviceConnection.bloom#systemAccess"
+      ]
     },
     {
       "id": "settings.devices-pair-this-phone",
       "item": "«Conectar este teléfono»: registrar el dispositivo y guardar su clave en el almacén seguro",
       "ref": "packages/app/src/features/connections/runtime/device-connection.ts#serveDevice",
-      "status": "missing",
+      "status": "done",
       "covers": [
         "packages/app/src/features/connections/runtime/device-hardware.ts",
         "packages/app/src/features/connections/model/device-types.ts"
       ],
       "size": "L",
-      "blocker": "native:device-actions",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 3,
@@ -1473,7 +1479,12 @@
         "POST de emparejado y estado «este dispositivo»",
         "Pedir cada permiso del sistema al activarlo (con «Abrir ajustes» si se deniega)"
       ],
-      "note": "Segunda pata en plataforma.device-connection. Sin extern native: contactos, llamadas, ubicación, calendario y mensajes."
+      "note": "Id (newUUID) y clave de 256 bits (SecureRandom.hex) guardados por cuenta en SecureStore antes del POST /devices, así un emparejado cortado se reintenta igual; el nombre es el modelo (ver platform.device-info). Un teléfono desconectado desde otro sitio se olvida al abrir Ajustes → Dispositivos (forgetIfGone).",
+      "native": [
+        "packages/native/components/assistant/AssistantScreens.bloom#DevicesPage",
+        "packages/native/lib/device-connection/DeviceConnection.bloom#connectThisPhone",
+        "packages/native/lib/device-connection/DeviceConnection.bloom#describePhone"
+      ]
     },
     {
       "id": "settings.local-models",

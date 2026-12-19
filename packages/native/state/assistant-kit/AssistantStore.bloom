@@ -11,6 +11,8 @@ public enum AssistantNotice: String {
   case recallFailed
   case alertFailed
   case deviceFailed
+  /// The system did not allow what a switch of this phone needs (contacts, the calendar, the location).
+  case grantFailed
 }
 
 @Observable

@@ -644,14 +644,15 @@
       "id": "platform.device-info",
       "item": "Datos del dispositivo (modelo, sistema) para la herramienta getDeviceInfo y la ficha",
       "ref": "packages/app/src/shared/platform/device-info.ts#getDeviceInfo",
-      "status": "missing",
+      "status": "partial",
       "size": "S",
-      "blocker": "native:device-actions",
+      "blocker": ["bloom:bloom-device-name"],
       "noSession": false,
       "verified": "code",
       "impact": 1,
       "wave": 4,
-      "note": "Constantes del dispositivo recogidas una vez por sesión; se envían a la IA solo si lo pide."
+      "note": "Device.current da modelo y sistema con versión para emparejar y para la ficha. Falta el nombre que la persona puso al dispositivo (deviceName de expo-device): Bloom no lo tiene, así que el nombre es el modelo. El deviceInfo de la herramienta getDeviceInfo del chat no se envía aún.",
+      "native": ["packages/native/lib/device-connection/DeviceConnection.bloom#describePhone"]
     },
     {
       "id": "platform.deep-links-scheme",
@@ -1147,7 +1148,7 @@
       "verified": "code",
       "impact": 3,
       "wave": 3,
-      "note": "Android: Bloom escribe los <uses-permission> de lo que la app usa (compiler android.rs): CAMERA, RECORD_AUDIO, MODIFY_AUDIO_SETTINGS (AudioStream), POST_NOTIFICATIONS y RECEIVE_BOOT_COMPLETED, más los dos de Oxy de bloom.json; así lo lleva el manifiesto generado. Contactos, calendario y ubicación llegan solos cuando la app llama a DeviceContacts, DeviceCalendar o Geolocation, que solo usaría platform.device-connection (las acciones de dispositivo de device-hardware.ts), aún sin portar. Falta iOS: el proyecto de Swift de Bloom no escribe UIBackgroundModes (audio, voip, remote-notification)."
+      "note": "Android: Bloom escribe los <uses-permission> de lo que la app usa (compiler android.rs): CAMERA, RECORD_AUDIO, MODIFY_AUDIO_SETTINGS (AudioStream), POST_NOTIFICATIONS y RECEIVE_BOOT_COMPLETED, más los dos de Oxy de bloom.json; así lo lleva el manifiesto generado. Contactos, calendario y ubicación los declara bloom.json: los pide al sistema el interruptor del teléfono emparejado (Ajustes → Dispositivos), que puede llegar antes que DeviceContacts, DeviceCalendar o Geolocation; tel y sms van en queries (Browser.canOpen). Falta iOS: el proyecto de Swift de Bloom no escribe UIBackgroundModes (audio, voip, remote-notification)."
     },
     {
       "id": "platform.splash",

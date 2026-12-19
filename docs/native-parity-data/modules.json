@@ -275,11 +275,11 @@
     {
       "name": "expo-device",
       "kind": "extern-native",
-      "replacement": "Device model/OS name for the device connection",
-      "status": "missing",
+      "replacement": "Device.current de la std (modelo, sistema y versión)",
+      "status": "partial",
       "size": "S",
-      "blocker": "native:device-info",
-      "note": "Un uso (shared/platform/device-info.ts)."
+      "blocker": "bloom:bloom-device-name",
+      "note": "Lo usa describePhone (lib/device-connection). Falta el nombre del dispositivo."
     },
     {
       "name": "expo-document-picker",

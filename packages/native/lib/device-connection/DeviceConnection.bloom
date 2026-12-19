@@ -1,0 +1,234 @@
+// This phone, connected to the person's account so that the gemies they choose can use it: the original's `device-connection.ts`
+// and `device-hardware.ts` (features/connections/runtime/). Which gemies may use the phone, and for what (contacts, calls,
+// location, calendar, messages), is the person's own setting, a switch each, kept on the phone and on the server; it is not an
+// Oxy permission. Only the system's own prompt for contacts, the calendar or the location comes up, when the person turns that
+// switch on.
+//
+// Connecting makes an id and a 256-bit key on the phone (`SecureRandom`), kept in the device's secure store per account and
+// never shown: the server keeps only its hash, and every call of the phone's own carries it (`X-Gemies-Device-Key`,
+// `Session.api(deviceKey:)`). An interrupted connection is retried with the same id and key. A switch turned off applies on
+// the phone first, even when the server cannot be reached. A phone disconnected elsewhere forgets itself the next time the
+// person opens Settings → Devices (`forgetIfGone`).
+
+import Api
+import AssistantKit
+import Session
+
+/// This phone as it keeps itself for one account: its id, its key, whether the server has it, and what the person allowed.
+public struct LocalDevice: Codable, Equatable {
+  public let id: String
+  public let credential: String
+  public let linked: Bool
+  public let agentIds: [String]
+  public let capabilities: [String]
+}
+
+/// What the phone tells the server it is (`POST /devices`), and what its own page shows.
+public struct PhoneDescription: Equatable {
+  public let name: String
+  public let model: String
+  public let os: String
+}
+
+/// Whether this app can connect the phone it runs on: Android and iOS. The web lists phones and disconnects them.
+public func pairsHere() -> Bool { Device.current.platform != .web }
+
+/// What this phone is: its model (the system's name where it has none) and its system with its version.
+public func describePhone() -> PhoneDescription {
+  let current = Device.current
+  let system = current.os.displayName
+  let model = current.model ?? system
+  let os = [system, current.osVersion ?? ""].filter { part in !part.isEmpty }.joined(separator: " ")
+  return PhoneDescription(name: model, model: model, os: os)
+}
+
+/// The device's own lock for the phone's keys, one entry per account.
+private let vault = SecureStore(name: "gemies.device")
+
+/// `list` with `item` in it (`on`) or out of it, each once.
+public func switched(_ list: [String], _ item: String, _ on: Bool) -> [String] {
+  let rest = list.filter { entry in entry != item }
+  return on ? rest + [item] : rest
+}
+
+/// This phone for one account (Bloom's `AccountScoped`): what Settings shows of it and what the phone serves by.
+@Observable
+public final class ThisPhone {
+  static let copies = AccountScoped { account in ThisPhone(account: account) }
+  /// The account in front's.
+  public static var shared: ThisPhone { ThisPhone.copies.current }
+  public static func of(_ account: String) -> ThisPhone { ThisPhone.copies.of(account) }
+
+  let account: String
+  /// What the secure store holds for this account; none before the phone was ever connected for it.
+  public private(set) var local: LocalDevice? = none
+  /// A connection, a switch or a disconnection is on its way: another waits for it.
+  public private(set) var busy: Bool = false
+  /// What the system allows the app now, per capability (`systemAccess`), read when the page opens and when the app returns.
+  public private(set) var access: [String: Bool] = [:]
+
+  public init(account: String) {
+    self.account = account
+    if let saved = vault.string(account) {
+      self.local = try? JSON.decode(LocalDevice.self, from: saved)
+    }
+  }
+
+  /// The phone, when it is connected for this account.
+  public var linked: LocalDevice? {
+    guard let device = local else { return none }
+    return device.linked ? device : none
+  }
+
+  func keep(_ next: LocalDevice?) {
+    local = next
+    if let device = next {
+      vault.set(JSON.encode(LocalDevice.self, device), for: account)
+    } else {
+      vault.remove(account)
+    }
+  }
+
+  func hold() -> Bool {
+    if busy { return false }
+    busy = true
+    return true
+  }
+
+  func release() { busy = false }
+
+  /// Reads again what the system allows for each capability, without asking.
+  public func readAccess() async {
+    var next: [String: Bool] = [:]
+    for capability in DEVICE_CAPABILITIES {
+      next[capability] = await systemAccess(capability, ask: false)
+    }
+    access = next
+  }
+}
+
+/// Whether the system lets the app do `capability` now. Only the person turning a switch on asks (`ask`): the system's own prompt
+/// for contacts, the calendar or the location. Calls and messages need no permission, only an app that opens `tel:` or `sms:`.
+public func systemAccess(_ capability: String, ask: Bool) async -> Bool {
+  if !pairsHere() { return false }
+  switch capability {
+  case "contacts":
+    return (ask ? await Permissions.request(.contacts) : await Permissions.status(.contacts)) == .granted
+  case "calendar":
+    return (ask ? await Permissions.request(.calendar) : await Permissions.status(.calendar)) == .granted
+  case "location":
+    return (ask ? await Permissions.request(.location) : await Permissions.status(.location)) == .granted
+  case "calls":
+    return Browser.canOpen(URL.parse("tel:") ?? fatal("tel: is a URL"))
+  case "messages":
+    return Browser.canOpen(URL.parse("sms:") ?? fatal("sms: is a URL"))
+  default:
+    return false
+  }
+}
+
+public enum PhoneLinkError: Error, Equatable {
+  /// Another change of the phone is on its way.
+  case busy
+  /// The phone is not connected (any more) for this account.
+  case disconnected
+  /// Another account is in front.
+  case sessionChanged
+}
+
+@MainActor
+func inFront(_ account: String) throws {
+  if Session.shared.accountId != account { throw PhoneLinkError.sessionChanged }
+}
+
+/// Connects this phone for `account` (`POST /devices`), with nothing allowed yet: the answer is the phone as the server saved it.
+@MainActor
+public func connectThisPhone(account: String) async throws -> ApiDevice {
+  try inFront(account)
+  let phone = ThisPhone.of(account)
+  if !phone.hold() { throw PhoneLinkError.busy }
+  defer { phone.release() }
+  var device = phone.local ?? LocalDevice(
+    id: newUUID(),
+    credential: SecureRandom.hex(byteCount: 32),
+    linked: false,
+    agentIds: [],
+    capabilities: [],
+  )
+  // Kept before it is sent: retrying an interrupted connection uses the same id and key.
+  if phone.local == none { phone.keep(device) }
+  let about = describePhone()
+  let saved = try await Session.shared.api(deviceKey: device.credential).registerDevice(
+    id: device.id,
+    credential: device.credential,
+    name: about.name,
+    model: about.model,
+    os: about.os,
+  )
+  device = LocalDevice(id: device.id, credential: device.credential, linked: true, agentIds: [], capabilities: [])
+  phone.keep(device)
+  await phone.readAccess()
+  return saved
+}
+
+/// What the person's gemies may use this phone for, as a whole (`PATCH /devices/:id`). Whatever is turned off stops on the phone at
+/// once, even when the server cannot be told; what is turned on holds once the server has it.
+@MainActor
+public func setPhoneAccess(account: String, agentIds: [String], capabilities: [String]) async throws {
+  try inFront(account)
+  let phone = ThisPhone.of(account)
+  guard let device = phone.linked else { throw PhoneLinkError.disconnected }
+  if !phone.hold() { throw PhoneLinkError.busy }
+  defer { phone.release() }
+  phone.keep(
+    LocalDevice(
+      id: device.id,
+      credential: device.credential,
+      linked: true,
+      agentIds: device.agentIds.filter { id in agentIds.contains(id) },
+      capabilities: device.capabilities.filter { id in capabilities.contains(id) },
+    ),
+  )
+  let saved = try await Session.shared.api(deviceKey: device.credential).setDeviceAccess(
+    device.id,
+    agentIds: agentIds,
+    capabilities: capabilities,
+  )
+  phone.keep(
+    LocalDevice(
+      id: device.id,
+      credential: device.credential,
+      linked: true,
+      agentIds: saved.agentIds ?? [],
+      capabilities: saved.capabilities ?? [],
+    ),
+  )
+}
+
+/// Disconnects a phone of the person's (`DELETE /devices/:id`). This one stops serving at once and forgets its key once the server
+/// no longer has it (a 404 is that too).
+@MainActor
+public func disconnectPhone(account: String, id: String) async throws {
+  try inFront(account)
+  let phone = ThisPhone.of(account)
+  if !phone.hold() { throw PhoneLinkError.busy }
+  defer { phone.release() }
+  let mine = phone.local?.id == id ? phone.local : none
+  if let device = mine {
+    phone.keep(LocalDevice(id: device.id, credential: device.credential, linked: false, agentIds: [], capabilities: []))
+  }
+  do { try await Session.shared.api().disconnectDevice(id) } catch {
+    if error.httpStatus != 404 { throw error }
+  }
+  if mine != none { phone.keep(none) }
+}
+
+/// After `GET /devices`: a phone that was disconnected from another device forgets itself here (it serves nothing, so this is
+/// where it hears of it), unless a change of its own is on its way.
+@MainActor
+public func forgetIfGone(account: String, devices: [ApiDevice]) {
+  let phone = ThisPhone.of(account)
+  guard let device = phone.linked else { return }
+  if phone.busy { return }
+  if !devices.contains(where: { listed in listed.id == device.id }) { phone.keep(none) }
+}

@@ -700,6 +700,33 @@ public struct AuthedAPI {
   /// Disconnects a phone (`DELETE /devices/:id`): its gemies lose access to it.
   public func disconnectDevice(_ id: String) async throws { _ = try await remove("devices/\(id)") }
 
+  /// Connects this phone (`POST /devices`): the id and the key it made for itself (the server keeps only the key's hash), what it is,
+  /// and nothing it may do yet. The same id and key again finish a registration that was cut off. Sent over a client that also
+  /// carries the key (`X-Gemies-Device-Key`), as every later call of the phone's own.
+  public func registerDevice(id: String, credential: String, name: String, model: String, os: String) async throws -> ApiDevice {
+    let fields: [String: JSONValue] = [
+      "id": String.encode(id),
+      "credential": String.encode(credential),
+      "name": String.encode(name),
+      "model": String.encode(model),
+      "os": String.encode(os),
+      "capabilities": Array.encode([String]()) { item in String.encode(item) },
+    ]
+    guard let body = try await write("devices", jsonObject(fields)) else { throw ApiError.noSession }
+    return try JSON.decode(ApiDeviceEnvelope.self, from: JSON.stringify(body)).device
+  }
+
+  /// What the person's gemies may use this phone for, as a whole (`PATCH /devices/:id`): the gemies and the capabilities. The server
+  /// takes it only with the phone's own key, so it is called over the client that carries it; the answer is the phone as saved.
+  public func setDeviceAccess(_ id: String, agentIds: [String], capabilities: [String]) async throws -> ApiDevice {
+    let fields: [String: JSONValue] = [
+      "agentIds": Array.encode(agentIds) { item in String.encode(item) },
+      "capabilities": Array.encode(capabilities) { item in String.encode(item) },
+    ]
+    guard let body = try await patch("devices/\(id)", jsonObject(fields)) else { throw ApiError.noSession }
+    return try JSON.decode(ApiDeviceEnvelope.self, from: JSON.stringify(body)).device
+  }
+
   /// A page of the connectors store (`GET /mcp/registry`), searched, filtered and sorted by the API (`connectorStoreParams`): `trust` the
   /// badges asked for (`official`, `verified`), `noSignIn` only what connects without a sign-in, `sort` `featured`, `name` or `recent`.
   public func connectorStore(

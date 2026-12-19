@@ -7,6 +7,7 @@
 import Api
 import AssistantKit
 import CatalogKit
+import DeviceConnection
 import DeviceSurfaces
 import GemieMark
 import QueryContent
@@ -48,8 +49,42 @@ func loadDevices() async {
     catalogue.loadMine(mine.agents)
   }
   if store.devicesState != .ready { store.showDevices(.loading) }
-  do { store.loadDevices(try await Session.shared.api().devices().devices) } catch {
+  do {
+    let devices = try await Session.shared.api().devices().devices
+    store.loadDevices(devices)
+    if let account = Session.shared.accountId { forgetIfGone(account: account, devices: devices) }
+  } catch {
     store.showDevices(.failed)
+  }
+}
+
+/// Settings → Devices read now, with what the system allows this phone, and again each time the app comes back (a permission
+/// changed in the system's settings, a phone disconnected elsewhere); returns the call that stops it.
+@MainActor
+func readDevices() async {
+  await loadDevices()
+  if pairsHere() { await ThisPhone.shared.readAccess() }
+}
+
+@MainActor
+func followDevicesPage() -> () -> Void {
+  AppLifecycle.onForeground { _ = Task.run { _ in await readDevices() } }
+}
+
+/// How the last change of a phone went: one line, and the system's settings when the system did not allow a switch.
+struct DeviceNotice: View {
+  let text: AssistantText
+  private let store = AssistantStore.shared
+
+  var body: some View {
+    if store.notice == AssistantNotice.grantFailed {
+      VStack(alignment: .leading, spacing: .xs) {
+        AssistantNoticeLine(line: text.deviceGrantFailed)
+        Button(text.deviceOpenSettings).style(.plain).onPress { Task { await Permissions.openSettings() } }
+      }
+    } else if store.notice == AssistantNotice.deviceFailed {
+      AssistantNoticeLine(line: text.deviceFailed)
+    }
   }
 }
 
@@ -407,28 +442,46 @@ public struct NotificationsPage: View {
   }
 }
 
-/// Settings → Devices: the phones the person connected. Connecting this phone and changing what the gemies may do on one are
-/// done from that phone, with its own key (the API takes `PATCH /devices/:id` only with it): here a phone is read and disconnected.
+/// Settings → Devices: the phones the person connected and, on a phone, this one: connected (its own page) or the way to connect
+/// it. What a phone may do is changed on that phone, with its own key (the API takes `PATCH /devices/:id` only with it).
 public struct DevicesPage: View {
   let onOpen: (String) -> Void
   private let prefs = Preferences.shared
   private let session = Session.shared
   private let store = AssistantStore.shared
+  private let phone = ThisPhone.shared
+
+  func row(_ device: ApiDevice) -> PhoneRow {
+    PhoneRow(id: device.id, name: device.name, os: device.os, icon: Icon(.smartphone).foregroundStyle(.primary))
+  }
 
   func phones() -> [PhoneRow] {
+    let mine = pairsHere() ? phone.linked?.id : none
     var out: [PhoneRow] = []
-    for device in store.devices {
-      out
-      .append(
-        PhoneRow(
-          id: device.id,
-          name: device.name,
-          os: device.os,
-          icon: Icon(.smartphone).foregroundStyle(.primary),
-        ),
-      )
+    for device in store.devices where device.id != mine {
+      out.append(row(device))
     }
     return out
+  }
+
+  func thisPhone() -> PhoneRow? {
+    guard let device = phone.linked else { return none }
+    let about = describePhone()
+    return PhoneRow(id: device.id, name: about.name, os: about.os, icon: Icon(.smartphone).foregroundStyle(.primary))
+  }
+
+  func connect() {
+    guard let account = session.accountId else { return }
+    store.say(none)
+    Task {
+      do {
+        let device = try await connectThisPhone(account: account)
+        await loadDevices()
+        onOpen(device.id)
+      } catch {
+        store.say(.deviceFailed)
+      }
+    }
   }
 
   public var body: some View {
@@ -438,14 +491,14 @@ public struct DevicesPage: View {
         AssistantSignedOut(title: text.devicesTitle, text: text)
       } else {
         DevicesOverview(
-          thisDevice: "",
+          thisDevice: text.deviceThisPhone,
           paired: text.devicesPaired,
-          isNative: false,
-          localPhone: none,
+          isNative: pairsHere(),
+          localPhone: thisPhone(),
           localLoading: false,
-          connectLabel: "",
-          connectDescription: "",
-          connectDisabled: true,
+          connectLabel: text.deviceConnect,
+          connectDescription: text.deviceConnectInfo,
+          connectDisabled: phone.busy,
           otherDevices: phones(),
           loading: store.devicesState == .loading,
           loadFailed: store.devicesState == .failed,
@@ -454,26 +507,80 @@ public struct DevicesPage: View {
           emptyLabel: text.devicesEmpty,
           emptyDescription: text.devicesEmptyInfo,
           placeholder: AssistantRowsSkeleton(),
-          feedback: none,
-          onOpen: onOpen,
-          onConnect: {},
+          feedback: DeviceNotice(text: text),
+          onOpen: { id in
+            store.say(none)
+            onOpen(id)
+          },
+          onConnect: { connect() },
           onRetry: { Task { await loadDevices() } },
         )
       }
     }
-    .task(id: session.accountId ?? "") { await loadDevices() }
+    .task(id: session.accountId ?? "") {
+      await readDevices()
+      let stop = followDevicesPage()
+      defer { stop() }
+      await Task.cancellation
+    }
   }
 }
 
-/// One connected phone: what it is, what it may do and for whom, and the way to disconnect it.
+/// One connected phone: what it is, what it may do and for which gemies, and the way to disconnect it. On the phone itself the
+/// switches change it (`setPhoneAccess`); turning on contacts, the calendar or the location first asks the system, the only prompt.
+/// Elsewhere they are read-only.
 public struct DevicePage: View {
   let id: String
   private let prefs = Preferences.shared
   private let session = Session.shared
   private let store = AssistantStore.shared
+  private let phone = ThisPhone.shared
+
+  /// This phone, when the page is its own.
+  func mine() -> LocalDevice? {
+    if !pairsHere() { return none }
+    guard let device = phone.linked else { return none }
+    return device.id == id ? device : none
+  }
+
+  func change(_ work: (String) async throws -> Void) {
+    guard let account = session.accountId else { return }
+    if phone.busy || store.disconnecting { return }
+    store.say(none)
+    Task {
+      do { try await work(account) } catch { store.say(.deviceFailed) }
+      await phone.readAccess()
+      await loadDevices()
+    }
+  }
+
+  func setCapability(_ device: LocalDevice, _ capability: String, _ on: Bool) {
+    change { account in
+      if on && !(await systemAccess(capability, ask: true)) {
+        store.say(.grantFailed)
+        return
+      }
+      try await setPhoneAccess(
+        account: account,
+        agentIds: device.agentIds,
+        capabilities: switched(device.capabilities, capability, on),
+      )
+    }
+  }
+
+  func setGemie(_ device: LocalDevice, _ gemie: String, _ on: Bool) {
+    change { account in
+      try await setPhoneAccess(
+        account: account,
+        agentIds: switched(device.agentIds, gemie, on),
+        capabilities: device.capabilities,
+      )
+    }
+  }
 
   func disconnect(_ name: String, _ text: AssistantText) {
-    if store.disconnecting { return }
+    guard let account = session.accountId else { return }
+    if store.disconnecting || phone.busy { return }
     Task {
       let ok = await confirm(
         title: text.deviceConfirm.replacingOccurrences(of: "%{name}", with: name),
@@ -486,7 +593,7 @@ public struct DevicePage: View {
         store.setDisconnecting(true)
         store.say(none)
         var gone = true
-        do { try await session.api().disconnectDevice(id) } catch {
+        do { try await disconnectPhone(account: account, id: id) } catch {
           gone = false
           store.say(.deviceFailed)
         }
@@ -501,9 +608,9 @@ public struct DevicePage: View {
     }
   }
 
-  func capabilities(_ device: ApiDevice, _ locale: String) -> [DevicePermissionRow] {
+  /// A switch per capability: on when the phone is allowed it and, on the phone itself, the system allows it too.
+  func capabilities(_ granted: [String], _ own: Bool, _ locale: String) -> [DevicePermissionRow] {
     var out: [DevicePermissionRow] = []
-    let granted = device.capabilities ?? []
     for capability in DEVICE_CAPABILITIES {
       out
       .append(
@@ -511,16 +618,15 @@ public struct DevicePage: View {
           id: capability,
           label: capabilityLabel(capability, locale),
           detail: capabilityInfo(capability, locale),
-          enabled: granted.contains(capability),
+          enabled: granted.contains(capability) && (!own || phone.access[capability] != false),
         ),
       )
     }
     return out
   }
 
-  func grants(_ device: ApiDevice) -> [AgentGrantRow] {
+  func grants(_ allowed: [String]) -> [AgentGrantRow] {
     var out: [AgentGrantRow] = []
-    let allowed = device.agentIds ?? []
     for gemie in CatalogStore.shared.mine {
       out
       .append(
@@ -535,33 +641,50 @@ public struct DevicePage: View {
     return out
   }
 
+  func info(_ model: String, _ os: String, _ seen: String?, _ text: AssistantText) -> [DeviceInfoRow] {
+    var out = [DeviceInfoRow(label: text.deviceModel, value: model), DeviceInfoRow(label: text.deviceOs, value: os)]
+    if let when = seen { out.append(DeviceInfoRow(label: text.deviceSeen, value: lastSeenText(when) ?? "-")) }
+    return out
+  }
+
   public var body: some View {
     let text = assistantText(prefs.locale)
     VStack(spacing: .lg) {
       if !session.signedIn {
         AssistantSignedOut(title: text.devicesTitle, text: text)
+      } else if let own = mine() {
+        let about = describePhone()
+        DeviceDetails(
+          name: about.name,
+          info: info(about.model, about.os, store.device(id)?.lastSeenAt, text),
+          permissionsTitle: text.devicePermissions,
+          permissions: capabilities(own.capabilities, true, prefs.locale),
+          agentsTitle: text.deviceAgents,
+          agents: grants(own.agentIds),
+          noAgents: text.deviceNoAgents,
+          editable: !phone.busy,
+          back: Spacer(),
+          note: Text(text.deviceForeground).font(.sm).foregroundStyle(.muted),
+          feedback: DeviceNotice(text: text),
+          disconnectLabel: text.deviceDisconnect,
+          busy: phone.busy || store.disconnecting,
+          onPermission: { key, on in setCapability(own, key, on) },
+          onAgent: { key, on in setGemie(own, key, on) },
+          onDisconnect: { disconnect(about.name, text) },
+        )
       } else if let device = store.device(id) {
         DeviceDetails(
           name: device.name,
-          info: [
-            DeviceInfoRow(label: text.deviceModel, value: device.model),
-            DeviceInfoRow(label: text.deviceOs, value: device.os),
-            DeviceInfoRow(
-              label: text.deviceSeen,
-              value: lastSeenText(device.lastSeenAt) ?? "-",
-            ),
-          ],
+          info: info(device.model, device.os, device.lastSeenAt ?? "", text),
           permissionsTitle: text.devicePermissions,
-          permissions: capabilities(device, prefs.locale),
+          permissions: capabilities(device.capabilities ?? [], false, prefs.locale),
           agentsTitle: text.deviceAgents,
-          agents: grants(device),
+          agents: grants(device.agentIds ?? []),
           noAgents: text.deviceNoAgents,
           editable: false,
           back: Spacer(),
           note: Text(text.deviceRemote).font(.sm).foregroundStyle(.muted),
-          feedback: AssistantNoticeLine(
-            line: store.notice == AssistantNotice.deviceFailed ? text.deviceFailed : "",
-          ),
+          feedback: DeviceNotice(text: text),
           disconnectLabel: text.deviceDisconnect,
           busy: store.disconnecting,
           onPermission: { key, on in },
@@ -579,6 +702,11 @@ public struct DevicePage: View {
         )
       }
     }
-    .task(id: session.accountId ?? "") { await loadDevices() }
+    .task(id: session.accountId ?? "") {
+      await readDevices()
+      let stop = followDevicesPage()
+      defer { stop() }
+      await Task.cancellation
+    }
   }
 }
