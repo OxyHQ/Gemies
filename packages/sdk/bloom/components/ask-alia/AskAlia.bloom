@@ -170,14 +170,6 @@ public final class AskAlia {
     ChatDraft.of(account)
   }
 
-  /// DEPRECATED, kept until Inbox moves (its `AliaPanelBody` binds `AliaChat` to these); remove then: what Alia's composer holds, and its words now
-  /// `text`. They read and write the draft of her current conversation, the one her composer writes without them.
-  public var draft: String {
-    draftOf(none)
-  }
-
-  public func setDraft(_ text: String) { keepDraft(text, of: none) }
-
   /// What the composer of the gemie `id` holds (none: Alia's).
   public func draftOf(_ id: String?) -> String { drafts.text(target(of: id)) }
 
