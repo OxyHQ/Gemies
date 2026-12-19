@@ -625,6 +625,8 @@ struct ChatLine: View {
       .frame(maxWidth: CONVERSATION_COLUMN)
     } else if row.kind == "exchange" {
       ChatExchangeLink(row: row, onOpen: onOpen)
+    } else if row.kind == "exchanges" {
+      ChatExchangeGroup(row: row, onOpen: onOpen)
     } else if row.kind == "failed" {
       Text(agentFailedLabel(row.text, ChatHost.shared.locale))
       .foreground(.muted)
@@ -1451,6 +1453,8 @@ struct ChatStreamingWords: View {
 struct ChatExchangeLink: View {
   let row: ChatRow
   let onOpen: ((String) -> Void)?
+  /// Hears each summary read: a group's link adds up its exchanges' (`GemieConversationGroup`).
+  var onRead: ((ExchangeSummary) -> Void)? = none
   /// The exchange's count and its gemies as the summary says, and whether they are talking now.
   @State private var count: Int = 0
   @State private var partners: [String] = []
@@ -1462,7 +1466,9 @@ struct ChatExchangeLink: View {
     do {
       let summary = try await prefs.api().gemieExchange(id, chain: row.chain, summary: true)
       count = summary.messageCount ?? 0
-      partners = (summary.memberAgentIds ?? []).filter { member in member != (row.authorId ?? "") }
+      let others = (summary.memberAgentIds ?? []).filter { member in member != (row.authorId ?? "") }
+      partners = others
+      onRead?(ExchangeSummary(count: summary.messageCount, partners: others))
     } catch {}
   }
 
@@ -1490,6 +1496,52 @@ struct ChatExchangeLink: View {
       defer { stop() }
       await Task.cancellation
     }
+  }
+}
+
+/// Several exchanges of one turn, folded into one link (`GemieConversationGroup`): every partner once and the sum of their counts (none while any
+/// is unknown), its chevron turned a quarter while open; pressing it shows each exchange's own link under it, which open them one by one. Each link
+/// reads its exchange while the group is shut, so the sum is there from the start.
+struct ChatExchangeGroup: View {
+  let row: ChatRow
+  let onOpen: ((String) -> Void)?
+  @State private var expanded: Bool = false
+  @State private var summaries: [String: ExchangeSummary] = [:]
+  private let prefs = ChatHost.shared
+
+  var body: some View {
+    let link = exchangeGroupLink(row.exchanges, summaries)
+    let agents = membersOf(link.members)
+    let caption = exchangeCaption(link.count ?? 0, agentNames(agents), exchangeLinkWords(prefs.locale))
+    VStack(alignment: .center, spacing: .none) {
+      ThreadExchangeLink(
+        caption: caption,
+        label: caption,
+        talking: false,
+        selecting: false,
+        expanded: expanded,
+        avatars: { ChatLinkAvatars(agents: agents) },
+        onPress: { expanded = !expanded },
+      )
+      Collapsible(expanded) {
+        VStack(alignment: .center, spacing: .none) {
+          for index in 0..<row.exchanges.count {
+            let call = row.exchanges[index]
+            ChatExchangeLink(
+              row: exchangeCallRow(call, id: "\(row.id)-\(index)"),
+              onOpen: onOpen,
+              onRead: { summary in
+                var next = summaries
+                next[exchangeKey(call)] = summary
+                summaries = next
+              },
+            )
+            .id(exchangeKey(call))
+          }
+        }
+      }
+    }
+    .frame(width: .full)
   }
 }
 

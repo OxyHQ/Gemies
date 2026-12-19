@@ -103,25 +103,60 @@ public func gemieExchangeCalls(_ tools: [ChatTool]) -> [GemieExchangeCall] {
   return out
 }
 
-/// The rows under `message` that link to the exchanges its `sendMessage` calls opened (`GemieConversationCard`): each its conversation, its exchange
-/// and the gemie written to; the count is the link's to read (`gemieExchange` with `summary`).
+/// The row that links to one exchange a `sendMessage` call opened (`GemieConversationCard`): its conversation, its exchange and the gemie written
+/// to; the count is the link's to read (`gemieExchange` with `summary`).
+public func exchangeCallRow(_ call: GemieExchangeCall, id: String) -> ChatRow {
+  ChatRow(
+    id: id,
+    kind: "exchange",
+    role: "assistant",
+    text: "",
+    authorId: call.from,
+    members: call.to.map { to in [to] } ?? [],
+    link: call.conversationId,
+    chain: call.chainId,
+  )
+}
+
+/// The rows under `message` that link to the exchanges its `sendMessage` calls opened (`ThreadRow`): one exchange is its own link; several are
+/// one foldable group (`GemieConversationGroup`, kind `exchanges`) whose links it shows once opened.
 public func exchangeCallRows(_ message: ChatMessage) -> [ChatRow] {
-  var rows: [ChatRow] = []
-  for call in gemieExchangeCalls(message.tools) {
-    rows.append(
-      ChatRow(
-        id: "exchange-\(message.id)-\(rows.count)",
-        kind: "exchange",
-        role: "assistant",
-        text: "",
-        authorId: call.from,
-        members: call.to.map { id in [id] } ?? [],
-        link: call.conversationId,
-        chain: call.chainId,
-      ),
-    )
+  let calls = gemieExchangeCalls(message.tools)
+  if calls.isEmpty { return [] }
+  if calls.count == 1 { return [exchangeCallRow(calls[0], id: "exchange-\(message.id)-0")] }
+  return [ChatRow(id: "exchange-\(message.id)", kind: "exchanges", role: "assistant", text: "", exchanges: calls)]
+}
+
+/// The key of one exchange among a group's: its conversation and its exchange (`gemieExchangeKey`).
+public func exchangeKey(_ call: GemieExchangeCall) -> String {
+  "\(call.conversationId) \(call.chainId ?? "")"
+}
+
+/// What one exchange's summary said: how many messages it holds (none: not read yet) and its gemies but the one that wrote.
+public struct ExchangeSummary: Equatable {
+  public let count: Int?
+  public let partners: [String]
+}
+
+/// The link of a group of exchanges (`GemieConversationGroup`): every exchange's partners once, in order (the gemie written to, or the summary's),
+/// and the sum of their counts, none while any count is unknown.
+public struct ExchangeGroupLink: Equatable {
+  public let members: [String]
+  public let count: Int?
+}
+
+public func exchangeGroupLink(_ calls: [GemieExchangeCall], _ summaries: [String: ExchangeSummary]) -> ExchangeGroupLink {
+  var members: [String] = []
+  var total: Int? = 0
+  for call in calls {
+    let summary = summaries[exchangeKey(call)]
+    let partners = call.to.map { to in [to] } ?? (summary?.partners ?? [])
+    for partner in partners {
+      if !members.contains(partner) { members.append(partner) }
+    }
+    if let sum = total, let count = summary?.count { total = sum + count } else { total = none }
   }
-  return rows
+  return ExchangeGroupLink(members: members, count: total)
 }
 
 /// Whether the gemies of an exchange are talking, after one of its room's events (`foldGemieConversationEvent`): a member starting to answer starts

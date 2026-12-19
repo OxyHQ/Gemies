@@ -1824,18 +1824,20 @@
         "packages/sdk/bloom/components/gemie-thread/ThreadLink.bloom"
       ],
       "size": "S",
-      "blocker": "none",
+      "blocker": ["bloom:chat-exchange-cover"],
       "noSession": false,
       "native": [
         "packages/sdk/bloom/state/chat-kit/ExchangeLink.bloom#exchangeRow",
         "packages/sdk/bloom/state/chat-kit/ExchangeLink.bloom#gemieExchangeCalls",
         "packages/sdk/bloom/lib/api/Client.bloom#gemieExchange",
-        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatExchangeLink"
+        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatExchangeLink",
+        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatExchangeGroup",
+        "packages/sdk/bloom/state/chat-kit/ExchangeLink.bloom#exchangeGroupLink"
       ],
       "verified": "code",
       "impact": 3,
       "wave": 2,
-      "note": "Cada llamada sendMessage del mensaje deja su enlace (distinctGemieExchanges); el recuento es el del intercambio (GET …?summary=1&chainId), releído con alia.agent_end y group.idle de su sala, y mientras hablan salen los puntos. Falta: varias en un turno se pintan como enlaces sueltos, no como el grupo plegable (GemieConversationGroup), y el enlace abre la conversación entera del par, no su intercambio (la ruta no lleva chainId). Sin probar con cuenta."
+      "note": "Cada llamada sendMessage del mensaje deja su enlace (distinctGemieExchanges); el recuento es el del intercambio (GET …?summary=1&chainId), releído con alia.agent_end y group.idle de su sala, y mientras hablan salen los puntos. Varias en un turno son un solo enlace plegable (GemieConversationGroup → ChatExchangeGroup): cada compañero una vez, la suma de los recuentos (ninguna mientras falte una), el chevrón girado un cuarto y, abierto, el enlace de cada intercambio en el Collapsible de Bloom. Falta: el original no lleva el intercambio en ninguna ruta; el enlace lo abre en el propio chat (GemieConversationOpener → GemieBetweenGemies con chainId, por encima del chat que sigue montado con su scroll y su borrador, paginando con exchangeLimit/before). Aquí abre la conversación entera del par (/c/<id>), a la espera de la presentación de Bloom que cubre una pantalla dejando retenida la de debajo (bloom:chat-exchange-cover). Sin probar con cuenta."
     },
     {
       "id": "chat.exchange-thread",
@@ -2869,6 +2871,14 @@
     }
   ],
   "gaps": [
+    {
+      "id": "chat-exchange-cover",
+      "title": "Sin presentación que cubra una pantalla en su sitio dejando retenida la de debajo",
+      "needs": "Un .cover(item) { pantalla } sin ruta: una pantalla completa (su barra de herramientas superior y su Back) sobre otra que queda montada, inerte y oculta a la accesibilidad con su scroll y su estado; cerrarla limpia el valor y vuelve a la de debajo como estaba. Web y Android. .fullScreenCover solo toma una Gallery, .sheet es un Dialog y .hidden() pierde el scroll en la web",
+      "origin": "packages/sdk/src/components/GemieConversationFrame.tsx#GemieConversationFrame",
+      "items": ["chat.exchange-link"],
+      "existing": ""
+    },
     {
       "id": "chat-markdown-extend",
       "title": "Markdown de Bloom sin extensiones",

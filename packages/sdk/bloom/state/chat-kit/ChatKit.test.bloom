@@ -1668,13 +1668,42 @@ test("a reply's sendMessage calls link one row per exchange, and a pair-wide lin
   #expect(exchanges[0].to == "b")
   #expect(exchanges[1].chainId == none)
   let rows = exchangeCallRows(ChatMessage(id: "m", role: "assistant", text: "Asked", tools: calls))
-  #expect(rows.count == 2)
-  #expect(rows[0].kind == "exchange")
-  #expect(rows[0].link == "g1")
-  #expect(rows[0].chain == "k1")
-  #expect(rows[0].members == ["b"])
-  #expect(rows[0].authorId == "a")
-  #expect(rows[1].members == [])
+  #expect(rows.count == 1)
+  #expect(rows[0].kind == "exchanges")
+  #expect(rows[0].exchanges == exchanges)
+  let first = exchangeCallRow(exchanges[0], id: "x")
+  #expect(first.kind == "exchange")
+  #expect(first.link == "g1")
+  #expect(first.chain == "k1")
+  #expect(first.members == ["b"])
+  #expect(first.authorId == "a")
+  #expect(exchangeCallRow(exchanges[1], id: "y").members == [])
+  let one = exchangeCallRows(ChatMessage(id: "n", role: "assistant", text: "Asked", tools: [calls[0]]))
+  #expect(one.count == 1)
+  #expect(one[0].kind == "exchange")
+  #expect(one[0].chain == "k1")
+  #expect(exchangeCallRows(ChatMessage(id: "o", role: "assistant", text: "Asked", tools: [calls[4]])).isEmpty)
+}
+
+test("a group of exchanges links every partner once and adds up their counts, none while one is unknown") {
+  let calls = [
+    GemieExchangeCall(conversationId: "g1", chainId: "k1", from: "a", to: "b"),
+    GemieExchangeCall(conversationId: "g2", chainId: none, from: "a", to: none),
+    GemieExchangeCall(conversationId: "g3", chainId: "k3", from: "a", to: "b"),
+  ]
+  let partial = exchangeGroupLink(calls, ["g1 k1": ExchangeSummary(count: 2, partners: ["b"])])
+  #expect(partial.members == ["b"])
+  #expect(partial.count == none)
+  let read = exchangeGroupLink(
+    calls,
+    [
+      "g1 k1": ExchangeSummary(count: 2, partners: ["b"]),
+      "g2 ": ExchangeSummary(count: 3, partners: ["c", "b"]),
+      "g3 k3": ExchangeSummary(count: 1, partners: ["b"]),
+    ],
+  )
+  #expect(read.members == ["b", "c"])
+  #expect(read.count == 6)
 }
 
 test("an exchange's link hears only its own exchange, talks from a start to the room going idle") {

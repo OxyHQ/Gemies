@@ -9,6 +9,8 @@ public struct ThreadExchangeLink: View {
   let label: String
   let talking: Bool
   let selecting: Bool
+  /// A group of several exchanges: whether its links are shown (none: one exchange, which opens).
+  var expanded: Bool? = none
   let avatars: () -> View
   let onPress: () -> Void
 
@@ -21,12 +23,13 @@ public struct ThreadExchangeLink: View {
         if talking {
           ThreadDots()
         } else {
-          Icon(.arrowRightS).size(.sm).foreground(.primary)
+          Icon(.arrowRightS).size(.sm).foreground(.primary).rotation(expanded == true ? .quarter : .none)
         }
       })
       .style(.plain)
       .shape(.rounded)
       .label(label)
+      .accessibilityState(expanded: expanded)
       .disabled(selecting)
       .onPress { onPress() }
       Spacer()
