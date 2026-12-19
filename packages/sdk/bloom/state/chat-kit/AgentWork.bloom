@@ -43,8 +43,8 @@ public struct AgentWorkStep: Equatable, Identifiable {
   public var truncated: Bool = false
   /// Whether the step's output is something to show: a command's, running or finished.
   public var hasOutput: Bool = false
-  /// The files an edit changed, none for any other step.
-  public var changes: FileChangeTotals? = none
+  /// The files an edit changed, empty for any other step.
+  public var changes: [FileChange] = []
 }
 
 /// The turn's log (`AgentWork`): its steps, how many run and failed, and the first start and the last end the server stamped.
@@ -79,22 +79,78 @@ func stepText(_ value: JSONValue?) -> String? {
   return text.isEmpty ? none : text
 }
 
+/// One file an agent changed (`CallFileChange`): what happened to it, how much, and its unified patch when one was kept.
+public struct FileChange: Equatable, Identifiable {
+  /// Unique within the turn: the call's id and the file's place in it.
+  public let id: String
+  /// Relative to the agent's folder when the daemon said so.
+  public let path: String
+  /// Where a renamed file was.
+  public var oldPath: String? = none
+  /// `add`, `update`, `delete` or `rename`.
+  public let operation: String
+  /// Not text (an image, a binary): its patch only says the file changed.
+  public var binary: Bool = false
+  /// None when nothing was recorded to build one from, or it was too large to keep.
+  public var patch: String? = none
+  public var additions: Int = 0
+  public var deletions: Int = 0
+  /// The patch was left out because it was too large (the counts are still the file's).
+  public var truncated: Bool = false
+}
+
 /// The files a finished call's `changes` list (`fileChangesFrom`): each with a path and a known operation; a count that is not one is zero.
-public func changeTotals(_ changes: JSONValue?) -> FileChangeTotals? {
-  var paths: [String] = []
-  var additions = 0
-  var deletions = 0
-  var any = false
-  for change in changes?.array ?? [] {
+public func fileChangesFrom(_ changes: JSONValue?, key: String) -> [FileChange] {
+  var out: [FileChange] = []
+  let list = changes?.array ?? []
+  for index in 0..<list.count {
+    let change = list[index]
     guard let path = stepText(change["path"]) else { continue }
     let operation = change["operation"]?.string ?? ""
     if !["add", "update", "delete", "rename"].contains(operation) { continue }
-    any = true
-    if !paths.contains(path) { paths.append(path) }
-    if let added = change["additions"]?.number, added >= 0.0 { additions += Int(added) }
-    if let removed = change["deletions"]?.number, removed >= 0.0 { deletions += Int(removed) }
+    let added = change["additions"]?.number ?? -1.0
+    let removed = change["deletions"]?.number ?? -1.0
+    out
+    .append(
+      FileChange(
+        id: "\(key):\(index)",
+        path: path,
+        oldPath: stepText(change["oldPath"]),
+        operation: operation,
+        binary: change["binary"]?.bool == true,
+        patch: change["patch"]?.string,
+        additions: added >= 0.0 ? Int(added) : 0,
+        deletions: removed >= 0.0 ? Int(removed) : 0,
+        truncated: change["truncated"]?.bool == true,
+      ),
+    )
   }
-  return any ? FileChangeTotals(files: paths.count, additions: additions, deletions: deletions) : none
+  return out
+}
+
+/// The files a turn changed (`turnFileChanges`): its finished calls' changes, or only its checkpoints' when it has any (a checkpoint holds the
+/// whole turn's changes, so the calls under it would count each file twice).
+public func turnFileChanges(_ tools: [ChatTool]) -> [FileChange] {
+  let checkpoints = tools.filter { tool in isCheckpointStep(tool) }
+  var out: [FileChange] = []
+  for tool in checkpoints.isEmpty ? tools : checkpoints {
+    if tool.state != "result" { continue }
+    out.append(contentsOf: fileChangesFrom(tool.result?["changes"], key: tool.id))
+  }
+  return out
+}
+
+/// Distinct paths, and the lines added and removed, of a list of changes (`fileChangeTotals`).
+public func fileChangeTotals(_ changes: [FileChange]) -> FileChangeTotals {
+  var paths: [String] = []
+  var additions = 0
+  var deletions = 0
+  for change in changes {
+    if !paths.contains(change.path) { paths.append(change.path) }
+    additions += change.additions
+    deletions += change.deletions
+  }
+  return FileChangeTotals(files: paths.count, additions: additions, deletions: deletions)
 }
 
 /// Where a step stands (`statusOf`): declined when the person said no; running or interrupted while it has no result; failed on an error or a
@@ -128,7 +184,7 @@ public func agentWorkStep(_ tool: ChatTool, live: Bool) -> AgentWorkStep {
     output: stored,
     truncated: result?["outputTruncated"]?.bool == true,
     hasOutput: kind == "command" || stored != none,
-    changes: result.flatMap { held in changeTotals(held["changes"]) },
+    changes: fileChangesFrom(result?["changes"], key: tool.id),
   )
 }
 

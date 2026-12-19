@@ -194,34 +194,39 @@
         "packages/sdk/src/lib/attachment-tiles.ts"
       ],
       "size": "M",
-      "blocker": ["bloom:chat-file-messages", "session"],
+      "blocker": ["session"],
       "noSession": false,
       "native": [
         "packages/sdk/bloom/state/chat-kit/ChatMedia.bloom#imageParts",
         "packages/sdk/bloom/state/chat-kit/ChatMedia.bloom#fileParts",
-        "packages/sdk/bloom/components/gemie-chat/ChatFiles.bloom#ChatFiles"
+        "packages/sdk/bloom/components/gemie-chat/ChatFiles.bloom#ChatFiles",
+        "packages/sdk/bloom/components/gemie-chat/ChatFiles.bloom#ChatStoredFile"
       ],
       "verified": "code",
       "impact": 4,
       "wave": 2,
-      "note": "Las partes image_url se dibujan con ImageMessage, y ahora también las fotos de Oxy Files (file_id): su URL privada la da la cuenta de la app (ChatHost.fileURL, oxyFileURL de oxy) al dibujarla, y se abre al pulsarla. Faltan los stickers (StickerMessage no se dibuja en el DOM ni en Compose, gap chat-file-messages) y las notas de voz (chat.voice-notes); las fotos de Oxy Files van tras las inline, no intercaladas con otros archivos."
+      "note": "Las partes image_url se dibujan con ImageMessage, y ahora también las fotos de Oxy Files (file_id): su URL privada la da la cuenta de la app (ChatHost.fileURL, oxyFileURL de oxy) al dibujarla, y se abre al pulsarla. El sticker de un canal se dibuja como sticker (StickerMessage de MessageMedia, 128, nombrado por su descripción o «Sticker»). Faltan las notas de voz (chat.voice-notes); las fotos de Oxy Files van tras las inline, no intercaladas con otros archivos."
     },
     {
       "id": "chat.message-files",
       "item": "Archivos adjuntos del mensaje como ficha que abre el archivo (Oxy Files, canal)",
       "ref": "packages/sdk/src/components/thread/TurnAttachments.tsx#TurnAttachments",
-      "status": "missing",
+      "status": "partial",
       "covers": [
         "packages/sdk/src/runtime/oxy-files.ts",
         "packages/sdk/src/runtime/attachment-utils.ts"
       ],
       "size": "M",
-      "blocker": ["bloom:chat-file-messages", "session"],
+      "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 3,
       "wave": 2,
-      "note": "Las partes file ya se leen (fileParts) y su URL la da la cuenta (ChatHost.fileURL); falta la ficha: FileMessage no se dibuja en el DOM ni en Compose (gap chat-file-messages)."
+      "note": "Cada archivo de Oxy Files que no es foto, sticker ni audio es su ficha (FileMessage de MessageMedia: el disco de su tipo, el nombre y «PDF»…), nombrada por su descripción o su nombre, que abre el archivo con la URL privada que da la cuenta (ChatHost.fileURL) en cuanto se conoce. Diferencia: el original la pone dentro de la burbuja (tone outgoing con la tinta de la burbuja, onColor); aquí va encima, como las fotos, en el tono incoming, porque FileMessage de Bloom no tiene onColor. Sin probar con cuenta real.",
+      "native": [
+        "packages/sdk/bloom/components/gemie-chat/ChatFiles.bloom#ChatStoredFile",
+        "packages/sdk/bloom/state/chat-kit/ChatMedia.bloom#drawnFiles"
+      ]
     },
     {
       "id": "chat.voice-notes",
@@ -690,15 +695,15 @@
       "id": "chat.command-output",
       "item": "Salida de un comando del agente (ANSI limpiada, en vivo y guardada)",
       "ref": "packages/sdk/src/components/thread/CommandOutput.tsx#CommandOutput",
-      "status": "partial",
+      "status": "done",
       "covers": ["packages/sdk/src/runtime/thread/command-output.ts"],
       "size": "S",
-      "blocker": ["bloom:chat-scroll-follow", "session"],
+      "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 1,
       "wave": 4,
-      "note": "La línea de un comando se abre en su salida: stripAnsi y los \\r de una barra de progreso como el original, su cola de 32 KB, Pre de BloomUI en un ScrollArea de 240 con Copiar y el aviso de salida recortada; la guardada tras recargar, y la de un comando en curso por su tema step-output:<conversación>:<llamada> mientras la línea está abierta. Falta seguir el final y «Ir al final» (gap chat-scroll-follow).",
+      "note": "La línea de un comando se abre en su salida: stripAnsi y los \\r de una barra de progreso como el original, su cola de 32 KB, Pre de BloomUI en un ScrollArea de 240 con Copiar y el aviso de salida recortada; la guardada tras recargar, y la de un comando en curso por su tema step-output:<conversación>:<llamada> mientras la línea está abierta. Sigue el final mientras el lector está en él y, si sube, ofrece «Ir a lo último» en su esquina (ScrollArea.defaultScrollAnchor(.bottom), onAwayFromBottom y scrollToEnd, Bloom #2316). Sin probar con cuenta real.",
       "native": [
         "packages/sdk/bloom/components/gemie-chat/ChatAgentWork.bloom#ChatCommandOutput",
         "packages/sdk/bloom/state/chat-kit/AgentWork.bloom#displayOutput"
@@ -708,7 +713,7 @@
       "id": "chat.file-changes-card",
       "item": "Tarjeta de archivos que editó el agente con +/− por archivo",
       "ref": "packages/sdk/src/components/diff/FileChangesCard.tsx#FileChangesCard",
-      "status": "missing",
+      "status": "done",
       "covers": [
         "packages/sdk/src/runtime/thread/file-changes.ts",
         "packages/sdk/src/components/diff/FileChangeSection.tsx",
@@ -721,13 +726,17 @@
       "verified": "code",
       "impact": 1,
       "wave": 4,
-      "note": "La ficha abre el visor de cambios, que necesita la vista de parche de Bloom (gap chat-patch-view): sin ella sería una pulsación muerta. Los +/− por paso ya salen en el trabajo del agente."
+      "note": "Bajo el turno, «3 archivos cambiados +42 −7» como Chip que abre el visor (ChatFileChangesViewer) de los cambios del turno, los de sus puntos de control cuando los tiene (turnFileChanges); la línea de una edición en el trabajo del agente lo abre con sus archivos. Con un punto de control el original abre TurnChangesViewer, con deshacer el turno: eso es chat.turn-checkpoints. El +/− del chip va en el color del texto: el Chip de Bloom solo lleva un Text. Sin probar con cuenta real.",
+      "native": [
+        "packages/sdk/bloom/components/gemie-chat/ChatFileChanges.bloom#ChatFileChanges",
+        "packages/sdk/bloom/state/chat-kit/AgentWork.bloom#turnFileChanges"
+      ]
     },
     {
       "id": "chat.diff-viewer",
       "item": "Visor de cambios del turno: parches con líneas y numeración, árbol de archivos",
       "ref": "packages/sdk/src/components/diff/TurnChangesViewer.tsx#TurnChangesViewer",
-      "status": "missing",
+      "status": "partial",
       "covers": [
         "packages/sdk/src/components/diff/FileChangesViewer.tsx",
         "packages/sdk/src/components/diff/PatchLines.tsx",
@@ -744,11 +753,15 @@
       "verified": "code",
       "impact": 1,
       "wave": 4,
-      "note": "PatchLines y el visor de cambios son un patrón de UI que debe vivir en Bloom (Code); gap chat-patch-view.",
+      "note": "Un diálogo de 1040 con título y resumen; «Ajustar líneas»; cada archivo su letra de operación en su color, su ruta (y de dónde se renombró), +/−, y su parche con PatchView de BloomUI (Code, Bloom #2310: numerado, teñido, de 400 en 400) o el motivo de no tenerlo (binario, demasiado grande, sin registrar, sin cambios). Falta lo del ChangesViewer de Bloom (gap chat-patch-view): plegar cada archivo (con el presupuesto de 600 líneas abiertas), el árbol de archivos, plegar o abrir todo, la vista dividida y copiar la ruta.",
       "slices": [
         "Parser de parche unificado a líneas (añadida, borrada, contexto)",
         "Vista de líneas con numeración y paginación (PatchLines)",
         "Cabecera por archivo y árbol"
+      ],
+      "native": [
+        "packages/sdk/bloom/components/gemie-chat/ChatFileChanges.bloom#ChatFileChangesViewer",
+        "packages/sdk/bloom/components/gemie-chat/ChatFileChanges.bloom#ChatFileChangeSection"
       ]
     },
     {
@@ -2141,7 +2154,7 @@
       "id": "chat.attach-files",
       "item": "Menú «+»: Archivos (documentos), con aviso de vacío o demasiado grande",
       "ref": "packages/app/src/features/chat/ui/composer/add-menu.tsx#useComposerAddMenu",
-      "status": "partial",
+      "status": "done",
       "covers": [
         "packages/sdk/src/hooks/useAttachmentIntake.ts",
         "packages/sdk/src/hooks/useDocumentPicker.ts",
@@ -2155,18 +2168,19 @@
         "packages/app/src/shared/platform/use-document-picker.ts"
       ],
       "size": "M",
-      "blocker": ["bloom:chat-file-messages"],
+      "blocker": "none",
       "noSession": false,
       "native": [
         "packages/sdk/bloom/components/gemie-chat/AttachPick.bloom#pickFiles",
         "packages/sdk/bloom/components/gemie-chat/ChatSending.bloom#uploadedFiles",
         "packages/sdk/bloom/lib/api/Turn.bloom#questionContent",
-        "packages/native/app/_layout.bloom#uploadChatDocument"
+        "packages/native/app/_layout.bloom#uploadChatDocument",
+        "packages/sdk/bloom/components/gemie-chat/ChatFiles.bloom#ChatStoredFile"
       ],
       "verified": "code",
       "impact": 4,
       "wave": 2,
-      "note": "«Archivos» abre el selector (varios, cualquier tipo); un archivo vacío o de más de 20 MiB se dice con un toast; el resto espera en el compositor (también al soltarlo o pegarlo) y al enviar se sube a Oxy Files, privado, y viaja como parte file. Falta dibujarlo en la burbuja enviada: FileMessage no se dibuja en el DOM ni en Compose (gap chat-file-messages). Sin probar en dispositivo."
+      "note": "«Archivos» abre el selector (varios, cualquier tipo); un archivo vacío o de más de 20 MiB se dice con un toast; el resto espera en el compositor (también al soltarlo o pegarlo) y al enviar se sube a Oxy Files, privado, y viaja como parte file. En el mensaje enviado se dibuja como su ficha (FileMessage de MessageMedia, ChatFiles), que lo abre. Sin probar en dispositivo."
     },
     {
       "id": "chat.attachment-tiles",
@@ -2585,7 +2599,7 @@
       "noSession": false,
       "native": [
         "packages/sdk/bloom/state/chat-kit/ChatModel.bloom#selectionLabel",
-        "packages/sdk/bloom/components/gemie-chat/ChatFiles.bloom#ChatStoredPicture",
+        "packages/sdk/bloom/components/gemie-chat/ChatFiles.bloom#ChatStoredFile",
         "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatTailPlain"
       ],
       "verified": "code",
@@ -2835,8 +2849,8 @@
     },
     {
       "id": "chat-patch-view",
-      "title": "Sin vista de parche en BloomUI",
-      "needs": "Un nodo de parche unificado (en Code): líneas con el número antiguo o nuevo, las añadidas y las borradas teñidas (successSubtle, errorSubtle), cabeceras de hunk y notas, ajuste de línea o desplazamiento lateral, de 400 en 400 líneas con «Mostrar N más», y elegir una línea o un tramo por su número para comentarla; y el visor de cambios sobre él (una sección plegable por archivo con su operación y +/−, árbol de archivos, plegar o abrir todo, unificado o dividido).",
+      "title": "Sin visor de cambios ni comentarios de línea en BloomUI",
+      "needs": "PatchView (Code, Bloom #2310) ya dibuja el parche de un archivo. Falta elegir una línea o un tramo por su número para comentarla, y el visor de cambios sobre él (ChangesViewer: una sección plegable por archivo con su operación, +/− y copiar la ruta, árbol de archivos, plegar o abrir todo, unificado o dividido).",
       "origin": "packages/sdk/src/components/diff/PatchLines.tsx#PatchLines",
       "items": [
         "chat.file-changes-card",
@@ -2844,22 +2858,6 @@
         "chat.diff-comments",
         "chat.turn-checkpoints"
       ],
-      "existing": ""
-    },
-    {
-      "id": "chat-scroll-follow",
-      "title": "ScrollArea no sigue el final",
-      "needs": "Que un ScrollArea acotado siga su final mientras el lector está en él (defaultScrollAnchor(.bottom) solo lo toma VirtualList) y ofrezca «Ir al final» cuando se aparta, para la salida de un comando que llega en vivo.",
-      "origin": "packages/sdk/src/components/thread/CommandOutput.tsx#CommandOutput",
-      "items": ["chat.command-output"],
-      "existing": ""
-    },
-    {
-      "id": "chat-file-messages",
-      "title": "FileMessage y StickerMessage sin dibujar",
-      "needs": "FileMessage (ficha de archivo con su tipo, que se pulsa) y StickerMessage en el DOM y en Compose: hoy el DOM da B0960 y Kotlin dice «not supported by this backend yet».",
-      "origin": "packages/sdk/src/components/thread/TurnAttachments.tsx#TurnAttachments",
-      "items": ["chat.message-files", "chat.message-images", "chat.attach-files"],
       "existing": ""
     },
     {

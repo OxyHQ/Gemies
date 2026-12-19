@@ -143,7 +143,8 @@
     "askLead": "Ask %{name}...",
     "attachment": {
       "file": "Attachment",
-      "photo": "Photo"
+      "photo": "Photo",
+      "sticker": "Sticker"
     },
     "blockFailed": "This part of the answer couldn't be shown.",
     "bloom": {
@@ -197,6 +198,34 @@
       "title": "The conversation could not be read"
     },
     "feedbackFailed": "Your feedback couldn't be saved.",
+    "fileChanges": {
+      "binary": "Binary file, no preview",
+      "chip": {
+        "one": "1 file changed",
+        "other": "%{count} files changed"
+      },
+      "noContent": "No changes to the contents",
+      "open": {
+        "one": "Review 1 changed file, +%{additions} −%{deletions}",
+        "other": "Review %{count} changed files, +%{additions} −%{deletions}"
+      },
+      "operation": {
+        "add": "Added",
+        "delete": "Deleted",
+        "rename": "Renamed",
+        "update": "Modified"
+      },
+      "renamedFrom": "Renamed from %{path}",
+      "stats": "%{additions} lines added, %{deletions} lines removed",
+      "summary": {
+        "one": "1 file changed, +%{additions} −%{deletions}",
+        "other": "%{count} files changed, +%{additions} −%{deletions}"
+      },
+      "title": "Changes",
+      "tooLarge": "Too large to show here",
+      "unrecorded": "The agent did not record what changed in this file",
+      "wrap": "Wrap lines"
+    },
     "find": {
       "count": "%{current} of %{total}",
       "loadedOnly": "Only the messages loaded here are searched.",
@@ -681,6 +710,7 @@
       "other": "%{count} failed"
     },
     "interrupted": "Stopped",
+    "jumpToLatest": "Jump to latest",
     "noOutput": "No output",
     "outputTruncated": "Earlier output not shown",
     "steps": {

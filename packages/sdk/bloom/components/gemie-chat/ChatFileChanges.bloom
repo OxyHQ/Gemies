@@ -1,0 +1,142 @@
+// The files an agent changed (`components/diff/FileChangesCard.tsx`, `FileChangesViewer.tsx`, `FileChangeSection.tsx`): under the turn,
+// "3 files changed +42 −7", a chip that opens the viewer (an edit's step opens it on its own files), a dialog of every file, each its operation,
+// its path and how much, then its patch as BloomUI's `PatchView` (Code) draws it, numbered and tinted, 400 lines at a time, wrapped or scrolled sideways. Folding
+// a file, its tree, opening or folding them all and the split layout are Bloom's ChangesViewer's, still to come; so are a line's comments
+// (chat.diff-comments) and the turn's checkpoint (chat.turn-checkpoints).
+
+import ChatKit
+import Code
+
+/// The viewer's widest, as the original's dialog (`maxWidth={1040}`).
+let FILE_CHANGES_WIDTH = 1040.0
+/// The column of an operation's letter.
+let FILE_CHANGE_MARK_WIDTH = 16.0
+
+/// A turn's words of the changes: its key's plural, filled with the counts.
+func changesWord(_ key: String, _ totals: FileChangeTotals) -> String {
+  let template = String.localized(totals.files == 1 ? "\(key).one" : "\(key).other", locale: ChatHost.shared.locale)
+  return fillCardWords(template, ["count": "\(totals.files)", "additions": "\(totals.additions)", "deletions": "\(totals.deletions)"])
+}
+
+/// The chip under a turn that changed files, and the viewer it opens; nothing for a turn that changed none.
+struct ChatFileChanges: View {
+  let tools: [ChatTool]
+  @State private var open: Bool = false
+
+  var body: some View {
+    let changes = turnFileChanges(tools)
+    if !changes.isEmpty {
+      let totals = fileChangeTotals(changes)
+      VStack(alignment: .leading, spacing: .none) {
+        Chip(Icon(.code), Text("\(changesWord("chat.fileChanges.chip", totals))  +\(totals.additions)  −\(totals.deletions)"))
+        .size(.md)
+        .label(changesWord("chat.fileChanges.open", totals))
+        .onPress { open = true }
+        ChatFileChangesViewer(changes: changes, open: $open)
+      }
+      .padding(.vertical, .xs)
+    }
+  }
+}
+
+/// The files an agent changed, as a dialog (`FileChangesViewer`): what and how much in its title and description, wrapping the lines or not,
+/// then each file. Opened by a turn's chip and by an edit's step.
+struct ChatFileChangesViewer: View {
+  let changes: [FileChange]
+  @Binding var open: Bool
+  @State private var wrap: Bool = false
+
+  var body: some View {
+    let locale = ChatHost.shared.locale
+    Dialog(
+      VStack(alignment: .leading, spacing: .lg) {
+        Chip(Text(String.localized("chat.fileChanges.wrap", locale: locale))).size(.sm).toggle($wrap)
+        for change in changes { ChatFileChangeSection(change: change, wrap: wrap).id(change.id) }
+      },
+    )
+    .title(String.localized("chat.fileChanges.title", locale: locale))
+    .message(changesWord("chat.fileChanges.summary", fileChangeTotals(changes)))
+    .frame(maxWidth: FILE_CHANGES_WIDTH)
+    .scrollable()
+    .presented($open)
+  }
+}
+
+/// One changed file (`FileChangeSection`): what happened to it (`A`/`M`/`D`/`R` in its colour), its path (and where a renamed one was), how
+/// much, then its patch or the reason there is none.
+struct ChatFileChangeSection: View {
+  let change: FileChange
+  let wrap: Bool
+
+  var body: some View {
+    let locale = ChatHost.shared.locale
+    let operation = String.localized("chat.fileChanges.operation.\(change.operation)", locale: locale)
+    VStack(alignment: .leading, spacing: .sm) {
+      HStack(alignment: .center, spacing: .sm) {
+        Text(fileChangeMark(change.operation))
+        .font(.xs)
+        .weight(.bold)
+        .foreground(fileChangeTint(change.operation))
+        .textAlign(.center)
+        .frame(width: FILE_CHANGE_MARK_WIDTH)
+        .label(operation)
+        VStack(alignment: .leading, spacing: .none) {
+          Text(change.path).font(.sm).weight(.medium).lines(1)
+          if let old = change.oldPath {
+            Text(fillCardWords(String.localized("chat.fileChanges.renamedFrom", locale: locale), ["path": old])).font(.xs).foreground(.muted).lines(1)
+          }
+        }
+        .grow()
+        .shrink(.normal)
+        ChatDiffStat(additions: change.additions, deletions: change.deletions)
+      }
+      if let note = fileChangeNote(change) {
+        Text(String.localized(note, locale: locale)).font(.sm).foreground(.muted).padding(.horizontal, .md).padding(.vertical, .sm)
+      } else if let patch = change.patch {
+        PatchView(patch: patch, wrap: wrap)
+      }
+    }
+  }
+}
+
+/// `+12 −3` (`DiffStat`): the added count unless only lines were removed, the removed one when there are any.
+struct ChatDiffStat: View {
+  let additions: Int
+  let deletions: Int
+
+  var body: some View {
+    let label = fillCardWords(
+      String.localized("chat.fileChanges.stats", locale: ChatHost.shared.locale),
+      ["additions": "\(additions)", "deletions": "\(deletions)"],
+    )
+    HStack(alignment: .center, spacing: .xs) {
+      if additions > 0 || deletions == 0 { Text("+\(additions)").font(.xs).weight(.semibold).foreground(.successText) }
+      if deletions > 0 { Text("−\(deletions)").font(.xs).weight(.semibold).foreground(.errorText) }
+    }
+    .label(label)
+  }
+}
+
+/// The letter of an operation.
+func fileChangeMark(_ operation: String) -> String {
+  if operation == "add" { return "A" }
+  if operation == "delete" { return "D" }
+  if operation == "rename" { return "R" }
+  return "M"
+}
+
+/// The colour of an operation's letter.
+func fileChangeTint(_ operation: String) -> Color {
+  if operation == "add" { return .success }
+  if operation == "delete" { return .error }
+  if operation == "rename" { return .info }
+  return .warning
+}
+
+/// Why a file shows no patch (`ChangeBody`), as the key of its words: binary, too large, unrecorded, or headers only; none when it has lines.
+func fileChangeNote(_ change: FileChange) -> String? {
+  if change.binary { return "chat.fileChanges.binary" }
+  guard let patch = change.patch else { return change.truncated ? "chat.fileChanges.tooLarge" : "chat.fileChanges.unrecorded" }
+  if change.additions == 0 && change.deletions == 0 && patchLines(patch).isEmpty { return "chat.fileChanges.noContent" }
+  return none
+}

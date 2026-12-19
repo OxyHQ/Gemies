@@ -362,6 +362,8 @@ struct ChatPlainTurn: View {
                   if tool.card { ChatToolCard(tool: tool).id(tool.id) }
                 }
                 for canvas in row.canvases { ErrorBoundary { ChatCanvasView(canvas: canvas) }.id(canvas.id) }
+                // The files an agent changed in the turn, after its cards (`FileChangesCard`).
+                ErrorBoundary { ChatFileChanges(tools: row.tools) }
               }
               if !row.text.isEmpty {
                 AiChatAssistantMessage(
