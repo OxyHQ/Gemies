@@ -1,0 +1,19 @@
+// The gemie rows of the menu react when pressed (the original's `agent-row-avatar.tsx`): each press on a row, anywhere on it and not only on its
+// picture, counts one for its gemie, and the row's avatar plays its reaction when the count changes (`GemieMark`'s `reaction`) before the thread
+// opens. A store of its own, not state of the menu: a press moves one avatar without drawing every row again.
+
+@Observable
+public final class RowReactions {
+  public static let shared = RowReactions()
+
+  public init() {}
+
+  /// How many times each gemie's row was pressed, by its id.
+  public private(set) var counts: [String: Int] = [:]
+
+  /// The gemie `id`'s row was pressed: its avatar reacts.
+  public func react(_ id: String) { counts[id] = (counts[id] ?? 0) + 1 }
+
+  /// The count the row of the gemie `id` hands its avatar.
+  public func of(_ id: String) -> Int { counts[id] ?? 0 }
+}

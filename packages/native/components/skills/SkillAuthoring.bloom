@@ -8,6 +8,7 @@
 // not editable: it is what Alia says to load the skill, and changing it makes another skill.
 
 import Api
+import ChatKit
 import GemieChat
 import Routes
 import Session
@@ -72,6 +73,8 @@ public struct SkillCreateScreen: View {
           } else {
             GemieComposer(
               draft: $prompt,
+              target: "surface:skill",
+              drafts: ChatDraft.shared,
               notice: none,
               placeholder: skillText("createPlaceholder", locale),
               busy: busy,

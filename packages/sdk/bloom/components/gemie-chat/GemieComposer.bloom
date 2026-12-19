@@ -17,6 +17,9 @@ import GemieExchange
 
 public struct GemieComposer: View {
   @Binding var draft: String
+  /// The draft the composer's attachments and turn choices are kept in (`draftTarget`), and the account's drafts that hold it (`ChatDraft`).
+  let target: String
+  let drafts: ChatDraft
   let notice: String?
   let placeholder: String
   let busy: Bool
@@ -103,7 +106,7 @@ public struct GemieComposer: View {
   /// What a pick, a drop or a paste gave: the photos join the draft's tiles; one that could not be read is said, as the original does for a picture
   /// it cannot send, and a file that is no picture (a video the photo picker offered) is said and left out.
   func attachPicked(_ picked: PickedPhotos) {
-    for item in picked.attachments { ChatDraft.shared.add(item) }
+    for item in picked.attachments { drafts.add(item, to: target) }
     if let name = picked.unreadable.first {
       attached = attachText(prefs.locale).unreadable.replacingOccurrences(
         of: "%{name}",
@@ -118,7 +121,7 @@ public struct GemieComposer: View {
   func addFiles() {
     Task {
       let picked = await pickFiles(prefs.locale)
-      for item in picked.attachments { ChatDraft.shared.add(item) }
+      for item in picked.attachments { drafts.add(item, to: target) }
       for line in picked.refused { toast.error(line) }
     }
   }
@@ -152,7 +155,7 @@ public struct GemieComposer: View {
     }
     if !others.isEmpty {
       let taken = fileAttachments(others, prefs.locale)
-      for item in taken.attachments { ChatDraft.shared.add(item) }
+      for item in taken.attachments { drafts.add(item, to: target) }
       for line in taken.refused { toast.error(line) }
     }
     if !pictures.isEmpty { Task { attachPicked(await photoAttachments(pictures)) } }
@@ -170,16 +173,16 @@ public struct GemieComposer: View {
     return AddMenuTurn(
       deepResearch: TurnChoices.shared.deepResearch,
       ghost: store.flatMap { thread in thread.offersGhost ? thread.ephemeral : none },
-      skills: TurnChoices.shared.skills,
-      connectors: TurnChoices.shared.connectors,
+      skills: TurnChoices.shared.skills(drafts.of(target)),
+      connectors: TurnChoices.shared.connectors(drafts.of(target)),
       onDeepResearch: { switchDeepResearch() },
       onGhost: {
         guard let thread = store else { return }
         thread.setEphemeral(!thread.ephemeral)
         toast.info(String(localized: thread.ephemeral ? "modes.ghostOn" : "modes.ghostOff", locale: prefs.locale))
       },
-      onSkill: { name in TurnChoices.shared.toggleSkill(name) },
-      onConnector: { id in TurnChoices.shared.toggleConnector(id) },
+      onSkill: { name in drafts.toggleSkill(name, in: target) },
+      onConnector: { id in drafts.toggleConnector(id, in: target) },
     )
   }
 
@@ -209,7 +212,7 @@ public struct GemieComposer: View {
 
   /// The hints over the card: what to ask of the files waiting, or the gemie's starters.
   func hints() -> [DraftHint] {
-    composerHints(ChatDraft.shared.attachments, draft: draft, firstTurn: firstTurn, starters: starters, prefs.locale)
+    composerHints(drafts.attachments(target), draft: draft, firstTurn: firstTurn, starters: starters, prefs.locale)
   }
 
   /// A hint chosen: a starter is sent as it is (`pickSuggestion`: it has no blanks to fill); any other fills the draft.
@@ -268,8 +271,8 @@ public struct GemieComposer: View {
           onStop: onStop,
           leading: addMenu(),
           modeControl: PowerSlot(store: store),
-          attachments: draftTiles(ChatDraft.shared.attachments),
-          onRemoveAttachment: { id in ChatDraft.shared.remove(id) },
+          attachments: draftTiles(drafts.attachments(target)),
+          onRemoveAttachment: { id in drafts.remove(id, from: target) },
           suggestions: hints(),
           onSelectSuggestion: { hint, index in pick(hint) },
           onMicrophone: { dictate() },
@@ -301,8 +304,8 @@ public struct GemieComposer: View {
           onSubmit: { _ in onSend() },
           onStop: onStop,
           leading: addMenu(),
-          attachments: draftTiles(ChatDraft.shared.attachments),
-          onRemoveAttachment: { id in ChatDraft.shared.remove(id) },
+          attachments: draftTiles(drafts.attachments(target)),
+          onRemoveAttachment: { id in drafts.remove(id, from: target) },
           suggestions: hints(),
           onSelectSuggestion: { hint, index in pick(hint) },
           onMicrophone: { dictate() },
@@ -378,7 +381,7 @@ public struct GemieComposer: View {
         BottomSheet(
           CameraPanel(
             onClose: { cameraOpen = false },
-            onPhoto: { photo in ChatDraft.shared.add(photo) },
+            onPhoto: { photo in drafts.add(photo, to: target) },
           ),
         )
         .detached(false)

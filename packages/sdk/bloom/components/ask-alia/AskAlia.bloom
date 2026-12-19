@@ -136,12 +136,6 @@ public final class AskAlia {
 
   /// The account this Alia is of (`AccountScope`'s key).
   public let account: String
-  /// What Alia's composer holds.
-  public var draft: String = ""
-  /// Alia's composer's words are now `text` (the composer's binding).
-  public func setDraft(_ text: String) { draft = text }
-  /// What each other gemie's composer holds, by its id: a draft (or words a gate gave back) stays with the gemie it was written to.
-  var gemieDrafts: [String: String] = [:]
   /// Alia's sheet is up: the app's one `AskAliaSheet`, mounted at its root, presents while this holds.
   public var presented: Bool = false
   /// The gemie the sheet is open on, by id: none for Alia.
@@ -164,16 +158,31 @@ public final class AskAlia {
     AskAlia.configured
   }
 
-  /// What the composer of the gemie `id` holds (none: Alia's).
-  public func draftOf(_ id: String?) -> String {
-    guard let gemie = id else { return draft }
-    return gemieDrafts[gemie] ?? ""
+  /// The draft of the sheet's conversation with the gemie `id` (none: Alia's current one), the one its composer writes (`draftTarget`): a draft
+  /// (or words a gate gave back) stays with the conversation it was written in.
+  func target(of id: String?) -> String {
+    guard let gemie = id else { return draftTarget(conversation: store.conversationId, agent: none) }
+    return draftTarget(conversation: thread(of: gemie).conversationId, agent: gemie)
   }
 
-  /// The composer of the gemie `id` (none: Alia's) now holds `text`.
-  public func keepDraft(_ text: String, of id: String?) {
-    if let gemie = id { gemieDrafts[gemie] = text } else { draft = text }
+  /// This account's drafts.
+  var drafts: ChatDraft {
+    ChatDraft.of(account)
   }
+
+  /// DEPRECATED, kept until Inbox moves (its `AliaPanelBody` binds `AliaChat` to these); remove then: what Alia's composer holds, and its words now
+  /// `text`. They read and write the draft of her current conversation, the one her composer writes without them.
+  public var draft: String {
+    draftOf(none)
+  }
+
+  public func setDraft(_ text: String) { keepDraft(text, of: none) }
+
+  /// What the composer of the gemie `id` holds (none: Alia's).
+  public func draftOf(_ id: String?) -> String { drafts.text(target(of: id)) }
+
+  /// The composer of the gemie `id` (none: Alia's) now holds `text`.
+  public func keepDraft(_ text: String, of id: String?) { drafts.setText(target(of: id), text) }
 
   /// The conversation the sheet holds with the gemie `id`, this account's; a new one the first time.
   public func thread(of id: String) -> ChatStore {
@@ -271,7 +280,7 @@ public final class AskAlia {
     .setRunning(
       Task.run {
         _ in
-        if let back = await startTurn(chat, text, agent: agent, draft: false) { keepDraft(back, of: agent) }
+        if let back = await startTurn(chat, text, agent: agent) { drafts.giveBack(target(of: agent), back) }
       },
     )
   }
@@ -282,7 +291,6 @@ public final class AskAlia {
       startOver(id)
     } else {
       AliaChats.shared.startNew()
-      draft = ""
     }
   }
 
@@ -292,7 +300,7 @@ public final class AskAlia {
     let chat = thread(of: id)
     chat.running?.cancel()
     chat.reset()
-    gemieDrafts[id] = ""
+    drafts.discard(target(of: id))
   }
 
   /// Alia's voice in this app: the call open in her conversation (`GemieCalls`, placed from her composer), none while there is none.

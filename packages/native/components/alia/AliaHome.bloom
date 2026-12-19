@@ -20,7 +20,6 @@ public struct AliaHome: View {
 }
 
 struct AliaContent: View {
-  @State private var draft: String = ""
   /// The welcome has come up: it stays until its exit has played, however the session changes meanwhile (the original latches `introState`, so a
   /// session that arrives mid-animation does not tear it off).
   @State private var intro: Bool = false
@@ -36,7 +35,6 @@ struct AliaContent: View {
     } else {
       // The original's home welcome had no title: the greeting is the mark.
       AliaChat(
-        draft: $draft,
         welcomeTitle: "",
         onEditAgent: { id in push(gemieEditRoute(id)) },
         // Her context from the menu, signed in (`contextAvailable`): her instructions are Oxy's, her memory Settings'.

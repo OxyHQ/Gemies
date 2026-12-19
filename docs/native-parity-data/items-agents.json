@@ -308,15 +308,18 @@
       "id": "agents.avatar-reactions",
       "item": "El avatar vivo: reposo, reacción al pulsar y clip de «trabajando»",
       "ref": "packages/app/src/shell/agent-row-avatar.tsx#AgentRowAvatar",
-      "status": "partial",
+      "status": "done",
       "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 1,
-      "native": ["packages/sdk/bloom/components/gemie-mark/GemieMark.bloom#GemieMark"],
+      "native": [
+        "packages/sdk/bloom/components/gemie-mark/GemieMark.bloom#GemieMark",
+        "packages/native/state/shell-kit/RowReactions.bloom#RowReactions"
+      ],
       "size": "S",
       "wave": 4,
-      "note": "GemieMark acepta working/reaction/interactive pero las filas del cajón y de la lista no los usan; el avatar se queda quieto."
+      "note": "Las filas de gemies del cajón: vivos e interactivos, y reaccionan al pulsar la fila antes de abrir el hilo (agent-row-avatar.tsx)."
     },
     {
       "id": "agents.avatar-alia",

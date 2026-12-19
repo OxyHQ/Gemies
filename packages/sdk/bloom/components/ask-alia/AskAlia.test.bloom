@@ -66,7 +66,7 @@ func askGemieSteps() -> [String] {
   steps.append("Sindi opens: \(ask.open(gemie: "sindi", draft: "Flats in Barcelona")), on \(ask.gemie ?? "Alia"), draft \(ask.draftOf("sindi"))")
   steps.append("Sindi's thread is the account's: \(ask.thread(of: "sindi").account)")
   steps.append("Sindi again: \(ask.open(gemie: "sindi")), draft \(ask.draftOf("sindi"))")
-  steps.append("Alia again: \(ask.open()), on \(ask.gemie ?? "Alia"), draft \(ask.draft)")
+  steps.append("Alia again: \(ask.open()), on \(ask.gemie ?? "Alia"), draft \(ask.draftOf(none))")
   ask.thread(of: "sindi").begin(text: "Flats?", messageId: "m1", turnId: "t1")
   ask.startOver("sindi")
   steps.append("Sindi started over: \(ask.thread(of: "sindi").messages.count) messages, draft [\(ask.draftOf("sindi"))]")
@@ -103,4 +103,19 @@ test("the launcher reads the last thing said in Alia's call, the person's after 
   #expect(partial?.text == "You have two ")
   #expect(partial?.isFinal == false)
   #expect(partial.map { c in voiceCaptionLine(c, you: "You") } == "You have two ")
+}
+
+// DEPRECATED, kept until Inbox moves: its `AliaPanelBody` binds `AliaChat` to `AskAlia.shared.draft`/`setDraft`.
+@MainActor
+func draftCompat() -> [String] {
+  let ask = AskAlia(account: "ask-draft-compat")
+  ask.setDraft("For Alia")
+  let held = ask.draft
+  let composer = ask.draftOf(none)
+  ask.setDraft("")
+  return [held, composer, ask.draft]
+}
+
+test("the deprecated draft pair Inbox binds still reads and writes Alia's composer") {
+  #expect(await draftCompat() == ["For Alia", "For Alia", ""])
 }

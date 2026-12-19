@@ -567,10 +567,19 @@ public struct GemiesSidebar: View {
       hasActions: true,
       activity: drawerActivityLine(live.ofAgent(agent.id), name: agentName(agent), text),
       unread: agent.unreadCount ?? 0,
-      avatar: { GemieMark(agent: agent, size: DRAWER_AVATAR) },
+      // The gemie alive: it idles, reacts to a press on its picture, and to a press anywhere on its row before its thread opens.
+      avatar: { GemieMark(agent: agent, size: DRAWER_AVATAR, reaction: RowReactions.shared.of(agent.id), interactive: true) },
       actions: { GemieRowMenu(agent: agent, selecting: false, onLeave: { menu.hide() }) },
       onToggle: { selection.toggle(agent.id) },
-      onPress: { press(agent.id, { go(gemieChatRoute(agent.id)) }) },
+      onPress: {
+        press(
+          agent.id,
+          {
+            RowReactions.shared.react(agent.id)
+            go(gemieChatRoute(agent.id))
+          },
+        )
+      },
       onLongPress: { selection.choose(agent.id) },
     )
   }

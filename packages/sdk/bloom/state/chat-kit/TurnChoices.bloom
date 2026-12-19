@@ -78,8 +78,9 @@ public func toggledSkill(_ current: [String], _ name: String) -> [String] {
 /// The connector chosen, or none when the one chosen is pressed again (`toggleConnectorId`).
 public func toggledConnector(_ current: String?, _ id: String) -> String? { current == id ? none : id }
 
-/// The account's choices for its turns: deep research (kept until switched off), the skills and the connector of the next message, and what the "+"
-/// offers of them (its installed skills and connected apps, read when the composer shows).
+/// The account's standing choices for its turns: deep research (kept until switched off), and what the "+" offers to name for the next message (its
+/// installed skills and connected apps, read when the composer shows). The skills and the connector each message names are its draft's
+/// (`ComposerDraft`): they leave with it.
 @Observable
 public final class TurnChoices {
   static let copies = AccountScoped { _ in TurnChoices() }
@@ -91,16 +92,10 @@ public final class TurnChoices {
   public init() {}
 
   public private(set) var deepResearch: Bool = false
-  public private(set) var skillNames: [String] = []
-  public private(set) var connectorId: String? = none
   public private(set) var installedSkills: [ApiSkill] = []
   public private(set) var connections: [ApiConnection] = []
 
   public func setDeepResearch(_ on: Bool) { deepResearch = on }
-
-  public func toggleSkill(_ name: String) { skillNames = toggledSkill(skillNames, name) }
-
-  public func toggleConnector(_ id: String) { connectorId = toggledConnector(connectorId, id) }
 
   /// The skills and apps the "+" lists, as read.
   public func offer(skills: [ApiSkill], connections: [ApiConnection]) {
@@ -108,26 +103,19 @@ public final class TurnChoices {
     self.connections = connections
   }
 
-  public var skills: [TurnSkillOption] {
-    turnSkills(installedSkills, selected: skillNames)
-  }
+  /// The skills offered, the ones `draft` names marked.
+  public func skills(_ draft: ComposerDraft) -> [TurnSkillOption] { turnSkills(installedSkills, selected: draft.skillNames) }
 
-  public var connectors: [TurnConnectorOption] {
-    turnConnectors(connections, selected: connectorId)
-  }
+  /// The connected apps offered, the one `draft` chose marked.
+  public func connectors(_ draft: ComposerDraft) -> [TurnConnectorOption] { turnConnectors(connections, selected: draft.connectorId) }
 
-  /// What the next turn is sent with (`SendOptions`): the skills by name, the connector (none: the account's default) and deep research.
-  public func options() -> TurnOptions {
+  /// What a message with `draft`'s choices is sent with (`SendOptions`): its skills by name, its connector (none: the account's default) and deep
+  /// research.
+  public func options(_ draft: ComposerDraft) -> TurnOptions {
     var options = TurnOptions()
-    options.skillNames = skillNames
-    options.mcpServerId = connectorId
+    options.skillNames = draft.skillNames
+    options.mcpServerId = draft.connectorId
     options.deepResearch = deepResearch
     return options
-  }
-
-  /// A message was sent: its skills and connector were its own (`turnOptions` leave with the draft); deep research stays.
-  public func spend() {
-    skillNames = []
-    connectorId = none
   }
 }

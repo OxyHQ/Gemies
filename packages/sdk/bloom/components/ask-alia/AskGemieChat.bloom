@@ -11,8 +11,6 @@ import GemieChat
 struct AskGemieChat: View {
   /// The gemie, by id.
   let agent: String
-  /// What the composer holds: the sheet's, which a launcher fills.
-  @Binding var draft: String
   /// The gemie as the API reads it, once read: its name and portrait.
   @State private var lead: ApiAgent? = none
   private let host = ChatHost.shared
@@ -24,7 +22,6 @@ struct AskGemieChat: View {
     let newChat = String(localized: "chat.newChat", locale: host.locale)
     GemieChat(
       store: chat,
-      draft: $draft,
       agent: agent,
       lead: lead,
       title: name,

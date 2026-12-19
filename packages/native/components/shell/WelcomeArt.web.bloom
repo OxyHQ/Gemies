@@ -1,0 +1,9 @@
+// The welcome's art on the web (the original's `gemies-welcome-art.web.tsx`): the clover, the frog and the paperclip, animated on transparent.
+// One animated WebP for every browser (576 px, quality 85, the original's WebKit file): an `<img>` plays it everywhere, where a VP9 WebM loses
+// its alpha on WebKit and paints the frogs on a black square.
+
+struct WelcomeArt: View {
+  var body: some View {
+    Image("/welcome/gemies.webp", "").contentFit(.contain)
+  }
+}
