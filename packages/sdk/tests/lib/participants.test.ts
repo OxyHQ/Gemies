@@ -71,7 +71,7 @@ describe('a gemie as a message carries it', () => {
     });
   });
 
-  it('preserves the public character data of historic Alia messages', () => {
+  it('is Alia drawn as herself, though her gemie carries no character', () => {
     expect(participantOf({ id: ALIA_GEMIE_ID, name: 'Alia' }).character).toEqual({
       preset: 'alia',
     });

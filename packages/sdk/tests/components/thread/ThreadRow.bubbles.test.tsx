@@ -4,7 +4,6 @@ import { fileURLToPath } from 'node:url';
 import { act, create } from 'react-test-renderer';
 import { describe, expect, it } from 'vitest';
 import { BubblesProvider, useBubbles } from '../../../src/lib/bubbles';
-import { replyBubbleTexts } from '../../../src/lib/content-utils';
 
 /**
  * An agent's thread is drawn as chat bubbles: the person's in the agent's colour, every reply in a
@@ -17,30 +16,16 @@ const row = readFileSync(join(HERE, '../../../src/components/thread/ThreadRow.ts
   .replace(/^\s*\/\/.*$/gm, '');
 
 describe('the bubbles of an agent thread', () => {
-  it('only delivers complete bubbles while composing and preserves regular paragraphs and code', () => {
-    const text = 'Here is the patch.\n\n```js\n[[next]]\n```';
-    expect(replyBubbleTexts(text, true)).toEqual([]);
-    expect(replyBubbleTexts(text + '\u2029', true)).toEqual([text]);
-    expect(replyBubbleTexts(text + '\u2029Next', true)).toEqual([text]);
-    expect(replyBubbleTexts('A\u2029\u2029B\u2029C\u2029D', true)).toEqual(['A', 'B']);
-    expect(replyBubbleTexts(text)).toEqual([text]);
-    expect(replyBubbleTexts(text + '\u2029')).toEqual([text]);
-    expect(replyBubbleTexts(text + '\u2029Next')).toEqual([text, 'Next']);
-    expect(replyBubbleTexts('A\u2029\u2029B\u2029C\u2029D')).toEqual(['A', 'B', 'C\n\nD']);
-  });
-
   it("always draws the person's turn as a ChatBubble in a bubbles thread, never Bloom's larger default", () => {
-    expect(row).toMatch(/<ChatBubble\s+side="user"/);
+    expect(row).toMatch(/bubbles \? \(\s*[\s\S]*?<ChatBubble\s+side="user"/);
     // No colour of its own: the theme is seeded by the agent's, and ChatBubble reads the theme's.
   });
 
-  it('renders continued bubbles under one identity and keeps turn actions on the last bubble', () => {
-    expect(row).toContain('<MessageBubbleGroup messageId={message.id} count={bubbleTexts.length}>');
-    expect(row).toContain('reactions={last ? reactions : undefined}');
-    expect(row).toContain('onReact={last ? onReact : undefined}');
-    expect(row).toContain('menu={last ? moreActions : undefined}');
-    expect(row).toContain('replyBody(body, last && composing && !deliverBubbles)');
-    expect(row).toMatch(/replyAppearance=\{isAliaReply \? 'plain' : 'surface'\}/);
+  it('puts the words of a reply in a bubble, and leaves the work log and the cards whole', () => {
+    expect(row).toMatch(
+      /\{bubbled \? \(\s*<ChatBubble\s+side="reply"\s+reactions=\{reactions\}\s+onReact=\{onReact\}\s+menu=\{moreActions\}\s+onReply=\{onReply\}\s*>\s*\{replyBody\}/,
+    );
+    expect(row).toMatch(/const bubbled = useBubbles\(\) \|\| agent !== undefined;/);
   });
 
   it("splits a reply's actions as the chat it is modelled on does: react is the emoji bar, the rest (votes included) is under more", () => {
@@ -52,14 +37,14 @@ describe('the bubbles of an agent thread', () => {
     );
   });
 
-  it('uses the same emoji reaction action on saved incoming and outgoing bubbles', () => {
-    expect(row).toMatch(/side="user"[\s\S]*?reactions=\{reactions\}\s+onReact=\{onReact\}/);
-    expect(row).toContain('onReact={last ? onReact : undefined}');
+  it("never reacts on the person's own turn: a reaction is a vote on a reply, and the bubble has no react button", () => {
+    expect(row).not.toMatch(/questionReactions|onQuestionReact/);
+    expect(row).toMatch(/<ChatBubble\s+side="user"\s+menu=\{questionActions\}/);
   });
 
   it('shows nothing of the work in an agent\'s thread: no "Worked" line, task list or search trail', () => {
     // The thread reads as a chat; what the agent did along the way is the agent's own business.
-    expect(row).toMatch(/const showsWork = isAliaReply;/);
+    expect(row).toMatch(/const showsWork = !bubbled;/);
     expect(row).toMatch(/!showsWork \|\| workInvocations\.length === 0 \|\| turnWorking \? null/);
     expect(row).toMatch(
       /!showsWork\s*\|\|\s*workInvocations\.length > 0\s*\|\|\s*!message\.thinking/,
@@ -70,11 +55,11 @@ describe('the bubbles of an agent thread', () => {
   });
 
   it("turns Bloom's feedback row off when the icons are beside the bubble", () => {
-    expect(row).toMatch(/feedback=\{false\}/);
+    expect(row).toMatch(/feedback=\{hasFeedback && !bubbled\}/);
   });
 
   it('reads a bubble at the compact markdown size, as compact as the person’s own', () => {
-    expect(row).toMatch(/size="md"/);
+    expect(row).toMatch(/size=\{bubbled \? 'md' : 'lg'\}/);
   });
 });
 

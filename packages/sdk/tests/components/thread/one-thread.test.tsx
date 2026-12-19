@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type React from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
@@ -21,10 +21,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  */
 
 const platform = vi.hoisted(() => ({ OS: 'web' as 'web' | 'ios' }));
-vi.mock('../../../src/components/thread/GemieBubbleArrival', () => ({
-  GemieBubbleArrival: ({ children }: React.PropsWithChildren) => children,
-}));
-vi.mock('@oxy.so/bloom/icons/RiPhoneLine', () => ({ RiPhoneLine: () => null }));
 vi.mock('react-native', async () =>
   (await import('../../support/native-module-stubs')).reactNativeModule(platform),
 );
@@ -59,9 +55,9 @@ vi.mock('@oxy.so/bloom/ai-chat', async (importOriginal) => {
     background,
     children,
     composer,
-    topToolbar,
+    header,
   }: Record<string, React.ReactNode>) =>
-    ReactModule.createElement('Container', null, background, topToolbar, children, composer);
+    ReactModule.createElement('Container', null, background, header, children, composer);
   return { ...original, AiChatThread, AiChatContainer, useAiChatChromeInsets: () => null };
 });
 vi.mock('@oxy.so/bloom/avatar-flight', () => ({
@@ -83,7 +79,7 @@ vi.mock('@oxy.so/bloom/chat-screen', async () => {
   return {
     ScrollToBottomButton: () => null,
     ChatDateHeader: ({ label }: { label: string }) =>
-      ReactModule.createElement('DayTopToolbar', null, label),
+      ReactModule.createElement('DayHeader', null, label),
   };
 });
 
@@ -147,8 +143,8 @@ const stub = vi.hoisted(() => (name: string) => async () => {
     ReactModule.createElement(name, props, children);
 });
 vi.mock('../../../src/components/canvas/CanvasComponent', () => ({ CanvasComponent: () => null }));
-vi.mock('../../../src/components/ConversationInput', async () => ({
-  ConversationInput: await stub('Composer')(),
+vi.mock('../../../src/components/GemieComposer', async () => ({
+  GemieComposer: await stub('Composer')(),
 }));
 vi.mock('../../../src/components/AmbientField', async () => ({
   AmbientField: await stub('AmbientField')(),
@@ -164,11 +160,7 @@ vi.mock('../../../src/components/ReplyMarkdown', async () => ({
   ReplyMarkdown: await stub('Markdown')(),
 }));
 vi.mock('../../../src/components/PlanPreviewCard', () => ({ PlanPreviewCard: () => null }));
-vi.mock('../../../src/components/AskedQuestions', () => ({ AskedQuestions: () => null }));
-vi.mock('@oxy.so/bloom/agent-reply', async (original) => ({
-  ...(await original<typeof import('@oxy.so/bloom/agent-reply')>()),
-  AgentReplyIdentity: await stub('AgentIdentity')(),
-}));
+vi.mock('../../../src/components/QuestionCard', () => ({ AskedQuestions: () => null }));
 vi.mock('expo-image', async () => ({ Image: await stub('Image')() }));
 vi.mock('../../../src/hooks/useTTS', () => ({
   useTTS: () => ({
@@ -208,14 +200,9 @@ vi.mock('@oxy.so/bloom/agent-thinking', async () => ({
 vi.mock('@oxy.so/bloom/loading', async () => ({ Loading: await stub('Loading')() }));
 vi.mock('@oxy.so/bloom/skeleton', async () => ({ Box: await stub('Skeleton')() }));
 vi.mock('@oxy.so/bloom/divider', async () => ({ Divider: await stub('Divider')() }));
-vi.mock('@oxy.so/bloom/message-bubble', async (original) => ({
-  ...(await original<typeof import('@oxy.so/bloom/message-bubble')>()),
-  UnreadSeparator: await stub('UnreadSeparator')(),
-}));
 
 const { DataProvider, Store } = await import('@oxy.so/bloom-data');
 const { BloomThemeProvider } = await import('@oxy.so/bloom/theme');
-const { ChatBubble } = await import('../../../src/components/thread/ChatBubble');
 const { GemieChatContent } = await import('../../../src/components/GemieChatContent');
 const { useComposerDraftStore } = await import('../../../src/runtime/composer-draft-store');
 const { timelinePositions } = await import('../../../src/runtime/model');
@@ -258,8 +245,7 @@ function threadOf(r: ReactTestRenderer): string {
   };
   const found = find(r.toJSON());
   if (found === undefined) throw new Error('the chat drew no thread');
-  // React allocates a fresh useId for each independently mounted surface.
-  return JSON.stringify(found).replace(/--bloom-cx-_r_[a-z0-9]+_/gu, '--bloom-cx-id');
+  return JSON.stringify(found);
 }
 
 beforeEach(() => {
@@ -298,16 +284,15 @@ describe('a sheet and the app, over the same conversation', () => {
     // And they are Bloom's turns with the thread's day line, not an empty comparison.
     expect(app).toContain('first answer');
     expect(app).toContain('second question');
-    expect(app).toContain('DayTopToolbar');
+    expect(app).toContain('DayHeader');
   });
 
   it('give a reply the same actions, for the same replies', async () => {
     const actionsOf = (r: ReactTestRenderer) =>
       r.root
-        .findAllByType(ChatBubble)
-        .flatMap((node) =>
-          (node.props.menu ?? []).map((action: { label: string }) => action.label),
-        );
+        .findAll((node) => (node.type as unknown) === 'Pressable')
+        .map((node) => node.props.accessibilityLabel)
+        .filter(Boolean);
 
     const sheet = actionsOf(await mount(asSheet));
     await unmount();
@@ -346,13 +331,32 @@ describe('one place draws the thread', () => {
       return /\.(ts|tsx)$/.test(name) ? [path] : [];
     });
   }
+  /**
+   * The SDK's React hosts in this repository: the workspace packages whose package.json depends on
+   * `@gemies/sdk`, read where they keep their screens (`src`, `app`). Discovered, not named: the
+   * Alia app's source lives in OxyHQ/Alia, and `packages/app` here is only the package.json that
+   * pins its dependencies, so it brings no files; a host with source that depends on the SDK is
+   * read again without touching this test.
+   */
+  const hostSources = (): string[] =>
+    readdirSync(PACKAGES)
+      .filter((name) => name !== 'sdk')
+      .filter((name) => {
+        const manifest = join(PACKAGES, name, 'package.json');
+        if (!existsSync(manifest)) return false;
+        const pkg = JSON.parse(readFileSync(manifest, 'utf8'));
+        return Boolean(pkg.dependencies?.['@gemies/sdk'] ?? pkg.devDependencies?.['@gemies/sdk']);
+      })
+      .flatMap((name) => ['src', 'app'].map((dir) => join(PACKAGES, name, dir)))
+      .filter((dir) => existsSync(dir))
+      .flatMap(sources);
   const code = (file: string) =>
     readFileSync(file, 'utf8')
       .replace(/\/\*[\s\S]*?\*\//g, '')
       .replace(/^\s*\/\/.*$/gm, '');
 
   it("is imported from Bloom by nobody but the SDK's thread and its row", () => {
-    const importers = [...sources(join(PACKAGES, 'sdk/src'))]
+    const importers = [...sources(join(PACKAGES, 'sdk/src')), ...hostSources()]
       .filter((file) => {
         const text = code(file);
         return /import\s*\{[^}]*\b(AiChatThread|AiChatAssistantMessage|AiChatUserMessage)\b[^}]*\}\s*from\s*'@oxy\.so\/bloom\/ai-chat'/.test(
@@ -366,13 +370,14 @@ describe('one place draws the thread', () => {
   });
 
   it('draws the participants, and joins agents to them, nowhere but `GemieParticipants`', () => {
-    const files = [...sources(join(PACKAGES, 'sdk/src'))];
+    const files = [...sources(join(PACKAGES, 'sdk/src')), ...hostSources()];
     const owners = (pattern: RegExp) =>
       files
         .filter((file) => pattern.test(code(file)))
         .map((file) => file.slice(PACKAGES.length + 1));
-    /** The visual for the TopToolbar titleVisual slot. */
-    const PROFILE = /\bfunction\s+GemieParticipantsVisual\s*\(/;
+    /** Bloom's `AgentProfile`, imported by name from its entry. */
+    const PROFILE =
+      /import\s*\{[^}]*\bAgentProfile\b[^}]*\}\s*from\s*'@oxy\.so\/bloom\/agent-reply'/;
     /**
      * Joining agents to it: Bloom's join (`useAvatarJoin`, `avatarJoinFlights`), or a join flight
      * built by hand — a merge landing, or a flight out of a reply.
@@ -384,7 +389,7 @@ describe('one place draws the thread', () => {
     expect(owners(PROFILE)).toEqual(OWNER);
     expect(owners(JOIN)).toEqual(OWNER);
     // Positive controls: the patterns see an importer and a spec at all.
-    expect(PROFILE.test('function GemieParticipantsVisual(')).toBe(true);
+    expect(PROFILE.test("import { AgentProfile } from '@oxy.so/bloom/agent-reply'")).toBe(true);
     expect(JOIN.test('landing: centeredLanding(14), merge: true')).toBe(true);
     expect(JOIN.test('from: ANCHORS.reply(agent.id)')).toBe(true);
     expect(JOIN.test("import { useAvatarJoin } from '@oxy.so/bloom/avatar-flight'")).toBe(true);
@@ -393,7 +398,6 @@ describe('one place draws the thread', () => {
   it.each([
     ['the bottom sheet', 'sdk/src/components/GemieChatSheet.tsx'],
     ['the full screen', 'sdk/src/components/GemieChatScreen.tsx'],
-    ['the Alia app', 'app/src/features/chat/ui/conversation-screen.tsx'],
   ])('%s mounts the conversation and draws no turn of its own', (_name, file) => {
     const text = code(join(PACKAGES, file));
     expect(text).toMatch(/<GemieChatContent/);

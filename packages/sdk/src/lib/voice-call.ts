@@ -67,7 +67,6 @@ export interface VoiceCallSnapshot {
   readonly state: VoiceCallState;
   readonly messages: readonly VoiceMessage[];
   readonly isMuted: boolean;
-  readonly outputMuted: boolean;
   /** Milliseconds left when the server warned that the call is about to end. */
   readonly endingSoonMs: number | null;
   /** The model serving the call, once the session is ready. */
@@ -96,8 +95,6 @@ export interface VoiceCallOptions {
   readonly createEngine: () => VoiceAudioEngine;
   readonly openSocket: VoiceSocketFactory;
   readonly levels: VoiceLevelChannel;
-  /** First upstream session.ready, before microphone frames or assistant playback. */
-  readonly onAnswered?: () => void;
   readonly onChange: (snapshot: VoiceCallSnapshot) => void;
   /** Alia stored messages of the call in the conversation. */
   readonly onMessagesSaved?: (conversationId: string, messageIds: readonly string[]) => void;
@@ -132,7 +129,6 @@ export class VoiceCall {
   /** The message each item belongs to. */
   private readonly messageOfItem = new Map<string, string>();
   private muted = false;
-  private outputMuted = false;
   private endingSoonMs: number | null = null;
   private model: VoiceCallSnapshot['model'] = null;
 
@@ -174,7 +170,6 @@ export class VoiceCall {
       state: this.state,
       messages: this.messages,
       isMuted: this.muted,
-      outputMuted: this.outputMuted,
       endingSoonMs: this.endingSoonMs,
       model: this.model,
     };
@@ -208,13 +203,6 @@ export class VoiceCall {
     if (this.finished) return;
     this.send({ type: 'session.end' });
     this.finish({ kind: 'ended', reason: 'hangup' });
-  }
-
-  toggleOutputMuted(): void {
-    if (this.finished || !this.engine?.setOutputMuted) return;
-    this.outputMuted = !this.outputMuted;
-    this.engine.setOutputMuted(this.outputMuted);
-    this.emit();
   }
 
   setMuted(muted: boolean): void {
@@ -400,7 +388,6 @@ export class VoiceCall {
         this.voiceSessionId = event.voiceSessionId;
         return;
       case 'session.ready':
-        if (!this.ready) this.options.onAnswered?.();
         this.ready = true;
         this.model = event.model;
         this.resumeWindowMs = event.resumeWindowMs;

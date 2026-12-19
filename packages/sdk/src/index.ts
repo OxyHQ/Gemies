@@ -12,22 +12,19 @@ export type {
   GemieChatContentProps,
   GemieChatState,
 } from './components/GemieChatContent';
-export { GemieParticipants, gemieParticipantsTitle } from './components/GemieParticipants';
-export type {
-  GemieParticipantsProps,
-  GemieParticipantsTitleOptions,
-} from './components/GemieParticipants';
-export { GemieBetweenGemies, GemieExchangeFrame } from './components/GemieBetweenGemies';
+export { GemieParticipants } from './components/GemieParticipants';
+export type { GemieParticipantsProps } from './components/GemieParticipants';
+export { GemieBetweenGemies } from './components/GemieBetweenGemies';
 export type { GemieBetweenGemiesProps } from './components/GemieBetweenGemies';
-export { GemieParticipantsTopToolbar } from './components/GemieParticipantsTopToolbar';
+export { GemieParticipantsHeader } from './components/GemieParticipantsHeader';
 export {
   GemieActivityLine,
   activityText,
   useConversationActivityText,
 } from './components/GemieActivityLine';
 export type { GemieActivityLineProps } from './components/GemieActivityLine';
-export type { GemieParticipantsTopToolbarProps } from './components/GemieParticipantsTopToolbar';
-export { ALIA_GEMIE_ID } from './lib/alia-gemie';
+export type { GemieParticipantsHeaderProps } from './components/GemieParticipantsHeader';
+export { ALIA_GEMIE_ID, legacyConversationAgentId } from './lib/alia-gemie';
 export { ALIA_LEAD, agentCharacterOf, leadOf } from './lib/participants';
 export type { GemieChatParticipants, GemieLead, GemieParticipant } from './lib/participants';
 export { ANCHORS, leadToProfile } from './lib/flights';
@@ -72,7 +69,6 @@ export type { GemieChatLabels, VoiceBlockReason } from './lib/labels';
 export { VoiceModeIcon } from './components/VoiceModeIcon';
 export { AmbientField, PARALLAX_DURATION, PARALLAX_EASE } from './components/AmbientField';
 export type { AmbientFieldProps } from './components/AmbientField';
-export { AliaLightMark } from './components/AliaLightMark';
 export { ALIA_AVATAR, GemieAvatar } from './components/GemieAvatar';
 export { DEFAULT_AGENT_CHARACTER, readAgentCharacter, readAgentLook } from './lib/agent-character';
 export type { GemieAvatarProps, GemieAvatarState } from './components/GemieAvatar';
@@ -95,22 +91,12 @@ export { GemieWelcomeMessage } from './components/GemieWelcomeMessage';
 export { PlanPreviewCard } from './components/PlanPreviewCard';
 export { AskedQuestions, QuestionCard } from './components/QuestionCard';
 export type { QuestionCardHandle } from './hooks/useQuestionKeyboard';
-export {
-  ConversationInput,
-  /** @deprecated Use ConversationInput. */
-  ConversationInput as GemieComposer,
-} from './components/ConversationInput';
+export { GemieComposer } from './components/GemieComposer';
 export type {
-  ConversationInputProps,
-  ConversationInputQuestions,
-  ConversationInputSuggestions,
-  /** @deprecated Use ConversationInputProps. */
-  ConversationInputProps as GemieComposerProps,
-  /** @deprecated Use ConversationInputQuestions. */
-  ConversationInputQuestions as GemieComposerQuestions,
-  /** @deprecated Use ConversationInputSuggestions. */
-  ConversationInputSuggestions as GemieComposerSuggestions,
-} from './components/ConversationInput';
+  GemieComposerProps,
+  GemieComposerQuestions,
+  GemieComposerSuggestions,
+} from './components/GemieComposer';
 export { ComposerSuggestions } from './components/ComposerSuggestions';
 export { usePendingQuestions } from './hooks/usePendingQuestions';
 export { useComposerSuggestions, useSuggestionQuery } from './hooks/useComposerSuggestions';
@@ -176,14 +162,3 @@ export { KeyboardAwareScrollView, KeyboardAvoidingView, KeyboardProvider } from 
 
 // ── Theme ──
 export type { GemieColors } from './theme';
-
-export type { GemieSystemCallAdapter, GemieSystemCallHandle } from './types';
-export { GemieVoiceButton } from './components/GemieVoiceButton';
-
-export { AliaAskButton } from './components/AliaAskButton';
-export type { AliaAskButtonProps } from './components/AliaAskButton';
-export type {
-  AliaButtonSuggestion,
-  AliaSuggestionEvent,
-  SubscribeAliaSuggestions,
-} from './hooks/useAliaSuggestions';

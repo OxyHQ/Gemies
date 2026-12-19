@@ -28,10 +28,8 @@ export function useTimelineShape<
   T extends Pick<Message, 'id' | 'role' | 'createdAt' | 'agentInfo'>,
 >(list: readonly T[]): readonly T[] {
   const shape = useRef(list);
-  return useMemo(() => {
-    if (!sameTimelineShape(shape.current, list)) shape.current = list;
-    return shape.current;
-  }, [list]);
+  if (!sameTimelineShape(shape.current, list)) shape.current = list;
+  return shape.current;
 }
 
 interface Options {
@@ -196,18 +194,6 @@ export function useTimelineWindow({
     );
   }, [ids, anchor, start, scrollKey]);
 
-  const revealMessage = useCallback(
-    (id: string) => {
-      const { ids: rows, start: first, anchor: current } = latest.current;
-      const index = rows.indexOf(id);
-      if (index !== -1 && index < first) {
-        threadRef.current?.preserveNextPrepend?.();
-        setAnchor(pinAnchor(rows, resolveStart(current, rows, index)));
-      }
-    },
-    [setAnchor, threadRef],
-  );
-
   const handleStartReached = useCallback(() => {
     const { ids: rows, start: first, onLoadHistory: loadHistory } = latest.current;
     const next = revealAbove(rows, first);
@@ -277,7 +263,6 @@ export function useTimelineWindow({
   return {
     /** Index of the first mounted row. */
     start,
-    revealMessage,
     reveal,
     /** For `AiChatThread`: absent when there is nothing above to reveal or load. */
     onStartReached: start > 0 || onLoadHistory !== undefined ? handleStartReached : undefined,

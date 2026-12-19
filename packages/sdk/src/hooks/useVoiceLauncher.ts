@@ -8,13 +8,11 @@
  * conversation, another account. `sessionProps` is everything `VoiceSession`
  * needs; the sheet, `GemieChatScreen` and the Alia app all spread it.
  *
- * The ringback cue is independent of the live microphone and its audio engine.
+ * Nothing here imports the call or its audio engine.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from '@oxy.so/bloom/toast';
-import { canonicalGemieId, isGemieCall } from '../lib/alia-gemie';
-import { startGemieRingback } from '../lib/gemie-ringback';
 import { useLabels, type VoiceBlockReason } from '../lib/labels';
 import { isRequestFor, useVoiceCallRequests } from '../lib/voice-call-request';
 import type { VoiceNotice, VoiceSessionProps, VoiceSessionState } from '../types';
@@ -29,15 +27,12 @@ export interface UseVoiceLauncherOptions {
    * will live in and returns its id, or `undefined` when it could not be made (the call then
    * does not open). Every call has a conversation, so its transcript has a home. The call opens
    * on the screen that shows that conversation: this one, or the one the host navigates to.
-   * A resolver that navigates should call beforeOpen(id) first and honour a cancelled attempt.
    */
-  resolveConversation?: (beforeOpen: (id: string) => boolean) => Promise<string | undefined>;
+  resolveConversation?: () => Promise<string | undefined>;
   /** Whose call it would be. A live call ends when the account, or the open conversation, changes. */
   accountId?: string | null;
   /** The agent the call talks to; omitted, Alia. */
   agentId?: string;
-  /** Native telephony owns the route: wait for its audio session before playing the ringback. */
-  deferRingbackUntilAudioActive?: boolean;
   /** Language spoken (BCP-47); omitted, the platform's. */
   locale?: string;
   /** Which of the product's two voices answers. */
@@ -62,8 +57,6 @@ export interface UseVoiceLauncherOptions {
 export interface VoiceLauncher {
   /** A call is open (or being opened). */
   isActive: boolean;
-  /** The dialling screen is visible while the new conversation is being created. */
-  isPreparing: boolean;
   /** What the call reports back; `null` until it is under way. */
   state: VoiceSessionState | null;
   /** Open a call, after the gate. Does nothing while one is open or the screen is not on show. */
@@ -89,7 +82,6 @@ export function useVoiceLauncher(options: UseVoiceLauncherOptions = {}): VoiceLa
     resolveConversation,
     accountId = null,
     agentId,
-    deferRingbackUntilAudioActive = false,
     locale,
     voice,
     onMessagesSaved,
@@ -100,7 +92,6 @@ export function useVoiceLauncher(options: UseVoiceLauncherOptions = {}): VoiceLa
     isFocused = true,
   } = options;
   const [isActive, setIsActive] = useState(false);
-  const [isPreparing, setIsPreparing] = useState(false);
   const [state, setState] = useState<VoiceSessionState | null>(null);
   const latest = useRef({
     canStartVoice,
@@ -123,55 +114,14 @@ export function useVoiceLauncher(options: UseVoiceLauncherOptions = {}): VoiceLa
     (latest.current.onNotice ?? toastNotice)(notice);
   }, []);
 
-  const actorId = canonicalGemieId(agentId ?? null);
-  const openedIn = useRef<{
-    conversationId: string;
-    accountId: string | null;
-    actorId: string;
-  } | null>(null);
-  const creating = useRef<AbortController | null>(null);
-  const ringback = useRef<(() => void) | null>(null);
-  const awaitingRingback = useRef(false);
-  const playRingback = useCallback(() => {
-    if (!awaitingRingback.current) return;
-    awaitingRingback.current = false;
-    ringback.current = startGemieRingback();
-  }, []);
-  const stopRingback = useCallback(() => {
-    awaitingRingback.current = false;
-    ringback.current?.();
-    ringback.current = null;
-  }, []);
-  useEffect(
-    () => () => {
-      stopRingback();
-      openedIn.current = null;
-    },
-    [stopRingback],
-  );
-
-  const open = useCallback(() => {
-    if (openedIn.current !== null || conversationId === undefined) return;
-    openedIn.current = { conversationId, accountId, actorId };
-    awaitingRingback.current = isGemieCall(agentId);
-    if (!deferRingbackUntilAudioActive) playRingback();
-    setIsActive(true);
-  }, [conversationId, accountId, agentId, actorId, deferRingbackUntilAudioActive, playRingback]);
-
   const end = useCallback(() => {
-    const wasOpen = openedIn.current !== null;
-    creating.current?.abort();
-    creating.current = null;
-    setIsPreparing(false);
-    stopRingback();
-    openedIn.current = null;
     setIsActive(false);
     setState(null);
-    if (wasOpen) latest.current.onCallEnded?.();
-  }, [stopRingback]);
+    latest.current.onCallEnded?.();
+  }, []);
 
   const start = useCallback(async () => {
-    if (isActive || creating.current || !isFocused) return;
+    if (isActive || !isFocused) return;
     const reason = latest.current.canStartVoice?.() ?? null;
     if (reason !== null) {
       notify({
@@ -181,96 +131,50 @@ export function useVoiceLauncher(options: UseVoiceLauncherOptions = {}): VoiceLa
       latest.current.onVoiceBlocked?.(reason);
       return;
     }
-    // An existing conversation can dial in the press itself, while browsers allow audio playback.
-    if (conversationId !== undefined) {
-      open();
-      return;
-    }
-    const attempt = new AbortController();
-    creating.current = attempt;
-    setIsPreparing(isGemieCall(agentId));
-    let handedOff = false;
-    const beforeOpen = (id: string) => {
-      if (attempt.signal.aborted) return false;
-      if (!handedOff) {
-        handedOff = true;
-        useVoiceCallRequests.getState().ask(id, accountId, actorId);
-      }
-      return true;
-    };
-    try {
-      const home = await latest.current.resolveConversation?.(beforeOpen);
-      if (home !== undefined && !handedOff) beforeOpen(home);
-    } finally {
-      if (creating.current === attempt) {
-        creating.current = null;
-        setIsPreparing(false);
-      }
-    }
-  }, [isActive, isFocused, conversationId, accountId, agentId, actorId, notify, open]);
-
-  // A request already handed to the destination survives the screen change. A pending one
-  // belongs to the original account and screen, including while the server creates its thread.
-  useEffect(() => {
-    setIsPreparing(false);
-    return () => {
-      creating.current?.abort();
-      creating.current = null;
-    };
-  }, [accountId, actorId, conversationId, isFocused]);
+    // The gate first: a call that may not open must not leave an empty conversation behind.
+    const home = conversationId ?? (await latest.current.resolveConversation?.());
+    if (home === undefined) return;
+    // The call opens where its conversation is shown (see `useVoiceCallRequests`): here, at once,
+    // when it already is; wherever the host takes the new conversation, when it was just made.
+    useVoiceCallRequests.getState().ask(home, accountId);
+  }, [isActive, isFocused, conversationId, accountId, notify]);
 
   const request = useVoiceCallRequests((store) => store.request);
   useEffect(() => {
-    if (isActive || !isFocused || !isRequestFor(request, conversationId, accountId, actorId))
-      return;
+    if (isActive || !isFocused || !isRequestFor(request, conversationId, accountId)) return;
     useVoiceCallRequests.getState().clear();
-    open();
-  }, [request, isActive, isFocused, conversationId, accountId, actorId, open]);
+    setIsActive(true);
+  }, [request, isActive, isFocused, conversationId, accountId]);
 
   // A call belongs to one account and one conversation, on the screen that shows it: it ends when
   // the screen goes out of focus, the account changes, or the screen moves to another conversation.
+  const openedIn = useRef<{ conversationId: string | undefined; accountId: string | null }>(
+    undefined,
+  );
   useEffect(() => {
+    if (!isActive) {
+      openedIn.current = undefined;
+      return;
+    }
+    openedIn.current ??= { conversationId, accountId };
     const call = openedIn.current;
-    if (
-      call &&
-      (!isFocused ||
-        call.accountId !== accountId ||
-        call.conversationId !== conversationId ||
-        call.actorId !== actorId)
-    )
-      end();
-  }, [isFocused, accountId, conversationId, actorId, end]);
+    if (!isFocused || call.accountId !== accountId || call.conversationId !== conversationId) end();
+  }, [isActive, isFocused, accountId, conversationId, end]);
 
   const sessionProps = useMemo<VoiceSessionProps>(
     () => ({
-      ...(isPreparing && !isActive ? { waitingForConversation: true } : {}),
       ...(apiUrl === undefined ? {} : { apiUrl }),
       ...(conversationId === undefined ? {} : { conversationId }),
       ...(agentId === undefined ? {} : { agentId }),
       ...(locale === undefined ? {} : { locale }),
       ...(voice === undefined ? {} : { voice }),
       ...(onMessagesSaved === undefined ? {} : { onMessagesSaved }),
-      onAudioActivated: playRingback,
-      onAnswered: stopRingback,
       onNotice: notify,
       onStateChange: setState,
       onEnd: end,
     }),
-    [
-      apiUrl,
-      isActive,
-      isPreparing,
-      conversationId,
-      agentId,
-      locale,
-      voice,
-      onMessagesSaved,
-      notify,
-      end,
-      playRingback,
-      stopRingback,
-    ],
+    [apiUrl, conversationId, agentId, locale, voice, onMessagesSaved, notify, end],
   );
 
-  return { isActive, isPreparing, state, start, end, sessionProps };
+  return { isActive, state, start, end, sessionProps };
 }

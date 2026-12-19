@@ -1,1 +1,0 @@
-export { AliaTopToolbarSurface } from './AliaTopToolbarCompat';

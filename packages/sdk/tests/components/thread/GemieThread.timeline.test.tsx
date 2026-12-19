@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -24,10 +24,6 @@ const thread = vi.hoisted(() => ({
   scrollToOffset: [] as number[],
 }));
 
-vi.mock('../../../src/components/thread/GemieBubbleArrival', () => ({
-  GemieBubbleArrival: ({ children, order }: React.PropsWithChildren<{ order: number }>) =>
-    React.createElement('Arrival', { animate: order >= 0 }, children),
-}));
 vi.mock('@oxy.so/bloom/agent-reply', () => ({ AgentReplyIdentity: () => null }));
 vi.mock('react-native', async () => {
   const ReactModule = await import('react');
@@ -143,7 +139,7 @@ vi.mock('../../../src/components/thread/NewConversationOffer', async () => ({
   NewConversationOffer: await stub('Offer')(),
 }));
 vi.mock('expo-image', async () => ({ Image: await stub('Image')() }));
-vi.mock('../../../src/components/AskedQuestions', async () => ({
+vi.mock('../../../src/components/QuestionCard', async () => ({
   AskedQuestions: await stub('AskedQuestions')(),
 }));
 vi.mock('../../../src/components/PlanPreviewCard', async () => ({
@@ -160,19 +156,11 @@ vi.mock('@oxy.so/bloom/message-media', async () => ({
   StickerMessage: await stub('StickerMessage')(),
   VoiceMessage: await stub('VoiceMessage')(),
 }));
-vi.mock('@oxy.so/bloom/carousel', async () => ({
-  Carousel: await stub('Carousel')(),
-  CarouselItem: await stub('CarouselItem')(),
-}));
 vi.mock('@oxy.so/bloom/divider', async () => ({ Divider: await stub('Divider')() }));
-vi.mock('@oxy.so/bloom/message-bubble', async () => ({
-  UnreadSeparator: await stub('UnreadSeparator')(),
-}));
 vi.mock('@oxy.so/bloom/button', async () => ({ Button: await stub('Button')() }));
 vi.mock('@oxy.so/bloom/task-list', async () => ({ TaskList: await stub('TaskList')() }));
 vi.mock('@oxy.so/bloom/web-search', async () => ({ WebSearch: await stub('WebSearch')() }));
 vi.mock('@oxy.so/bloom/agent-thinking', async () => ({ AgentThinking: await stub('Thinking')() }));
-vi.mock('@oxy.so/bloom/chat-indicators', async () => ({ TypingDots: await stub('TypingDots')() }));
 vi.mock('@oxy.so/bloom/loading', async () => ({ Loading: await stub('Loading')() }));
 vi.mock('@oxy.so/bloom/skeleton', async () => ({
   Box: await stub('Skeleton')(),
@@ -194,11 +182,7 @@ const api = vi.hoisted(() => ({ patch: async () => ({}) }));
 vi.mock('../../../src/runtime/api', () => ({ useGemieApi: () => api }));
 vi.mock('@oxy.so/services/ui/client', () => ({ useOxy: () => ({ user: { id: 'u1' } }) }));
 // Stable across renders, as the real hook's `t` is (see `use-translation.ts`).
-const translation = vi.hoisted(() => ({
-  t: (key: string) => key,
-  locale: 'en-GB',
-  activity: (name: string | null) => (name ? `${name} is typing…` : 'Typing…'),
-}));
+const translation = vi.hoisted(() => ({ t: (key: string) => key, locale: 'en-GB' }));
 vi.mock('../../../src/lib/labels', () => ({ useLabels: () => translation }));
 // The thought scope reads the open conversation's read state through the conversation client.
 vi.mock('../../../src/runtime/conversations', () => ({ useConversationsClient: () => ({}) }));
@@ -417,27 +401,6 @@ function settled(count: number): Cost {
 }
 
 describe('the timeline at scale', () => {
-  it('keeps prior conversations indexed while tokens arrive in the current one', () => {
-    const history = historyFixture(300, 3);
-    const first = history[0];
-    const readRoom = vi.fn(() => first.conversationId);
-    const historyMessages = [
-      {
-        ...first,
-        get conversationId() {
-          return readRoom();
-        },
-      },
-      ...history.slice(1),
-    ];
-    const messages = streaming(2);
-    mount({ messages, historyMessages, isLoading: true });
-    expect(readRoom).toHaveBeenCalled();
-    readRoom.mockClear();
-    update({ messages: withToken(messages, '…'), historyMessages, isLoading: true });
-    expect(readRoom).not.toHaveBeenCalled();
-  });
-
   it('opens a 1,000-message thread without mounting all of it, and a token re-renders only the live turn', () => {
     const cost = settled(1_000);
     console.info('[timeline-scale]', JSON.stringify(cost));
@@ -610,7 +573,7 @@ describe('the rows around the messages', () => {
 
 describe('what animates in', () => {
   const animated = (r: ReactTestRenderer) =>
-    [...all(r, 'Arrival'), ...all(r, 'Assistant')].filter((node) => node.props.animate === true)
+    [...all(r, 'User'), ...all(r, 'Assistant')].filter((node) => node.props.animate === true)
       .length;
 
   it('nothing a conversation opened with, and nothing when its messages load', () => {
@@ -809,9 +772,7 @@ describe('a jump to a row', () => {
   it('marks the current match, on that row alone', async () => {
     const r = open();
     await jump({ highlightedId: 'm181' });
-    const marked = rows(r).filter((row) =>
-      [row.props.style].flat().some((style) => style?.outlineWidth === 2),
-    );
+    const marked = rows(r).filter((row) => row.props.style !== undefined);
     expect(marked).toHaveLength(1);
     expect(marked[0].props.children.props.message.id).toBe('m181');
   });

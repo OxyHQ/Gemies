@@ -5,7 +5,6 @@
 // `react-native-audio-api`.
 
 // ── Voice components ──
-export { GemieCallScreen, type GemieCallScreenProps } from './components/voice/GemieCallScreen';
 export { VoiceSession } from './components/voice/VoiceSession';
 export { VoiceControls } from './components/voice/VoiceControls';
 export { VOICE_CONTROLS_LABELS } from './components/voice/VoiceControls';
@@ -57,8 +56,6 @@ export type { SoundName, SoundSources } from './hooks/useSoundEffects';
 
 // ── Voice types ──
 export type {
-  GemieSystemCallAdapter,
-  GemieSystemCallHandle,
   RoomState,
   AgentState,
   VoiceCallState,

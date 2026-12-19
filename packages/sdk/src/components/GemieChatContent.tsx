@@ -1,12 +1,9 @@
-import { Platform } from 'react-native';
-import { MessageSelectionTopToolbar, useMessageSelection } from './thread/MessageSelection';
-import { MessageSelectionContext } from './thread/message-selection-context';
 import { useConversationActionApprovals } from '../runtime/action-approvals';
 import { optionOfKind } from '../runtime/approvals';
 import { useApprovalActions } from '../runtime/use-approval-actions';
 import { ApprovalBar } from './ApprovalBar';
 /**
- * The conversation: top toolbar, thread and composer, with its voice call. The one screen of the
+ * The conversation: header, thread and composer, with its voice call. The one screen of the
  * bottom sheet, `GemieChatScreen` and the Alia app — they are frames around this.
  *
  * It is the top of three layers, each depending only on the one before it: the runtime
@@ -50,9 +47,8 @@ import { View } from 'react-native';
 import type { SharedValue } from 'react-native-reanimated';
 import { useAmbientWave } from '../hooks/useAmbientWave';
 import { useAtBottom } from '../hooks/useAtBottom';
-import { type GemieTurn, useChatComposer, useChatComposerInput } from '../hooks/useChatComposer';
+import { type GemieTurn, useChatComposer } from '../hooks/useChatComposer';
 import { useFindShortcut } from '../hooks/useFindShortcut';
-import { latestAliaVoiceCaption, type AliaVoiceActivity } from '../hooks/useAliaVoicePresentation';
 import { type GemieVoiceOptions, useChatVoice } from '../hooks/useChatVoice';
 import { useAttachMenu } from '../hooks/useAttachMenu';
 import { usePendingQuestions } from '../hooks/usePendingQuestions';
@@ -60,7 +56,6 @@ import { useThreadNavigation } from '../hooks/useThreadNavigation';
 import { useThreadView } from '../hooks/useThreadView';
 import { useTTS } from '../hooks/useTTS';
 import { BubblesProvider } from '../lib/bubbles';
-import { ALIA_GEMIE_ID, isDirectGemie, isGemieCall } from '../lib/alia-gemie';
 import { GemieConversationOpenerProvider } from '../lib/gemie-conversation-opener';
 import type { GemieAddMenu } from '../lib/add-menu';
 import { GemieFlightsProvider } from '../lib/flights';
@@ -77,13 +72,11 @@ import { type GemieFileDiffRenderer, GemieFileDiffRendererProvider } from './dif
 import { KeyboardSafeAreaFloor } from '../lib/keyboard';
 import { type GemieChatLabels, GemieChatLabelsProvider, useLabels } from '../lib/labels';
 import { type DeviceModel, buildPowerLevelOptions } from '../lib/power-level-options';
-import { normalizePowerPreference } from '../runtime/power-levels';
 import { GEMIE_FEATURES, featureOffer, useAgentFeatures, useAgentProfile } from '../runtime/agents';
 import { type GemieRuntimeHost, GemieRuntimeProvider, useGemieRuntime } from '../runtime/config';
 import { type GemieHostTools, APP_SLUG } from '../runtime/host-tools';
 import { useConversationStore } from '../runtime/conversation-store';
 import { useCreateConversation } from '../runtime/conversations';
-import { usePollVote } from '../runtime/use-poll-vote';
 import { useRefreshGemieThread } from '../runtime/use-gemie-thread';
 import type { GemieThreadAddress } from '../runtime/routes';
 import type { Message } from '../runtime/types';
@@ -92,18 +85,18 @@ import { useConversationThread } from '../runtime/use-conversation-thread';
 import { UsageLimitError } from '../runtime/usage-limit-error';
 import type { GemieSuggestion } from '../types';
 import type { GemieAvatarState } from './GemieAvatar';
-import { ConversationInput, type ConversationInputProps } from './ConversationInput';
+import { GemieComposer } from './GemieComposer';
 import { GemieGroupWelcome } from './GemieGroupWelcome';
 import { GemieWelcomeMessage } from './GemieWelcomeMessage';
 import { AmbientField } from './AmbientField';
+import { InertWhen } from './InertWhen';
 import { GemieBetweenGemies } from './GemieBetweenGemies';
-import { GemieConversationFrame } from './GemieConversationFrame';
 import { FollowUpStatus } from './thread/FollowUpStatus';
 import { GemieThread } from './thread/GemieThread';
 import { ThreadFindBar } from './thread/ThreadFindBar';
 import { ThreadSearch } from './thread/ThreadSearch';
-import { GemieVoiceButton } from './GemieVoiceButton';
 import { LONG_THREAD_TURNS, ThreadTurnList, ThreadTurnsButton } from './thread/ThreadTurns';
+import { VoiceModeIcon } from './VoiceModeIcon';
 import { VoiceCallContext } from './voice/VoiceCallContext';
 import { createTokenStyles } from '@oxy.so/bloom/theme';
 
@@ -121,17 +114,13 @@ export interface GemieChatState {
   startOver: () => void;
   /** Empty the open conversation, on the server and on screen. */
   clearMessages: () => Promise<unknown>;
-  /** What the lead is doing; the top toolbar's avatar shows it. */
+  /** What the lead is doing; the header's avatar shows it. */
   markState: GemieAvatarState;
   /**
    * Who is in the conversation — the lead, and the agents it consulted once they have joined.
-   * Pass it to `gemieParticipantsTitle` wherever the chrome puts the conversation's title.
+   * Draw it with `GemieParticipants` wherever the chrome puts the conversation's title.
    */
   participants: GemieChatParticipants;
-  /** Top toolbar action for a one-to-one Gemie call. Alia offers voice in her composer. */
-  startVoice?: () => void;
-  /** Keep the call action visible but disabled until this chat is ready to place a call. */
-  voiceBusy?: boolean;
   /** Search what was said in the agent's thread. Present only on a thread (`threadHandle`, `gemieThread`). */
   openSearch: (() => void) | undefined;
   /** Find words in the conversation on screen (⌘F / Ctrl+F on web). Present once there is something to find. */
@@ -145,15 +134,13 @@ export interface GemieChatState {
 /** What the container draws around the thread. */
 export interface GemieChatChrome {
   /** The top bar. */
-  topToolbar?: ReactNode;
+  header?: ReactNode;
   /** The crumb of the container's breadcrumb row. */
   title?: string;
   /** The project the chat is filed under, in the breadcrumb. */
   project?: string;
   /** The chat's own actions, at the end of the breadcrumb row. */
   actions?: ReactNode;
-  /** The host supplies the Gemie call action in its top toolbar or top toolbar actions. */
-  voiceInTopToolbar?: boolean;
 }
 
 export interface GemieChatContentProps {
@@ -167,7 +154,7 @@ export interface GemieChatContentProps {
   conversationId?: string;
   /**
    * The agent this chat is with, any agent the person can reach: it leads the conversation — its
-   * greeting, name, character and starters, and the top toolbar's first avatar. Omitted, Alia.
+   * greeting, name, character and starters, and the header's first avatar. Omitted, Alia.
    */
   agent?: GemieChatAgentRef;
   /**
@@ -234,8 +221,6 @@ export interface GemieChatContentProps {
   model?: string;
   /** Makes the level selectable in the composer: the person picked `model`. Omitted, no selector. */
   onModelChange?: (model: string) => void;
-  /** Authenticated account's power-selector entitlement. Alia stays on Auto while unknown. */
-  canSelectPowerLevel?: boolean;
   /** Models on the person's own devices, offered after the levels in the selector. */
   deviceModels?: readonly DeviceModel[];
   // ── Words ──
@@ -248,8 +233,6 @@ export interface GemieChatContentProps {
   welcomeSuggestions?: GemieSuggestion[];
   /** Drawn under the empty chat's greeting — the sheet's recent conversations with its lead. */
   welcomeAccessory?: ReactNode;
-  /** Full-height content for an empty conversation. Its actions can prepare an editable draft. */
-  renderWelcomeScreen?: (insertDraft: (text: string) => void) => ReactNode;
   /** What the host found for the typed text (see `onSuggestionQuery`). */
   suggestionMatches?: GemieSuggestion[];
   /** The typed text, once typing has settled, for the host to search suggestions with. */
@@ -263,13 +246,13 @@ export interface GemieChatContentProps {
    */
   chrome?: (state: GemieChatState) => GemieChatChrome;
   /**
-   * Override the direct chat's layout. Gemies and groups use messaging bubbles and a chat
-   * composer by default. Alia uses her prompt composer and plain responses.
+   * Draw the turns as chat bubbles, as an agent's thread does: the person's in the theme's primary (the agent's colour),
+   * the replies in a neutral one. Off, a thread keeps its ordinary look (Alia's own chat).
    */
   bubbles?: boolean;
   /**
    * The conversation is a GROUP: its members, in the order they answer (two or more). Nobody leads
-   * it, so the top toolbar lists them all, the empty chat shows them together, and every reply is a
+   * it, so the header lists them all, the empty chat shows them together, and every reply is a
    * bubble under its author's name. The host reads them from the conversation's `memberAgentIds`.
    */
   group?: readonly GemieParticipant[];
@@ -320,10 +303,6 @@ export interface GemieChatContentProps {
    * none.
    */
   voice?: false | GemieVoiceOptions;
-  /** A host can present this chat in a dismissible surface while its live room stays mounted. */
-  presentContent?: (chat: ReactNode) => ReactNode;
-  onAliaVoiceActivity?: (activity: AliaVoiceActivity | null) => void;
-  onEndVoicePressed?: () => void;
   // ── The sheet's ──
   /**
    * Hands the first turn of an empty chat to the host instead of sending it here — a sheet opens
@@ -332,7 +311,7 @@ export interface GemieChatContentProps {
   onStart?: (turn: GemieTurn) => void;
   /**
    * The avatar flights this chat takes part in, when a sheet shares them across its chats (the
-   * greeting's avatar flies into a top toolbar in another sheet). Omitted, the chat has its own.
+   * greeting's avatar flies into a header in another sheet). Omitted, the chat has its own.
    */
   flights?: AvatarFlights;
   /** A turn sent once as this chat mounts: the conversation a sheet was opened for. */
@@ -369,39 +348,10 @@ type ConversationViewProps = Omit<
   | 'onFeatureLocked'
 > & { conversationId: string | undefined };
 
-function ConversationComposer({
-  controller,
-  onDecline,
-  busy,
-  ...props
-}: Omit<
-  ConversationInputProps,
-  'value' | 'onValueChange' | 'onSubmit' | 'onKeyPress' | 'suggestions'
-> & {
-  controller: ReturnType<typeof useChatComposer>;
-  onDecline?: (words: string) => Promise<void>;
-}) {
-  const field = useChatComposerInput(controller);
-  const feedback = field.text.trim();
-  const declining = Boolean(onDecline && feedback);
-  return (
-    <ConversationInput
-      {...props}
-      value={field.text}
-      onValueChange={controller.setText}
-      onKeyPress={field.onKeyPress}
-      suggestions={field.suggestions}
-      busy={busy && !declining}
-      onSubmit={() => void (onDecline && feedback ? onDecline(feedback) : field.submit(field.text))}
-    />
-  );
-}
-
 function GemieConversationView({
   clientContext,
-  model: requestedModel,
-  onModelChange: changeModel,
-  canSelectPowerLevel,
+  model,
+  onModelChange,
   deviceModels,
   conversationId,
   agent,
@@ -414,26 +364,22 @@ function GemieConversationView({
   welcomeSubtitle,
   welcomeSuggestions,
   welcomeAccessory,
-  renderWelcomeScreen,
   suggestionMatches,
   onSuggestionQuery,
   onSuggestionPicked,
   chrome,
-  bubbles,
+  bubbles = false,
   group,
   loading = false,
   isDarkMode,
   layout = 'screen',
   isFocused = true,
-  bottomInset,
+  bottomInset = 0,
   addMenu,
   composerStatus,
   onSignInRequired,
   renderUsageLimit,
   voice: voiceOptions,
-  presentContent,
-  onAliaVoiceActivity,
-  onEndVoicePressed,
   onStart,
   flights: sharedFlights,
   initialTurn,
@@ -449,20 +395,9 @@ function GemieConversationView({
   const runtime = useGemieRuntime();
   const { user, isAuthenticated } = useOxy();
   const agentId = agent?.id;
-  const personalAlia = !group && !isGemieCall(agentId);
-  const allowed = personalAlia && isAuthenticated && canSelectPowerLevel === true;
-  const onModelChange = allowed ? changeModel : undefined;
-  const model =
-    changeModel && !allowed
-      ? 'auto'
-      : changeModel
-        ? normalizePowerPreference(requestedModel)
-        : requestedModel;
-  const usesBubbles = group !== undefined || (bubbles ?? isGemieCall(agentId));
 
   // ── Who leads: the agent the chat was opened on, or Alia ──
-  const { value: profile } = useAgentProfile(agentId);
-  const leadPending = group === undefined && isGemieCall(agentId) && profile?.id !== agentId;
+  const { value: profile, isLoading: profileLoading } = useAgentProfile(agentId);
   const lead = useMemo(
     () => (group === undefined ? leadOf(profile) : groupParticipants(group).lead),
     [group, profile],
@@ -479,13 +414,8 @@ function GemieConversationView({
   );
 
   // ── The conversation ──
-  const groupIds = useMemo(() => group?.map((member) => member.id), [group]);
   const thread = useConversationThread({
     conversationId,
-    replyLayout: usesBubbles ? 'bubbles' : undefined,
-    queueMessages: group !== undefined || isGemieCall(agentId),
-    groupIds,
-    ephemeral,
     agentId,
     model,
     clientContext,
@@ -514,17 +444,13 @@ function GemieConversationView({
   // Who is in it is known when it opens: its lead, or a group's members (ADR 0020 §7).
   const participants = useMemo(
     () => ({
-      ...(group === undefined
-        ? { lead, joined: [], directGemieId: agentId ?? ALIA_GEMIE_ID }
-        : groupParticipants(group)),
-      ...(leadPending ? { leadPending } : {}),
+      ...(group === undefined ? { lead, joined: [] } : groupParticipants(group)),
       ...(conversationId === undefined ? {} : { conversationId }),
     }),
-    [group, lead, agentId, leadPending, conversationId],
+    [group, lead, conversationId],
   );
   const asked = usePendingQuestions(messages, isLoading);
   const gemieId = gemieThread?.gemieId;
-  const votePoll = usePollVote(conversationId, setMessages);
   const threadAddress = useMemo<GemieThreadAddress | undefined>(
     () =>
       threadHandle !== undefined
@@ -537,24 +463,9 @@ function GemieConversationView({
   const view = useThreadView(threadAddress, conversationId);
   // A conversation between gemies a card in the thread opened (ADR 0042), read-only, drawn over the
   // chat (which stays mounted under it, so its scroll and the draft are as they were on the way back).
-  const [betweenGemies, setBetweenGemies] = useState<{
-    conversationId: string;
-    chainId?: string;
-  } | null>(null);
+  const [betweenGemies, setBetweenGemies] = useState<string | null>(null);
   const closeBetweenGemies = useCallback(() => setBetweenGemies(null), []);
-  const openDirectChat = runtime.host.openDirectChat;
-  const openExchangeAuthor = useCallback<NonNullable<GemieRuntimeHost['openDirectChat']>>(
-    (author) => {
-      closeBetweenGemies();
-      openDirectChat?.(author);
-    },
-    [closeBetweenGemies, openDirectChat],
-  );
-  const visibleRun =
-    agentRun && isDirectGemie(agentRun.agentId || null, participants.directGemieId)
-      ? agentRun
-      : null;
-  const agentActivity = useAgentActivity(visibleRun?.turnId ?? null, visibleRun?.agentId);
+  const agentActivity = useAgentActivity(agentRun?.turnId ?? null, agentRun?.agentId);
 
   // The turn was refused for the usage limit: the composer is closed until the host's dialog is
   // dismissed. Name as well as class — Hermes can break `instanceof` for Error subclasses.
@@ -585,11 +496,9 @@ function GemieConversationView({
           })),
     [lead.starters],
   );
-  const loadingHistory = loading || conversationLoading;
   const composer = useChatComposer({
     conversationId,
     thread,
-    loadingHistory,
     ephemeral,
     closed,
     onWrite: view.backToLatest,
@@ -600,13 +509,27 @@ function GemieConversationView({
     initialTurn,
     onSignInRequired,
     reportError,
-    welcomeSuggestions: renderWelcomeScreen ? undefined : (welcomeSuggestions ?? starters),
+    welcomeSuggestions: welcomeSuggestions ?? starters,
     suggestionMatches,
     onSuggestionQuery,
     onSuggestionPicked,
     presentedProgress,
   });
 
+  /**
+   * A bubble's reply button: the turn's words, quoted, ahead of what is already typed. Each line is
+   * prefixed `> `, so a model reads it as a quotation and a person as a reply.
+   */
+  const quoteIntoComposer = useCallback(
+    (words: string) => {
+      const quoted = words
+        .split('\n')
+        .map((line) => `> ${line}`)
+        .join('\n');
+      composer.setText(`${quoted}\n\n${composer.text}`);
+    },
+    [composer],
+  );
   // The diff viewers in the thread write their comments into this chat's draft.
   const { diffComments, addDiffComment, removeDiffComment } = composer;
   const diffCommentsDraft = useMemo<DiffCommentsDraft>(
@@ -621,9 +544,8 @@ function GemieConversationView({
     conversationId,
     agentId,
     isFocused,
-    leadPending,
     ensureConversation: thread.ensureConversation,
-    messages: thread.transcriptMessages ?? messages,
+    messages,
     setMessages,
     storedMessages: thread.conversation?.messages,
     isLoading,
@@ -657,36 +579,7 @@ function GemieConversationView({
     isLoading,
   );
   const { state: voiceState } = voice;
-  const inVoice =
-    VoiceCall !== null && voice.enabled && (voice.isActive || voice.launcher.isPreparing);
-  const inGemieCall = inVoice && group === undefined && isGemieCall(agentId) && !leadPending;
-  const separateVoice = presentContent !== undefined && !inGemieCall;
-  const [liveControls, setLiveControls] = useState<ReactNode>(null);
-  const activity = voice.agentState ?? 'idle';
-  const amplitude = voice.state?.waveAmplitude;
-  const speaker = voice.state?.speaker;
-  const transcript = voice.state?.messages;
-  const caption = useMemo(
-    () => (onAliaVoiceActivity ? latestAliaVoiceCaption(transcript) : undefined),
-    [transcript, onAliaVoiceActivity],
-  );
-  useEffect(() => {
-    onAliaVoiceActivity?.(
-      inVoice && !inGemieCall
-        ? {
-            agentState: activity,
-            waveAmplitude: amplitude,
-            speaker,
-            ...(caption ? { caption } : {}),
-          }
-        : null,
-    );
-  }, [inVoice, inGemieCall, activity, amplitude, speaker, caption, onAliaVoiceActivity]);
-  useEffect(() => () => onAliaVoiceActivity?.(null), [onAliaVoiceActivity]);
-  const ambientPaused = !isFocused || inGemieCall;
   const wave = useAmbientWave({
-    synthesizeMotion: Platform.OS !== 'web',
-    paused: ambientPaused,
     voice: voiceState
       ? {
           isActive: voice.isActive,
@@ -706,28 +599,18 @@ function GemieConversationView({
     () => (
       <AmbientField
         layout={layout}
-        ambientMotion={wave.mode === 'thinking' ? 'thinking' : 'idle'}
         waveAmplitude={wave.waveAmplitude}
         agentState={wave.agentState}
         intensity={ambientIntensity}
         isDarkMode={isDarkMode}
         // A screen kept mounted under another does not keep animating back there.
-        paused={ambientPaused}
+        paused={!isFocused}
       />
     ),
-    [
-      layout,
-      wave.waveAmplitude,
-      wave.agentState,
-      wave.mode,
-      ambientIntensity,
-      isDarkMode,
-      ambientPaused,
-    ],
+    [layout, wave.waveAmplitude, wave.agentState, ambientIntensity, isDarkMode, isFocused],
   );
 
   // ── The greeting of an empty chat ──
-  const { insertWelcomeDraft } = composer;
   const greeting =
     welcomeGreeting ??
     lead.greeting ??
@@ -737,7 +620,7 @@ function GemieConversationView({
   // An agent's chat greets as the agent: nothing, rather than Alia, until its profile is read.
   const welcome = useMemo(
     () =>
-      leadPending ? null : (
+      profileLoading ? null : (
         <View style={styles.welcome}>
           {group === undefined ? (
             <GemieWelcomeMessage greeting={greeting} subtitle={welcomeSubtitle} lead={lead} />
@@ -747,7 +630,7 @@ function GemieConversationView({
           {welcomeAccessory}
         </View>
       ),
-    [leadPending, greeting, welcomeSubtitle, lead, group, welcomeAccessory, styles],
+    [profileLoading, greeting, welcomeSubtitle, lead, group, welcomeAccessory, styles],
   );
 
   // ── The agent's offer to start the next stretch fresh ──
@@ -827,18 +710,17 @@ function GemieConversationView({
     approvals.canAnswer && approvals.pending !== undefined
       ? optionOfKind(approvals.pending, 'deny')
       : undefined;
-  const submitReply = useCallback(
-    async (words: string) => {
-      const entry = approvals.pending;
-      if (!entry || !decliningOption || words === '') return;
-      const sent = await approvals.decide(entry, 'deny', {
-        optionId: decliningOption.id,
-        feedback: words,
-      });
-      if (sent) composer.setText('');
-    },
-    [approvals, composer, decliningOption],
-  );
+  const replyDeclines = decliningOption !== undefined && composer.text.trim() !== '';
+  const submitReply = useCallback(async () => {
+    const entry = approvals.pending;
+    const words = composer.text.trim();
+    if (!entry || !decliningOption || words === '') return;
+    const sent = await approvals.decide(entry, 'deny', {
+      optionId: decliningOption.id,
+      feedback: words,
+    });
+    if (sent) composer.setText('');
+  }, [approvals, composer, decliningOption]);
 
   // ── Moving around a long thread: find, and the list of turns ──
   const showsPast = view.jumped;
@@ -887,25 +769,6 @@ function GemieConversationView({
   const latestMessages = useRef(messages);
   latestMessages.current = messages;
   const hasMessages = messages.length > 0;
-  const voiceBusy = voice.enabled
-    ? !isFocused ||
-      (leadPending && isAuthenticated) ||
-      voice.isActive ||
-      isLoading ||
-      loading ||
-      betweenGemies !== null
-    : undefined;
-  const latestVoiceAction = useRef<(() => void) | undefined>(undefined);
-  latestVoiceAction.current = voiceBusy === false ? voice.activate : undefined;
-  const activateVoice = useCallback(() => latestVoiceAction.current?.(), []);
-  // A stored conversation can still be resolving its identity. The voice gate already excludes groups.
-  const voicePlacement =
-    !voice.enabled || (loading && agentId === undefined)
-      ? undefined
-      : isGemieCall(agentId)
-        ? 'topToolbar'
-        : 'composer';
-  const startVoice = voicePlacement === 'topToolbar' ? activateVoice : undefined;
   const state = useMemo<GemieChatState>(
     () => ({
       conversationId,
@@ -914,8 +777,6 @@ function GemieConversationView({
       clearMessages: clearConversation,
       markState: voice.markState,
       participants,
-      startVoice,
-      voiceBusy,
       openSearch: threadAddress === undefined ? undefined : searchThread,
       openFind: canFind ? findInThread : undefined,
       openTurns: canList ? listTurns : undefined,
@@ -928,8 +789,6 @@ function GemieConversationView({
       clearConversation,
       voice.markState,
       participants,
-      startVoice,
-      voiceBusy,
       threadAddress,
       searchThread,
       canFind,
@@ -942,15 +801,16 @@ function GemieConversationView({
 
   // ── The composer ──
   const { editing, edit } = composer;
-  const voiceButton =
-    voicePlacement === 'composer' && !voice.isActive ? (
-      <GemieVoiceButton
-        agentId={agentId}
-        placement="composer"
-        onPress={activateVoice}
-        disabled={voiceBusy}
-      />
-    ) : undefined;
+  const voiceButton = voice.enabled ? (
+    <Button
+      iconOnly
+      tone="action"
+      size="md"
+      accessibilityLabel={labels.startVoice}
+      onPress={voice.activate}
+      leadingIcon={VoiceModeIcon}
+    />
+  ) : undefined;
   const status: ReactNode =
     editing !== undefined ? (
       // What is happening while a question is rewritten, and the way out of it. Drawn as the
@@ -969,34 +829,21 @@ function GemieConversationView({
       composerStatus
     );
 
-  const session =
-    inVoice && VoiceCall ? (
-      <VoiceCall
-        {...voice.launcher.sessionProps}
-        {...(inGemieCall ? { participant: lead, systemCalls: voice.systemCalls } : {})}
-        onControlsChange={separateVoice ? setLiveControls : undefined}
-        onEndPressed={separateVoice ? onEndVoicePressed : undefined}
-      />
-    ) : null;
   const composerNode = (
     <>
-      {separateVoice ? (inVoice ? liveControls : null) : session}
-      {!inVoice || inGemieCall ? (
-        <ConversationComposer
-          controller={composer}
-          onDecline={decliningOption ? submitReply : undefined}
+      {VoiceCall !== null && voice.enabled && voice.isActive ? (
+        <VoiceCall {...voice.launcher.sessionProps} />
+      ) : (
+        <GemieComposer
           // A different account is a different composer: reads in flight for the last one are
           // aborted rather than landing here.
           key={composer.address.account ?? ''}
-          layout={usesBubbles ? 'chat' : 'pill'}
-          expandOnFocus={personalAlia && layout === 'screen' && !usesBubbles}
-          richMessageScope={conversationId ?? agentId}
-          onSendRichMessage={editing ? undefined : composer.submitRichMessage}
           apiUrl={runtime.apiUrl}
           speechLanguage={runtime.speech.language}
-          dictationDisabled={inGemieCall}
           inputRef={composer.inputRef}
           disableKeyboardAvoidance
+          onKeyPress={composer.onKeyPress}
+          suggestions={composer.suggestions}
           // Asked beside the field, not in the thread: the card docks above the composer.
           questions={{
             items: asked.questions,
@@ -1004,10 +851,11 @@ function GemieConversationView({
             onDismiss: asked.dismiss,
             autoFocus: isFocused,
           }}
-          replyTo={editing ? undefined : composer.replyTo}
-          onCancelReply={composer.cancelReply}
+          value={composer.text}
+          onValueChange={composer.setText}
+          onSubmit={() => void (replyDeclines ? submitReply() : composer.submit(composer.text))}
           // Stop gives way to send while a reply would decline the question the agent waits on.
-          busy={isLoading}
+          busy={isLoading && !replyDeclines}
           followUp={
             followUp === undefined ? undefined : (
               <FollowUpStatus state={followUp} agent={lead.name} />
@@ -1038,9 +886,8 @@ function GemieConversationView({
                   ? t('chat.approval.replyPlaceholder', { agent: lead.name })
                   : group === undefined
                     ? labels.placeholder(lead.name)
-                    : labels.composerMessage
+                    : t('chat.groupPlaceholder')
           }
-          inputLabel={group && !closed && !editing ? t('chat.groupPlaceholder') : undefined}
           status={status}
           // The mode selector is the power level: how much power this turn gets.
           {...(modes === undefined
@@ -1056,148 +903,100 @@ function GemieConversationView({
           attachmentKinds={addMenu === undefined ? attachMenu.kinds : undefined}
           onError={onError}
         />
-      ) : null}
-      {layout === 'sheet' && bottomInset !== undefined && bottomInset > 0 ? (
-        <KeyboardSafeAreaFloor inset={bottomInset} />
-      ) : null}
+      )}
+      {bottomInset > 0 ? <KeyboardSafeAreaFloor inset={bottomInset} /> : null}
     </>
   );
 
-  const selection = useMessageSelection(
-    JSON.stringify([composer.address.account, agentId, conversationId, showsPast]),
-    showsPast ? NO_MESSAGES : messages,
-    view.history?.messages,
-  );
-  const chat = (
-    <GemieFlightsProvider value={flights}>
-      <GemieConversationFrame
-        background={background}
-        readOnlyContent={
-          betweenGemies === null ? undefined : (
-            <GemieBetweenGemies
-              {...betweenGemies}
-              onBack={closeBetweenGemies}
-              onOpenDirectChat={openDirectChat ? openExchangeAuthor : undefined}
-              surface={false}
-            />
-          )
-        }
-      >
-        <MessageSelectionContext.Provider value={selection}>
-          <AiChatContainer
-            topToolbar={
-              selection.parts.size ? (
-                <MessageSelectionTopToolbar selection={selection} />
-              ) : (
-                frame.topToolbar
-              )
-            }
-            title={frame.title}
-            project={frame.project}
-            actions={
-              startVoice && frame.topToolbar == null && !frame.voiceInTopToolbar ? (
-                <>
-                  {frame.actions}
-                  <GemieVoiceButton agentId={agentId} disabled={voiceBusy} onPress={startVoice} />
-                </>
-              ) : (
-                frame.actions
-              )
-            }
-            composer={composerNode}
-            composerKeyboard={layout === 'screen' ? 'follow' : 'host'}
-            composerBottomInset={bottomInset}
-            composerScrimExtent={usesBubbles ? 'edge' : undefined}
-            // The thread scrolls behind the top toolbar and composer, which fade in over it.
-            floatingChrome
-            // The shared conversation frame paints the backdrop behind both transcripts.
-            surface={false}
-          >
-            <BubblesProvider value={usesBubbles}>
-              <GemieConversationOpenerProvider value={setBetweenGemies}>
-                <DiffCommentsProvider value={diffCommentsDraft}>
-                  <GemieThread
-                    // Nothing live under a window: it is a view of the past, and the conversation being
-                    // streamed into is not below it in the thread.
-                    messages={showsPast ? NO_MESSAGES : messages}
-                    conversationId={conversationId}
-                    participants={participants}
-                    defaultAuthor={group === undefined && !leadPending ? lead : undefined}
-                    autoFollow={betweenGemies === null}
-                    showActivity={!showsPast}
-                    isAtBottom={isAtBottom}
-                    isLoading={isLoading}
-                    conversationLoading={loadingHistory}
-                    history={view.history}
-                    focusCursor={view.focusCursor}
-                    jumpTo={navigation.jump}
-                    highlightedId={navigation.highlightedId}
-                    failedTurn={failedTurn}
-                    onRetryTurn={retryFailedTurn}
-                    onRegenerate={composer.regenerate}
-                    onStartEdit={edit.start}
-                    newConversationOffer={newConversationOffer}
-                    approvals={approvals}
-                    actionApprovals={showsPast ? undefined : actionApprovals}
-                    agentActivity={visibleRun === null ? null : agentActivity}
-                    call={voice.isActive ? { agentState: voice.agentState } : undefined}
-                    empty={welcome}
-                    emptyScreen={
-                      composer.firstTurn && !showsPast && !inVoice
-                        ? renderWelcomeScreen?.(insertWelcomeDraft)
-                        : undefined
-                    }
-                    threadRef={threadRef}
-                    onScroll={onScroll}
-                    onReplyTarget={composer.startReply}
-                    onVotePoll={votePoll}
-                    onReactionChange={thread.applyReaction}
-                  />
-                </DiffCommentsProvider>
-              </GemieConversationOpenerProvider>
-            </BubblesProvider>
-            {!showsPast ? null : (
-              <View style={styles.backToLatest} pointerEvents="box-none">
-                <Button appearance="outline" tone="neutral" size="sm" onPress={view.backToLatest}>
-                  {t('chat.backToLatest')}
-                </Button>
-              </View>
-            )}
-            {!view.searchOpen || threadAddress === undefined ? null : (
-              <ThreadSearch thread={threadAddress} onJump={view.jump} onClose={view.closeSearch} />
-            )}
-            {navigation.panel === 'find' ? (
-              <ThreadFindBar find={navigation} partial={view.history?.loadMore !== undefined} />
-            ) : null}
-            {navigation.panel === 'turns' ? (
-              <ThreadTurnList
-                turns={navigation.turns}
-                onJump={navigation.jumpToTurn}
-                onLoadEarlier={view.history?.loadMore}
-                onClose={navigation.close}
-              />
-            ) : null}
-            {navigation.panel === null && !view.searchOpen && turnCount >= LONG_THREAD_TURNS ? (
-              <ThreadTurnsButton onPress={listTurns} />
-            ) : null}
-          </AiChatContainer>
-        </MessageSelectionContext.Provider>
-        {sharedFlights ? null : <AvatarFlightLayer flights={ownFlights} />}
-      </GemieConversationFrame>
-      {usageLimit === null ? null : renderUsageLimit?.({ error: usageLimit, dismiss: clearError })}
-    </GemieFlightsProvider>
-  );
-  if (!presentContent) return chat;
   return (
-    <>
-      {separateVoice ? session : null}
-      {presentContent(chat)}
-    </>
+    <GemieFlightsProvider value={flights}>
+      <InertWhen inert={betweenGemies !== null}>
+        <AiChatContainer
+          header={frame.header}
+          title={frame.title}
+          project={frame.project}
+          actions={frame.actions}
+          composer={composerNode}
+          // The thread scrolls behind the header and the composer, which fade in over it. The wave
+          // is the container's background layer, between its surface and the turns.
+          floatingChrome
+          // The wave is a translucent layer over the frame's own fill, so the container paints no surface
+          // of its own: the frame's fill shows through, and the composer's fade lands on that same fill
+          // rather than on a band of its own (Bloom: `surface={false}` beside a translucent `background`).
+          surface={false}
+          background={background}
+        >
+          <BubblesProvider value={bubbles || group !== undefined}>
+            <GemieConversationOpenerProvider value={setBetweenGemies}>
+              <DiffCommentsProvider value={diffCommentsDraft}>
+                <GemieThread
+                  // Nothing live under a window: it is a view of the past, and the conversation being
+                  // streamed into is not below it in the thread.
+                  messages={showsPast ? NO_MESSAGES : messages}
+                  conversationId={conversationId}
+                  isLoading={isLoading}
+                  conversationLoading={conversationLoading || loading}
+                  history={view.history}
+                  focusCursor={view.focusCursor}
+                  jumpTo={navigation.jump}
+                  highlightedId={navigation.highlightedId}
+                  failedTurn={failedTurn}
+                  onRetryTurn={retryFailedTurn}
+                  onRegenerate={composer.regenerate}
+                  onStartEdit={edit.start}
+                  newConversationOffer={newConversationOffer}
+                  approvals={approvals}
+                  actionApprovals={showsPast ? undefined : actionApprovals}
+                  agentActivity={agentRun === null ? null : agentActivity}
+                  call={voice.isActive ? { agentState: voice.agentState } : undefined}
+                  empty={welcome}
+                  threadRef={threadRef}
+                  onScroll={onScroll}
+                  onReply={quoteIntoComposer}
+                  onReactionChange={thread.applyReaction}
+                />
+              </DiffCommentsProvider>
+            </GemieConversationOpenerProvider>
+          </BubblesProvider>
+          {!showsPast ? null : (
+            <View style={styles.backToLatest} pointerEvents="box-none">
+              <Button appearance="outline" tone="neutral" size="sm" onPress={view.backToLatest}>
+                {t('chat.backToLatest')}
+              </Button>
+            </View>
+          )}
+          {!view.searchOpen || threadAddress === undefined ? null : (
+            <ThreadSearch thread={threadAddress} onJump={view.jump} onClose={view.closeSearch} />
+          )}
+          {navigation.panel === 'find' ? (
+            <ThreadFindBar find={navigation} partial={view.history?.loadMore !== undefined} />
+          ) : null}
+          {navigation.panel === 'turns' ? (
+            <ThreadTurnList
+              turns={navigation.turns}
+              onJump={navigation.jumpToTurn}
+              onLoadEarlier={view.history?.loadMore}
+              onClose={navigation.close}
+            />
+          ) : null}
+          {navigation.panel === null && !view.searchOpen && turnCount >= LONG_THREAD_TURNS ? (
+            <ThreadTurnsButton onPress={listTurns} />
+          ) : null}
+        </AiChatContainer>
+      </InertWhen>
+      {betweenGemies === null ? null : (
+        <View style={styles.betweenGemies}>
+          <GemieBetweenGemies conversationId={betweenGemies} onBack={closeBetweenGemies} />
+        </View>
+      )}
+      {usageLimit === null ? null : renderUsageLimit?.({ error: usageLimit, dismiss: clearError })}
+      {sharedFlights ? null : <AvatarFlightLayer flights={ownFlights} />}
+    </GemieFlightsProvider>
   );
 }
 
 /**
- * The chat: top toolbar, thread and composer, with the host's labels in reach of all of it.
+ * The chat: header, thread and composer, with the host's labels in reach of all of it.
  *
  * It is a conversation view over the shared runtime. The conversation open in it is the host's
  * when `conversationId` is given, and its own otherwise.
@@ -1293,4 +1092,5 @@ const useStyles = createTokenStyles((t) => ({
     lineHeight: 16,
   },
   backToLatest: { position: 'absolute', insetInline: 0, top: 64, zIndex: 10, alignItems: 'center' },
+  betweenGemies: { position: 'absolute', inset: 0, zIndex: 20 },
 }));

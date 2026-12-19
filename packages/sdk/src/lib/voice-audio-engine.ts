@@ -23,7 +23,6 @@ import {
   VoiceAudioEngineError,
   type VoiceAudioEngine,
   type VoiceAudioEngineHandlers,
-  type VoiceAudioEngineOptions,
 } from './voice-audio-engine-types';
 
 export * from './voice-audio-engine-types';
@@ -49,13 +48,11 @@ function levelOfRms(rms: number): number {
   return Math.min(1, Math.max(0, (20 * Math.log10(rms) + 60) / 60));
 }
 
-export function createVoiceAudioEngine(_options?: VoiceAudioEngineOptions): VoiceAudioEngine {
+export function createVoiceAudioEngine(): VoiceAudioEngine {
   let context: AudioContext | null = null;
   let stream: MediaStream | null = null;
   let capture: AudioWorkletNode | null = null;
   let playback: AudioWorkletNode | null = null;
-  let output: ReturnType<AudioContext['createGain']> | null = null;
-  let outputMuted = false;
   let stopped = false;
   let pendingFlush: ((value: { itemId: string; playedMs: number } | null) => void) | null = null;
   let lastProgress: { itemId: string; playedMs: number } | null = null;
@@ -92,9 +89,6 @@ export function createVoiceAudioEngine(_options?: VoiceAudioEngineOptions): Voic
       }
       await context.resume().catch(() => undefined);
 
-      output = context.createGain();
-      output.gain.value = outputMuted ? 0 : 1;
-      output.connect(context.destination);
       const source = context.createMediaStreamSource(stream);
       capture = new AudioWorkletNode(context, 'alia-voice-capture', {
         numberOfInputs: 1,
@@ -157,7 +151,7 @@ export function createVoiceAudioEngine(_options?: VoiceAudioEngineOptions): Voic
           }
         }
       };
-      playback.connect(output);
+      playback.connect(context.destination);
 
       for (const track of stream.getAudioTracks()) {
         track.addEventListener('ended', () => {
@@ -192,11 +186,6 @@ export function createVoiceAudioEngine(_options?: VoiceAudioEngineOptions): Voic
       });
     },
 
-    setOutputMuted(muted): void {
-      outputMuted = muted;
-      if (output) output.gain.value = muted ? 0 : 1;
-    },
-
     stop(): void {
       if (stopped) return;
       stopped = true;
@@ -207,8 +196,6 @@ export function createVoiceAudioEngine(_options?: VoiceAudioEngineOptions): Voic
       capture?.disconnect();
       playback?.disconnect();
       for (const track of stream?.getTracks() ?? []) track.stop();
-      output?.disconnect();
-      output = null;
       void context?.close().catch(() => undefined);
       capture = null;
       playback = null;

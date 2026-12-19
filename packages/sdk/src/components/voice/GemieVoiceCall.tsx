@@ -1,7 +1,21 @@
+/**
+ * The call of a conversation screen: its bar, while a call is open.
+ *
+ * The call and its audio engine load on the first call, not with the chat, so a screen that
+ * never calls never evaluates `react-native-audio-api`.
+ */
+
+import { lazy, Suspense } from 'react';
 import type { VoiceSessionProps } from '../../types';
 
-/** Mount the dialling UI in the tap's render. A chat that never calls need not load the session. */
+const VoiceSession = lazy(() =>
+  import('./VoiceSession').then((module) => ({ default: module.VoiceSession })),
+);
+
 export function GemieVoiceCall(props: VoiceSessionProps) {
-  const { VoiceSession } = require('./VoiceSession') as typeof import('./VoiceSession');
-  return <VoiceSession {...props} />;
+  return (
+    <Suspense fallback={null}>
+      <VoiceSession {...props} />
+    </Suspense>
+  );
 }

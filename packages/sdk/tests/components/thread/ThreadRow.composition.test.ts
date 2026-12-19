@@ -49,10 +49,10 @@ const source = readFileSync(INTERFACE, 'utf8');
 const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
 describe('the thread renders Bloom AI Chat turns', () => {
-  it('uses the shared bubble for incoming and outgoing turns', () => {
-    expect(code).toContain('side="user"');
-    expect(code).toContain('side="reply"');
-    expect(code).not.toContain('AiChatUserMessage');
+  it('imports both turn components from the published subpath', () => {
+    expect(code).toMatch(
+      /import\s*\{[^}]*AiChatAssistantMessage[^}]*AiChatUserMessage[^}]*\}\s*from\s*'@oxy\.so\/bloom\/ai-chat'/,
+    );
   });
 
   it('reaches no Bloom internal', () => {
@@ -68,7 +68,10 @@ describe('the thread renders Bloom AI Chat turns', () => {
   it('reveals only a turn that has just arrived', () => {
     const animateProps = code.match(/animate=\{[^}]*\}/g) ?? [];
 
-    expect(animateProps).toEqual(['animate={isNew && !deliverBubbles}']);
+    expect(animateProps).toHaveLength(2);
+    for (const prop of animateProps) {
+      expect(prop).toBe('animate={isNew}');
+    }
   });
 
   it('leaves the entrance to Bloom alone, with no second one on the row', () => {
@@ -84,11 +87,9 @@ describe('the thread renders Bloom AI Chat turns', () => {
     expect(code).toContain(
       'const hasFeedback = !message.isStreaming && text.length > 0 && !readOnly;',
     );
-    expect(code).toContain('feedback={false}');
-    expect(code).toContain('menu={last ? moreActions : undefined}');
-    expect(code).toContain(
-      '[readAloudAction, copyAction, regenerateAction, likeAction, dislikeAction]',
-    );
+    expect(code).toContain('feedback={hasFeedback && !bubbled}');
+    expect(code).toMatch(/actions: replyActions,/);
+    expect(code).toMatch(/feedbackProps=\{\{\s*onLike:/);
     expect(code).not.toContain('ACTION_BAR');
   });
 });

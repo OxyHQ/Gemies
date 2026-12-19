@@ -10,9 +10,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
  */
 
 const platform = vi.hoisted(() => ({ OS: 'web' as 'web' | 'ios' }));
-vi.mock('../../../src/components/thread/GemieBubbleArrival', () => ({
-  GemieBubbleArrival: ({ children }: React.PropsWithChildren) => children,
-}));
 vi.mock('react-native', async () =>
   (await import('../../support/native-module-stubs')).reactNativeModule(platform),
 );
@@ -51,7 +48,6 @@ const stub = vi.hoisted(() => (name: string) => async () => {
 });
 vi.mock('@oxy.so/bloom/agent-reply', async () => ({
   AgentReplyIdentity: await stub('Identity')(),
-  AgentReplyBubble: await stub('AgentReplyBubble')(),
 }));
 vi.mock('../../../src/hooks/useTTS', () => ({
   useTTS: () => ({
@@ -69,7 +65,7 @@ vi.mock('../../../src/components/canvas/CanvasComponent', async () => ({
   CanvasComponent: await stub('Canvas')(),
 }));
 vi.mock('../../../src/components/PlanPreviewCard', () => ({ PlanPreviewCard: () => null }));
-vi.mock('../../../src/components/AskedQuestions', () => ({ AskedQuestions: () => null }));
+vi.mock('../../../src/components/QuestionCard', () => ({ AskedQuestions: () => null }));
 vi.mock('expo-clipboard', () => ({ setStringAsync: async () => true }));
 vi.mock('@oxy.so/bloom/toast', () => ({ toast: { success: () => {}, error: () => {} } }));
 vi.mock('../../../src/components/ReplyMarkdown', async () => ({
@@ -91,11 +87,6 @@ vi.mock('@oxy.so/bloom/agent-progress', async () => ({
 }));
 vi.mock('@oxy.so/bloom/chat-screen', async () => ({ ChatDateHeader: await stub('DayHeader')() }));
 vi.mock('@oxy.so/bloom/divider', async () => ({ Divider: await stub('Divider')() }));
-vi.mock('@oxy.so/bloom/message-bubble', async (original) => ({
-  ...(await original<typeof import('@oxy.so/bloom/message-bubble')>()),
-  UnreadSeparator: await stub('UnreadSeparator')(),
-  standaloneEmojiText: () => undefined,
-}));
 vi.mock('@oxy.so/bloom/task-list', async () => ({ TaskList: await stub('TaskList')() }));
 vi.mock('@oxy.so/bloom/web-search', async () => ({ WebSearch: await stub('WebSearch')() }));
 vi.mock('@oxy.so/bloom/agent-thinking', async () => ({ AgentThinking: await stub('Thinking')() }));

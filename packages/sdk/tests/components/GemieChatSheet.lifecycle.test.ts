@@ -51,8 +51,8 @@ describe('GemieChatSheet stacking', () => {
     expect(source).not.toMatch(/onBack=\{handleDismiss\}/);
   });
 
-  it('has no topToolbar over the main screen: only the conversation sheet draws one', () => {
-    expect(source.match(/<GemieChatTopToolbar/g)).toHaveLength(1);
+  it('has no header over the main screen: only the conversation sheet draws one', () => {
+    expect(source.match(/<GemieChatHeader/g)).toHaveLength(1);
   });
 
   it("hands an empty chat's first turn to the host and sends the initial turn once", () => {
@@ -86,12 +86,12 @@ describe('GemieChatSheet avatar flights', () => {
     expect(source).toMatch(/const shared = \{\s*flights,/);
   });
 
-  it('launches the greeting avatar into the top toolbar with the first turn, once the conversation sheet is open', () => {
+  it('launches the greeting avatar into the header with the first turn, once the conversation sheet is open', () => {
     expect(composer).toMatch(
       /onStart\(\{ text, \.\.\.\(images\.length > 0 \? \{ images \} : \{\}\) \}\);\s*await flights\.launch\(firstFlights\)/,
     );
     expect(composer).toMatch(
-      /if \(firstTurn\)[\s\S]*?firstFlight\.current \?\? flights\.launch\(firstFlights\)[\s\S]*?await flight;[\s\S]*?await sendTurn\(/,
+      /if \(firstTurn\) await flights\.launch\(firstFlights\);\s*await sendTurn\(/,
     );
   });
 
@@ -101,7 +101,7 @@ describe('GemieChatSheet avatar flights', () => {
     );
   });
 
-  it('anchors the greeting avatar and the top toolbar participants under the same keys the flight names', () => {
+  it('anchors the greeting avatar and the header participants under the same keys the flight names', () => {
     const flights = read('../lib/flights.ts');
     expect(flights).toMatch(/welcome: 'lead:welcome'/);
     expect(flights).toMatch(/profile: 'participants'/);
@@ -109,15 +109,15 @@ describe('GemieChatSheet avatar flights', () => {
     expect(read('GemieWelcomeMessage.tsx')).toMatch(/anchor=\{ANCHORS\.welcome\}/);
     expect(read('GemieParticipants.tsx')).toMatch(/flights\?\.anchor\(ANCHORS\.profile\)/);
     expect(read('GemieParticipants.tsx')).toMatch(
-      /opacity:\s*flights\?\.isLanding\(ANCHORS\.profile\)\s*\?\s*0\s*:\s*1/,
+      /avatarHidden=\{flights\?\.isLanding\(ANCHORS\.profile\)\}/,
     );
   });
 });
 
 describe('a group chat avatar flights', () => {
-  it("launches the members' avatars with a group's first turn and keeps Alia's first message in place", () => {
+  it("launches the members' avatars with a group's first turn, not the lead's", () => {
     expect(composer).toMatch(
-      /if \(group !== undefined\) return groupFirstSend\(group\);\s*return lead\.isAlia \? \[\] : \[leadToProfile\(lead\)\]/,
+      /group === undefined \? \[leadToProfile\(lead\)\] : groupFirstSend\(group\)/,
     );
     expect(composer).toMatch(/flights\.launch\(firstFlights\)/);
     expect(read('GemieChatContent.tsx')).toMatch(/flights,\s*group,\s*lead,/);
@@ -165,5 +165,14 @@ describe('the avatar provider', () => {
     expect(content).not.toMatch(/(?:Agent|Alia)AvatarProvider/);
     // Bloom draws characters as SVG: there is no runtime URL to pass.
     expect(`${screen}${source}`).not.toMatch(/runtimeUrl|characterRuntimeUrl/);
+  });
+});
+
+describe('GemieChatSheet.present(turn)', () => {
+  it('opens the main sheet and, given a turn, starts the conversation over it', () => {
+    expect(source).toMatch(
+      /present: \(turn\) => \{\s*mainRef\.current\?\.present\(\);\s*if \(turn\) startConversation\(turn\);/,
+    );
+    expect(source).toMatch(/present: \(turn\?: GemieTurn\) => void;/);
   });
 });

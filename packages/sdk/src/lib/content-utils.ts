@@ -1,4 +1,3 @@
-import { deliveredBubbleTexts } from './bubble-delivery.generated';
 import { splitTurnText } from '../runtime/thread/diff-comments';
 import { processMessage } from '../runtime/thread/message-processor';
 
@@ -32,11 +31,6 @@ export function getTextFromContent(content: MessageContent | null | undefined): 
  */
 export function messageText(message: { content: MessageContent | null | undefined }): string {
   return processMessage(message.content ? getTextFromContent(message.content) : '', 'app').text;
-}
-
-/** U+2029 delivers a bubble. While composing, the open bubble belongs to the typing indicator. */
-export function replyBubbleTexts(text: string, composing = false): string[] {
-  return deliveredBubbleTexts(text, composing);
 }
 
 /**

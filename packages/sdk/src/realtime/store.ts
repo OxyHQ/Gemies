@@ -9,6 +9,7 @@
  * conversation (`reload`) is read again by `useConversation`, which hands it to the thread.
  */
 import { currentStore, type Store, withStore } from '@oxy.so/bloom-data';
+import { legacyConversationAgentId } from '../lib/alia-gemie';
 import { readCollectionsSnapshot } from '../runtime/collections-model';
 import { storeCollections } from '../runtime/data/collections';
 import {
@@ -31,7 +32,7 @@ function toConversation(row: RealtimeConversationRow): Conversation {
     title: row.title,
     ...(row.lastMessage === null ? {} : { lastMessage: row.lastMessage }),
     source: row.source,
-    agentId: row.agentId,
+    agentId: legacyConversationAgentId(row.agentId),
     memberAgentIds: row.memberAgentIds,
     spaceId: row.spaceId,
     ...(row.kind === undefined ? {} : { kind: row.kind }),

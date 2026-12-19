@@ -13,8 +13,8 @@
  * (`ConversationMessages`, whose copy on disk is bounded). A row arriving later never touches the
  * messages.
  */
-import { isChatMessageMedia } from '../message-media';
 import { action, currentStore, entity, list, source } from '@oxy.so/bloom-data';
+import { legacyConversationAgentId } from '../../lib/alia-gemie';
 import type { RealtimeConnection } from '../../realtime/connection';
 import type { GemieApi } from '../api';
 import type { OfflineConversationStore } from '../config';
@@ -24,7 +24,6 @@ import { createRandomUuid } from '../random-uuid';
 import { API_ROUTES } from '../routes';
 import type { Conversation, Message } from '../types';
 import { rereadOn } from '../../realtime/reread';
-import { answerSource } from './answer';
 import { gemieRead } from './read';
 
 const PAGE_SIZE = 20;
@@ -134,8 +133,9 @@ export interface ConversationsClient {
 type ApiConversation = Conversation & { realtimeSeq?: number };
 
 /** A list row: the conversation without messages, so it never empties a held conversation. */
+/** A conversation as the API sends it, read as this SDK keeps it (Alia's as `null`). */
 function rowOf({ messages: _messages, realtimeSeq: _seq, ...row }: ApiConversation): Conversation {
-  return row;
+  return { ...row, agentId: legacyConversationAgentId(row.agentId) };
 }
 
 /** Message content is a string or parts; a preview needs the text either way. */
@@ -171,10 +171,10 @@ export const MAX_PERSISTED_MESSAGES = 40;
 /** The most a conversation's stored messages may weigh, as JSON. */
 export const MAX_PERSISTED_BYTES = 150_000;
 
-/** Text and bounded message cards can be rehydrated; file bytes and signed URLs cannot. */
-function persistedParts(message: Message): Message {
+/** A message's text parts alone. */
+function textOnly(message: Message): Message {
   if (typeof message.content === 'string') return message;
-  const text = message.content.filter((part) => part.type === 'text' || isChatMessageMedia(part));
+  const text = message.content.filter((part) => part.type === 'text');
   return text.length === message.content.length ? message : { ...message, content: text };
 }
 
@@ -182,7 +182,7 @@ function persistedParts(message: Message): Message {
  * What survives a restart of a conversation's messages, so reopening one draws its latest at once
  * (and reads them again behind) instead of a skeleton: its last {@link MAX_PERSISTED_MESSAGES},
  * never a turn still streaming or not yet stored by the server (a restart must not show a
- * half-written reply as if it were the answer), text and bounded message cards (an image part can be a data URL of
+ * half-written reply as if it were the answer), text only (an image part can be a data URL of
  * megabytes or a signed URL expired by the next visit), and at most {@link MAX_PERSISTED_BYTES},
  * dropping the oldest messages first. Memory keeps them all.
  */
@@ -192,7 +192,7 @@ export function trimConversationMessages(
   let messages = record.messages
     .filter((message) => !message.isStreaming && !message.unsaved)
     .slice(-MAX_PERSISTED_MESSAGES)
-    .map(persistedParts);
+    .map(textOnly);
   let trimmed = { ...record, messages };
   while (messages.length > 1 && JSON.stringify(trimmed).length > MAX_PERSISTED_BYTES) {
     messages = messages.slice(Math.ceil(messages.length / 4));
@@ -279,8 +279,7 @@ export async function fetchConversation(
       signal,
     });
     if (typeof data.realtimeSeq === 'number') client.realtime?.noteSnapshot(data.realtimeSeq);
-    const { realtimeSeq: _seq, ...conversation } = data;
-    return { ...conversation, messages: normalizeConversationMessages(data.messages ?? []) };
+    return { ...rowOf(data), messages: normalizeConversationMessages(data.messages ?? []) };
   } catch (error: unknown) {
     const status = errorStatus(error);
     // A server-side 404 is authoritative for an authenticated request. Keeping an older offline
@@ -318,61 +317,8 @@ export const conversation = source(ConversationMessages, {
     messagesRecord(await fetchConversation(client, id, signal)),
 });
 
-export interface GemieExchange extends Conversation {
-  /** Confirmed count from the collapsed read. */
-  messageCount?: number;
-  /** Start of the available page, or null at the beginning of the exchange. */
-  nextCursor?: string | null;
-}
-
-export function gemieExchangeKey(
-  id: string,
-  chainId: string | undefined,
-  summary: boolean,
-  before?: string | null,
-): string {
-  return JSON.stringify(
-    before === undefined ? [id, chainId, summary] : [id, chainId, summary, before],
-  );
-}
-
-/** Latest count for a collapsed exchange, or its transcript when the reader opens it. */
-export const gemieExchange = answerSource<
-  [ConversationsClient, string, string | undefined, boolean, string | null | undefined],
-  GemieExchange
->('gemies.exchange', {
-  ...gemieRead,
-  key: (_client, id, chainId, summary, before) => gemieExchangeKey(id, chainId, summary, before),
-  stale: FIVE_MINUTES,
-  retry: 0,
-  load: async ({ signal }, client, id, chainId, summary, before) => {
-    const { data } = await client.api.get<
-      ApiConversation & { messageCount?: number; chainId?: string; nextCursor?: string | null }
-    >(API_ROUTES.conversations.get(id), {
-      signal,
-      params: {
-        ...(summary ? { summary: '1' } : {}),
-        ...(before === undefined ? {} : { exchangeLimit: 50, ...(before && { before }) }),
-        ...(chainId === undefined ? {} : { chainId }),
-      },
-    });
-    // An old server ignores the chain filter. Never substitute an unrelated pair transcript.
-    if (data.kind !== 'gemies' || (chainId !== undefined && data.chainId !== chainId)) {
-      throw new ConversationNotFoundError(id);
-    }
-    if (typeof data.realtimeSeq === 'number') client.realtime?.noteSnapshot(data.realtimeSeq);
-    const { messages, realtimeSeq: _seq, chainId: _chain, ...row } = data;
-    const transcript = Array.isArray(messages)
-      ? normalizeConversationMessages(messages)
-      : undefined;
-    if (!summary) return { ...row, messages: transcript ?? [] };
-    const count = row.messageCount ?? transcript?.length;
-    return { ...row, ...(count === undefined ? {} : { messageCount: count }) };
-  },
-});
-
 // A client too far behind the account's log reads its lists and conversations again.
-rereadOn('reset', conversationList, conversation, gemieExchange);
+rereadOn('reset', conversationList, conversation);
 
 // ── Placement ───────────────────────────────────────────────────────
 
@@ -585,20 +531,16 @@ export const renameConversation = action({
 });
 
 /** Deletes a conversation: it leaves every list at once, and comes back if refused. */
-export const deleteConversation = action<
-  [client: ConversationsClient, id: string, remoteOnly?: boolean],
-  string
->({
-  key: (_client: ConversationsClient, id: string, remoteOnly?: boolean) =>
-    remoteOnly ? `gemies.conversation.delete.remote:${id}` : `gemies.conversation.delete:${id}`,
+export const deleteConversation = action({
+  key: (_client: ConversationsClient, id: string) => `gemies.conversation.delete:${id}`,
   optimistic: (_client, id) => {
     for (const key of ConversationList.keys()) ConversationList.remove(key, [id]);
   },
-  run: async (client: ConversationsClient, id: string, remoteOnly?: boolean) => {
+  run: async (client, id) => {
     try {
       await retryOnce(() => client.api.delete(API_ROUTES.conversations.remove(id)));
     } catch (error: unknown) {
-      if (remoteOnly || errorStatus(error) !== 401) throw error;
+      if (errorStatus(error) !== 401) throw error;
       // Unauthorized: it leaves the offline copy.
       await client.offline.write((await client.offline.read()).filter((c) => c.id !== id));
     }

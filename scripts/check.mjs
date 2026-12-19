@@ -14,9 +14,6 @@
  * reviewed-image action. Plus `Native parity` (native-parity.yml), the gate of a pull
  * request to `bloom`.
  *
- * `check:bloom-dom` compiles BloomUI views from a Bloom checkout: CI clones one, here
- * it is `BLOOM_CHECKOUT` or the `Bloom` folder beside this repository.
- *
  * It stops at the first failing step and names it.
  */
 import { spawnSync } from 'node:child_process';
@@ -69,7 +66,6 @@ const STEPS = [
   ['typecheck', 'bun', 'run', 'typecheck'],
   // Lint & Test
   ['test', 'bun', 'run', 'test'],
-  ['Compiled Bloom web views', 'bun', 'run', '--filter', '@gemies/sdk', 'check:bloom-dom'],
   ['SDK entry isolation', 'bun', 'run', '--filter', '@gemies/sdk', 'check:entries'],
   ['SDK entry types', 'bun', 'run', '--filter', '@gemies/sdk', 'check:entry-types'],
   ['Server SDK entry points', 'bun', 'run', '--filter', '@gemies/server', 'check:entrypoints'],

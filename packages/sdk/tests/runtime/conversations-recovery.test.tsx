@@ -70,12 +70,12 @@ let renderer: ReactTestRenderer | undefined;
 let rerender: () => Promise<void>;
 /** The store the tree reads: the signed-in account's. A switch opens another one. */
 let store: Store;
-function mount(probe: () => void, accountStore = new Store()) {
+function mount(probe: () => void) {
   function Probe() {
     probe();
     return null;
   }
-  store = accountStore;
+  store = new Store();
   const tree = () => (
     <DataProvider store={store}>
       <GemieRuntimeProvider apiUrl="http://api.test" offline={offline}>
@@ -204,26 +204,6 @@ const settle = () =>
     await new Promise((resolve) => setTimeout(resolve, 20));
   });
 
-it('reopens a retained list without reading the offline message archive', async () => {
-  server.respond = () => page('online');
-  let rows: readonly string[] = [];
-  const probe = () => {
-    rows = useConversations().conversations.map((row) => row.id);
-  };
-  await mount(probe);
-  await settle();
-  expect(rows).toEqual(['online']);
-  await act(async () => renderer?.unmount());
-  const readArchive = vi.spyOn(offline, 'getItem');
-  try {
-    await mount(probe, store);
-    expect(rows).toEqual(['online']);
-    expect(readArchive).not.toHaveBeenCalled();
-  } finally {
-    readArchive.mockRestore();
-  }
-});
-
 /** Signs another account in: Services closes the account's store and opens the next one's. */
 async function switchAccount() {
   const left = store;
@@ -272,29 +252,6 @@ describe('an account switch', () => {
 });
 
 describe('the rules a read keeps', () => {
-  it('keeps a sidebar preview accessible while its transcript is pending', async () => {
-    server.apiReady = false;
-    let state: ReturnType<typeof useConversation> | undefined;
-    await mount(() => {
-      state = useConversation('c1');
-    });
-    const { messages, ...row } = copy('c1');
-    act(() => withStore(store, () => Conversations.put({ ...row, lastMessage: 'kept offline' })));
-    expect(state).toMatchObject({ value: { title: row.title }, isLoading: true });
-    expect(state?.value?.messages).toBeUndefined();
-
-    let respond!: () => void;
-    server.respond = () =>
-      new Promise((resolve) => {
-        respond = () => resolve({ status: 200, body: { ...row, messages } });
-      });
-    server.apiReady = true;
-    await rerender();
-    expect(state?.isLoading).toBe(true);
-    await act(async () => respond());
-    expect(state).toMatchObject({ isLoading: false, value: { messages } });
-  });
-
   it('does not read a fresh list again when a screen opens it again', async () => {
     server.respond = () => page('a1');
     let show = true;
