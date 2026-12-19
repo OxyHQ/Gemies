@@ -509,7 +509,7 @@
       "verified": "code",
       "impact": 4,
       "wave": 1,
-      "note": "Portado de work-log.ts y ThreadRow: «Trabajó N min», TaskList de BloomUI (una tarea por llamada que no es web, sus argumentos como chips, el archivo de generateFile, error o sin terminar; plegada al acabar) y WebSearch (búsquedas con su recuento, páginas leídas, investigación con sus fuentes citadas; las fuentes con el favicon que trae el resultado), contados por lo que de verdad llegó (Bloom #2162). Mientras el turno trabaja: AgentProgress con las tareas y el rastro con «Trabajando». Faltan: la línea no abre el panel de pensamiento (chat.thought-panel), una página leída sin favicon del resultado lleva el punto (la SDK de Bloom de Clarity no tiene resolveFaviconUrl), la marca de cada sitio (WebSearch no la dibuja aún). Probado con pruebas; no visto con cuenta. El progreso en vivo de una investigación (alia.research_progress) ya es su paso del rastro hasta que se guarda, con sus fuentes del último fotograma. Los pasos de un agente externo son su propio registro (chat.agent-work).",
+      "note": "Portado de work-log.ts y ThreadRow: «Trabajó N min», TaskList de BloomUI (una tarea por llamada que no es web, sus argumentos como chips, el archivo de generateFile, error o sin terminar; plegada al acabar) y WebSearch (búsquedas con su recuento, páginas leídas, investigación con sus fuentes citadas; las fuentes con el favicon que trae el resultado), contados por lo que de verdad llegó (Bloom #2162). Mientras el turno trabaja: AgentProgress con las tareas y el rastro con «Trabajando». Faltan: una página leída sin favicon del resultado lleva el punto (la SDK de Bloom de Clarity no tiene resolveFaviconUrl), la marca de cada sitio (WebSearch no la dibuja aún). Probado con pruebas; no visto con cuenta. El progreso en vivo de una investigación (alia.research_progress) ya es su paso del rastro hasta que se guarda, con sus fuentes del último fotograma. Los pasos de un agente externo son su propio registro (chat.agent-work).",
       "slices": [
         "Guardar las llamadas de herramienta del mensaje en ChatMessage (historial y flujo)",
         "Etiquetas de herramienta y estado (hecho, en curso, error)",
@@ -526,29 +526,30 @@
       "id": "chat.turn-status-line",
       "item": "Línea de estado del turno («Worked for 5m 32s», «Reasoning») que abre su panel de pensamiento",
       "ref": "packages/sdk/src/components/thread/TurnStatusLine.tsx#TurnStatusLine",
-      "status": "partial",
+      "status": "done",
       "covers": [
         "packages/sdk/src/runtime/thread/task-utils.ts",
         "packages/sdk/src/runtime/thread/agent-activity.ts"
       ],
       "size": "S",
-      "blocker": ["bloom:bloom-agent-log-row", "session"],
+      "blocker": ["session"],
       "noSession": false,
       "native": [
         "packages/sdk/bloom/components/gemie-chat/ChatWork.bloom#workLine",
+        "packages/sdk/bloom/components/gemie-chat/ChatWork.bloom#thoughtOpener",
         "packages/sdk/bloom/state/chat-kit/ChatWork.bloom#turnElapsed",
         "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatPlainTurn"
       ],
       "verified": "code",
       "impact": 3,
       "wave": 2,
-      "note": "«Worked for 5m 32s» (o «Worked») y, en un turno que razonó sin herramientas, «Reasoning» (el razonamiento del flujo; como en el original, solo la respuesta recibida por este cliente). Falta que la línea abra el panel de pensamiento del turno (chat.thought-panel), cuya pestaña Pasos espera a que Bloom publique la fila del registro del agente (bloom-agent-log-row)."
+      "note": "«Worked for 5m 32s» (o «Worked») y, en un turno que razonó sin herramientas, «Reasoning» (el razonamiento del flujo; como en el original, solo la respuesta recibida por este cliente). Pulsada, abre el panel de pensamiento de ese turno (chat.thought-panel) en una hoja, con «View details» como pista; sin panel es texto. Probado con pruebas; no visto con cuenta."
     },
     {
       "id": "chat.thought-panel",
       "item": "Panel de pensamiento de un turno con pestañas Pasos, Fuentes y Actividad",
       "ref": "packages/sdk/src/components/thought/ThoughtPanel.tsx#ThoughtPanel",
-      "status": "missing",
+      "status": "done",
       "covers": [
         "packages/sdk/src/components/thought/ToolStep.tsx",
         "packages/sdk/src/components/thought/FilesAndSources.tsx",
@@ -558,12 +559,22 @@
         "packages/sdk/src/runtime/use-step-output.ts"
       ],
       "size": "XL",
-      "blocker": ["bloom:bloom-agent-log-row", "session"],
+      "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 3,
       "wave": 3,
-      "note": "En RN es un panel lateral o una hoja que abre la línea de estado del turno. La pestaña Pasos es el registro del agente de Bloom (AgentLogRow con su guía, AgentLogShimmerText, AgentLogWorkingRow), interno del módulo AgentLog en Bloom: espera a que lo publique (bloom-agent-log-row). Fuentes (FilesAndSources) y Actividad no dependen de ello, pero sin Pasos no hay panel que abrir. El modelo (ChatTool con args y result, citedSources, toolStatus, toolLabel) ya está en ChatKit; falta buildSteps, la hoja y su selección.",
+      "native": [
+        "packages/sdk/bloom/components/gemie-chat/ChatThought.bloom#ChatThought",
+        "packages/sdk/bloom/components/gemie-chat/ChatThought.bloom#ThoughtSteps",
+        "packages/sdk/bloom/components/gemie-chat/ChatThought.bloom#ThoughtToolStep",
+        "packages/sdk/bloom/components/gemie-chat/ChatThought.bloom#ThoughtFilesAndSources",
+        "packages/sdk/bloom/components/gemie-chat/ChatThought.bloom#ThoughtActivity",
+        "packages/sdk/bloom/state/chat-kit/Thought.bloom#thoughtSteps",
+        "packages/sdk/bloom/state/chat-kit/Thought.bloom#thoughtAudit",
+        "packages/sdk/bloom/components/gemie-chat/GemieChat.bloom#thoughtPanel"
+      ],
+      "note": "Una hoja sobre la conversación que abre la línea de estado del turno, como el anfitrión de hoja del SDK (GemieChatSheet: solo al pulsar, nunca sola). Pasos es el registro de AgentLog de Bloom (AgentLogRow con su guía, Bloom #2306): cada llamada abre su entrada y salida (CodeBlock) y las webs de una búsqueda como chips, el glifo de la herramienta o el logo de su conector; las fases y el final como líneas. Fuentes: Resultados y Fuentes en un Accordion, ambos abiertos; un archivo abre la hoja del lienzo mientras el lienzo lo tiene. Actividad: el rastro de la conversación. Cargando es un esqueleto; un mensaje que ya no está o una conversación que no cargó lo dicen. El panel se abre solo sobre un turno terminado (la respuesta entra en el hilo al terminar; el turno en curso es la cola, sin línea de estado), así que ni brillo ni fila de trabajo: no hay nada en vivo. La salida en vivo de un comando es de chat.agent-work. Probado con pruebas; no visto con cuenta.",
       "slices": [
         "Modelo de pasos desde las llamadas de herramienta (buildSteps, toolLabel)",
         "Hoja de pensamiento con pestaña Pasos (filas plegables)",

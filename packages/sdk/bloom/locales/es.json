@@ -462,7 +462,52 @@
     }
   },
   "thought": {
+    "activity": "Actividad",
+    "audit": {
+      "agent": "Gemie: %{name}",
+      "fileGenerated": "Archivo generado",
+      "plan": "Plan",
+      "planSteps": {
+        "one": "1 paso",
+        "other": "%{count} pasos"
+      }
+    },
+    "cancelled": "Detenido",
+    "done": "Listo",
+    "failed": "Falló",
+    "input": "Entrada",
+    "loadFailed": "No se pudo cargar esta conversación",
+    "messageGone": "Este mensaje ya no está en la conversación",
+    "noActivity": "Aún no hay acciones registradas",
+    "noOutputs": "No se generaron archivos",
+    "noSources": "No se usaron fuentes",
+    "noSteps": "No hay pasos para mostrar",
+    "openOutput": "Abrir %{name} en el lienzo",
+    "output": "Salida",
+    "outputs": "Resultados",
     "reasoning": "Razonamiento",
+    "sourceLabel": "Fuente %{n}: %{title}",
+    "sources": "Fuentes",
+    "steps": "Pasos",
+    "thinking": "Pensando",
+    "tool": {
+      "browse": "Navegando por la web",
+      "generateFile": "Generando archivo",
+      "getCurrentDate": "Consultando la fecha actual",
+      "getTimeline": "Obteniendo la cronología",
+      "listAccountChats": "Cargando chats",
+      "readAccountMessages": "Leyendo mensajes",
+      "saveUserMemory": "Guardando en la memoria",
+      "scrapeURL": "Leyendo URL",
+      "searchKnowledgeBase": "Buscando en la base de conocimiento",
+      "sendAccountMessage": "Enviando un mensaje",
+      "sendTelegramMessage": "Enviando mensaje de Telegram",
+      "updateUserContext": "Actualizando contexto",
+      "updateUserPreferences": "Actualizando preferencias",
+      "webScraper": "Leyendo página web",
+      "webSearch": "Buscando en la web"
+    },
+    "viewDetails": "Ver detalles",
     "worked": "Trabajó",
     "workedFor": "Trabajó durante %{elapsed}"
   },

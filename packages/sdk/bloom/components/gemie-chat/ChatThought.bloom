@@ -1,0 +1,416 @@
+// The thought panel (`components/thought/ThoughtPanel.tsx`, `ToolStep.tsx`, `FilesAndSources.tsx`): what a turn did, produced and read, in three
+// tabs. The status line under a reply opens it on that reply (`useOpenThought`), in a sheet over the conversation, as the SDK's sheet host
+// does (`GemieChatSheet`): a turn that starts using tools does not open it by itself, which on a phone would cover the answer being
+// written. Its tab strip is the panel's top; the sheet itself closes it, so the panel has no close of its own (the original hides its
+// button in a compact shell).
+//
+//  - Steps: the turn as AgentLog's log (`StepsTab`): each step a row with its tree guide (`AgentLogRow`), a tool call opening its input and
+//    output in place (Code's `CodeBlock`) and a search's sites as chips, the phases and the ending as plain lines.
+//  - Sources: the files the turn produced and the pages it read, two `Accordion` sections, both open (`FilesAndSources`).
+//  - Activity: the conversation's audit trail as one log (`ActivityTab`).
+//
+// The panel opens only on a turn that ended (`Thought.bloom` of ChatKit says why), so no line shimmers and no working row closes the log.
+
+import AgentLog
+import Api
+import ChatKit
+import Code
+
+/// How many of a search's sites an open step shows as chips before it counts the rest (`CHIP_LIMIT`).
+let THOUGHT_CHIP_LIMIT = 3
+
+/// How tall an open step's input and output stand before they scroll (`detailsScroll`).
+let THOUGHT_DETAILS_MAX_HEIGHT = 200.0
+
+/// The side of a step's glyph (`ToolGlyph`, 14).
+let THOUGHT_GLYPH = 14.0
+
+/// The panel's words for a step that is not a tool call (`STEP_LABEL_KEYS`).
+func thoughtPhaseKey(_ kind: ThoughtStepKind) -> String {
+  switch kind {
+  case .thinking: return "thought.thinking"
+  case .failed: return "thought.failed"
+  case .cancelled: return "thought.cancelled"
+  default: return "thought.done"
+  }
+}
+
+/// A tool's glyph in the panel (`getToolIcon`): a tool with none of its own reads as the web it reached.
+func thoughtToolGlyph(_ name: String) -> Glyph {
+  switch name {
+  case "webSearch": return .search
+  case "scrapeURL": return .link
+  case "getTimeline", "getCurrentDate": return .calendar
+  case "searchKnowledgeBase": return .database2
+  case "sendAccountMessage", "listAccountChats", "readAccountMessages": return .chat3
+  case "sendTelegramMessage": return .sendPlane
+  case "generateFile": return .fileText
+  case "saveUserMemory": return .lightbulbFlash
+  case "updateUserPreferences": return .settings3
+  case "updateUserContext": return .user
+  default: return .global
+  }
+}
+
+/// The thought panel on one message of the conversation on screen.
+struct ChatThought: View {
+  let messageId: String
+  /// The conversation's messages, as the thread draws them (its earlier pages first), and whether they are read yet.
+  let messages: [ChatMessage]
+  let state: ChatState
+  /// The message the conversation's failed turn is anchored on (`ChatStore.partialId`).
+  let failedId: String?
+  /// The canvases the conversation holds: a file the turn produced opens in the canvas only while it holds it.
+  let canvasIds: [String]
+  let onOpenCanvas: () -> Void
+  @State private var tab: String = "steps"
+  private let prefs = ChatHost.shared
+
+  var body: some View {
+    let t = workT(prefs.locale)
+    VStack(alignment: .leading, spacing: .smPlus) {
+      Tabs(Binding(get: tab, set: { next in tab = next })) {
+        TabItem("steps", t("thought.steps"))
+        TabItem("sources", t("thought.sources"))
+        TabItem("activity", t("thought.activity"))
+      }
+      .style(.pill)
+      ScrollView {
+        VStack(alignment: .leading, spacing: .none) { content(t) }
+        .padding(.horizontal, .lg)
+        .padding(.bottom, .lg)
+      }
+      .grow()
+    }
+    .padding(.top, .sm)
+    .frame(width: .full)
+    .grow()
+  }
+
+  /// The tab's content, or why there is none: a message not read yet is loading, one whose conversation failed to load says so, and one cut
+  /// out since (an edit, a regenerate) is gone. None of them is ever "no steps".
+  func content(_ t: (String) -> String) -> some View {
+    if let message = messages.first(where: { $0.id == messageId }) {
+      if tab == "steps" {
+        ThoughtSteps(steps: thoughtSteps(message, turnEnding(message, failedId: failedId)), locale: prefs.locale)
+      } else if tab == "sources" {
+        ThoughtFilesAndSources(
+          outputs: thoughtOutputs(message.tools),
+          sources: thoughtSources(message.tools),
+          canvasIds: canvasIds,
+          onOpenCanvas: onOpenCanvas,
+          locale: prefs.locale,
+        )
+      } else {
+        ThoughtActivity(entries: thoughtAudit(messages, t))
+      }
+    } else if state == .loading {
+      ThoughtLoading()
+    } else {
+      EmptyState().description(t(state == .failed ? "thought.loadFailed" : "thought.messageGone")).style(.compact)
+    }
+  }
+}
+
+/// The steps are on their way: rows shaped like them (`SelectionState`'s loading), not a word about waiting.
+struct ThoughtLoading: View {
+  var body: some View {
+    SkeletonGroup {
+      VStack(alignment: .leading, spacing: .lg) {
+        for (index, _) in (0..<3).enumerated() {
+          HStack(alignment: .center, spacing: .md) {
+            Skeleton("circle").frame(width: "xl", height: "xl")
+            VStack(alignment: .leading, spacing: .xsPlus) {
+              Skeleton("text").frame(width: .full).padding(.trailing, "4xl").font(.sm)
+              Skeleton("text").frame(width: "5xl").font(.xs)
+            }
+            .grow()
+          }
+          .id(index)
+        }
+      }
+    }
+    .padding(.all, .md)
+  }
+}
+
+/// The turn's steps as AgentLog's log (`StepsTab`): each a row with its guide, the newest ending it.
+struct ThoughtSteps: View {
+  let steps: [ThoughtStep]
+  let locale: String
+  /// The steps whose input and output are open, by call id.
+  @State private var open: [String] = []
+  /// The person's connections, read only when a step is a connector's tool: its glyph is that connector's logo.
+  @State private var connections: [ApiConnection] = []
+
+  func toggle(_ id: String) {
+    open = open.contains(id) ? open.filter { held in held != id } : open + [id]
+  }
+
+  func readConnections() async {
+    if !steps.contains(where: { step in step.tool.flatMap { connectorSlug($0.name) } != none }) { return }
+    do { connections = try await ChatHost.shared.api().connections().servers } catch { return }
+  }
+
+  var body: some View {
+    if steps.isEmpty {
+      EmptyState().description(String(localized: "thought.noSteps", locale: locale)).style(.compact)
+    } else {
+      VStack(alignment: .leading, spacing: .none) {
+        for (index, step) in steps.enumerated() {
+          AgentLogRow(last: index == steps.count - 1) {
+            if let tool = step.tool {
+              ThoughtToolStep(
+                tool: tool,
+                sources: step.sources,
+                connection: connectionOfTool(connections, tool.name),
+                locale: locale,
+                expanded: open.contains(tool.id),
+                onToggle: { toggle(tool.id) },
+              )
+            } else {
+              ThoughtPhaseRow(kind: step.kind, locale: locale)
+            }
+          }
+          .id(step.tool?.id ?? "\(index)")
+        }
+      }
+      .role(.list)
+      .task { await readConnections() }
+    }
+  }
+}
+
+/// A phase or an ending as one line of the log (`PhaseRow`): not a control, there is nothing to open. An ending carries its glyph.
+struct ThoughtPhaseRow: View {
+  let kind: ThoughtStepKind
+  let locale: String
+
+  var body: some View {
+    let label = String(localized: thoughtPhaseKey(kind), locale: locale)
+    HStack(alignment: .center, spacing: .xsPlus) {
+      if kind == .done {
+        Icon(.checkboxCircle).size(.sm).foreground(.success)
+      } else if kind == .failed {
+        Icon(.closeCircle).size(.sm).foreground(.error)
+      } else if kind == .cancelled {
+        Icon(.forbid).size(.sm).foreground(.muted)
+      }
+      Text(label).font(.body).weight(kind == .done || kind == .failed ? .medium : .regular)
+    }
+    .padding(.vertical, .xs)
+    .label(label)
+  }
+}
+
+/// A step's glyph (`ToolGlyph`): a connector's tool (`mcp_<account>__<tool>`) shows that connector's logo, every other tool its own glyph.
+struct ThoughtToolGlyph: View {
+  let name: String
+  let connection: ApiConnection?
+  let failed: Bool
+
+  var body: some View {
+    if let account = connection {
+      Avatar(
+        account.logoUrl.flatMap { path in URL.parse(ChatHost.shared.apiURL).flatMap { URL.resolve(path, against: $0) }?.absoluteString } ?? "",
+        { name: account.displayName },
+      )
+      .frame(width: THOUGHT_GLYPH, height: THOUGHT_GLYPH)
+      .corner(.xs)
+    } else {
+      Icon(thoughtToolGlyph(name)).size("14").foreground(failed ? .error : .foreground)
+    }
+  }
+}
+
+/// One tool call (`ToolStep`): its glyph, its name and, when it did not finish well, the word for it; pressed, what went in and what came out
+/// (mounted only while open, so nothing in a shut step takes the focus) and a search's sites as chips.
+struct ThoughtToolStep: View {
+  let tool: ChatTool
+  let sources: [WorkSource]
+  let connection: ApiConnection?
+  let locale: String
+  let expanded: Bool
+  let onToggle: () -> Void
+
+  var body: some View {
+    let t = workT(locale)
+    let status = toolStatus(tool, live: false)
+    let word: String? = status == "error" ? t("thought.failed") : status == "interrupted" ? t("thought.cancelled") : none
+    let title = thoughtToolLabel(tool.name, t)
+    VStack(alignment: .leading, spacing: .none) {
+      ListItem(title)
+      .prefix(ThoughtToolGlyph(name: tool.name, connection: connection, failed: status == "error"))
+      .trailing(
+        HStack(alignment: .center, spacing: .xsPlus) {
+          if let said = word { Text(said).font(.sm).foreground(.muted) }
+          Icon(expanded ? .arrowDownS : .arrowRightS).size(.sm).foreground(.muted)
+        },
+      )
+      .density(.compact)
+      .label(word.map { said in "\(title), \(said)" } ?? title)
+      .accessibilityState(expanded: expanded)
+      .onPress { onToggle() }
+      if expanded { ThoughtStepDetails(tool: tool, sources: sources, locale: locale) }
+    }
+  }
+}
+
+/// An open step: its input and output as Code's `CodeBlock`s, scrolling past their height, and a search's sites under them.
+struct ThoughtStepDetails: View {
+  let tool: ChatTool
+  let sources: [WorkSource]
+  let locale: String
+
+  var body: some View {
+    let t = workT(locale)
+    let input = thoughtCallText(tool.args)
+    let output = thoughtCallText(tool.result)
+    let extra = sources.count - THOUGHT_CHIP_LIMIT
+    VStack(alignment: .leading, spacing: .sm) {
+      if !input.isEmpty || !output.isEmpty {
+        ScrollArea {
+          VStack(alignment: .leading, spacing: .sm) {
+            if !input.isEmpty { ThoughtCode(code: input, name: t("thought.input"), locale: locale) }
+            if !output.isEmpty { ThoughtCode(code: output, name: t("thought.output"), locale: locale) }
+          }
+          .frame(width: .full)
+        }
+        .frame(width: .full, maxHeight: THOUGHT_DETAILS_MAX_HEIGHT)
+      }
+      if !sources.isEmpty {
+        HStack(alignment: .center, spacing: .xsPlus) {
+          for source in sources.prefix(THOUGHT_CHIP_LIMIT) {
+            Chip {
+              Icon(.global)
+              Text(source.domain)
+            }
+            .size(.sm)
+            .id(source.href)
+          }
+          if extra > 0 { Chip { Text("+ \(extra)") }.size(.sm) }
+        }
+        .wrap()
+      }
+    }
+    .padding(.bottom, .sm)
+    .frame(width: .full)
+  }
+}
+
+/// One side of a call, under its name, wrapped and without line numbers.
+struct ThoughtCode: View {
+  let code: String
+  let name: String
+  let locale: String
+
+  var body: some View {
+    CodeBlock(
+      code: code,
+      filename: name,
+      lineNumbers: false,
+      wrap: true,
+      copyLabel: String(localized: "panels.code.copy", locale: locale),
+      copiedLabel: String(localized: "panels.code.copied", locale: locale),
+    )
+    .frame(width: .full)
+  }
+}
+
+/// "Files and sources" (`FilesAndSources`): what the turn produced and what it read, two sections that start open, each opening and shutting on
+/// its own (the binding holds every open one). An empty one keeps its header and says so, so the tab never looks like it failed to load. A
+/// file is pressable only while the canvas holds it.
+struct ThoughtFilesAndSources: View {
+  let outputs: [ThoughtOutput]
+  let sources: [WorkSource]
+  let canvasIds: [String]
+  let onOpenCanvas: () -> Void
+  let locale: String
+  @State private var open: [String] = ["outputs", "sources"]
+  @Environment(\.openURL) private var openURL
+
+  var body: some View {
+    let t = workT(locale)
+    Accordion($open) {
+      AccordionItem("outputs") {
+        AccordionTrigger(t("thought.outputs"))
+        AccordionContent {
+          if outputs.isEmpty {
+            EmptyState().description(t("thought.noOutputs")).style(.compact)
+          } else {
+            for output in outputs {
+              ThoughtOutputRow(output: output, openable: canvasIds.contains(output.id), onOpen: onOpenCanvas, locale: locale).id(output.id)
+            }
+          }
+        }
+      }
+      AccordionItem("sources") {
+        AccordionTrigger(t("thought.sources"))
+        AccordionContent {
+          if sources.isEmpty {
+            EmptyState().description(t("thought.noSources")).style(.compact)
+          } else {
+            for (index, source) in sources.enumerated() {
+              ListItem(source.title)
+              .supporting(source.domain)
+              .prefix(Icon(.global).size(.sm).foreground(.muted))
+              .role(.link)
+              .onPress { if let url = URL(string: source.href) { openURL(url) } }
+              .label(fillCardWords(t("thought.sourceLabel"), ["n": "\(index + 1)", "title": source.title]))
+              .id(source.href)
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+/// A file the turn produced: its name, and the canvas it opens in while the canvas holds it; otherwise a labelled row with no press.
+struct ThoughtOutputRow: View {
+  let output: ThoughtOutput
+  let openable: Bool
+  let onOpen: () -> Void
+  let locale: String
+
+  var body: some View {
+    let name = output.name.isEmpty ? thoughtToolLabel(output.toolName, workT(locale)) : output.name
+    if openable {
+      ListItem(name)
+      .prefix(Icon(.fileText).size(.md).foreground(.muted))
+      .label(fillCardWords(String(localized: "thought.openOutput", locale: locale), ["name": name]))
+      .onPress { onOpen() }
+    } else {
+      ListItem(name).prefix(Icon(.fileText).size(.md).foreground(.muted)).label(name)
+    }
+  }
+}
+
+/// The conversation's audit trail as one log, oldest first (`ActivityTab`).
+struct ThoughtActivity: View {
+  let entries: [ThoughtAuditEntry]
+  private let prefs = ChatHost.shared
+
+  var body: some View {
+    if entries.isEmpty {
+      EmptyState().description(String(localized: "thought.noActivity", locale: prefs.locale)).style(.compact)
+    } else {
+      VStack(alignment: .leading, spacing: .none) {
+        for (index, entry) in entries.enumerated() {
+          AgentLogRow(last: index == entries.count - 1) {
+            VStack(alignment: .leading, spacing: .none) {
+              HStack(alignment: .center, spacing: .xsPlus) {
+                if entry.interrupted { Icon(.forbid).size(.xs).foreground(.muted) }
+                Text(entry.label).font(.body).lines(1)
+              }
+              if !entry.description.isEmpty { Text(entry.description).font(.sm).foreground(.muted).lines(1) }
+            }
+            .padding(.vertical, .xs)
+          }
+          .id(entry.id)
+        }
+      }
+      .role(.list)
+    }
+  }
+}

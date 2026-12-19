@@ -168,6 +168,7 @@ struct ChatBody: View {
   var onVote: ((String, String) -> Void)? = none
   var onRegenerate: ((String) -> Void)? = none
   var regenerateId: String = ""
+  var onThought: ((String) -> Void)? = none
   var conversationId: String? = none
   var onCleared: (() -> Void)? = none
   var onDeleted: (() -> Void)? = none
@@ -225,6 +226,7 @@ struct ChatBody: View {
         onVote: onVote,
         onRegenerate: onRegenerate,
         regenerateId: regenerateId,
+        onThought: onThought,
         conversationId: conversationId,
         onCleared: onCleared,
         onDeleted: onDeleted,

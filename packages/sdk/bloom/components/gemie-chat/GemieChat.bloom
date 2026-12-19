@@ -74,6 +74,8 @@ public struct GemieChat: View {
   @State private var features: [ApiAgentFeature] = []
   /// The canvas sheet is up: a canvas the reply on its way drew opens it (`onArtifact`), and so does the "+"'s Canvas.
   @State private var canvasOpen: Bool = false
+  /// The reply the thought sheet is about (its message's id), none while it is down: its status line opens it.
+  @State private var thought: String? = none
   private let host = ChatHost.shared
   private let calls = GemieCalls.shared
 
@@ -306,6 +308,12 @@ public struct GemieChat: View {
       { BottomSheet(ChatCanvasSheet(canvases: conversationCanvases(store.messages, live: store.liveTools))) },
       { title: canvasLabel("panel.code"), onDismiss: { canvasOpen = false } },
     )
+    // What a turn did, a sheet over the conversation when the reader asks for it (`GemieChatSheet`'s thought sheet).
+    .sheet(
+      thought != none,
+      { BottomSheet(thoughtPanel(thread)).sizing(.fill).scrollable(false) },
+      { onDismiss: { thought = none } },
+    )
     // The open conversation live on the account's realtime connection (the app's one, held by the app while someone is signed in): the
     // messages other devices, gemies and group members add, its reactions and its room (`followOpenThread`).
     .task(id: "\(store.conversationId ?? "")-\(host.accountId ?? "")") {
@@ -319,6 +327,21 @@ public struct GemieChat: View {
       defer { stop() }
       await Task.cancellation
     }
+  }
+
+  /// The thought panel on the chosen reply, among the messages the thread draws. A file it produced opens the canvas sheet in its place.
+  func thoughtPanel(_ thread: ChatThreadState) -> some View {
+    ChatThought(
+      messageId: thought ?? "",
+      messages: thread.messages,
+      state: thread.state,
+      failedId: store.partialId,
+      canvasIds: conversationCanvases(store.messages, live: store.liveTools).map { $0.id },
+      onOpenCanvas: {
+        thought = none
+        canvasOpen = true
+      },
+    )
   }
 
   /// The thread, or the state in its place.
@@ -338,6 +361,7 @@ public struct GemieChat: View {
       onVote: { id, vote in Task { await voteOn(store, id, vote) } },
       onRegenerate: { id in regenerate(id) },
       regenerateId: thread.regenerateId,
+      onThought: { id in thought = id },
       conversationId: conversationId,
       onCleared: onCleared,
       onDeleted: onDeleted,

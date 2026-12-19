@@ -1,8 +1,8 @@
 // What a reply of Alia's did, above her words (`ThreadRow.tsx`): the status line of how long the turn worked (`TurnStatusLine`), what it did
 // as BloomUI's `TaskList` and where it went as its `WebSearch` trail with the sources it found (`lib/work-log.ts`, `WorkLog` of ChatKit). While
 // the turn works, its tasks are the plan's `AgentProgress` and the trail carries its working line (`ChatTailWork`). The status line opens the
-// thought panel in the original; the app has no thought panel, so the line is plain text, as the SDK's is where the host has no panel. Only the
-// thread of Alia shows work: a gemie's thread reads as any chat does (`showsWork`).
+// turn's thought panel (`ChatThought`) where the screen has one, and is plain text where it has none. Only the thread of Alia shows work: a
+// gemie's thread reads as any chat does (`showsWork`).
 
 import AgentLog
 import Api
@@ -145,9 +145,16 @@ struct ChatWebWork: View {
   }
 }
 
+/// What pressing a reply's status line does: open the thought panel on its message (`viewDetails`), or nothing where there is no panel.
+func thoughtOpener(_ row: ChatRow, _ onThought: ((String) -> Void)?) -> (() -> Void)? {
+  guard let open = onThought else { return none }
+  return { open(row.messageId) }
+}
+
 /// The work of a finished reply: its status line, what it did, and where it went.
 struct ChatWorkSummary: View {
   let row: ChatRow
+  let onThought: ((String) -> Void)?
   private let prefs = ChatHost.shared
 
   var body: some View {
@@ -156,7 +163,11 @@ struct ChatWorkSummary: View {
     let tasks = taskWork(tools, live: false, workT(locale))
     let web = webWork(tools, workT(locale))
     VStack(alignment: .leading, spacing: .xs) {
-      TurnStatusLine(label: workLine(row.workMs, locale), hint: "", onPress: none)
+      TurnStatusLine(
+        label: workLine(row.workMs, locale),
+        hint: String(localized: "thought.viewDetails", locale: locale),
+        onPress: thoughtOpener(row, onThought),
+      )
       if !tasks.tasks.isEmpty {
         TaskList(
           tasks: taskListTasks(tasks, locale),

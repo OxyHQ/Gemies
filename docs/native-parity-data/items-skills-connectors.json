@@ -676,14 +676,18 @@
       "id": "connectors.tool-lookup",
       "item": "Saber a qué conector pertenece una herramienta (logo y nombre en la llamada del chat)",
       "ref": "packages/sdk/src/runtime/connectors.ts#connectionOfTool",
-      "status": "missing",
+      "status": "done",
       "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 1,
       "size": "S",
       "wave": 4,
-      "note": "Lo usa el chat para dibujar la llamada con el logo del conector; del área de chat, aquí solo el origen de los datos."
+      "native": [
+        "packages/sdk/bloom/state/chat-kit/Thought.bloom#connectionOfTool",
+        "packages/sdk/bloom/components/gemie-chat/ChatThought.bloom#ThoughtToolGlyph"
+      ],
+      "note": "Su único uso en el original es el panel de pensamiento: el paso de una herramienta de conector (mcp_<cuenta>__<herramienta>) lleva el logo de esa cuenta. Las conexiones se leen solo si algún paso es de un conector. Probado con pruebas; no visto con cuenta."
     },
     {
       "id": "accounts.page",
