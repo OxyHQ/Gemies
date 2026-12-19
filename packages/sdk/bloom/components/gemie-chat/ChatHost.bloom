@@ -58,6 +58,10 @@ public struct ChatAccount {
   public var uploadDocument: ((PickedDocument) async throws -> String)? = none
   /// The signed-in person's name as an empty chat greets them (`getAccountDisplayName`); none while it is unknown.
   public var personName: () -> String? = { none }
+  /// Every turn asks for the tools of the phones the person paired with the gemie (`turnRequest`'s `pairedPhones` of the original app's host,
+  /// `use-alia-host.ts`): the Gemies app, where Settings → Devices pairs the phone and the person chooses, per gemie, what it may use. The server
+  /// reads that setting; an app's Alia sheet asks for none.
+  public var pairedPhones: Bool = false
 }
 
 /// A line the app puts over the composer, with the one thing to do about it (`CreditsFallbackBanner`).
@@ -88,6 +92,11 @@ public final class ChatHost {
   /// Whether the composer offers a choice of power: the account may choose (`ChatAccount.canSelectPower`).
   public var canSelectPower: Bool {
     account?.canSelectPower() ?? false
+  }
+
+  /// Whether a turn asks for the tools of the person's paired phones (`ChatAccount.pairedPhones`).
+  public var pairedPhones: Bool {
+    account?.pairedPhones ?? false
   }
 
   /// Whether the plan lets the person switch deep research on (`ChatAccount.canDeepResearch`).

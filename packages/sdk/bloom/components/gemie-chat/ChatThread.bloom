@@ -122,6 +122,22 @@ struct ChatHandlers {
   let onThought: ((String) -> Void)?
   /// Brings the bubble a reply quotes into view and marks it (`openReply`), where it is among the lines; none leaves the quote unpressable.
   var onQuote: ((ChatRow) -> Void)? = none
+  /// Votes in a bubble's poll, or takes the vote back with none, where the screen takes votes; none draws polls to read only.
+  var onPollVote: ((ChatRow, String?) -> Void)? = none
+  /// The messages whose poll vote is on its way: their poll waits.
+  var pollsVoting: [String] = []
+}
+
+/// The thread's poll vote as a bubble's handler: the bubble's message and the option chosen.
+func pollRelay(_ vote: ((String, String?) -> Void)?) -> ((ChatRow, String?) -> Void)? {
+  guard let cast = vote else { return none }
+  return { row, option in cast(row.messageId, option) }
+}
+
+/// What a poll in `row` can do: vote, where the screen takes votes and nothing is being chosen; none to read it only.
+func pollVoter(_ row: ChatRow, _ handlers: ChatHandlers) -> ((String?) -> Void)? {
+  guard let vote = handlers.onPollVote, !handlers.selecting, !row.messageId.isEmpty else { return none }
+  return { option in vote(row, option) }
 }
 
 /// The words of the row's actions and of the selection.
@@ -395,7 +411,15 @@ struct ChatBubble: View {
               quoteSender: row.quoteSender,
               quotePreview: row.quotePreview,
               reactions: row.reactions,
-              content: { ChatBubbleWords(row: row, mine: mine, plain: plain) },
+              content: {
+                ChatBubbleWords(
+                  row: row,
+                  mine: mine,
+                  plain: plain,
+                  onPollVote: pollVoter(row, handlers),
+                  pollVoting: handlers.pollsVoting.contains(row.messageId),
+                )
+              },
               // The web's actions beside the bubble; on a phone there are none (every action is the long press), and no gap is left for them.
               actions: CHAT_ROW_ACTIONS ? { ChatRowActions(row: row, handlers: handlers, words: words) } : none,
               selectionControl: {
@@ -492,7 +516,9 @@ struct ChatPlainTurn: View {
                   )
                 }
                 if !row.files.isEmpty { ChatFiles(files: row.files, mine: false) }
-                for card in row.media { ChatMediaCard(media: card, mine: false) }
+                for card in row.media {
+                  ChatMediaCard(media: card, mine: false, onVote: pollVoter(row, handlers), voting: handlers.pollsVoting.contains(row.messageId))
+                }
                 if row.last { ChatAskedLines(row: row) }
                 if row.last { ChatPlainActions(row: row, handlers: handlers, words: words) }
               }
@@ -553,6 +579,9 @@ struct ChatBubbleWords: View {
   let row: ChatRow
   let mine: Bool
   let plain: Bool
+  /// Votes in the message's poll (`pollVoter`); none draws it to read only.
+  var onPollVote: ((String?) -> Void)? = none
+  var pollVoting: Bool = false
 
   var body: some View {
     VStack(alignment: .leading, spacing: .xs) {
@@ -566,7 +595,7 @@ struct ChatBubbleWords: View {
         // Plain words hug their bubble; Markdown fills it (`hasMarkdown`, ChatKit).
         if !row.text.isEmpty { if hasMarkdown(row.text) { ReplyBody(text: row.text) } else { Text(row.text).font(.body) } }
       }
-      for card in row.media { ChatMediaCard(media: card, mine: mine) }
+      for card in row.media { ChatMediaCard(media: card, mine: mine, onVote: onPollVote, voting: pollVoting) }
     }
   }
 }
@@ -659,6 +688,10 @@ public struct ChatThread: View {
   var onReact: ((String, String) -> Void)? = none
   /// Likes (`up`) or dislikes (`down`) a reply, or takes the vote back (the message's id and the vote); none leaves both out.
   var onVote: ((String, String) -> Void)? = none
+  /// Votes in a message's poll, or takes the vote back with none (the message's id and the option's); none draws polls to read only. `pollsVoting`: the
+  /// messages whose vote is on its way.
+  var onPollVote: ((String, String?) -> Void)? = none
+  var pollsVoting: [String] = []
   /// Asks for the reply again (the message's id), which only the last reply of the thread may; none leaves it out, as does an empty `regenerateId`.
   var onRegenerate: ((String) -> Void)? = none
   var regenerateId: String = ""
@@ -880,6 +913,8 @@ public struct ChatThread: View {
         row in
         if rows.contains(where: { line in line.id == row.quoteTarget }) { show(row.quoteTarget, held: false) }
       },
+      onPollVote: pollRelay(onPollVote),
+      pollsVoting: pollsVoting,
     )
     ChatLines(
       rows: rows,
@@ -1411,24 +1446,50 @@ struct ChatStreamingWords: View {
 }
 
 /// The link under a message to the conversation its gemie had with others (`GemieConversationLink`, in `GemieThread` of the SDK): the partners'
-/// portraits, "2 messages with Mira" and a chevron, centred.
+/// portraits, "2 messages with Mira" and a chevron, centred. Its count is the exchange's own (`GemieConversationCard`: `gemieExchange` with
+/// `summary`), read again when one of its gemies ends a turn or its room goes idle; while they talk the chevron gives way to the typing dots.
 struct ChatExchangeLink: View {
   let row: ChatRow
   let onOpen: ((String) -> Void)?
+  /// The exchange's count and its gemies as the summary says, and whether they are talking now.
+  @State private var count: Int = 0
+  @State private var partners: [String] = []
+  @State private var talking: Bool = false
   private let prefs = ChatHost.shared
 
+  /// The exchange's summary: how many messages it holds, and its gemies but the one that wrote (the partners when the call named none).
+  func read(_ id: String) async {
+    do {
+      let summary = try await prefs.api().gemieExchange(id, chain: row.chain, summary: true)
+      count = summary.messageCount ?? 0
+      partners = (summary.memberAgentIds ?? []).filter { member in member != (row.authorId ?? "") }
+    } catch {}
+  }
+
   var body: some View {
-    let agents = membersOf(row.members)
+    let agents = membersOf(row.members.isEmpty ? partners : row.members)
     let words = exchangeLinkWords(prefs.locale)
-    let caption = exchangeCaption(row.count, agentNames(agents), words)
+    let caption = exchangeCaption(row.count > 0 ? row.count : count, agentNames(agents), words)
     ThreadExchangeLink(
       caption: caption,
       label: caption,
-      talking: false,
+      talking: talking,
       selecting: false,
       avatars: { ChatLinkAvatars(agents: agents) },
       onPress: { if let id = row.link { onOpen?.(id) } },
     )
+    .task(id: "\(row.link ?? "")-\(row.chain ?? "")-\(prefs.accountId ?? "")") {
+      // A link a message names its count for, or one there is nothing to open from, reads nothing.
+      guard row.count == 0, onOpen != none, let id = row.link, let account = prefs.accountId else { return }
+      await read(id)
+      let stop = GemiesRealtime.shared(prefs.apiURL).on("room", account: account) { frame in
+        guard let event = readRoomEvent(frame.data), isExchangeEvent(event, conversationId: id, chain: row.chain) else { return }
+        talking = exchangeTalking(talking, event.event)
+        if event.event == "alia.agent_end" || event.event == "group.idle" { Task { await read(id) } }
+      }
+      defer { stop() }
+      await Task.cancellation
+    }
   }
 }
 

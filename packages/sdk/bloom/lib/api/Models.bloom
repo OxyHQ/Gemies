@@ -523,6 +523,18 @@ public struct ApiConversation: Codable, Equatable, Identifiable {
   public let updatedAt: String?
 }
 
+/// One conversation between gemies, or one exchange of it (`gemieExchange`): its gemies, the exchange it was kept to, how many messages it holds (a
+/// summary's count), the page of its transcript and the cursor of the page before it (none: it starts there).
+public struct ApiGemieExchange: Codable, Equatable, Identifiable {
+  public let id: String
+  public let kind: String?
+  public let memberAgentIds: [String]?
+  public let chainId: String?
+  public let messageCount: Int?
+  public let messages: [ApiMessage]?
+  public let nextCursor: String?
+}
+
 /// `GET /v1/shared/:token`: a conversation somebody shared, read by anyone holding the link.
 public struct ApiSharedConversation: Codable, Equatable {
   public let title: String?

@@ -313,6 +313,8 @@ func gemiesChatAccount() -> ChatAccount {
     fileURL: { id in await oxyFileURL(session.account, id) },
     uploadDocument: { document in try await uploadChatDocument(session.account, document) },
     personName: { session.profile.flatMap { me in me.displayName ?? me.username } },
+    // The phones the person paired here (Settings → Devices) are offered to the gemies they allowed, as the original app's host asked on every turn.
+    pairedPhones: true,
   )
 }
 

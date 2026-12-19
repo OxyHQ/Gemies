@@ -166,6 +166,9 @@ struct ChatBody: View {
   var onReply: ((ChatReply) -> Void)? = none
   var onReact: ((String, String) -> Void)? = none
   var onVote: ((String, String) -> Void)? = none
+  /// Votes in a message's poll, or takes the vote back (`ChatThread.onPollVote`), and the messages whose vote is on its way.
+  var onPollVote: ((String, String?) -> Void)? = none
+  var pollsVoting: [String] = []
   var onRegenerate: ((String) -> Void)? = none
   var regenerateId: String = ""
   var onThought: ((String) -> Void)? = none
@@ -228,6 +231,8 @@ struct ChatBody: View {
         history: history,
         onReact: onReact,
         onVote: onVote,
+        onPollVote: onPollVote,
+        pollsVoting: pollsVoting,
         onRegenerate: onRegenerate,
         regenerateId: regenerateId,
         onThought: onThought,
@@ -343,9 +348,8 @@ struct PowerSlot: View {
   }
 }
 
-/// The "+" before the composer: the web's Add menu (Files, Poll, Contact, Location) as Bloom's `Menu`. An item says the app sends
-/// text only for now: the turn it sends has no attachments or message parts, and a poll, a contact and a location need
-/// the cards of `ChatAttachments` and their sheets (docs/native-migration.md, S2).
+/// The "+" before the composer: the web's Add menu (camera, photos, files, and Share's poll, contact and location) as Bloom's `Menu`. A picture
+/// or a document joins the next turn; a shared card is sent at once as its own message (`RichMessageForm`, `GemieChat.sendCard`).
 struct AddMenu: View {
   let onFiles: () -> Void
   let onPhotos: () -> Void

@@ -52,6 +52,10 @@ public struct TurnRequest: Equatable {
   /// What the person chose to send this turn WITH (`SendOptions`, `turnRequest` of the host): the skills by name (`skillIds`), the connector
   /// whose tools it may reach (`mcpServerId`; an empty one withholds every connector's), and deep research.
   public var options: TurnOptions = TurnOptions()
+  /// Asks for the tools of the phones the person paired with this gemie (`pairedPhones` of the request, the host's `turnRequest`): which gemies may use
+  /// the phone, and for what, is the person's own setting on the phone (Settings → Devices), which the server reads. Only the Gemies app's own chat asks;
+  /// false sends nothing.
+  public var pairedPhones: Bool = false
 }
 
 /// A turn's own choices (`SendOptions` and the host's `turnRequest`).
@@ -138,6 +142,7 @@ public func turnBody(_ request: TurnRequest) -> JSONValue {
     fields["mcpServerId"] = server.isEmpty ? JSONValue.null : String.encode(server)
   }
   if request.options.deepResearch { fields["deepResearch"] = Bool.encode(true) }
+  if request.pairedPhones { fields["pairedPhones"] = Bool.encode(true) }
   if let target = request.replyMessageId {
     fields["replyTo"] = JSON.parse(
       "{\"messageId\":\(JSON.stringify(String.encode(target))),\"segmentIndex\":\(request.replySegment)}",

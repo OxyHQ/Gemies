@@ -122,7 +122,7 @@ public func chatRows(
       )
       index += 1
     }
-    if let link = exchangeRow(message) { rows.append(link) }
+    if let link = exchangeRow(message) { rows.append(link) } else { rows.append(contentsOf: exchangeCallRows(message)) }
   }
   return rows
 }

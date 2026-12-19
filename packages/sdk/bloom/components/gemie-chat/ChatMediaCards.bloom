@@ -1,5 +1,6 @@
 // The cards a message carries (`TurnRichMedia.tsx`): a poll, a place and a contact, drawn with Codex's `ChatAttachments` modules inside the
-// bubble. A poll is read here (the votes the message carries); voting from the app needs the poll endpoint, which `Api` does not have yet.
+// bubble. A poll is voted in where the screen takes votes (`MessagePoll`: its options are the choice until the reader voted, then its results and
+// "Remove my vote"), and read only elsewhere.
 
 import ChatAttachments
 import ChatKit
@@ -8,10 +9,14 @@ import ChatKit
 struct ChatMediaCard: View {
   let media: ChatMedia
   let mine: Bool
+  /// Votes in the poll, or takes the vote back with none; none draws it to read only.
+  var onVote: ((String?) -> Void)? = none
+  /// The poll's vote is on its way.
+  var voting: Bool = false
 
   var body: some View {
     if media.kind == "poll" {
-      ChatPollCard(media: media, mine: mine)
+      ChatPollCard(media: media, mine: mine, onVote: onVote, voting: voting)
     } else if media.kind == "location" {
       ChatPlaceCard(media: media, mine: mine)
     } else {
@@ -20,17 +25,23 @@ struct ChatMediaCard: View {
   }
 }
 
-/// A poll: its question, "Select one", the options with their share once somebody voted, and the total.
+/// A poll (`MessagePoll` of `TurnRichMedia.tsx`): its question, then, until the reader voted where they may, "Select one" and the options to choose;
+/// once they voted, or where they may not, the options with their share, and "Remove my vote" for their own; and the total.
 struct ChatPollCard: View {
   let media: ChatMedia
   let mine: Bool
+  var onVote: ((String?) -> Void)? = none
+  var voting: Bool = false
   private let prefs = ChatHost.shared
 
   var body: some View {
     let words = mediaWords(prefs.locale)
+    // The results are shown once the reader voted, or where they cannot vote (`results={voted || !onVote}`).
+    let results = pollVoted(media) || onVote == none
+    let undo = pollVoted(media) && onVote != none
     ChatPoll(
       question: media.title,
-      hint: words.selectOne,
+      hint: results ? "" : words.selectOne,
       optionIds: pollOptionIds(media),
       footer: (pollVotes(media) == 1 ? words.voteOne : words.voteOther).replacingOccurrences(
         of: "%{count}",
@@ -38,9 +49,19 @@ struct ChatPollCard: View {
       ),
       textColor: mine ? .onPrimary : .foreground,
       mutedColor: mine ? .onPrimary : .muted,
-      choice: { id in ChatPollOption(media: media, id: id, mine: mine) },
-      hasAction: false,
-      action: { Text("") },
+      choice: {
+        id in
+        if results {
+          ChatPollOption(media: media, id: id, mine: mine)
+        } else {
+          ChatPollChoiceButton(media: media, id: id, mine: mine, voting: voting, onVote: { option in onVote?.(option) })
+        }
+      },
+      hasAction: undo,
+      action: {
+        Button(words.removeVote).style(.subtle).shape(.pill).size(.compact).tint(.accent).inverted(mine).fullWidth()
+        .disabled(voting).testID("gemie-poll-action").onPress { onVote?.(none) }
+      },
     )
   }
 }
@@ -52,6 +73,7 @@ struct MediaWords {
   let voteOther: String
   let call: String
   let email: String
+  let removeVote: String
 }
 
 func mediaWords(_ locale: String) -> MediaWords {
@@ -61,6 +83,7 @@ func mediaWords(_ locale: String) -> MediaWords {
     voteOther: String(localized: "chat.poll.votes.other", locale: locale),
     call: String(localized: "chat.contact.call", locale: locale),
     email: String(localized: "chat.contact.email", locale: locale),
+    removeVote: String(localized: "chat.poll.removeVote", locale: locale),
   )
 }
 
@@ -88,6 +111,29 @@ struct ChatPollOption: View {
           .trackTint(mine ? .onPrimary.opacity(0.3) : .border)
         },
       )
+    }
+  }
+}
+
+/// An option to choose, before the reader voted: the option's row as a radio, pressed to vote for it (`ChatPollDOM`'s `role="radio"` rows). While the
+/// poll's vote is on its way a press does nothing.
+struct ChatPollChoiceButton: View {
+  let media: ChatMedia
+  let id: String
+  let mine: Bool
+  let voting: Bool
+  let onVote: (String) -> Void
+
+  var body: some View {
+    if let option = pollOption(media, id) {
+      Card { ChatPollOption(media: media, id: id, mine: mine) }
+      .style(.plain)
+      .frame(width: .full)
+      .role(.radio)
+      .label(option.label)
+      .accessibilityState(selected: option.selected)
+      .testID("gemie-poll-option-\(id)")
+      .onPress { if !voting { onVote(id) } }
     }
   }
 }

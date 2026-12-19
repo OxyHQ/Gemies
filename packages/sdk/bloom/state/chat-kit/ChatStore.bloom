@@ -399,6 +399,37 @@ public final class ChatStore {
 
   public func endVote(_ messageId: String) { votesInFlight = votesInFlight.filter { $0 != messageId } }
 
+  /// The messages whose poll vote is on its way: a press on their poll waits for the answer instead of sending another (`MessagePoll`'s lock).
+  public private(set) var pollsInFlight: [String] = []
+
+  /// Marks a poll's vote as sent; false when one is already on its way.
+  public func beginPollVote(_ messageId: String) -> Bool {
+    if pollsInFlight.contains(messageId) { return false }
+    pollsInFlight.append(messageId)
+    return true
+  }
+
+  public func endPollVote(_ messageId: String) { pollsInFlight = pollsInFlight.filter { $0 != messageId } }
+
+  /// The poll of a message as the server answered a vote (`usePollVote`): its counts and the reader's choice, in the open conversation, its earlier pages
+  /// and a stretch of the past alike. An answer that is no poll changes nothing.
+  public func setPoll(_ messageId: String, _ poll: JSONValue) {
+    let set: (ChatMessage) -> ChatMessage = { message in
+      if message.id != messageId { return message }
+      guard let cards = withPollAnswer(message.media, poll, messageId) else { return message }
+      var next = message
+      next.media = cards
+      return next
+    }
+    messages = messages.map(set)
+    earlier = earlier.map(set)
+    if let held = past {
+      var shown = held
+      shown.messages = shown.messages.map(set)
+      past = shown
+    }
+  }
+
   /// Whether a turn is on its way.
   public var busy: Bool {
     turn == .sending || turn == .streaming

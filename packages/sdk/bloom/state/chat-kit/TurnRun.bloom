@@ -101,7 +101,8 @@ public func readApprovalGrants(_ store: ChatStore, access: TurnAccess) async {
 /// (none: the API's default), with the host app's `clientContext`. Returns the words a gate refused, for the composer.
 ///
 /// In an app that is a host (`GemieHost`), the turn declares its tools with the outcomes of its earlier actions in this conversation, performs
-/// each call the model makes to them once, and tells the app when it starts and when it stops, whatever stopped it.
+/// each call the model makes to them once, and tells the app when it starts and when it stops, whatever stopped it. `pairedPhones` asks for the tools
+/// of the phones the person paired with the gemie (`TurnRequest.pairedPhones`).
 public func runStoreTurn(
   _ store: ChatStore,
   agent: String?,
@@ -109,11 +110,20 @@ public func runStoreTurn(
   access: TurnAccess,
   clientContext: String? = none,
   hooks: TurnHooks = TurnHooks(),
+  pairedPhones: Bool = false,
 ) async -> String? {
   let host = GemieHost.shared
   let turnId = store.turnId
   host.turnStarted(GemieHostTurn(conversationId: store.conversationId, gemie: agent, turnId: turnId))
-  let back = await runHostedTurn(store, agent: agent, model: model, access: access, clientContext: clientContext, hooks: hooks)
+  let back = await runHostedTurn(
+    store,
+    agent: agent,
+    model: model,
+    access: access,
+    clientContext: clientContext,
+    hooks: hooks,
+    pairedPhones: pairedPhones,
+  )
   // The turn's calls are performed before the app hears it ended (a page a tool changed is there when the sheet closes).
   await host.settle(store.conversationId)
   host.turnEnded(GemieHostTurn(conversationId: store.conversationId, gemie: agent, turnId: turnId))
@@ -128,6 +138,7 @@ func runHostedTurn(
   access: TurnAccess,
   clientContext: String?,
   hooks: TurnHooks,
+  pairedPhones: Bool,
 ) async -> String? {
   // The turn's context window is the account's that sent it, wherever the app is when it arrives.
   let usage = ContextUsageStore.shared
@@ -168,6 +179,7 @@ func runHostedTurn(
     truncateFrom: store.cutFrom,
     host: GemieHost.shared.request(outcomes),
     options: store.lastOptions,
+    pairedPhones: pairedPhones,
   )
   var refreshed = false
   while true {
