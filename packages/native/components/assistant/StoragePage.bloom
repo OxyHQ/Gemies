@@ -96,6 +96,7 @@ public struct StoragePage: View {
     }
   }
 
+  /// The table's columns: name, date, size and the row's actions. A table under 480 points drops the date and the size, as the original's narrow pane.
   func columns() -> [DataColumn<ApiLibraryFile>] {
     let locale = prefs.locale
     return [
@@ -106,6 +107,7 @@ public struct StoragePage: View {
         value: { file in Date.parse(iso8601: file.createdAt ?? "").map { DataValue.instant($0) } ?? DataValue.empty },
         cell: { file in Text(Date.parse(iso8601: file.createdAt ?? "")?.formatted(date: .abbreviated, locale: locale) ?? "").lines(1) },
         width: 150.0,
+        hiddenBelow: 480.0,
       ),
       DataColumn(
         id: "size",
@@ -113,6 +115,7 @@ public struct StoragePage: View {
         value: { file in file.size.map { DataValue.number(Double($0)) } ?? DataValue.empty },
         cell: { file in Chip(librarySize(file.size, locale)) },
         width: 104.0,
+        hiddenBelow: 480.0,
       ),
       DataColumn(
         id: "actions",

@@ -1149,15 +1149,15 @@
       "id": "platform.splash",
       "item": "Pantalla de arranque con la marca de Gemies y esconderla al estar lista",
       "ref": "packages/app/app.config.ts#oxySplashScreenPlugin",
-      "status": "partial",
+      "status": "done",
       "native": ["packages/native/bloom.json#splash"],
       "size": "S",
-      "blocker": ["bloom:bloom-splash"],
+      "blocker": "none",
       "noSession": true,
-      "verified": "device",
+      "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "Nativo: la compilación Android de Bloom escribe el fondo de la ventana de arranque fijo (blanco; negro en TV) e ignora splash y splashImage de bloom.json, así que el logo del original (212 dp) no se puede declarar. El ocultado al estar lista es de Bloom: retiene el arranque hasta el primer contenido."
+      "note": "Nativo: bloom.json declara el splash del original, el verde #004403 con el primer plano del icono adaptativo a 212 dp (splash, splashImage, splashImageWidth), y la compilación Android de Bloom lo escribe en la ventana de arranque (antes de Android 12 su tema; desde 12 el splash del sistema). El ocultado al estar lista es de Bloom: retiene el arranque hasta el primer contenido. Sin probar en el dispositivo."
     },
     {
       "id": "platform.app-icon",
