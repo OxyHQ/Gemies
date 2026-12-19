@@ -104,3 +104,18 @@ test("the launcher reads the last thing said in Alia's call, the person's after 
   #expect(partial?.isFinal == false)
   #expect(partial.map { c in voiceCaptionLine(c, you: "You") } == "You have two ")
 }
+
+// DEPRECATED, kept until Inbox moves: its `AliaPanelBody` binds `AliaChat` to `AskAlia.shared.draft`/`setDraft`.
+@MainActor
+func draftCompat() -> [String] {
+  let ask = AskAlia(account: "ask-draft-compat")
+  ask.setDraft("For Alia")
+  let held = ask.draft
+  let composer = ask.draftOf(none)
+  ask.setDraft("")
+  return [held, composer, ask.draft]
+}
+
+test("the deprecated draft pair Inbox binds still reads and writes Alia's composer") {
+  #expect(await draftCompat() == ["For Alia", "For Alia", ""])
+}

@@ -14,6 +14,9 @@ import WelcomeSuggestions
 
 /// Alia's conversation screen.
 public struct AliaChat: View {
+  /// DEPRECATED, kept until Inbox moves (its `AliaPanelBody` passes `AskAlia.shared.draft`/`setDraft`); remove then: a host's own draft, which wins
+  /// over the conversation's (`GemieChat.hostDraft`).
+  var draft: Binding<String>? = none
   /// The welcome's title: "Alia", as her sheet's toolbar (`AliaSheetTopToolbar`) has it in every Oxy app; none on the Gemies app's home, where the
   /// original's welcome toolbar had none (the greeting is the mark).
   var welcomeTitle: String = "Alia"
@@ -25,6 +28,19 @@ public struct AliaChat: View {
   private let host = ChatHost.shared
 
   public var body: some View {
+    Group {
+      if let held = draft {
+        AliaHostDrafted(draft: held, content: { given in aliaScreen(given) })
+      } else {
+        aliaScreen(none)
+      }
+    }
+    // Recent is read again when the open conversation changes (a first turn files a new one).
+    .task(id: "\(host.accountId ?? "")/\(ChatStore.alia.conversationId ?? "")") { await AliaChats.shared.loadRecent() }
+  }
+
+  /// The screen, writing the host's draft when it gives one (deprecated, `draft`), else its conversation's.
+  func aliaScreen(_ hostDraft: HostDraft?) -> some View {
     let words = aliaChatWords(host.locale)
     // A conversation is open once a turn was sent or a stored one picked up: only then is there one to leave for a new one.
     let talking = !ChatStore.alia.messages.isEmpty || ChatStore.alia.conversationId != none
@@ -36,6 +52,7 @@ public struct AliaChat: View {
     let startNew: () -> Void = { AliaChats.shared.startNew() }
     GemieChat(
       store: ChatStore.alia,
+      hostDraft: hostDraft,
       title: "Alia",
       plain: true,
       placeholder: chatText(host.locale).placeholder,
@@ -56,8 +73,16 @@ public struct AliaChat: View {
         )
       },
     )
-    // Recent is read again when the open conversation changes (a first turn files a new one).
-    .task(id: "\(host.accountId ?? "")/\(ChatStore.alia.conversationId ?? "")") { await AliaChats.shared.loadRecent() }
+  }
+}
+
+/// DEPRECATED, kept until Inbox moves: Alia's screen on a host's own draft (`AliaChat(draft:)`), read and written through its binding.
+struct AliaHostDrafted: View {
+  @Binding var draft: String
+  let content: (HostDraft) -> View
+
+  var body: some View {
+    content(HostDraft(read: { draft }, write: { text in draft = text }))
   }
 }
 
