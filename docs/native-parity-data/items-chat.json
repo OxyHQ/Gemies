@@ -2193,27 +2193,37 @@
       "id": "chat.mode-deep-research",
       "item": "Interruptor «Investigación profunda» del menú «+»",
       "ref": "packages/app/src/features/chat/ui/composer/add-menu.tsx#useComposerAddMenu",
-      "status": "missing",
+      "status": "done",
       "size": "S",
       "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 3,
       "wave": 2,
-      "note": "Opción de modo del turno (modes.deepResearch); el menú nativo solo tiene adjuntos."
+      "note": "Fila con tick en el «+» de Alia; queda encendida para los turnos siguientes y el turno envía deepResearch. Encenderla pide el plan (deep-research): sin él lo dice y abre los planes; apagarla nunca. Sin probar en dispositivo.",
+      "native": [
+        "packages/sdk/bloom/components/gemie-chat/ChatBody.bloom#AddMenu",
+        "packages/sdk/bloom/components/gemie-chat/GemieComposer.bloom#switchDeepResearch",
+        "packages/sdk/bloom/state/chat-kit/TurnChoices.bloom#TurnChoices"
+      ]
     },
     {
       "id": "chat.mode-ghost",
       "item": "Modo fantasma (conversación sin memoria) del menú «+»",
       "ref": "packages/app/src/features/chat/ui/composer/add-menu.tsx#useComposerAddMenu",
-      "status": "missing",
+      "status": "done",
       "size": "S",
       "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "Solo se ofrece cuando la persona puede; el nativo no tiene modos."
+      "note": "En el «+» de Alia solo con el chat vacío; con él encendido los turnos van sin conversación (no se guarda) y un hilo nuevo empieza guardado. Sin probar en dispositivo.",
+      "native": [
+        "packages/sdk/bloom/components/gemie-chat/ChatBody.bloom#AddMenu",
+        "packages/sdk/bloom/state/chat-kit/ChatStore.bloom#setEphemeral",
+        "packages/sdk/bloom/state/chat-kit/TurnRun.bloom#runHostedTurn"
+      ]
     },
     {
       "id": "chat.canvas-open",
@@ -2243,7 +2253,7 @@
       "id": "chat.turn-skills-connectors",
       "item": "Elegir skills y conectores para el turno desde «+» (con logo y número de herramientas)",
       "ref": "packages/app/src/features/chat/model/turn-selection.ts",
-      "status": "missing",
+      "status": "done",
       "covers": ["packages/app/src/features/chat/ui/composer/add-menu.tsx"],
       "size": "M",
       "blocker": "none",
@@ -2251,7 +2261,12 @@
       "verified": "code",
       "impact": 3,
       "wave": 3,
-      "note": "Submenús Skills y Apps del «+»; el turno nativo no manda skillNames ni mcpServerId (los datos de skills y conectores ya se leen en sus pantallas)."
+      "note": "Submenús Skills (las instaladas y encendidas) y Apps (las conectadas con herramientas, con su logo y su número de herramientas) en el «+» de Alia, leídos al mostrarse; lo elegido va en el siguiente turno (skillIds, mcpServerId) y se va con él. Sin probar en dispositivo.",
+      "native": [
+        "packages/sdk/bloom/state/chat-kit/TurnChoices.bloom#turnSkills",
+        "packages/sdk/bloom/state/chat-kit/TurnChoices.bloom#turnConnectors",
+        "packages/sdk/bloom/components/gemie-chat/ChatBody.bloom#AddMenu"
+      ]
     },
     {
       "id": "chat.dictation",
@@ -2295,7 +2310,7 @@
       "verified": "code",
       "impact": 2,
       "wave": 4,
-      "note": "Necesita PCM16 de 24 kHz del grabador y WebSocket (existe en la std); AudioRecorder da un clip, no PCM."
+      "note": "Falta: segmentos interim y finales por socket mientras se habla. Ya no espera a Bloom: AudioStream de la std da PCM16 de 24 kHz en vivo y WebSocket existe."
     },
     {
       "id": "chat.voice-launcher-button",

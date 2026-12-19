@@ -1,0 +1,133 @@
+// What the next turn is sent WITH, chosen in the "+" of Alia's composer (`turn-selection.ts`, `use-capability-modes.ts`, `use-alia-composer.ts`): deep
+// research, a capability that stays on for every turn until it is switched off, and the person's skills and connected apps named for the next message
+// only. The skills and the connectors are two lists that never gate each other (`buildTurnSelection`): an account with skills and no running connector
+// is offered its skills.
+
+import Api
+
+/// A skill the next message may name: what the request carries (`name`, never the display name), what the row says, and whether it is chosen.
+public struct TurnSkillOption: Equatable, Identifiable {
+  public let id: String
+  public let name: String
+  public let label: String
+  public let description: String
+  public let selected: Bool
+}
+
+/// A connected app whose tools the next message may reach: `Notion · Work`, its logo (a path on the API's origin, none for its initial), how many tools
+/// it exports, and whether it is chosen.
+public struct TurnConnectorOption: Equatable, Identifiable {
+  public let id: String
+  public let label: String
+  public let name: String
+  public let logoUrl: String?
+  public let toolCount: Int
+  public let selected: Bool
+}
+
+/// A connection whose tools a turn can reach: connected and exporting tools (`isRunnableConnector`).
+public func isRunnableConnector(_ connection: ApiConnection) -> Bool {
+  connection.status == "running" && !(connection.tools ?? []).isEmpty
+}
+
+/// The skills the "+" offers: the installed ones that are on, each marked when the next message names it (`buildTurnSelection`).
+public func turnSkills(_ installed: [ApiSkill], selected: [String]) -> [TurnSkillOption] {
+  var out: [TurnSkillOption] = []
+  for skill in installed {
+    if skill.enabled != true { continue }
+    out
+    .append(
+      TurnSkillOption(
+        id: skill._id,
+        name: skill.name,
+        label: skill.displayName ?? skill.name,
+        description: skill.description ?? "",
+        selected: selected.contains(skill.name),
+      ),
+    )
+  }
+  return out
+}
+
+/// The connected apps the "+" offers: the runnable ones, the one chosen marked (`buildTurnSelection`).
+public func turnConnectors(_ installed: [ApiConnection], selected: String?) -> [TurnConnectorOption] {
+  var out: [TurnConnectorOption] = []
+  for connection in installed {
+    if !isRunnableConnector(connection) { continue }
+    let label = (connection.accountLabel ?? "").isEmpty ? connection.displayName : "\(connection.displayName) · \(connection.accountLabel ?? "")"
+    out
+    .append(
+      TurnConnectorOption(
+        id: connection.id,
+        label: label,
+        name: connection.displayName,
+        logoUrl: connection.logoUrl,
+        toolCount: (connection.tools ?? []).count,
+        selected: selected == connection.id,
+      ),
+    )
+  }
+  return out
+}
+
+/// `current` with `name` added, or taken out when it was there (`toggleSkillName`).
+public func toggledSkill(_ current: [String], _ name: String) -> [String] {
+  current.contains(name) ? current.filter { held in held != name } : current + [name]
+}
+
+/// The connector chosen, or none when the one chosen is pressed again (`toggleConnectorId`).
+public func toggledConnector(_ current: String?, _ id: String) -> String? { current == id ? none : id }
+
+/// The account's choices for its turns: deep research (kept until switched off), the skills and the connector of the next message, and what the "+"
+/// offers of them (its installed skills and connected apps, read when the composer shows).
+@Observable
+public final class TurnChoices {
+  static let copies = AccountScoped { _ in TurnChoices() }
+  /// The choices of the account in front.
+  public static var shared: TurnChoices {
+    TurnChoices.copies.current
+  }
+
+  public init() {}
+
+  public private(set) var deepResearch: Bool = false
+  public private(set) var skillNames: [String] = []
+  public private(set) var connectorId: String? = none
+  public private(set) var installedSkills: [ApiSkill] = []
+  public private(set) var connections: [ApiConnection] = []
+
+  public func setDeepResearch(_ on: Bool) { deepResearch = on }
+
+  public func toggleSkill(_ name: String) { skillNames = toggledSkill(skillNames, name) }
+
+  public func toggleConnector(_ id: String) { connectorId = toggledConnector(connectorId, id) }
+
+  /// The skills and apps the "+" lists, as read.
+  public func offer(skills: [ApiSkill], connections: [ApiConnection]) {
+    installedSkills = skills
+    self.connections = connections
+  }
+
+  public var skills: [TurnSkillOption] {
+    turnSkills(installedSkills, selected: skillNames)
+  }
+
+  public var connectors: [TurnConnectorOption] {
+    turnConnectors(connections, selected: connectorId)
+  }
+
+  /// What the next turn is sent with (`SendOptions`): the skills by name, the connector (none: the account's default) and deep research.
+  public func options() -> TurnOptions {
+    var options = TurnOptions()
+    options.skillNames = skillNames
+    options.mcpServerId = connectorId
+    options.deepResearch = deepResearch
+    return options
+  }
+
+  /// A message was sent: its skills and connector were its own (`turnOptions` leave with the draft); deep research stays.
+  public func spend() {
+    skillNames = []
+    connectorId = none
+  }
+}

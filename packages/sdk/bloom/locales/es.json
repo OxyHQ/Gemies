@@ -359,6 +359,21 @@
     },
     "volume": "Volumen (24 h)"
   },
+  "modes": {
+    "apps": "Apps",
+    "capabilities": "Capacidades",
+    "connectorTools": "%{count} herramientas",
+    "deepResearchDescription": "A fondo en un tema",
+    "deepResearchLabel": "Investigación profunda",
+    "deepResearchOff": "Investigación profunda desactivada",
+    "deepResearchOn": "Investigación profunda activada",
+    "featureRequiresPlan": "%{feature} requiere un plan de pago",
+    "ghostDescription": "No guardar este chat",
+    "ghostLabel": "Fantasma",
+    "ghostOff": "Las conversaciones se guardarán normalmente",
+    "ghostOn": "Las conversaciones no se guardarán",
+    "skills": "Skills"
+  },
   "panel": {
     "code": "Canvas",
     "emptyCanvas": "// Los archivos que Alia escriba en este chat aparecerán aquí."

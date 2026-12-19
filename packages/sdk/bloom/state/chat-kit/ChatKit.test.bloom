@@ -1502,3 +1502,53 @@ test("the first turn of a new conversation keeps what was sent behind it") {
   store.setConversation("c1", fresh: true)
   #expect(store.outbox.map { $0.id } == ["u2"])
 }
+
+test("the skills the composer offers are the installed ones that are on, and the apps the connected ones with tools") {
+  let skills = try JSON.decode(
+    ApiSkillPage.self,
+    from: "{\"skills\":[{\"_id\":\"s1\",\"name\":\"summarise\",\"displayName\":\"Summarise\",\"enabled\":true},{\"_id\":\"s2\",\"name\":\"off\",\"enabled\":false}]}",
+  )
+  let offered = turnSkills(skills.skills, selected: ["summarise"])
+  #expect(offered.count == 1)
+  #expect(offered[0].label == "Summarise")
+  #expect(offered[0].selected)
+  let apps = try JSON.decode(
+    ApiConnectionList.self,
+    from: "{\"servers\":[{\"id\":\"c1\",\"name\":\"notion\",\"displayName\":\"Notion\",\"accountLabel\":\"Work\",\"status\":\"running\",\"tools\":[{\"name\":\"search\"}]},{\"id\":\"c2\",\"name\":\"x\",\"displayName\":\"X\",\"status\":\"error\",\"tools\":[{\"name\":\"a\"}]},{\"id\":\"c3\",\"name\":\"y\",\"displayName\":\"Y\",\"status\":\"running\",\"tools\":[]}]}",
+  )
+  let connectors = turnConnectors(apps.servers, selected: none)
+  #expect(connectors.count == 1)
+  #expect(connectors[0].label == "Notion · Work")
+  #expect(connectors[0].toolCount == 1)
+}
+
+test("a message's skills and app are its own, and deep research stays for the next") {
+  let choices = TurnChoices()
+  choices.toggleSkill("summarise")
+  choices.toggleConnector("c1")
+  choices.setDeepResearch(true)
+  let options = choices.options()
+  #expect(options.skillNames == ["summarise"])
+  #expect(options.mcpServerId == "c1")
+  #expect(options.deepResearch)
+  choices.spend()
+  #expect(choices.options().skillNames.isEmpty)
+  #expect(choices.options().mcpServerId == none)
+  #expect(choices.options().deepResearch)
+  choices.toggleConnector("c1")
+  choices.toggleConnector("c1")
+  #expect(choices.connectorId == none)
+}
+
+test("ghost mode is chosen only before anything of the thread is stored, and a new thread starts saved") {
+  let store = ChatStore()
+  #expect(store.offersGhost)
+  store.setEphemeral(true)
+  #expect(store.ephemeral)
+  store.begin(text: "Hi", messageId: "q1", turnId: "t1")
+  #expect(!store.offersGhost)
+  store.setEphemeral(false)
+  #expect(store.ephemeral)
+  store.reset()
+  #expect(!store.ephemeral)
+}

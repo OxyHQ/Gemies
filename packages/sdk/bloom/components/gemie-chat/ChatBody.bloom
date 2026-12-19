@@ -343,6 +343,8 @@ struct AddMenu: View {
   var onCanvas: (() -> Void)? = none
   /// Opens the share form of a card (`poll`, `contact`, `location`); none: the chat shares none (`onSendRichMessage` absent), and there is no Share.
   var onShare: ((String) -> Void)? = none
+  /// Alia's choices for the turn (`useComposerAddMenu`'s deep research, ghost, skills and apps); none in a gemie's or a group's chat.
+  var turn: AddMenuTurn? = none
   private let prefs = ChatHost.shared
 
   var body: some View {
@@ -356,6 +358,42 @@ struct AddMenu: View {
       }
       if documents != .absent {
         Item(words.files).onPress { if documents == .locked { onLocked(GEMIE_FEATURE_DOCUMENTS) } else { onFiles() } }.icon(.fileText)
+      }
+      // Alia's switches (`useComposerAddMenu`): deep research, the capabilities (ghost), then her person's skills and connected apps, each list one
+      // row that opens them (`submenu: true`). A switch draws its tick when on.
+      if let choices = turn {
+        Item(turnWord("modes.deepResearchLabel"))
+        .subtitle(turnWord("modes.deepResearchDescription"))
+        .icon(.searchLine)
+        .checked(choices.deepResearch)
+        .onPress { choices.onDeepResearch() }
+        if let ghost = choices.ghost {
+          Section {
+            Item(turnWord("modes.ghostLabel")).subtitle(turnWord("modes.ghostDescription")).icon(.eyeOffLine).checked(ghost).onPress { choices.onGhost() }
+          }
+          .title(turnWord("modes.capabilities"))
+        }
+        if !choices.skills.isEmpty {
+          Submenu(turnWord("modes.skills")) {
+            for skill in choices.skills {
+              Item(skill.label).subtitle(skill.description).icon(.bookOpenLine).checked(skill.selected).onPress { choices.onSkill(skill.name) }.id(skill.id)
+            }
+          }
+          .icon(.bookOpenLine)
+        }
+        if !choices.connectors.isEmpty {
+          Submenu(turnWord("modes.apps")) {
+            for app in choices.connectors {
+              Item(app.label)
+              .subtitle(turnWord("modes.connectorTools").replacingOccurrences(of: "%{count}", with: "\(app.toolCount)"))
+              .avatar(DestinationAvatar(url: connectorLogo(app.logoUrl), name: app.name), .squircle)
+              .checked(app.selected)
+              .onPress { choices.onConnector(app.id) }
+              .id(app.id)
+            }
+          }
+          .icon(.plugLine)
+        }
       }
       if let share = onShare {
         Submenu(words.share) {
@@ -374,6 +412,28 @@ struct AddMenu: View {
     }
     .menuWidth(361)
   }
+}
+
+/// What Alia's "+" offers for the turn, as it stands, and what choosing each does.
+struct AddMenuTurn {
+  let deepResearch: Bool
+  /// Ghost mode, offered on an empty chat only (none: not offered).
+  let ghost: Bool?
+  let skills: [TurnSkillOption]
+  let connectors: [TurnConnectorOption]
+  let onDeepResearch: () -> Void
+  let onGhost: () -> Void
+  let onSkill: (String) -> Void
+  let onConnector: (String) -> Void
+}
+
+/// A word of Alia's "+" switches, in the reader's language.
+func turnWord(_ key: String) -> String { String(localized: key, locale: ChatHost.shared.locale) }
+
+/// A connector's logo on the Gemies API's origin (`ConnectorLogo`), none for its initial.
+func connectorLogo(_ path: String?) -> String? {
+  guard let logo = path, !logo.isEmpty else { return none }
+  return URL.parse(ChatHost.shared.apiURL).flatMap { base in URL.resolve(logo, against: base) }?.absoluteString
 }
 
 struct AttachWords {

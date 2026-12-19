@@ -359,6 +359,21 @@
     },
     "volume": "Volume (24h)"
   },
+  "modes": {
+    "apps": "Apps",
+    "capabilities": "Capabilities",
+    "connectorTools": "%{count} tools",
+    "deepResearchDescription": "Go deep on a topic",
+    "deepResearchLabel": "Deep research",
+    "deepResearchOff": "Deep research disabled",
+    "deepResearchOn": "Deep research mode activated",
+    "featureRequiresPlan": "%{feature} requires a paid plan",
+    "ghostDescription": "Don't save this chat",
+    "ghostLabel": "Ghost",
+    "ghostOff": "Conversations will be saved normally",
+    "ghostOn": "Conversations will not be saved",
+    "skills": "Skills"
+  },
   "panel": {
     "code": "Canvas",
     "emptyCanvas": "// Files Alia writes in this chat appear here."

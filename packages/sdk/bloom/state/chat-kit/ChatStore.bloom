@@ -93,6 +93,11 @@ public final class ChatStore {
   public private(set) var lastMessageId: String = ""
   /// The bubble the last turn replied to, kept for a retry.
   public private(set) var lastReply: ChatReply? = none
+  /// What the last turn was sent with (its skills, connector and deep research), kept for a retry.
+  public private(set) var lastOptions: TurnOptions = TurnOptions()
+  /// Ghost mode (`ephemeral`): the conversation about to begin is never stored, its turns sent with no conversation. Chosen in the "+" of an empty
+  /// chat only, since a stretch already on screen has been saved; a new thread starts saved.
+  public private(set) var ephemeral: Bool = false
   /// The `data:` URLs of the pictures the last turn carried, kept for a retry.
   public private(set) var lastImages: [String] = []
   /// The last question's `content` when it carried more than its words and pictures (`begin`'s `content`), kept for a retry.
@@ -356,9 +361,11 @@ public final class ChatStore {
     images: [String] = [],
     pictures: [String] = [],
     content: JSONValue? = none,
+    options: TurnOptions = TurnOptions(),
   ) {
     messages = messages + [questionMessage(id: messageId, text: text, reply: reply, images: images, pictures: pictures, content: content)]
     lastReply = reply
+    lastOptions = options
     lastImages = images
     lastContent = content
     let asked = historyMessage(id: messageId, role: "user", content: content ?? questionContent(text, images: images))
@@ -390,6 +397,16 @@ public final class ChatStore {
       next.sent = content
       return next
     }
+  }
+
+  /// Ghost mode on or off: only while nothing of the thread is stored (no conversation, no message).
+  public func setEphemeral(_ on: Bool) {
+    if conversationId == none && messages.isEmpty { ephemeral = on }
+  }
+
+  /// Whether the "+" offers ghost mode: an empty thread with no conversation yet.
+  public var offersGhost: Bool {
+    conversationId == none && messages.isEmpty
   }
 
   /// Sends the turn again (after a failure): the thread is cut back to the person's words, so the reply that had arrived goes and the new one lands in
@@ -755,6 +772,8 @@ public final class ChatStore {
     lastReply = none
     lastImages = []
     lastContent = none
+    lastOptions = TurnOptions()
+    ephemeral = false
     lastWire = none
     pendingCut = none
     cutFrom = none
@@ -792,6 +811,8 @@ public struct WaitingTurn: Equatable {
   public var documents: [ChatAttachment] = []
   /// Its whole `content` when it is a card shared from the "+" (`enqueueOutgoing`'s `media`).
   public var content: JSONValue? = none
+  /// What it is sent with: the composer's choices when it was written.
+  public var options: TurnOptions = TurnOptions()
 }
 
 /// The person's question as the thread draws it: its words, the bubble it replies to (quoted over it), its pictures and the cards its `content`

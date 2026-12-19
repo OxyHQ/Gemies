@@ -20,6 +20,7 @@ public func startTurn(
   reply: ChatReply? = none,
   draft: Bool = true,
   power: Bool = false,
+  options: TurnOptions = TurnOptions(),
 ) async -> String? {
   let images = draft ? ChatDraft.shared.images() : []
   let pictures = draft ? ChatDraft.shared.pictures() : []
@@ -34,6 +35,7 @@ public func startTurn(
     pictures: pictures,
     documents: documents,
     power: power,
+    options: options,
   )
 }
 
@@ -50,6 +52,7 @@ func sendTurn(
   documents: [ChatAttachment] = [],
   content: JSONValue? = none,
   power: Bool,
+  options: TurnOptions = TurnOptions(),
   messageId: String = newUUID(),
 ) async -> String? {
   store
@@ -61,6 +64,7 @@ func sendTurn(
     images: images,
     pictures: pictures,
     content: content,
+    options: options,
   )
   if !documents.isEmpty {
     let files = await uploadedFiles(documents)
@@ -92,7 +96,7 @@ func uploadedFiles(_ documents: [ChatAttachment]) async -> [TurnFile] {
 
 /// What the composer sent while a turn is on its way: it waits at the end of the thread (`ChatStore.enqueue`), with the composer's
 /// pictures and documents (which it then empties), and goes once the turns before it have ended (`runInOrder`).
-public func queueTurn(_ store: ChatStore, _ text: String, reply: ChatReply? = none) {
+public func queueTurn(_ store: ChatStore, _ text: String, reply: ChatReply? = none, options: TurnOptions = TurnOptions()) {
   let waiting = WaitingTurn(
     id: newUUID(),
     text: text,
@@ -100,6 +104,7 @@ public func queueTurn(_ store: ChatStore, _ text: String, reply: ChatReply? = no
     images: ChatDraft.shared.images(),
     pictures: ChatDraft.shared.pictures(),
     documents: ChatDraft.shared.documents(),
+    options: options,
   )
   ChatDraft.shared.clear()
   store.enqueue(waiting)
@@ -142,6 +147,7 @@ public func sendWaiting(_ store: ChatStore, agent: String?, power: Bool, onBack:
       documents: next.documents,
       content: next.content,
       power: power,
+      options: next.options,
       messageId: next.id,
     )
   }

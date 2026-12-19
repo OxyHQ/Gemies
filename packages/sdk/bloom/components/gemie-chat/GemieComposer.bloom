@@ -164,6 +164,34 @@ public struct GemieComposer: View {
     return { kind in if !disabled { share(kind) } }
   }
 
+  /// Alia's choices for the turn in her "+" (the prompt pill's, `useAliaComposer`): deep research, ghost on an empty chat, her person's skills and apps.
+  func turnChoices() -> AddMenuTurn? {
+    if mode != .attached { return none }
+    return AddMenuTurn(
+      deepResearch: TurnChoices.shared.deepResearch,
+      ghost: store.flatMap { thread in thread.offersGhost ? thread.ephemeral : none },
+      skills: TurnChoices.shared.skills,
+      connectors: TurnChoices.shared.connectors,
+      onDeepResearch: { switchDeepResearch() },
+      onGhost: {
+        guard let thread = store else { return }
+        thread.setEphemeral(!thread.ephemeral)
+        toast.info(String(localized: thread.ephemeral ? "modes.ghostOn" : "modes.ghostOff", locale: prefs.locale))
+      },
+      onSkill: { name in TurnChoices.shared.toggleSkill(name) },
+      onConnector: { id in TurnChoices.shared.toggleConnector(id) },
+    )
+  }
+
+  /// The person's installed skills and connected apps, read for Alia's "+" each time her composer shows (they change on their own screens).
+  func loadTurnOffer() async {
+    if mode != .attached || promptOnly || !prefs.signedIn { return }
+    let api = prefs.api()
+    let skills = (try? await api.installedSkills())?.skills ?? []
+    let connections = (try? await api.connections())?.servers ?? []
+    TurnChoices.shared.offer(skills: skills, connections: connections)
+  }
+
   /// The "+": Camera, Photos and Files, and Share's cards where the chat sends them (none while the composer is closed).
   func addMenu() -> some View {
     AddMenu(
@@ -175,6 +203,7 @@ public struct GemieComposer: View {
       onLocked: { key in GemieHost.shared.featureLocked(key) },
       onCanvas: onCanvas,
       onShare: shareOpener(),
+      turn: turnChoices(),
     )
   }
 
@@ -360,6 +389,7 @@ public struct GemieComposer: View {
       },
       { title: cameraText(prefs.locale).shutter, onDismiss: { cameraOpen = false } },
     )
+    .task(id: "\(prefs.accountId ?? "")|\(mode == .attached)") { await loadTurnOffer() }
   }
 }
 
@@ -385,4 +415,17 @@ struct ComposerDropHint: View {
       .liveRegion(.polite)
     }
   }
+}
+
+/// Deep research on or off (`useCapabilityModes`): switching it on needs the plan, and without it the plans are offered; switching it off never does.
+func switchDeepResearch() {
+  let on = !TurnChoices.shared.deepResearch
+  if on && !ChatHost.shared.canDeepResearch {
+    let feature = String(localized: "modes.deepResearchLabel", locale: ChatHost.shared.locale)
+    toast.info(String(localized: "modes.featureRequiresPlan", locale: ChatHost.shared.locale).replacingOccurrences(of: "%{feature}", with: feature))
+    if let plans = ChatHost.shared.openPlans { plans() }
+    return
+  }
+  TurnChoices.shared.setDeepResearch(on)
+  toast.info(String(localized: on ? "modes.deepResearchOn" : "modes.deepResearchOff", locale: ChatHost.shared.locale))
 }
