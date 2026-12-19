@@ -1706,12 +1706,12 @@
       "status": "partial",
       "native": ["packages/native/app/_layout.bloom#TabBadge"],
       "size": "M",
-      "blocker": "none",
+      "blocker": ["bloom:bloom-kotlin-call-by-name"],
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "Nativo: pestaña Activity con punto de no leídas. La campana con contador y su centro desplegable ya existen en BloomUI (NotificationBell, NotificationCenter, en el pin): falta usarlos en la app."
+      "note": "Nativo: pestaña Activity con punto de no leídas. La campana con contador y su centro desplegable están en BloomUI (NotificationBell, NotificationCenter, #2305) y el armazón la pondría una vez con .rootToolbarTrailing (#2348), pero usar NotificationCenter rompe el Kotlin de la app (gap bloom-kotlin-call-by-name)."
     },
     {
       "id": "settings.notifications-realtime",
@@ -1886,6 +1886,14 @@
       "origin": "packages/app/src/features/billing/ui/subscribe-shared.tsx#BillingToggle",
       "items": ["route:/subscribe"],
       "existing": ""
+    },
+    {
+      "id": "bloom-kotlin-call-by-name",
+      "title": "El Kotlin de Bloom resuelve una llamada por su nombre suelto, aunque sea de otro módulo y no pública",
+      "needs": "Que el emisor Kotlin tome los parámetros de una llamada del tipo que el comprobador resolvió en su módulo. Con NotificationCenter de BloomUI en la app, NotificationRow(id:kind:priority:…) de components/notifications (data class de la app) se emite con los parámetros de la vista interna NotificationRow(item:unread:onAction:) de NotificationCenter: `unread =` con nombre entre posicionales, y compileDebugKotlin falla («Mixing named and positional arguments») en ActivityScreen.kt, que ni importa NotificationCenter. bloom check pasa.",
+      "origin": "packages/app/src/features/notifications/ui/notifications-bell.tsx#NotificationsBell",
+      "items": ["settings.notifications-bell"],
+      "existing": "NotificationBell (#2305), .rootToolbarTrailing (#2348)"
     }
   ]
 }

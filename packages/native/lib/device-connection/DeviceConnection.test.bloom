@@ -16,11 +16,11 @@ test("the phone's record reads back as it was kept") {
   #expect(try JSON.decode(LocalDevice.self, from: text) == device)
 }
 
-test("the phone says what it is: a model and a system, never empty") {
+test("the phone says what it is: its name, a model and a system, never empty") {
   let about = describePhone()
+  #expect(!about.name.isEmpty)
   #expect(!about.model.isEmpty)
   #expect(!about.os.isEmpty)
-  #expect(about.name == about.model)
 }
 
 test("the switches a gemie's phone answers with decode from the server's answer") {
