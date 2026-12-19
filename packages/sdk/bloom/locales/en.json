@@ -140,6 +140,7 @@
       "sendFailed": "Your answer couldn't be sent. Try again.",
       "title": "%{agent} wants to run %{tool}"
     },
+    "askLead": "Ask %{name}...",
     "blockFailed": "This part of the answer couldn't be shown.",
     "bloom": {
       "createdFile": "Created",
@@ -168,6 +169,7 @@
     },
     "cancelSelection": "Cancel selection",
     "choose": "Select message",
+    "composerMessage": "Message",
     "contact": {
       "call": "Call",
       "email": "Email"
@@ -191,6 +193,8 @@
       "queued": "Waiting to send your message…",
       "steering": "Sending your reply to %{agent}…"
     },
+    "greeting": "Hi, what's on your mind?",
+    "greetingNamed": "Hi %{name}, what's on your mind?",
     "like": "Like",
     "menu": {
       "clear": "Clear conversation",
@@ -283,11 +287,7 @@
     "typingSuffix": "is typing…",
     "working": "Working",
     "yesterday": "Yesterday",
-    "you": "You",
-    "greeting": "Hi, what's on your mind?",
-    "greetingNamed": "Hi %{name}, what's on your mind?",
-    "composerMessage": "Message",
-    "askLead": "Ask %{name}..."
+    "you": "You"
   },
   "composer": {
     "canvas": "Canvas",
