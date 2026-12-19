@@ -250,8 +250,8 @@ public struct GemieChatScreen: View {
   }
 }
 
-/// One gemie's chat: the SDK's conversation view (`GemieChat` of GemiesSDK) over its permanent thread, with its earlier pages, its call
-/// and the portrait in the toolbar that opens the gemie's page.
+/// One gemie's chat: the SDK's conversation view (`GemieChat` of GemiesSDK) over its permanent thread, with its earlier pages, its call,
+/// its conversation's menu and the portrait in the toolbar that opens the gemie's page.
 struct GemieThreadChat: View {
   let chat: ChatStore
   let gemie: ApiAgent
@@ -270,13 +270,17 @@ struct GemieThreadChat: View {
       lead: gemie,
       title: agentName(gemie),
       placeholder: text.placeholder,
+      // The conversation's menu in the toolbar, as the original's gemie thread has it (`ConversationScreen`'s `ConversationActions`): the thread's
+      // search, find and its turns, the gemie's editor and context, export, clear and delete. Emptied or deleted, the thread is read again.
+      conversationId: chat.conversationId,
+      onCleared: { CatalogStore.shared.touchThread() },
+      onDeleted: { CatalogStore.shared.touchThread() },
       onOpen: onOpen,
       onDetail: { _ in onDetail() },
       always: true,
       // The thread behind the conversation: its earlier pages, its search and the stretch of its past a hit opens.
       thread: stretch ? none : ThreadAddress(handle: gemie.handle, gemieId: gemie.id),
-      // A gemie's chat has its call in the toolbar (the SDK's `GemieVoiceButton`); the conversation's own actions (share, Markdown, clear, delete) are
-      // in the "…" of the gemie's page, as in ChatGPT's dot.
+      // A gemie's chat has its call in the toolbar (the SDK's `GemieVoiceButton`).
       callLabel: text.callLabel,
       onCall: { callGemie(gemie, conversation: chat.conversationId) },
       // The gemie's editor from the conversation's menu (`useOpenAgentEditor`).
