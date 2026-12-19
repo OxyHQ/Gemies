@@ -90,6 +90,8 @@ public struct ChatRow: Equatable, Identifiable {
   /// The quote, cut into who said it and what: the block over the words of a message that replied.
   public var quoteSender: String = ""
   public var quotePreview: String = ""
+  /// The line the quote is of (its bubble's row id): pressing the quote brings it into view and marks it. Empty: the quote is no reply's.
+  public var quoteTarget: String = ""
   /// The emoji left on the message, under its last bubble.
   public var reactions: [String] = []
   /// The cards of the message, in its last bubble.
@@ -158,6 +160,9 @@ func readMessage(_ message: ApiMessage) -> ChatMessage? {
     pictures: pictures,
     images: pictures,
     files: files,
+    reply: message.replyTo.map { stored in
+      ChatReply(messageId: stored.messageId, segment: stored.segmentIndex ?? 0, role: stored.role, author: stored.authorName ?? "", text: stored.text)
+    },
     reactions: message.reactions ?? [],
     media: cards,
     sent: message.role == "user" ? carriedContent(message.content) : none,

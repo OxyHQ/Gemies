@@ -120,6 +120,8 @@ struct ChatHandlers {
   let onRegenerate: (ChatRow) -> Void
   /// Opens the thought panel on a reply (its message's id), where the screen has one; none draws the status line as plain text.
   let onThought: ((String) -> Void)?
+  /// Brings the bubble a reply quotes into view and marks it (`openReply`), where it is among the lines; none leaves the quote unpressable.
+  var onQuote: ((ChatRow) -> Void)? = none
 }
 
 /// The words of the row's actions and of the selection.
@@ -212,6 +214,97 @@ struct ChatTurnMenu: View {
   }
 }
 
+/// How long a line's arrival is held after its wait: its 240 ms and room for the frame it is drawn in, in ms.
+let ARRIVAL_HOLD_MS = 600
+
+/// How long after the bubble before it each later bubble of one delivery arrives (`GemieBubbleArrival`'s `order * 110`), in ms.
+let ARRIVAL_STAGGER = 110.0
+
+/// One property of a bubble's arrival: held at `from` for `wait`, then to `to` over `duration` on `outQuart` (`cubic-bezier(0.25, 1, 0.5, 1)`).
+func arrivalFrames(_ from: Double, _ to: Double, _ wait: Double, _ duration: Double) -> [Keyframe] {
+  [
+    Keyframe.linear(from, duration: wait),
+    Keyframe.timingCurve(to, 0.25, 1.0, 0.5, 1.0, duration: duration),
+  ]
+}
+
+/// A bubble's arrival (`GemieBubbleArrival.tsx`): a gemie's fades in, rises 9 and grows from 0.965 over 240 ms, each later bubble of one delivery
+/// `ARRIVAL_STAGGER` after the one before; the person's own fades in, rises 12 and comes 5 in from its side, growing from 0.96, over 185 ms.
+struct BubbleArrival {
+  let fade: KeyframeTrack
+  let x: KeyframeTrack
+  let y: KeyframeTrack
+  let grow: KeyframeTrack
+}
+
+func bubbleArrival(_ order: Int, outgoing: Bool) -> BubbleArrival {
+  if outgoing {
+    return BubbleArrival(
+      fade: KeyframeTrack.opacity(from: 0.0, arrivalFrames(0.0, 1.0, 0.0, 185.0)),
+      x: KeyframeTrack.x(from: 5.0, arrivalFrames(5.0, 0.0, 0.0, 185.0)),
+      y: KeyframeTrack.y(from: 12.0, arrivalFrames(12.0, 0.0, 0.0, 185.0)),
+      grow: KeyframeTrack.scale(from: 0.96, arrivalFrames(0.96, 1.0, 0.0, 185.0)),
+    )
+  }
+  let wait = Double(order) * ARRIVAL_STAGGER
+  return BubbleArrival(
+    fade: KeyframeTrack.opacity(from: 0.0, arrivalFrames(0.0, 1.0, wait, 240.0)),
+    // A gemie's bubble does not come in from the side: its `x` never plays (`ChatArrival`).
+    x: KeyframeTrack.x(from: 0.0, arrivalFrames(0.0, 0.0, wait, 240.0)),
+    y: KeyframeTrack.y(from: 9.0, arrivalFrames(9.0, 0.0, wait, 240.0)),
+    grow: KeyframeTrack.scale(from: 0.965, arrivalFrames(0.965, 1.0, wait, 240.0)),
+  )
+}
+
+/// A bubble as it arrives (`GemieBubbleArrival`): played once, when it is drawn while its arrival lasts; `order` is its place in its delivery
+/// (-1: it was already there, and draws still). It grows about its centre: the original's corner (`transformOrigin`) waits for Compose's
+/// `.anchor` on a stack. Reduced motion plays nothing (the runtime's `.keyframes`).
+struct ChatArrival: View {
+  let order: Int
+  var outgoing: Bool = false
+  let content: () -> View
+
+  var body: some View {
+    if order < 0 {
+      content()
+    } else {
+      let play = bubbleArrival(order, outgoing: outgoing)
+      VStack(alignment: .leading, spacing: .none) { content() }
+      .keyframes(play.fade, true)
+      .keyframes(play.x, outgoing)
+      .keyframes(play.y, true)
+      .keyframes(play.grow, true)
+    }
+  }
+}
+
+/// The lines that arrive in an update of the thread (`before`: the messages it had), each with its place in its delivery (`GemieThread`'s `arrivedIds` and `ThreadRow`'s
+/// `firstArrival`): the person's question, and the bubbles of a gemie's reply that the reply's stream had not drawn yet (`shown` of them were,
+/// in the tail). Alia's own replies (`plain`) arrive still, as the original's do (`deliverBubbles`), and so does a question that already
+/// arrived while it waited for its turn (`waited`).
+func arrivingLines(_ before: [String], _ after: [ChatRow], plain: Bool, shown: Int, waited: [String]) -> [String: Int] {
+  let arrived = arrivingMessages(before, bubbleMessages(after).map { id in TimelineMessageID(id: id) })
+  var out: [String: Int] = [:]
+  for row in after {
+    if row.kind != "bubble" || !arrived.contains(row.messageId) { continue }
+    if row.role == "user" {
+      if !waited.contains(row.messageId) { out[row.id] = 0 }
+    } else if !plain {
+      if row.segment >= shown { out[row.id] = row.segment - shown }
+    }
+  }
+  return out
+}
+
+/// The messages of the thread's bubbles, in reading order, each once.
+func bubbleMessages(_ rows: [ChatRow]) -> [String] {
+  var out: [String] = []
+  for row in rows {
+    if row.kind == "bubble" && !row.messageId.isEmpty && !out.contains(row.messageId) { out.append(row.messageId) }
+  }
+  return out
+}
+
 /// One turn of the thread (`ThreadRow.tsx`): a gemie's name with its portrait over the first bubble of a run of its replies, and the bubble
 /// (`ChatBubble.tsx`, in `GemieThread` of the SDK) with the turn's long-press menu (`TurnMenu.tsx`: Bloom's `ContextMenu`) and, beside it, the
 /// 44px "more" of a touch screen. Alia's own thread (`plain`) draws a reply with no surface and no name.
@@ -225,10 +318,12 @@ struct ChatBubble: View {
   /// The last bubble of its run, and whether a separator (a day's label) is the line above it (`conversationGap`, `conversationRunSide`).
   var endsRun: Bool = true
   var afterSeparator: Bool = false
+  /// Its place in the delivery it arrives in (`ChatArrival`); -1: it was already there.
+  var arrival: Int = -1
   private let prefs = ChatHost.shared
 
   var body: some View {
-    if plain { ChatPlainTurn(row: row, handlers: handlers) } else { bubble() }
+    if plain { ChatPlainTurn(row: row, handlers: handlers, arrival: arrival) } else { bubble() }
   }
 
   func bubble() -> some View {
@@ -272,41 +367,43 @@ struct ChatBubble: View {
           ChatAgentWork(work: work).frame(maxWidth: CONVERSATION_COLUMN).padding(.horizontal, .lg).padding(.top, .sm)
         }
       }
-      ChatTurnMenu(
-        row: row,
-        handlers: handlers,
-        words: words,
-        content: {
-          ThreadBubble(
-            mine: mine,
-            plain: plain,
-            continues: row.continues,
-            followsAuthor: named,
-            selecting: handlers.selecting,
-            // The three dots are gone on a phone (the owner's decision: every action is the long press, whose menu is the whole one); a pointer that
-            // hovers still reveals the actions' group (`ThreadActions.web.bloom`).
-            touch: false,
-            highlighted: false,
-            quoteSender: row.quoteSender,
-            quotePreview: row.quotePreview,
-            reactions: row.reactions,
-            content: { ChatBubbleWords(row: row, mine: mine, plain: plain) },
-            // The web's actions beside the bubble; on a phone there are none (every action is the long press), and no gap is left for them.
-            actions: CHAT_ROW_ACTIONS ? { ChatRowActions(row: row, handlers: handlers, words: words) } : none,
-            selectionControl: {
-              ChatSelectionMark(row: row, handlers: handlers, label: selectionLabel(words.choose, text: row.text, attachment: words.attachment))
-            },
-            onPressQuote: {},
-            onPressBubble: { if handlers.selecting { handlers.onToggle(row.id) } },
-            onReact: { emoji in handlers.onReact(row, emoji) },
-            reactionLabel: words.reaction,
-            // Words alone (no picture, no card): one to three emoji are drawn large with no bubble (BloomUI's `JumboEmoji`).
-            words: row.pictures.isEmpty && row.files.isEmpty && row.media.isEmpty ? row.text : "",
-            endsRun: endsRun,
-            afterSeparator: afterSeparator,
-          )
-        },
-      )
+      ChatArrival(order: arrival, outgoing: mine) {
+        ChatTurnMenu(
+          row: row,
+          handlers: handlers,
+          words: words,
+          content: {
+            ThreadBubble(
+              mine: mine,
+              plain: plain,
+              continues: row.continues,
+              followsAuthor: named,
+              selecting: handlers.selecting,
+              // The three dots are gone on a phone (the owner's decision: every action is the long press, whose menu is the whole one); a pointer that
+              // hovers still reveals the actions' group (`ThreadActions.web.bloom`).
+              touch: false,
+              highlighted: false,
+              quoteSender: row.quoteSender,
+              quotePreview: row.quotePreview,
+              reactions: row.reactions,
+              content: { ChatBubbleWords(row: row, mine: mine, plain: plain) },
+              // The web's actions beside the bubble; on a phone there are none (every action is the long press), and no gap is left for them.
+              actions: CHAT_ROW_ACTIONS ? { ChatRowActions(row: row, handlers: handlers, words: words) } : none,
+              selectionControl: {
+                ChatSelectionMark(row: row, handlers: handlers, label: selectionLabel(words.choose, text: row.text, attachment: words.attachment))
+              },
+              onPressQuote: { handlers.onQuote?.(row) },
+              onPressBubble: { if handlers.selecting { handlers.onToggle(row.id) } },
+              onReact: { emoji in handlers.onReact(row, emoji) },
+              reactionLabel: words.reaction,
+              // Words alone (no picture, no card): one to three emoji are drawn large with no bubble (BloomUI's `JumboEmoji`).
+              words: row.pictures.isEmpty && row.files.isEmpty && row.media.isEmpty ? row.text : "",
+              endsRun: endsRun,
+              afterSeparator: afterSeparator,
+            )
+          },
+        )
+      }
     }
   }
 }
@@ -317,73 +414,80 @@ struct ChatBubble: View {
 struct ChatPlainTurn: View {
   let row: ChatRow
   let handlers: ChatHandlers
+  /// Its place in the delivery it arrives in (`ChatArrival`): only the person's question arrives, Alia's replies are drawn still; -1: it was there.
+  var arrival: Int = -1
   private let prefs = ChatHost.shared
 
   var body: some View {
     let words = chatActionWords(prefs.locale)
     let mine = row.role == "user"
-    ChatTurnMenu(
-      row: row,
-      handlers: handlers,
-      words: words,
-      content: {
-        VStack(alignment: .center, spacing: .none) {
-          VStack(alignment: mine ? .trailing : .leading, spacing: .xs) {
-            if !row.quotePreview.isEmpty {
-              Text("\(row.quoteSender): \(row.quotePreview)")
-              .font(.sm)
-              .foregroundStyle(.muted)
-              .lineLimit(2)
-            }
-            if mine {
-              if row.pictures.count > 0 { ImageMessage(row.pictures) }
-              if !row.files.isEmpty { ChatFiles(files: row.files, mine: true) }
-              if !row.text.isEmpty {
-                AiChatUserMessage(AiChatMessageLine(row.text), { animate: false })
-              }
-            } else {
-              if row.first && !row.plan.isEmpty { ChatPlanCard(steps: row.plan).padding(.vertical, .sm) }
-              if row.first && !workTools(row.tools).isEmpty {
-                ChatWorkSummary(row: row, onThought: handlers.onThought)
-              } else if row.first && row.reasoned {
-                // A turn that reasoned without tools: its reasoning (`thought.reasoning`), a press away.
-                TurnStatusLine(
-                  label: String(localized: "thought.reasoning", locale: prefs.locale),
-                  hint: String(localized: "thought.viewDetails", locale: prefs.locale),
-                  onPress: thoughtOpener(row, handlers.onThought),
-                )
-                .padding(.bottom, .xs)
-              }
-              // What a coding agent did, whoever's turn it is (`AgentWork`), one row.
-              if row.first, let work = agentWorkLog(row.tools, live: false) { ChatAgentWork(work: work) }
-              // The tool results that are cards (`ToolResultCard`), each its own block of the turn, before its words (`ThreadRow`), once per message.
-              if row.first {
-                for tool in row.tools {
-                  if tool.card { ChatToolCard(tool: tool).id(tool.id) }
+    ChatArrival(order: arrival, outgoing: mine) {
+      ChatTurnMenu(
+        row: row,
+        handlers: handlers,
+        words: words,
+        content: {
+          VStack(alignment: .center, spacing: .none) {
+            VStack(alignment: mine ? .trailing : .leading, spacing: .xs) {
+              if !row.quotePreview.isEmpty {
+                let quote = row.quoteSender.isEmpty ? row.quotePreview : "\(row.quoteSender): \(row.quotePreview)"
+                // The quote of a reply takes the reader to the bubble it quotes.
+                if row.quoteTarget.isEmpty {
+                  Text(quote).font(.sm).foregroundStyle(.muted).lineLimit(2)
+                } else {
+                  Text(quote).font(.sm).foregroundStyle(.muted).lineLimit(2).onPress { handlers.onQuote?.(row) }
                 }
-                for canvas in row.canvases { ErrorBoundary { ChatCanvasView(canvas: canvas) }.id(canvas.id) }
-                // The files an agent changed in the turn, after its cards (`FileChangesCard`).
-                ErrorBoundary { ChatFileChanges(tools: row.tools) }
               }
-              if !row.text.isEmpty {
-                AiChatAssistantMessage(
-                  AiChatMessageLine(ReplyBody(text: row.text, size: .lg)),
-                  { animate: false },
-                )
+              if mine {
+                if row.pictures.count > 0 { ImageMessage(row.pictures) }
+                if !row.files.isEmpty { ChatFiles(files: row.files, mine: true) }
+                if !row.text.isEmpty {
+                  AiChatUserMessage(AiChatMessageLine(row.text), { animate: false })
+                }
+              } else {
+                if row.first && !row.plan.isEmpty { ChatPlanCard(steps: row.plan).padding(.vertical, .sm) }
+                if row.first && !workTools(row.tools).isEmpty {
+                  ChatWorkSummary(row: row, onThought: handlers.onThought)
+                } else if row.first && row.reasoned {
+                  // A turn that reasoned without tools: its reasoning (`thought.reasoning`), a press away.
+                  TurnStatusLine(
+                    label: String(localized: "thought.reasoning", locale: prefs.locale),
+                    hint: String(localized: "thought.viewDetails", locale: prefs.locale),
+                    onPress: thoughtOpener(row, handlers.onThought),
+                  )
+                  .padding(.bottom, .xs)
+                }
+                // What a coding agent did, whoever's turn it is (`AgentWork`), one row.
+                if row.first, let work = agentWorkLog(row.tools, live: false) { ChatAgentWork(work: work) }
+                // The tool results that are cards (`ToolResultCard`), each its own block of the turn, before its words (`ThreadRow`), once per message.
+                if row.first {
+                  for tool in row.tools {
+                    if tool.card { ChatToolCard(tool: tool).id(tool.id) }
+                  }
+                  for canvas in row.canvases { ErrorBoundary { ChatCanvasView(canvas: canvas) }.id(canvas.id) }
+                  // The files an agent changed in the turn, after its cards (`FileChangesCard`).
+                  ErrorBoundary { ChatFileChanges(tools: row.tools) }
+                }
+                if !row.text.isEmpty {
+                  AiChatAssistantMessage(
+                    AiChatMessageLine(ReplyBody(text: row.text, size: .lg)),
+                    { animate: false },
+                  )
+                }
+                if !row.files.isEmpty { ChatFiles(files: row.files, mine: false) }
+                for card in row.media { ChatMediaCard(media: card, mine: false) }
+                if row.last { ChatAskedLines(row: row) }
+                if row.last { ChatPlainActions(row: row, handlers: handlers, words: words) }
               }
-              if !row.files.isEmpty { ChatFiles(files: row.files, mine: false) }
-              for card in row.media { ChatMediaCard(media: card, mine: false) }
-              if row.last { ChatAskedLines(row: row) }
-              if row.last { ChatPlainActions(row: row, handlers: handlers, words: words) }
             }
+            .frame(maxWidth: CONVERSATION_COLUMN)
           }
-          .frame(maxWidth: CONVERSATION_COLUMN)
-        }
-        .frame(width: .full)
-        .padding(.horizontal, .lg)
-        .padding(.top, row.continues ? "xs" : "lg")
-      },
-    )
+          .frame(width: .full)
+          .padding(.horizontal, .lg)
+          .padding(.top, row.continues ? "xs" : "lg")
+        },
+      )
+    }
   }
 }
 
@@ -460,6 +564,8 @@ struct ChatLine: View {
   var plain: Bool = false
   var endsRun: Bool = true
   var afterSeparator: Bool = false
+  /// Its place in the delivery it arrives in (`ChatArrival`); -1: it was already there.
+  var arrival: Int = -1
 
   var body: some View {
     if row.kind == "day" {
@@ -487,6 +593,7 @@ struct ChatLine: View {
         plain: plain,
         endsRun: endsRun,
         afterSeparator: afterSeparator,
+        arrival: arrival,
       )
     }
   }
@@ -570,6 +677,12 @@ public struct ChatThread: View {
   @State private var findActive: String? = none
   /// The line the lines are asked to bring into view and mark (`jumpTo`, `highlightedId`): find's match, held while find is open, or a turn.
   @State private var reveal: ConversationReveal? = none
+  /// The lines arriving now (row id: place in its delivery), each held for its arrival: a line scrolled away and back does not arrive again.
+  @State private var arrivals: [String: Int] = [:]
+  /// How many bubbles of the reply on its way the tail has drawn (they arrived there, not again as lines), and the questions that arrived while
+  /// they waited for their turn (their message ids).
+  @State private var tailShown: Int = 0
+  @State private var waited: [String] = []
 
   func author(_ row: ChatRow, _ words: ChatActionWords) -> String {
     if row.role == "user" { return words.you }
@@ -595,6 +708,26 @@ public struct ChatThread: View {
   /// Brings a line into view and marks it: held while find is on it, else for a moment. A new token shows the same line again.
   func show(_ id: String, held: Bool) {
     reveal = ConversationReveal(id: id, token: (reveal?.token ?? 0) + 1, held: held)
+  }
+
+  /// `lines` arrive: drawn as they arrive while their arrival lasts (the last one's wait and its 240 ms), then still.
+  func arrive(_ lines: [String: Int]) {
+    if lines.isEmpty { return }
+    var last = 0
+    var next = arrivals
+    for (id, order) in lines {
+      next[id] = order
+      if order > last { last = order }
+    }
+    arrivals = next
+    Task {
+      do { try await sleep(for: .milliseconds(Int(Double(last) * ARRIVAL_STAGGER) + ARRIVAL_HOLD_MS)) } catch { return }
+      var still: [String: Int] = [:]
+      for (id, order) in arrivals {
+        if lines[id] == none { still[id] = order }
+      }
+      arrivals = still
+    }
   }
 
   /// Find, opened over the thread (the menu's "Find in conversation", or Cmd/Ctrl+F); the list of turns gives way.
@@ -724,6 +857,11 @@ public struct ChatThread: View {
       regenerateId: onRegenerate == none ? "" : regenerateId,
       onRegenerate: { row in onRegenerate?.(row.messageId) },
       onThought: onThought,
+      // Only a bubble among the lines is brought into view: the original offers the jump when the quoted message is loaded (`canOpenReply`).
+      onQuote: {
+        row in
+        if rows.contains(where: { line in line.id == row.quoteTarget }) { show(row.quoteTarget, held: false) }
+      },
     )
     ChatLines(
       rows: rows,
@@ -737,10 +875,30 @@ public struct ChatThread: View {
       handlers: handlers,
       loading: loading,
       reveal: reveal,
+      arrivals: arrivals,
     )
     // The present and a stretch of the past are two lists, not one scrolled: each opens at its newest line.
     .id(search?.onLatest == none ? "present" : "past")
     .task(id: search?.focus ?? "") { showFocus() }
+    // What arrives (`arrivedIds`): a question, a reply's bubbles the tail had not drawn, a question that waits for its turn. A conversation read
+    // or switched arrives still.
+    .onChange(of: bubbleMessages(rows)) { before, _ in
+      arrive(arrivingLines(before, rows, plain: plain, shown: tailShown, waited: waited))
+      tailShown = 0
+    }
+    .onChange(of: tail.text) { _, text in
+      if tail.phase == "streaming" { tailShown = max(tailShown, deliveredBubbleTexts(text, true).count) }
+    }
+    .onChange(of: tail.waiting.map { message in message.id }) { before, after in
+      var lines: [String: Int] = [:]
+      for id in after {
+        if !before.contains(id) {
+          lines["\(id)-0"] = 0
+          waited.append(id)
+        }
+      }
+      arrive(lines)
+    }
     // Cmd/Ctrl+F finds in the conversation, in the composer too, instead of the browser's own find (`useFindShortcut`).
     .keyboardShortcut("f", .command, .textFields) { if !findable().isEmpty { openFind() } }
     .topToolbar(
@@ -821,6 +979,8 @@ struct ChatLines: View {
   var loading: Bool = false
   /// The line to bring into view and mark (find's match, a turn); none: nothing is revealed.
   var reveal: ConversationReveal? = none
+  /// The lines arriving now, each with its place in its delivery (`ChatArrival`).
+  var arrivals: [String: Int] = [:]
 
   /// The handlers of a bubble still waiting for its turn: it can be copied and replied to; nothing is stored under it yet to react to,
   /// vote on or choose.
@@ -838,6 +998,7 @@ struct ChatLines: View {
       regenerateId: "",
       onRegenerate: { _ in },
       onThought: none,
+      onQuote: handlers.onQuote,
     )
   }
 
@@ -858,6 +1019,7 @@ struct ChatLines: View {
           plain: plain,
           endsRun: endsRunAt(rows, index),
           afterSeparator: afterSeparatorAt(rows, index),
+          arrival: arrivals[rows[index].id] ?? -1,
         )
       },
       tail: {
@@ -879,6 +1041,7 @@ struct ChatLines: View {
               plain: plain,
               endsRun: endsRunAt(waiting, index),
               afterSeparator: afterSeparatorAt(waiting, index),
+              arrival: arrivals[waiting[index].id] ?? -1,
             )
           }
         }
@@ -1090,24 +1253,27 @@ struct ChatTailBubbles: View {
           .padding(.top, conversationGap(continues: false))
         }
         for i in 0..<ready.count {
-          ThreadBubble(
-            mine: false,
-            plain: false,
-            continues: i > 0,
-            followsAuthor: !leadName.isEmpty,
-            selecting: false,
-            touch: true,
-            highlighted: false,
-            quoteSender: "",
-            quotePreview: "",
-            reactions: [],
-            content: { ChatStreamingWords(text: ready[i]) },
-            actions: none,
-            selectionControl: { Text("") },
-            onPressQuote: {},
-            onPressBubble: {},
-            endsRun: i == ready.count - 1,
-          )
+          // Each bubble arrives as the model finishes it (`GemieBubbleArrival`, `index - firstArrival`: the newest is always the first of its delivery).
+          ChatArrival(order: 0) {
+            ThreadBubble(
+              mine: false,
+              plain: false,
+              continues: i > 0,
+              followsAuthor: !leadName.isEmpty,
+              selecting: false,
+              touch: true,
+              highlighted: false,
+              quoteSender: "",
+              quotePreview: "",
+              reactions: [],
+              content: { ChatStreamingWords(text: ready[i]) },
+              actions: none,
+              selectionControl: { Text("") },
+              onPressQuote: {},
+              onPressBubble: {},
+              endsRun: i == ready.count - 1,
+            )
+          }
         }
       }
       if tail.workingLabel.isEmpty {

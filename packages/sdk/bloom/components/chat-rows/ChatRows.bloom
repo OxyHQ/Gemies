@@ -76,7 +76,10 @@ public func chatRows(
     // A day label between two turns starts a new run (GemieThread.tsx: `dayLabel === undefined && …`).
     let continuesRun = dayStart == none && !seam && continuesAuthor(previous, turn)
     previous = turn
-    let quoted = quoteParts(message.quote ?? "")
+    // A message read from the server carries the bubble it replied to and no quote of this device's: the quote is said from it.
+    let quote = message.quote ?? message.reply.map { target in replyQuote(target, locale) }
+    let quoted = quoteParts(quote ?? "")
+    let quoteTarget = message.reply.map { target in "\(target.messageId)-\(target.segment)" } ?? ""
     var bubbles: [String] = [message.text]
     if message.role == "assistant" {
       let cut = deliveredBubbleTexts(message.text, false)
@@ -97,11 +100,12 @@ public func chatRows(
           authorId: message.authorId,
           messageId: message.id,
           segment: index,
-          quote: index == 0 ? message.quote : none,
+          quote: index == 0 ? quote : none,
           pictures: index == 0 ? message.pictures : [],
           files: index == 0 ? message.files : [],
-          quoteSender: index == 0 && message.quote != none ? quoted[0] : "",
-          quotePreview: index == 0 && message.quote != none ? quoted[1] : "",
+          quoteSender: index == 0 && quote != none ? quoted[0] : "",
+          quotePreview: index == 0 && quote != none ? quoted[1] : "",
+          quoteTarget: index == 0 ? quoteTarget : "",
           reactions: index == bubbles.count - 1 ? message.reactions : [],
           media: index == bubbles.count - 1 ? message.media : [],
           tools: message.tools,
@@ -118,4 +122,12 @@ public func chatRows(
     if let link = exchangeRow(message) { rows.append(link) }
   }
   return rows
+}
+
+/// The quote of a stored reply (`replySenderName`, `replyPreview`): "You" over the person's own words, the gemie's name over its reply (none: the
+/// words alone), and "File" for a bubble with no words.
+func replyQuote(_ target: ChatReply, _ locale: String) -> String {
+  let words = target.text.isEmpty ? String(localized: "chat.attachment.file", locale: locale) : target.text
+  let sender = target.role == "user" ? String(localized: "chat.you", locale: locale) : target.author
+  return sender.isEmpty ? words : "\(sender): \(words)"
 }

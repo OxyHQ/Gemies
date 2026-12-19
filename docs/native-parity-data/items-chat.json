@@ -44,14 +44,18 @@
       "id": "chat.bubble-arrival-animation",
       "item": "Entrada animada de cada burbuja que llega (fundido, subida y escala) y turno propio al enviar",
       "ref": "packages/sdk/src/components/thread/GemieBubbleArrival.tsx#GemieBubbleArrival",
-      "status": "missing",
+      "status": "done",
       "size": "S",
       "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "wave": 4,
-      "note": "Nativo: la burbuja aparece sin animación (ChatTailBubbles). Falta un .transition de entrada o un modificador de aparición."
+      "note": "Como GemieBubbleArrival: la pregunta de la persona entra desde su lado (185 ms), las burbujas de un gemie suben y crecen (240 ms) y las que llegan juntas se escalonan 110 ms; cada burbuja que el stream termina entra en la cola y no vuelve a entrar al guardarse, las respuestas de Alia (plain) no se animan, y leer o cambiar de conversación no reproduce nada (arrivingMessages). Una línea que sale de la vista y vuelve no entra otra vez; con movimiento reducido nada se mueve. Diferencia: crece desde su centro y no desde su esquina (transformOrigin), porque Compose no da .anchor a un VStack. No visto en dispositivo.",
+      "native": [
+        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatArrival",
+        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#arrivingLines"
+      ]
     },
     {
       "id": "chat.plain-alia-turn",
@@ -102,12 +106,12 @@
       "ref": "packages/sdk/src/lib/flights.ts#GemieFlightsProvider",
       "status": "missing",
       "size": "M",
-      "blocker": "none",
+      "blocker": ["bloom:ag-avatar-flight"],
       "noSession": false,
       "verified": "code",
       "impact": 1,
       "wave": 4,
-      "note": "Adorno de movimiento de la web/RN; el nativo no lo tiene ni hay API de vuelos compartidos en Bloom."
+      "note": "AvatarAnchor y AvatarFlightLayer están en la especificación del lenguaje de Bloom, pero ningún backend los dibuja (scripts/node-coverage-allowlist.json de Bloom: missing web, android e ios, «Gemies' lead: the app ports it, or it leaves the spec»). Se portan en Bloom; la app no tiene con qué hacerlo."
     },
     {
       "id": "chat.markdown",
@@ -169,7 +173,7 @@
       "id": "chat.rich-blocks",
       "item": "Bloques ricos de una respuesta (lista compacta, banner, comparación, línea de tiempo) con su contención de errores",
       "ref": "packages/sdk/src/components/RichBlocks.tsx#CompactList",
-      "status": "partial",
+      "status": "done",
       "covers": ["packages/sdk/src/components/thread/MessageBlockBoundary.tsx"],
       "size": "M",
       "blocker": "none",
@@ -177,7 +181,7 @@
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "Lista compacta, aviso, comparación, línea de tiempo, imagen y credibilidad se leen con las expresiones del original y se dibujan con Card, Admonition y filas; la credibilidad es el Rating de Bloom (sm) con su fuente, como Credibility. Cada bloque va en su ErrorBoundary (MessageBlockBoundary): uno que falla dice «no se ha podido mostrar» y el resto sigue (en Android, solo lo que falla en un efecto; un fallo al componer cierra la app). No visto en dispositivo.",
+      "note": "Lista compacta, aviso, comparación, línea de tiempo, imagen y credibilidad (los seis de RichBlocks.tsx) se leen con las expresiones del original y se dibujan con Card, Admonition y filas; la credibilidad es el Rating de Bloom (sm) con su fuente, como Credibility. Cada bloque va en su ErrorBoundary (MessageBlockBoundary): uno que falla dice «no se ha podido mostrar» y el resto sigue. En Android el límite atrapa lo que falla en un efecto; Compose no deja atrapar un fallo al componer. No visto en dispositivo.",
       "native": [
         "packages/sdk/bloom/state/chat-kit/RichBlocks.bloom#replyParts",
         "packages/sdk/bloom/components/gemie-chat/ChatRichBlocks.bloom#ReplyPartView"
@@ -1106,7 +1110,7 @@
       "id": "chat.turn-model",
       "item": "El nivel de potencia se envía como model; un turno puede llevar skill o conector elegidos",
       "ref": "packages/sdk/src/runtime/power-levels.ts",
-      "status": "partial",
+      "status": "done",
       "covers": [
         "packages/sdk/src/lib/power-level-options.ts",
         "packages/app/src/features/chat/model/turn-selection.ts",
@@ -1120,12 +1124,13 @@
       "native": [
         "packages/sdk/bloom/lib/api/Turn.bloom#turnBody",
         "packages/sdk/bloom/lib/api/Turn.bloom#TurnOptions",
-        "packages/sdk/bloom/components/gemie-chat/ChatBody.bloom#PowerSlot"
+        "packages/sdk/bloom/components/gemie-chat/ChatBody.bloom#PowerSlot",
+        "packages/sdk/bloom/state/chat-kit/TurnChoices.bloom#turnSkills"
       ],
-      "verified": "preview",
+      "verified": "code",
       "impact": 3,
       "wave": 2,
-      "note": "Lleva model con el nivel; el cuerpo ya sabe llevar skillIds, mcpServerId (o null para ninguno) y deepResearch (TurnOptions, con prueba). Falta el menú del compositor que los elige (turn-selection.ts), trabajo del compositor."
+      "note": "Lleva model con el nivel; el «+» de Alia elige deep research y las skills (instaladas y encendidas) y apps conectadas del siguiente turno (TurnChoices.bloom, #461), que el cuerpo envía como skillIds, mcpServerId y deepResearch (TurnOptions, con prueba)."
     },
     {
       "id": "chat.copy-message",
@@ -1165,7 +1170,7 @@
       "id": "chat.reply-jump",
       "item": "Tocar la cita de una respuesta salta a la burbuja original y la resalta",
       "ref": "packages/sdk/src/hooks/useRowJump.ts",
-      "status": "missing",
+      "status": "done",
       "covers": ["packages/sdk/src/hooks/useThreadNavigation.ts"],
       "size": "S",
       "blocker": "none",
@@ -1173,7 +1178,12 @@
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "onPressQuote está vacío en ThreadBubble; hace falta scrollTo del VirtualList por id y el resalte (highlighted)."
+      "note": "Un mensaje leído del servidor trae su replyTo (antes solo lo tenían los enviados en esta sesión) y la cita se dice de él (replySenderName: «Tú», el nombre del gemie o solo las palabras). Tocar la cita lleva su burbuja a la vista y la marca un momento (reveal de ConversationLines), solo si está entre las líneas cargadas (canOpenReply); también en el hilo de Alia. No visto en dispositivo.",
+      "native": [
+        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatHandlers",
+        "packages/sdk/bloom/components/chat-rows/ChatRows.bloom#replyQuote",
+        "packages/sdk/bloom/lib/api/Models.bloom#ApiMessageReply"
+      ]
     },
     {
       "id": "chat.select-messages",
@@ -1200,7 +1210,7 @@
       "ref": "packages/sdk/src/components/thread/TurnMenu.tsx#TurnMenu",
       "status": "partial",
       "size": "S",
-      "blocker": "none",
+      "blocker": ["bloom:chat-audio-playback", "bloom:chat-composer-banner-dom"],
       "noSession": false,
       "native": [
         "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatTurnMenu",
@@ -1324,7 +1334,7 @@
       "id": "chat.conversation-menu",
       "item": "Menú «⋯» de la conversación: compartir, dejar de compartir, exportar, vaciar y eliminar",
       "ref": "packages/app/src/features/chat/ui/chat-top-toolbar-actions.tsx#ChatTopToolbarActions",
-      "status": "partial",
+      "status": "done",
       "covers": [
         "packages/app/src/features/chat/ui/conversation-actions.tsx",
         "packages/sdk/src/components/GemieChatTopToolbar.tsx"
@@ -1338,7 +1348,7 @@
       "verified": "code",
       "impact": 4,
       "wave": 2,
-      "note": "Están renombrar, compartir (hoja del sistema), dejar de compartir, exportar (.md), vaciar y eliminar con confirmación, y editar a los gemies que participan; faltan buscar en el hilo, buscar en la conversación, saltar a un turno y uso (panel y terminal son del paquete de escritorio)."
+      "note": "Editar a los gemies que participan y abrir su contexto, Notificaciones e Iniciar un chat de grupo, buscar en todo el hilo de un gemie (#483), buscar en la conversación y la lista de turnos (#480), Uso y contexto (Ajustes → Uso y límites: los límites del plan y la ventana de contexto, lo que el original enseña en su panel de créditos), renombrar, compartir y dejar de compartir, exportar (.md), vaciar y eliminar con confirmación. Mostrar el panel y el terminal son del panel de trabajo de escritorio (chat.workspace-panel)."
     },
     {
       "id": "chat.share-link",
@@ -1464,15 +1474,15 @@
       "id": "chat.shared-conversation",
       "item": "Conversación compartida por enlace: pública, de solo lectura, sin compositor",
       "ref": "packages/sdk/src/components/GemieSharedConversation.tsx#GemieSharedConversation",
-      "status": "partial",
+      "status": "done",
       "size": "S",
       "blocker": "none",
       "noSession": true,
       "native": ["packages/sdk/bloom/components/gemie-chat/ChatBody.bloom#SharedConversation"],
-      "verified": "web",
+      "verified": "code",
       "impact": 3,
       "wave": 3,
-      "note": "Funciona sin sesión (404 real comprobado en beta.gemies.ai); solo texto: sin artefactos de lienzo inline ni imágenes del enlace."
+      "note": "Funciona sin sesión (404 real comprobado en beta.gemies.ai); dibuja las palabras y las imágenes de cada mensaje y los lienzos de cada respuesta en línea, cada uno en su ErrorBoundary (sharedChatMessages, #457). No se ha leído un enlace válido real."
     },
     {
       "id": "chat.share-open-url",
@@ -1587,13 +1597,13 @@
       "ref": "packages/sdk/src/hooks/useAtBottom.ts#useAtBottom",
       "status": "partial",
       "size": "S",
-      "blocker": "none",
+      "blocker": ["bloom:chat-scroll-latest"],
       "noSession": false,
       "native": ["packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatThread"],
       "verified": "preview",
       "impact": 2,
       "wave": 3,
-      "note": "Abre y sigue la última línea (scrollPosition); si la persona sube, el siguiente trozo la devuelve abajo y no hay botón."
+      "note": "Abre en lo último y lo sigue mientras la persona está al final (ConversationLines); si sube, nada se mueve bajo ella. El botón «Nuevos mensajes» de ConversationLines solo sale si llegan líneas nuevas estando arriba: no mientras una respuesta crece en la cola ni al subir sin novedades. El original (ScrollToBottomButton con useAtBottom) lo enseña siempre que la persona está a más de 50 px del final."
     },
     {
       "id": "chat.date-stamps",
@@ -2146,7 +2156,7 @@
       "ref": "packages/app/src/features/chat/ui/composer/add-menu.tsx#useComposerAddMenu",
       "status": "partial",
       "size": "S",
-      "blocker": "none",
+      "blocker": ["bloom:chat-photo-picker"],
       "noSession": false,
       "native": [
         "packages/sdk/bloom/components/gemie-chat/ChatBody.bloom#AddMenu",
@@ -2647,7 +2657,7 @@
       "id": "chat.open-agent-context",
       "item": "Desde el menú de la conversación: editar el gemie, abrir su contexto, empezar un grupo, ir a notificaciones",
       "ref": "packages/app/src/features/chat/ui/chat-top-toolbar-actions.tsx#ChatTopToolbarActions",
-      "status": "missing",
+      "status": "done",
       "covers": [
         "packages/app/src/features/chat/runtime/use-open-agent-editor.ts",
         "packages/app/src/features/notifications/ui/notifications-bell.tsx"
@@ -2658,7 +2668,12 @@
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "El botón del retrato abre la página del gemie (hecho en Catálogo); el menú nativo no ofrece editar, contexto ni «iniciar un grupo»."
+      "note": "En el menú «⋯»: editar cada gemie de la conversación y abrir su contexto (con sesión), Notificaciones (con sesión) e Iniciar un chat de grupo (el GroupPicker de la raíz). Diferencia: el original, en una barra ancha con un solo gemie, pone el contexto como botón de libro en la barra y deja Notificaciones a la barra estrecha; aquí van siempre en el menú.",
+      "native": [
+        "packages/sdk/bloom/components/gemie-chat/ConversationMenu.bloom#ConversationMenu",
+        "packages/sdk/bloom/components/gemie-chat/ChatHost.bloom#ChatAccount",
+        "packages/native/app/_layout.bloom#gemiesChatAccount"
+      ]
     },
     {
       "id": "chat.workspace-panel",
@@ -2767,6 +2782,22 @@
     }
   ],
   "gaps": [
+    {
+      "id": "chat-scroll-latest",
+      "title": "ConversationLines no ofrece volver a lo último al subir",
+      "needs": "Que ConversationLines enseñe su botón de ir al final siempre que la persona está lejos del final (el original: a más de 50 px), también mientras una respuesta crece en la cola y sin líneas nuevas; hoy solo sale cuando llegan ids nuevos estando arriba",
+      "origin": "packages/sdk/src/components/GemieChatContent.tsx#ScrollToBottomButton",
+      "items": ["chat.scroll-latest"],
+      "existing": "ConversationLines(newMessagesLabel:) y ConversationNewMessages, con onAwayFromBottom"
+    },
+    {
+      "id": "chat-photo-picker",
+      "title": "PhotoPicker sin filtro de imágenes ni selección sin tope",
+      "needs": "PhotoPicker.pick que ofrezca solo imágenes y deje elegir sin tope (el original: expo-image-picker con mediaTypes Images y allowsMultipleSelection); hoy pide un límite y ofrece también vídeos, que la app descarta",
+      "origin": "packages/app/src/shared/platform/use-image-picker.ts#useImagePicker",
+      "items": ["chat.attach-photos"],
+      "existing": "PhotoPicker.pick(limit:source:)"
+    },
     {
       "id": "chat-markdown-extend",
       "title": "Markdown de Bloom sin extensiones",

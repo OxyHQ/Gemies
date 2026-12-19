@@ -932,7 +932,7 @@ func withReaction(_ list: [ChatMessage], _ id: String, _ emoji: String) -> ([Cha
 func mergedMessage(_ held: ChatMessage, _ stored: ChatMessage) -> ChatMessage {
   var next = stored
   next.quote = held.quote
-  next.reply = held.reply
+  next.reply = held.reply ?? stored.reply
   next.images = held.images
   if held.sent != none { next.sent = held.sent }
   if !held.pictures.isEmpty { next.pictures = held.pictures }

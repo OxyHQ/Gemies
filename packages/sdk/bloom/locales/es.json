@@ -259,6 +259,7 @@
       "linkCopied": "Enlace copiado",
       "more": "Acciones de la conversación",
       "newChat": "Nueva conversación",
+      "notifications": "Notificaciones",
       "rename": "Cambiar nombre",
       "search": "Buscar en este hilo",
       "share": "Compartir enlace",
@@ -267,7 +268,9 @@
       "shareStopped": "Ya no se comparte",
       "shareStoppedDescription": "El enlace ya no abre esta conversación.",
       "shareText": "Una conversación con Alia",
-      "stopSharing": "Dejar de compartir"
+      "startGroup": "Iniciar un chat de grupo",
+      "stopSharing": "Dejar de compartir",
+      "usage": "Uso y contexto"
     },
     "moreActions": "Más acciones del mensaje",
     "newChat": "Nueva conversación",

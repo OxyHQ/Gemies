@@ -39,6 +39,11 @@ public struct ChatAccount {
   /// Where a usage limit's dialog sends the person (the original's `/subscribe` and Settings → Usage); none leaves that button out.
   public var openPlans: (() -> Void)? = none
   public var openCredits: (() -> Void)? = none
+  /// What a conversation's "⋯" opens beyond the conversation (`chat-top-toolbar-actions.tsx`): the person's notifications, the new group's
+  /// picker, and the usage of the plan and of the conversation's context (the original's credits panel); none leaves each out.
+  public var openNotifications: (() -> Void)? = none
+  public var startGroup: (() -> Void)? = none
+  public var openUsage: (() -> Void)? = none
   /// A turn's usage frame (`alia_usage`: the balance left, a spending warning, whether it ran on the fallback) and a turn answered on the
   /// credits fallback (`alia.credits_fallback`): the app's credits and its notices (`useAliaHost`'s `onUsage`, `onCreditsFallback`).
   public var onUsage: (JSONValue) -> Void = { _ in }
@@ -156,6 +161,19 @@ public final class ChatHost {
 
   public var openCredits: (() -> Void)? {
     account?.openCredits
+  }
+
+  /// What the conversation's menu opens beyond it, when the app has the place.
+  public var openNotifications: (() -> Void)? {
+    account?.openNotifications
+  }
+
+  public var startGroup: (() -> Void)? {
+    account?.startGroup
+  }
+
+  public var openUsage: (() -> Void)? {
+    account?.openUsage
   }
 
   /// What the app hears of a turn (`TurnHooks`).
