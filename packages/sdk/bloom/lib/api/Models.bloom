@@ -753,6 +753,11 @@ public struct ApiDeviceList: Codable, Equatable {
   public let devices: [ApiDevice]
 }
 
+/// `POST /devices` and `PATCH /devices/:id`: the phone as the server saved it.
+public struct ApiDeviceEnvelope: Codable, Equatable {
+  public let device: ApiDevice
+}
+
 /// A model a runtime of the person's offers (`GET /local-runtimes`): `id` is what a turn sends as `model`, spelled by the API
 /// (`local/<runtime>/<model>`, or `computer/chatgpt`), `name` the tag the person knows it by.
 public struct ApiLocalRuntimeModel: Codable, Equatable {

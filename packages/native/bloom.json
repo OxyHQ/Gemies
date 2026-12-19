@@ -42,8 +42,20 @@
     // providers check, and the provider authorities this app may see on Android 11+ (`withOxySharedPermissions` of
     // @oxy.so/services lists the same). Declaring the permissions themselves waits for the ecosystem's signing key:
     // a declaration under another key cannot be installed beside Commons (INSTALL_FAILED_DUPLICATE_PERMISSION).
-    "permissions": ["so.oxy.permission.IDENTITY", "so.oxy.permission.DEVICE_SESSION"],
+    //
+    // Contacts, the calendar and the location are for the person's paired phone (Settings → Devices, `DeviceConnection`): the system asks
+    // for each only when the person turns that switch on, and the gemies they chose use it only while the app is in front. `tel` and
+    // `sms` let it see whether something on the phone opens a call or a text (`Browser.canOpen`, the original's `available`).
+    "permissions": [
+      "so.oxy.permission.IDENTITY",
+      "so.oxy.permission.DEVICE_SESSION",
+      "contacts",
+      "calendar",
+      "location",
+    ],
     "queries": [
+      { "scheme": "tel" },
+      { "scheme": "sms" },
       { "provider": "so.oxy.commons.identity" },
       { "provider": "so.oxy.commons.dev.identity" },
       { "provider": "so.oxy.commons.devicesession" },

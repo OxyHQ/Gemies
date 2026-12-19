@@ -1,0 +1,31 @@
+import Api
+import DeviceConnection
+
+// This phone's own record and the switches, as the original's `device-connection.ts` keeps them.
+
+test("a switch adds its item once and takes it out entirely") {
+  #expect(switched(["contacts"], "calls", true) == ["contacts", "calls"])
+  #expect(switched(["contacts", "calls"], "calls", true) == ["contacts", "calls"])
+  #expect(switched(["contacts", "calls"], "contacts", false) == ["calls"])
+  #expect(switched([], "contacts", false) == [])
+}
+
+test("the phone's record reads back as it was kept") {
+  let device = LocalDevice(id: "d1", credential: "k", linked: true, agentIds: ["a1"], capabilities: ["contacts", "location"])
+  let text = JSON.encode(LocalDevice.self, device)
+  #expect(try JSON.decode(LocalDevice.self, from: text) == device)
+}
+
+test("the phone says what it is: a model and a system, never empty") {
+  let about = describePhone()
+  #expect(!about.model.isEmpty)
+  #expect(!about.os.isEmpty)
+  #expect(about.name == about.model)
+}
+
+test("the switches a gemie's phone answers with decode from the server's answer") {
+  let text = "{\"device\":{\"id\":\"d1\",\"name\":\"Pixel 10 Pro\",\"model\":\"Pixel 10 Pro\",\"os\":\"Android 16\",\"agentIds\":[\"a1\"],\"capabilities\":[\"calls\"],\"lastSeenAt\":\"2026-12-04T10:30:12.000Z\",\"createdAt\":\"2026-11-20T08:00:00.000Z\"}}"
+  let saved = try JSON.decode(ApiDeviceEnvelope.self, from: text).device
+  #expect(saved.agentIds == ["a1"])
+  #expect(saved.capabilities == ["calls"])
+}

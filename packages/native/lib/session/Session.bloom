@@ -131,6 +131,13 @@ public final class Session {
     return clientAPI({ owned })
   }
 
+  /// The same calls as this phone (`X-Gemies-Device-Key`, the key it made when it was connected): what `POST /devices` and every
+  /// `/devices/:id` call but `DELETE` need besides the person's bearer.
+  public func api(deviceKey: String) -> AuthedAPI {
+    let owned = client().adding(header: "X-Gemies-Device-Key", value: deviceKey).scoped()
+    return clientAPI({ owned })
+  }
+
   /// The same calls, each waiting up to `timeout` for its answer instead of the client's 30 seconds: an action that may wake a sleeping
   /// host and wait for a page to load (the gemie's browser, `ACTION_TIMEOUT_MS`).
   public func api(timeout: Duration) -> AuthedAPI {

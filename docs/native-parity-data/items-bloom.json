@@ -66,6 +66,14 @@
       "origin": "packages/sdk/src/hooks/useFocusWhenPresented.ts#useFocusWhenPresented",
       "items": ["platform.accessibility-motion-focus"],
       "existing": ""
+    },
+    {
+      "id": "bloom-device-name",
+      "title": "El nombre del dispositivo",
+      "needs": "Device.current tiene modelo, sistema y versión, pero no el nombre que la persona dio al dispositivo («Pixel de Ana»): en Android Settings.Global.DEVICE_NAME (o Bluetooth), en iOS UIDevice.current.name. El original lo envía como nombre del teléfono emparejado (deviceName de expo-device).",
+      "origin": "packages/app/src/features/connections/runtime/device-hardware.ts#describeDevice",
+      "items": ["platform.device-info"],
+      "existing": ""
     }
   ],
   "merge": [
