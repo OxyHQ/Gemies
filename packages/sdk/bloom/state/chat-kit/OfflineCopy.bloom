@@ -68,6 +68,10 @@ public final class OfflineConversations {
 
   public func keepThread(_ gemieId: String, _ conversationId: String) { store?.set(conversationId, for: "thread:\(gemieId)") }
 
+  /// A gemie a kept conversation names, as its row was last read (`GemieRows`): whose the conversation is, known from the first frame.
+  public func gemie(_ id: String) -> ApiAgent? { store?.value(ApiAgent.self, for: "g:\(id)") }
+  public func keepGemie(_ agent: ApiAgent) { store?.setValue(ApiAgent.self, agent, for: "g:\(agent.id)") }
+
   /// A conversation that no longer exists leaves the copy, its row and its messages.
   public func forget(_ id: String) {
     guard let kept = store else { return }
