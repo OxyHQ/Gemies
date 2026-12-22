@@ -16,7 +16,7 @@
     "db:migrate": "bun src/db/migrate.ts"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.29.0",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@oxy.so/bloom": "24.5.0",
     "@oxy.so/core": "7.89.0",
     "@oxy.so/db": "^1.8.0",
@@ -28,13 +28,13 @@
     "express": "^4.22.2",
     "express-rate-limit": "^8.7.6",
     "node-pty": "^1.1.0",
-    "playwright": "^1.66.0",
+    "playwright": "^1.66.1",
     "postgres": "3.4.9",
     "sharp": "0.35.6",
-    "ws": "^8.23.2",
+    "ws": "^8.23.4",
     "zod": "^4.6.7",
     "@gemies/server": "workspace:*",
-    "@aws-sdk/credential-provider-node": "3.972.102"
+    "@aws-sdk/credential-provider-node": "3.973.2"
   },
   "devDependencies": {
     "@types/express": "^4.17.25",
