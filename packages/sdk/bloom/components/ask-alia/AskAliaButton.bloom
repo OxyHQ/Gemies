@@ -1,5 +1,5 @@
 // The "Ask Alia" launcher: a glass pill lit by Alia's spectrum that says her name, reads her suggestions across its face and
-// opens her sheet (the app's one `AskAliaSheet`); while she answers with the sheet closed, it carries her voice light and
+// opens her sheet (the app's one `AskAliaPresentation`); while she answers with the sheet closed, it carries her voice light and
 // follows her words. The SDK's `AliaAskButton` (`AliaLightTrigger` over `useAskGemie`), in Bloom. It is a control of its own:
 // an app that only needs a button in its toolbar (Mention's segment, a profile's sparkle) draws its own and calls
 // `AskAlia.shared.ask()`, as the original's `useAskGemie().ask()`.

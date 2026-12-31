@@ -1,5 +1,7 @@
 # Gemies nativo: sin React Native, sin JavaScript
 
+[Integrar Ask Alia y la conversación de Bloom en otra app](../packages/sdk/bloom/README.md)
+
 Programa de migración del host de Gemies a Bloom nativo (Bloom ADR 0004, fase N-P3). Este documento
 es el estado, las decisiones, el plan de rebanadas, el inventario de lo que depende de Expo/React
 Native y los huecos de Bloom que hay que cerrar.

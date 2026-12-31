@@ -1,5 +1,5 @@
 // "Ask Alia" in any Oxy app: the SDK's `GemieAskProvider` (`GemieAskCore.tsx`) in Bloom. The app mounts Alia's one sheet at
-// its root (`AskAliaSheet`, presented while `AskAlia.shared.presented`) and anything in it opens that sheet with
+// its root (`AskAliaPresentation`) and anything in it opens that sheet with
 // `AskAlia.shared.ask()` (`useAskGemie().ask()`): the app's own button (Mention's toolbar segment, a profile's sparkle) or the
 // SDK's lit launcher (`AskAliaButton`, `AliaAskButton`).
 //
@@ -23,6 +23,7 @@ import ChatKit
 import GemieCall
 import GemieChat
 import Voice
+import WelcomeSuggestions
 
 /// How an app's Alia reaches the person.
 public struct AskAliaHost {
@@ -120,6 +121,26 @@ public func askAliaWords(_ locale: String) -> AskAliaWords {
   )
 }
 
+/// Apps already ship these prompts in their own language. Opening the stack must
+/// never offer the sample activity feed or perform a request on the person's behalf.
+public func askAliaCards(_ locale: String) -> [WelcomeCard] {
+  let proposals = askAliaWords(locale).suggestions
+  let action = String(localized: "alia.launcher.useSuggestion", locale: locale)
+  var cards: [WelcomeCard] = []
+  for i in 0..<proposals.count {
+    let proposal = proposals[i]
+    cards.append(WelcomeCard(
+      id: "proposal-\(i)",
+      ornament: i == 0 ? "💡" : "🧭",
+      title: proposal.text,
+      body: proposal.draft,
+      action: action,
+      prompt: proposal.draft,
+    ))
+  }
+  return cards
+}
+
 /// The app's Alia for the account in front: her conversation, the composer's draft, and whether her sheet is up. Each account has its
 /// own (Bloom's `AccountScoped`), kept as it was while another is in front, so a conversation is only ever drawn for the person who
 /// had it; how she reaches the person is the app's, one for every account (`configure`).
@@ -136,7 +157,7 @@ public final class AskAlia {
 
   /// The account this Alia is of (`AccountScope`'s key).
   public let account: String
-  /// Alia's sheet is up: the app's one `AskAliaSheet`, mounted at its root, presents while this holds.
+  /// Alia's sheet is up: the app's one `AskAliaPresentation`, mounted at its root, presents while this holds.
   public var presented: Bool = false
   /// Only the glass that launched the sheet. Presentation, like the draft, outlives a toolbar that changes size.
   var origin: Namespace? = none

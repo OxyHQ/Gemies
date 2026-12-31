@@ -158,7 +158,7 @@ public struct ChatDock: View {
   @State private var dismissed: Bool = false
 
   var body: some View {
-    VStack(alignment: .center, spacing: .sm) {
+    VStack(alignment: .stretch, spacing: .sm) {
       if !questions.isEmpty && !dismissed {
         ChatQuestionCard(
           questions: questions,

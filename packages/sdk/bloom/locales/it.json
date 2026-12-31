@@ -12,7 +12,8 @@
           "draft": "Aiutami a scegliere un primo passo. Chiedimi cosa voglio ottenere.",
           "text": "Da dove posso iniziare?"
         }
-      }
+      },
+      "useSuggestion": "Usa suggerimento"
     }
   },
   "chat": {

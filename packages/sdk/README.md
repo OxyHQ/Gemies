@@ -1,5 +1,7 @@
 # @gemies/sdk
 
+For an app written in Bloom, see the [shared conversation and Ask Alia guide](bloom/README.md).
+
 The Gemies SDK for React Native and Expo apps built on Oxy, which talk to a gemie (Alia unless the
 app opens another): the conversation (the chat sheet,
 the screen, the thread, the thought panel and the composer), the streaming hook, speech in and

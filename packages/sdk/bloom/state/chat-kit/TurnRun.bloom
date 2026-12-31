@@ -1,7 +1,7 @@
 // One turn of a thread through the API as the person, for every app that holds a conversation: the Gemies app's
 // chats (`Chat/ChatSending.bloom`) and any app's Alia (`AskAlia`). The person's words are already in the store
 // (`ChatStore.begin`); the conversation is started when there is none, the reply is painted as it arrives, and a turn
-// that does not end is a typed failure the thread shows. Nothing is made up: no reply is shown the stream did not carry.
+// that does not end is a typed failure the thread shows. A local provider returns the reply directly, without a remote session.
 //
 // The app says how it reaches the person (`TurnAccess`), so this knows nothing of Oxy and builds for the web and the tests.
 
@@ -18,8 +18,29 @@ public struct TurnAccess {
   /// for an app that embeds the SDK and names none.
   public let baseURL: String
 
+  /// A host with an on-device text provider may opt out of the network turn.
+  /// Its reply stays in the thread without creating a remote conversation.
+  public let answerOnDevice: ((String) -> String)?
+
+  /// The host owns the data and answers locally. Account-only operations have no
+  /// transport, even if a view asks for history before the first turn.
+  public init(answerOnDevice: (String) -> String) {
+    self.answerOnDevice = answerOnDevice
+    self.api = AuthedAPI(
+      fetch: { _, _ in none },
+      write: { _, _ in none },
+      put: { _, _ in none },
+      patch: { _, _ in none },
+      remove: { _ in none },
+    )
+    self.authorization = { none }
+    self.refresh = { false }
+    self.baseURL = "https://offline.invalid"
+  }
+
   /// The production API's access (an app that embeds the SDK and names no API of its own).
   public init(api: AuthedAPI, authorization: () async -> String?, refresh: () async -> Bool) {
+    self.answerOnDevice = none
     self.api = api
     self.authorization = authorization
     self.refresh = refresh
@@ -33,6 +54,7 @@ public struct TurnAccess {
     refresh: () async -> Bool,
     baseURL: String,
   ) {
+    self.answerOnDevice = none
     self.api = api
     self.authorization = authorization
     self.refresh = refresh
@@ -140,6 +162,11 @@ func runHostedTurn(
   hooks: TurnHooks,
   pairedPhones: Bool,
 ) async -> String? {
+  if let answer = access.answerOnDevice {
+    let reply = answer(store.lastText)
+    store.finish(messageId: store.replyId, text: reply, stored: reply)
+    return none
+  }
   // The turn's context window is the account's that sent it, wherever the app is when it arrives.
   let usage = ContextUsageStore.shared
   // Ghost mode stores nothing: its turns go with no conversation, the thread they carry the whole of it.

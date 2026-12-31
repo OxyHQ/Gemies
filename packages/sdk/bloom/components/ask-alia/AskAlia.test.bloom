@@ -4,7 +4,7 @@ import ChatKit
 import Voice
 
 /// The languages the SDK's catalogs carry for the launcher (`alia.launcher.*` in `locales/<lang>.json`): the ones Mention ships.
-let LAUNCHER_LANGUAGES = ["es", "ca", "ar", "bn", "de", "fr", "hi", "id", "it", "ja", "pt", "ru", "tr", "zh"]
+let LAUNCHER_LANGUAGES: [String] = ["es", "ca", "ar", "bn", "de", "fr", "hi", "id", "it", "ja", "pt", "ru", "tr", "zh"]
 
 test("the launcher speaks the reader's language, and offers a draft longer than each suggestion it reads") {
   let english = askAliaWords("en-GB")
@@ -33,6 +33,21 @@ test("every language the app ships has the launcher's words in its catalog, not 
       #expect(suggestion.text != english.suggestions[index].text)
       #expect(suggestion.draft != english.suggestions[index].draft)
       #expect(suggestion.draft.count > suggestion.text.count)
+    }
+  }
+}
+
+test("the sheet opens the welcome stack with editable prompts in every language and no sample activity") {
+  for locale in LAUNCHER_LANGUAGES + ["en"] {
+    let cards = askAliaCards(locale)
+    let prompts = askAliaWords(locale).suggestions
+    #expect(cards.count == 2)
+    #expect(cards[0].id != cards[1].id)
+    for i in 0..<cards.count {
+      #expect(cards[i].title == prompts[i].text)
+      #expect(cards[i].prompt == prompts[i].draft)
+      #expect(!cards[i].action.isEmpty)
+      #expect(!cards[i].ornament.isEmpty)
     }
   }
 }

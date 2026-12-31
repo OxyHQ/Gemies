@@ -46,6 +46,30 @@ test("loading an empty conversation says it is empty, and one with words is read
   #expect(store.messages.count == 1)
 }
 
+test("an on-device host finishes a turn locally without credentials, transport or a remote conversation") {
+  let store = ChatStore()
+  var calls = 0
+  let access = TurnAccess(answerOnDevice: { prompt in
+    calls += 1
+    return "Echo \(prompt)"
+  })
+  let token = await access.authorization()
+  let refreshed = await access.refresh()
+  #expect(token == none)
+  #expect(!refreshed)
+  store.begin(text: "sample", messageId: "m1", turnId: "t1")
+  let back = await runStoreTurn(store, agent: none, model: none, access: access)
+  #expect(back == none)
+  #expect(calls == 1)
+  #expect(!store.busy)
+  #expect(store.conversationId == none)
+  #expect(store.messages.count == 2)
+  #expect(store.messages[0].text == "sample")
+  #expect(store.messages[1].role == "assistant")
+  #expect(store.messages[1].text == "Echo sample")
+  #expect(store.history.count == 2)
+}
+
 test("a turn adds the person's words at once, streams the reply, then adds it") {
   let store = ChatStore()
   store.begin(text: "Hello", messageId: "m1", turnId: "t1")
