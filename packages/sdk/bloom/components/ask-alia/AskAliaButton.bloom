@@ -38,7 +38,7 @@ public struct AskAliaButton: View {
 
   /// The suggestion its face is reading, none at rest.
   func reading(_ words: AskAliaWords) -> AskAliaSuggestion? {
-    if !suggests || compact || AskAlia.shared.store.busy || AskAlia.shared.call != none || !showing || words.suggestions.isEmpty {
+    if !suggests || compact || !showing || words.suggestions.isEmpty || !AskAlia.shared.canSuggestDraft {
       return none
     }
     return words.suggestions[index % words.suggestions.count]

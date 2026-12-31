@@ -58,6 +58,9 @@ La app puede limpiar su contexto de selección en `onDismiss`.
 - [`AliaChat`](components/gemie-chat/AliaChat.bloom) muestra las tarjetas
   de bienvenida. `GemieHostApp.suggestions` proporciona las preguntas
   rápidas del producto. Las dos opciones preparan un borrador editable.
+  El botón de la barra solo propone frases cuando la hoja está cerrada y el
+  borrador de Alia está vacío. Si hay texto, archivos o herramientas elegidas,
+  volver a tocar el botón recupera lo que la persona estaba preparando.
 - [`ChatThread`](components/gemie-chat/ChatThread.bloom) envía las filas a
   `ConversationScreen` y `ConversationMessage`. [`GemieComposer`](components/gemie-chat/GemieComposer.bloom)
   usa `ConversationEditor`. El SDK aporta el texto enriquecido, los archivos,

@@ -196,6 +196,12 @@ public final class AskAlia {
   /// What the composer of the gemie `id` holds (none: Alia's).
   public func draftOf(_ id: String?) -> String { drafts.text(target(of: id)) }
 
+  /// A suggestion on the launcher opens as a draft. Only offer it when
+  /// opening the sheet cannot replace text, an attachment or a draft choice.
+  public var canSuggestDraft: Bool {
+    !presented && !store.busy && call == none && drafts.of(target(of: none)).isEmpty
+  }
+
   /// The composer of the gemie `id` (none: Alia's) now holds `text`.
   public func keepDraft(_ text: String, of id: String?) { drafts.setText(target(of: id), text) }
 
