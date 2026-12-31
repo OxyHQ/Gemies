@@ -1,5 +1,7 @@
 # La conversación como la hizo Codex, en `.bloom` (2026-12-05)
 
+> Este documento recoge el diseño del 5 de diciembre. Desde el 31 de diciembre, Gemies y Ask Alia usan los componentes de conversación y el editor de Bloom. Para integrar una aplicación, consulta [la guía vigente del SDK](../packages/sdk/bloom/README.md).
+
 Rama `claude/conversation-port` (sale de `claude/gemies-native`). Alcance: el CONTENIDO de la conversación (hilo, filas, burbujas,
 menús de mensaje, escribiendo, citas, fechas); la toolbar no se toca. La especificación viva es el código de Codex
 (`.worktrees/ask-alia-integration`, `packages/sdk/src/components/thread/*`), el oráculo es la app RN `ai.gemies.app.dev.aliapreview` con

@@ -34,15 +34,15 @@
       "noSession": false,
       "native": [
         "packages/sdk/bloom/components/chat-rows/ChatRows.bloom#chatRows",
-        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatTailBubbles"
+        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatIncoming"
       ],
       "verified": "code",
       "impact": 4,
-      "note": "chatRows usa deliveredBubbleTexts del SDK; ChatRows no tiene pruebas (hueco 33). Sin la animación de entrada de GemieBubbleArrival (item aparte)."
+      "note": "La lista guardada usa chatRows y la respuesta en curso usa ChatIncoming. Ambas dibujan cada parte mediante ChatBubble."
     },
     {
       "id": "chat.bubble-arrival-animation",
-      "item": "Entrada animada de cada burbuja que llega (fundido, subida y escala) y turno propio al enviar",
+      "item": "Entrada animada de los mensajes nuevos sin reproducir el historial",
       "ref": "packages/sdk/src/components/thread/GemieBubbleArrival.tsx#GemieBubbleArrival",
       "status": "done",
       "size": "S",
@@ -51,15 +51,16 @@
       "verified": "code",
       "impact": 2,
       "wave": 4,
-      "note": "Como GemieBubbleArrival: la pregunta de la persona entra desde su lado (185 ms), las burbujas de un gemie suben y crecen (240 ms) y las que llegan juntas se escalonan 110 ms; cada burbuja que el stream termina entra en la cola y no vuelve a entrar al guardarse, las respuestas de Alia (plain) no se animan, y leer o cambiar de conversación no reproduce nada (arrivingMessages). Una línea que sale de la vista y vuelve no entra otra vez; con movimiento reducido nada se mueve. Crece desde su esquina inferior de su lado (transformOrigin): la de un gemie desde la inicial y la de la persona desde la final (.anchor, también en Android desde Bloom #2355). Diferencia: en RTL la esquina no se invierte (un transform de Bloom nunca se refleja). No visto en dispositivo.",
+      "note": "El hilo marca las líneas nuevas y descarta el historial, los turnos en espera y las respuestas ya mostradas en directo. Cada MessageArrival se consume una vez. ConversationMessage de Bloom aplica el movimiento de entrada.",
       "native": [
-        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatArrival",
-        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#arrivingLines"
+        "packages/sdk/bloom/components/chat-timeline/ChatTimeline.bloom#arrivingMessages",
+        "packages/sdk/bloom/components/chat-rows/ChatRows.bloom#arrivingLines",
+        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatBubble"
       ]
     },
     {
       "id": "chat.plain-alia-turn",
-      "item": "En el hilo de Alia la respuesta es texto sin burbuja ni nombre; el mensaje del usuario, burbuja discreta a la derecha",
+      "item": "Presentación de la pregunta y la respuesta de Alia con las acciones del turno",
       "ref": "packages/sdk/src/components/thread/ThreadRow.tsx#ThreadRow",
       "status": "done",
       "covers": [
@@ -73,12 +74,13 @@
       "blocker": "none",
       "noSession": false,
       "native": [
-        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatPlainTurn",
-        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatTailPlain"
+        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatBubble",
+        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatReplyActions",
+        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatIncoming"
       ],
-      "verified": "preview",
+      "verified": "code",
       "impact": 5,
-      "note": "Visto con /c/preview-alia: respuesta sin burbuja, fila de iconos copiar y más bajo la última respuesta."
+      "note": "El diseño de texto plano de la versión anterior se retiró. Ask Alia y Gemies usan ConversationMessage durante la respuesta y al guardarla. Se conservan el contenido enriquecido y las acciones propias de Alia."
     },
     {
       "id": "chat.gemie-avatar",
@@ -123,12 +125,12 @@
       "noSession": false,
       "native": [
         "packages/sdk/bloom/components/gemie-chat/ChatRichBlocks.bloom#ReplyBody",
-        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatPlainTurn"
+        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatMessageContent"
       ],
       "verified": "code",
       "impact": 5,
       "wave": 2,
-      "note": "ReplyBody corta la respuesta como ReplyMarkdown (texto + bloques) y pinta el texto con Markdown de Bloom: tamaño lg en Alia y md en burbujas, en curso con streaming. Los enlaces se abren fuera de la app (Bloom no tiene navegador interno). Las tablas GFM se dibujan como tablas en la web y en Android (Bloom #2250). Faltan resaltado y citas."
+      "note": "ReplyBody separa el texto y los bloques y delega el contenido en Markdown de Bloom. Admite tablas en la web y Android y abre los enlaces fuera de la app. Faltan resaltado y citas."
     },
     {
       "id": "chat.markdown-streaming",
@@ -137,10 +139,13 @@
       "status": "done",
       "blocker": "none",
       "noSession": false,
-      "native": ["packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatStreamingWords"],
-      "verified": "preview",
+      "native": [
+        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatIncoming",
+        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatMessageContent"
+      ],
+      "verified": "code",
       "impact": 4,
-      "note": "Markdown(...).streaming() de Bloom; visto con la respuesta de ejemplo de la vista previa palabra a palabra."
+      "note": "ChatIncoming pasa el estado de la respuesta en curso a ReplyBody mediante ChatBubble y ChatMessageContent."
     },
     {
       "id": "chat.code-blocks",
@@ -150,11 +155,13 @@
       "size": "S",
       "blocker": "bloom:chat-markdown-extend",
       "noSession": false,
-      "native": ["packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatBubbleWords"],
-      "verified": "preview",
+      "native": [
+        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatMessageContent"
+      ],
+      "verified": "code",
       "impact": 3,
       "wave": 2,
-      "note": "Se ve la etiqueta de lenguaje («ts») en un recuadro; no hay botón de copiar ni resaltado de sintaxis en la web nueva."
+      "note": "El cuerpo de la respuesta reconoce bloques con lenguaje. Faltan acciones para copiar un bloque individual y el resaltado de sintaxis."
     },
     {
       "id": "chat.citations",
@@ -551,7 +558,7 @@
         "packages/sdk/bloom/components/gemie-chat/ChatWork.bloom#workLine",
         "packages/sdk/bloom/components/gemie-chat/ChatWork.bloom#thoughtOpener",
         "packages/sdk/bloom/state/chat-kit/ChatWork.bloom#turnElapsed",
-        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatPlainTurn"
+        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatBubble"
       ],
       "verified": "code",
       "impact": 3,
@@ -1152,12 +1159,12 @@
       "blocker": "none",
       "noSession": false,
       "native": [
-        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatPlainActions",
+        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatReplyActions",
         "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatBubble"
       ],
-      "verified": "preview",
+      "verified": "code",
       "impact": 4,
-      "note": "Menú de pulsación larga/clic derecho y botón bajo la respuesta de Alia (visto el menú: Copy)."
+      "note": "La acción de copiar está en el menú de cada mensaje y bajo la respuesta de Alia."
     },
     {
       "id": "chat.reply-to",
@@ -1209,12 +1216,13 @@
       "blocker": "none",
       "noSession": false,
       "native": [
-        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatSelectionMark",
+        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatLines",
+        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatBubble",
         "packages/sdk/bloom/state/chat-kit/ChatSelection.bloom#selectedText"
       ],
-      "verified": "preview",
+      "verified": "code",
       "impact": 3,
-      "note": "Visto en la web nueva: «2 selected» con casillas marcadas y botón de copiar."
+      "note": "ConversationScreen y ConversationMessage comparten la selección. La cabecera indica el recuento y permite copiar el texto elegido."
     },
     {
       "id": "chat.turn-menu",
@@ -1225,8 +1233,8 @@
       "blocker": ["bloom:chat-audio-playback", "bloom:chat-composer-banner-dom"],
       "noSession": false,
       "native": [
-        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatTurnMenu",
-        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatFeedbackRows"
+        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatBubble",
+        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatReplyActions"
       ],
       "verified": "code",
       "impact": 4,
@@ -1241,11 +1249,11 @@
       "blocker": "none",
       "noSession": false,
       "native": [
-        "packages/sdk/bloom/components/gemie-chat/ChatRowActions.web.bloom#ChatRowActions"
+        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatBubble"
       ],
-      "verified": "preview",
+      "verified": "code",
       "impact": 2,
-      "note": "Diferencia por plataforma: en móvil la acción es la pulsación larga; en la web hay un «…» al pasar el ratón (visto). La original muestra el emoji y responder sueltos."
+      "note": "ChatBubble pasa moreLabel y las acciones a ConversationMessage. ThreadHoverFrame de Bloom muestra el menú al pasar el puntero. En pantallas táctiles se abre con pulsación larga."
     },
     {
       "id": "chat.reactions",
@@ -2634,7 +2642,7 @@
       "native": [
         "packages/sdk/bloom/state/chat-kit/ChatModel.bloom#selectionLabel",
         "packages/sdk/bloom/components/gemie-chat/ChatFiles.bloom#ChatStoredFile",
-        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatTailPlain"
+        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatIncoming"
       ],
       "verified": "code",
       "impact": 3,
