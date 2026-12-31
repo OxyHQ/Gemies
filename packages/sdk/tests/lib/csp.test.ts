@@ -1,7 +1,9 @@
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import type { OxyCspExtensions } from '@oxy.so/core/server';
 import { describe, expect, it } from 'vitest';
+import * as serverCsp from '../../../server/src/csp';
 import { GEMIES_SDK_CSP, withGemiesSdkCsp } from '../../src/csp';
 import { VOICE_WORKLETS_REVISION, VOICE_WORKLETS_URL } from '../../src/lib/voice-worklets';
 
@@ -58,6 +60,17 @@ describe('@gemies/sdk/csp', () => {
       imgSrc: ['https://api.gemies.ai', 'blob:'],
       mediaSrc: ['https://api.gemies.ai'],
     });
+  });
+
+  it('is what `@gemies/server/csp` gives a backend, which a host composes the same way', () => {
+    expect(serverCsp.GEMIES_SDK_CSP).toEqual(GEMIES_SDK_CSP);
+    const host = {
+      connectSrc: ['https://api.example.test'],
+      frameSrc: ['https://x.test'],
+    } satisfies OxyCspExtensions;
+    const composed: OxyCspExtensions = serverCsp.withGemiesSdkCsp(host);
+    expect(composed).toEqual(withGemiesSdkCsp(host));
+    expect(serverCsp.withGemiesSdkCsp()).toEqual(withGemiesSdkCsp());
   });
 
   it('is a leaf entry: nothing it imports reaches React or React Native', () => {

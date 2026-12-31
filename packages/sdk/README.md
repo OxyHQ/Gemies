@@ -49,10 +49,12 @@ Alia's avatar is Bloom's character (`AgentAvatar`), drawn as SVG on web and nati
 
 A web app with a Content-Security-Policy composes the SDK's into its own instead of listing
 Alia's origins by hand: `@gemies/sdk/csp` exports `GEMIES_SDK_CSP` and `withGemiesSdkCsp(extensions)`
-in the shape of `@oxy.so/core`'s `OxyCspExtensions` (a leaf entry, safe on a server):
+in the shape of `@oxy.so/core`'s `OxyCspExtensions` (a leaf entry). A backend or build script that
+writes the headers imports the same declaration from `@gemies/server/csp` (the SDK's tests hold the
+two equal), so it does not install this package and its React Native peers:
 
 ```ts
-import { withGemiesSdkCsp } from '@gemies/sdk/csp';
+import { withGemiesSdkCsp } from '@gemies/server/csp';
 app.use(createOxySecurityHeaders({ csp: withGemiesSdkCsp(APP_CSP_EXTENSIONS) }));
 ```
 

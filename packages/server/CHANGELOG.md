@@ -1,5 +1,15 @@
 # @gemies/server
 
+## 2.1.0
+
+- **`@gemies/server/csp`**: `GEMIES_SDK_CSP` and `withGemiesSdkCsp`, the Content-Security-Policy a
+  page embedding the Gemies SDK needs, for the backend that writes that page's headers. The same
+  declaration as `@gemies/sdk/csp` (the SDK's tests hold the two equal), so a server no longer
+  installs `@gemies/sdk`, a React Native package whose peers (Expo, React Native, Metro) come with
+  it. Typed structurally (`GemiesSdkCsp`, `GemiesHostCsp`): `@oxy.so/core`'s `OxyCspExtensions` goes
+  in and comes out; no new dependency. Production origins only: an app that points the SDK at
+  another API (`EXPO_PUBLIC_GEMIES_API_URL`) adds that origin itself.
+
 ## 2.0.0
 
 - **Breaking — `requester` is `actingFor`.** `createGemieForOxyService` and

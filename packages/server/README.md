@@ -84,6 +84,19 @@ silently dropped frame.
 - **Non-2xx**, as `GemieRequestError` with `status` and, when the body carried
   one, `code`. The body's prose is deliberately not retained.
 
+### A page's Content-Security-Policy
+
+`@gemies/server/csp` exports `GEMIES_SDK_CSP` and `withGemiesSdkCsp(extensions)`: the origins a
+page that embeds the Gemies SDK loads from (its API and WebSocket, the avatar runtime and voice
+worklets on `https://gemies.ai`), in the shape of `@oxy.so/core`'s `OxyCspExtensions`. It is the
+declaration of `@gemies/sdk/csp` (the SDK's tests hold the two equal), here so a backend composes
+it without installing the SDK and its React Native peers:
+
+```ts
+import { withGemiesSdkCsp } from '@gemies/server/csp';
+app.use(createOxySecurityHeaders({ csp: withGemiesSdkCsp(APP_CSP_EXTENSIONS) }));
+```
+
 ### Errors
 
 ```ts

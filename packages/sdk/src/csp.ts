@@ -10,7 +10,8 @@
  *
  * Every source is derived from `lib/origins.ts`, the values the SDK's own URLs start from, and a
  * test fails if the SDK's source names an origin this does not declare. A leaf entry: no React,
- * no React Native, safe to import from a server.
+ * no React Native. A server takes the same declaration from `@gemies/server/csp`, without installing
+ * this package and its React Native peers; `tests/lib/csp.test.ts` holds the two equal.
  */
 
 import type { OxyCspDirective, OxyCspExtensions } from '@oxy.so/core/server';

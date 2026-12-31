@@ -1,6 +1,6 @@
 {
   "name": "@gemies/server",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "The Gemies server client: one typed event stream for a backend that calls the Gemies product API",
   "license": "Apache-2.0",
   "repository": {
@@ -33,6 +33,16 @@
       "require": {
         "types": "./dist/internal.d.cts",
         "default": "./dist/internal.cjs"
+      }
+    },
+    "./csp": {
+      "import": {
+        "types": "./dist/csp.d.ts",
+        "default": "./dist/csp.js"
+      },
+      "require": {
+        "types": "./dist/csp.d.cts",
+        "default": "./dist/csp.cjs"
       }
     }
   },
@@ -71,6 +81,9 @@
     "*": {
       "internal": [
         "./dist/internal.d.cts"
+      ],
+      "csp": [
+        "./dist/csp.d.cts"
       ]
     }
   }
