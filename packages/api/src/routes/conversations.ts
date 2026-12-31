@@ -66,7 +66,7 @@ import { authenticateToken, authenticateTokenOrApiKey } from '../middleware/auth
 import type { Request, Response } from 'express';
 import { log } from '../lib/logger.js';
 import { z } from 'zod';
-import { ALIA_GEMIE_ID, publicAgentId } from '../domain/alia-gemie.js';
+import { ALIA_GEMIE_ID } from '../domain/alia-gemie.js';
 import { collectionsRouter, patchConversationMarks } from './conversation-collections.js';
 import { publishCollections } from '../lib/realtime/collections.js';
 
@@ -343,7 +343,8 @@ router.post('/new', authenticateToken, async (req: Request, res: Response) => {
         id: group.conversation.conversationId,
         title: group.conversation.title,
         source: group.conversation.source,
-        agentId: publicAgentId(group.conversation.agentId),
+        // A group is a room: it names no gemie (`wireGemieId`).
+        agentId: null,
         memberAgentIds: group.memberAgentIds,
         app: group.conversation.originApp,
         createdAt: group.conversation.createdAt,
@@ -391,7 +392,7 @@ router.post('/new', authenticateToken, async (req: Request, res: Response) => {
       id: conversation.conversationId,
       title: conversation.title,
       source: conversation.source,
-      agentId: publicAgentId(conversation.agentId),
+      agentId: conversation.agentId,
       threadId: conversation.agentThreadId,
       app: conversation.originApp,
       createdAt: conversation.createdAt,

@@ -19,10 +19,10 @@ import { findLiveShare, shareTokenHash } from '../db/chat/conversationShareRepos
 import { listMessages } from '../db/chat/messageRepository.js';
 import { getDb } from '../db/index.js';
 import { agentPromptName, attachAgentIdentity } from '../lib/agent-identity.js';
+import { roomConversationIdsFor, wireGemieId } from '../lib/chat/conversation-summary.js';
 import { log } from '../lib/logger.js';
 import { sharedMessagesOf, type SharedAgent } from '../lib/shared-conversation.js';
 import { checkWindowLimit } from '../lib/sliding-window-limiter.js';
-import { publicAgentId } from '../domain/alia-gemie.js';
 
 const router = Router();
 
@@ -36,9 +36,14 @@ const SHARED_READS_PER_MINUTE = 60;
 /** The shape of a token `shareConversation` mints: 32 bytes, base64url. */
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 
-/** The conversation's gemie as the shared page names it; Alia's is unnamed there, as she always was. */
-async function conversationAgent(conversationAgentId: string): Promise<SharedAgent | undefined> {
-  const agentId = publicAgentId(conversationAgentId);
+/** The conversation's gemie as the shared page names it, Alia's like any other; a room names none. */
+async function conversationAgent(
+  conversation: NonNullable<Awaited<ReturnType<typeof findConversation>>>,
+): Promise<SharedAgent | undefined> {
+  const rooms = await roomConversationIdsFor(getDb(), conversation.oxyUserId, [
+    conversation.conversationId,
+  ]);
+  const agentId = wireGemieId(conversation.agentId, rooms.has(conversation.conversationId));
   if (agentId === null) return undefined;
   const agent = await findAgentById(getDb(), agentId);
   if (agent === null) return undefined;
@@ -97,7 +102,7 @@ router.get('/:token', async (req: Request, res: Response) => {
 
     const [rows, agent] = await Promise.all([
       listMessages(getDb(), share.oxyUserId, share.conversationId),
-      conversationAgent(conversation.agentId),
+      conversationAgent(conversation),
     ]);
     res.json({
       title: conversation.title,

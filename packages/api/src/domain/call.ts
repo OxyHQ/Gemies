@@ -234,7 +234,7 @@ export interface CallWire {
   readonly endReason: CallEndReason | null;
   /** The telephony provider a phone call runs on; `null` on `app`. */
   readonly provider: CallProviderId | null;
-  /** The gemie, by its public id: `null` is Alia, as everywhere on the wire. */
+  /** The gemie, by its id (Alia's included). */
   readonly agentId: string | null;
   /** The gemie's name when the call was placed. */
   readonly agentName: string | null;

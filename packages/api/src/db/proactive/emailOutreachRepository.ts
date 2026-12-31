@@ -5,8 +5,7 @@
  * else reads or writes them.
  */
 
-import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
-import { ALIA_GEMIE_ID } from '../../domain/alia-gemie.js';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { Executor } from '../index.js';
 import { agentInboxItems } from '../schema/agent-runtime.js';
 import { agentWorkItems } from '../schema/agent-work.js';
@@ -21,13 +20,6 @@ import {
 /** No row is ON, for Alia and for an agent's own mailbox alike. */
 export const EMAIL_ALERTS_DEFAULT = true;
 
-/** The ADR 0034 rollout can still read a pre-0136 Alia preference from the null row. */
-function gemieIs(agentId: string) {
-  return agentId === ALIA_GEMIE_ID
-    ? or(eq(emailAlertPreferences.agentId, agentId), isNull(emailAlertPreferences.agentId))
-    : eq(emailAlertPreferences.agentId, agentId);
-}
-
 /** Whether this person wants to hear about important email from this gemie (Alia's: their own Inbox). */
 export async function isEmailAlertEnabled(
   db: Executor,
@@ -37,8 +29,12 @@ export async function isEmailAlertEnabled(
   const [row] = await db
     .select({ enabled: emailAlertPreferences.enabled })
     .from(emailAlertPreferences)
-    .where(and(eq(emailAlertPreferences.oxyUserId, oxyUserId), gemieIs(agentId)))
-    .orderBy(sql`${emailAlertPreferences.agentId} nulls last`)
+    .where(
+      and(
+        eq(emailAlertPreferences.oxyUserId, oxyUserId),
+        eq(emailAlertPreferences.agentId, agentId),
+      ),
+    )
     .limit(1);
   return row?.enabled ?? EMAIL_ALERTS_DEFAULT;
 }
@@ -51,9 +47,8 @@ export async function listEmailAlertPreferences(
   const rows = await db
     .select({ agentId: emailAlertPreferences.agentId, enabled: emailAlertPreferences.enabled })
     .from(emailAlertPreferences)
-    .where(eq(emailAlertPreferences.oxyUserId, oxyUserId))
-    .orderBy(sql`${emailAlertPreferences.agentId} nulls first`);
-  return new Map(rows.map((row) => [row.agentId ?? ALIA_GEMIE_ID, row.enabled]));
+    .where(eq(emailAlertPreferences.oxyUserId, oxyUserId));
+  return new Map(rows.map((row) => [row.agentId, row.enabled]));
 }
 
 export async function setEmailAlertPreference(

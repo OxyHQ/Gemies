@@ -53,8 +53,9 @@ comprobable; aquí está el texto completo. Antes de tocar un área lee su doc
   configuración: `memory_store = 'nilo'`, `reach = 'person'`, `mailbox = false`,
   `task_authority = 'standing'` y sin grant `computer`. Decide por esos atributos, nunca por su id
   ni por un `agentId` nulo. El único sitio que habla el lane `{ type: 'alia' }` de Oxy es
-  `lib/gemie-oxy-actor.ts` (y el cliente de Oxy en `tools/oxy-services.ts`); el wire público aún
-  escribe a Alia como sin `agentId` (`publicAgentId`).
+  `lib/gemie-oxy-actor.ts` (y el cliente de Oxy en `tools/oxy-services.ts`); el wire público
+  nombra sus conversaciones con su id, como las de cualquier gemie, y solo una sala va sin
+  `agentId` (`wireGemieId`).
 - **La conversación es del SDK (ADR 0018).** El hilo, sus tarjetas, el panel de pensamiento, el
   compositor con su selector de nivel y la llamada de voz los dibuja `GemieChatContent`
   (`packages/sdk`), el mismo que monta el bottom sheet. La app solo pone lo suyo (sidebar,

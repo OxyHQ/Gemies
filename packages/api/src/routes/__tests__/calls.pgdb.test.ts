@@ -4,6 +4,7 @@
  * or gemie goes, and the `calls` tool over all of it.
  */
 
+import { ALIA_GEMIE_ID } from '../../domain/alia-gemie';
 import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -106,7 +107,7 @@ describe('placing a call', () => {
       .from(accountEvents)
       .where(and(eq(accountEvents.oxyUserId, user), eq(accountEvents.type, 'call')));
     expect(events.map((event) => event.data)).toMatchObject([
-      { event: 'call.ringing', call: { id: call.id, status: 'ringing', agentId: null } },
+      { event: 'call.ringing', call: { id: call.id, status: 'ringing', agentId: ALIA_GEMIE_ID } },
     ]);
   });
 

@@ -8,7 +8,6 @@
  * crashed without saying `idle` stops showing, and a client that reconnects mid-turn hears it again.
  */
 
-import { publicAgentId } from '../../domain/alia-gemie.js';
 import {
   ACTIVITY_HEARTBEAT_MS,
   ACTIVITY_TTL_MS,
@@ -28,7 +27,7 @@ export interface ActorActivityInput {
   readonly oxyUserId: string;
   readonly conversationId: string | null;
   readonly sessionId?: string;
-  /** The gemie's stored id (`agents.id`); published as its public id. `null`: no gemie. */
+  /** The gemie's stored id (`agents.id`), published as it is. `null`: no gemie. */
   readonly agentId: string | null;
   readonly name?: string | null;
 }
@@ -39,7 +38,7 @@ export function startActorActivity(input: ActorActivityInput): ActorActivity {
   let timer: ReturnType<typeof setInterval> | null = null;
   let ended = false;
   const actor = {
-    agentId: input.agentId === null ? null : publicAgentId(input.agentId),
+    agentId: input.agentId,
     ...(input.name === undefined ? {} : { name: input.name }),
   };
 

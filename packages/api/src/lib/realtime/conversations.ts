@@ -18,7 +18,6 @@ import { getDb } from '../../db/index.js';
 import { findConversation, unreadPerAgent } from '../../db/chat/conversationRepository.js';
 import { listMessagesFromSeq } from '../../db/chat/messageRepository.js';
 import { toClientMessages } from '../chat/client-message.js';
-import { publicAgentId } from '../../domain/alia-gemie.js';
 import { summarizeConversations } from '../chat/conversation-summary.js';
 import { log } from '../logger.js';
 import { publishAccountEvent } from './publish.js';
@@ -66,8 +65,9 @@ export async function publishConversation(
     }
     await publishAccountEvent(oxyUserId, 'conversation', {
       conversation,
-      // The gemie's whole thread (many conversations): the sidebar's gemie row shows this.
-      thread: { agentId: publicAgentId(row.agentId), unreadCount: unread.get(row.agentId) ?? 0 },
+      // The gemie's whole thread (many conversations): the sidebar's gemie row shows this. A room
+      // names no gemie, as its row does.
+      thread: { agentId: conversation?.agentId ?? null, unreadCount: unread.get(row.agentId) ?? 0 },
       ...(messages === null || messages.length === 0 ? {} : { appended: messages }),
       ...(reload ? { reload: true } : {}),
     });
@@ -89,7 +89,7 @@ export async function publishConversationDeleted(
   if (agentId !== undefined) {
     try {
       const unread = await unreadPerAgent(getDb(), oxyUserId, [agentId]);
-      thread = { agentId: publicAgentId(agentId), unreadCount: unread.get(agentId) ?? 0 };
+      thread = { agentId, unreadCount: unread.get(agentId) ?? 0 };
     } catch (err: unknown) {
       log.chat.warn({ err, conversationId }, 'Could not total a gemie thread after a delete');
     }

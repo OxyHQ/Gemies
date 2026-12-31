@@ -36,10 +36,10 @@ import {
   CONNECTED_ACCOUNT_GROUP_REPLIES,
   CONNECTED_ACCOUNT_REPLIES,
 } from '../db/schema/integrations.js';
-import { ALIA_GEMIE_ID } from '../domain/alia-gemie.js';
 import type { StoredAgentIdentity } from '../domain/agent.js';
 import { loadGrantableGemie, refusalMessage, refusalStatus } from '../lib/agent-account.js';
 import { agentPromptName, attachAgentIdentities } from '../lib/agent-identity.js';
+import { loadAliaGemie } from '../lib/alia-gemie.js';
 import {
   availablePlatforms,
   endAccountSession,
@@ -138,26 +138,29 @@ function serializeAccount(account: ConnectedAccountRow, grants: readonly Connect
 }
 
 /**
- * The gemies the panel offers: Alia, the person's own active gemies with an Oxy account, and any
- * other gemie already granted one of their accounts (one they act as, granted from its editor).
+ * The gemies the panel offers: the default gemie first (ADR 0034 §4, Alia's), then the person's own
+ * active gemies with an Oxy account and any other gemie already granted one of their accounts (one
+ * they act as, granted from its editor). Each row once, by its id, whichever way it came.
  */
 async function gemiesOffered(
   oxyUserId: string,
   grants: readonly ConnectedAccountGrant[],
 ): Promise<{ id: string; name: string }[]> {
-  const own = await listActiveAgentsByAuthor(getDb(), oxyUserId);
-  const rows = new Map<string, { _id: string; identity: StoredAgentIdentity }>();
+  const [first, own] = await Promise.all([
+    loadAliaGemie(),
+    listActiveAgentsByAuthor(getDb(), oxyUserId),
+  ]);
+  // A row already listed is skipped, whichever row it is.
+  const listed = new Set<string>([first._id]);
+  const rows: { _id: string; identity: StoredAgentIdentity }[] = [];
   for (const row of [...own, ...grants.map((grant) => ({ _id: grant.agentId, ...grant }))]) {
-    if (row._id !== ALIA_GEMIE_ID && row.identity.source === 'oxy' && !rows.has(row._id)) {
-      rows.set(row._id, { _id: row._id, identity: row.identity });
+    if (row.identity.source === 'oxy' && !listed.has(row._id)) {
+      listed.add(row._id);
+      rows.push({ _id: row._id, identity: row.identity });
     }
   }
-  const named = await attachAgentIdentities([...rows.values()]);
-  return [
-    // Her Oxy account does not exist yet (ADR 0034), so her name is not Oxy's to give.
-    { id: ALIA_GEMIE_ID, name: 'Alia' },
-    ...named.map((gemie) => ({ id: gemie._id, name: agentPromptName(gemie) })),
-  ];
+  const named = await attachAgentIdentities(rows);
+  return [first, ...named].map((gemie) => ({ id: gemie._id, name: agentPromptName(gemie) }));
 }
 
 /**

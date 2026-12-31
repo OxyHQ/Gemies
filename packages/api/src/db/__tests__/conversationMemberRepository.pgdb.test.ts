@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ROOM_GEMIE_ID } from '../../domain/alia-gemie';
+import { ALIA_GEMIE_ID, ROOM_GEMIE_ID } from '../../domain/alia-gemie';
+import { summarizeConversations } from '../../lib/chat/conversation-summary';
 import { and, eq } from 'drizzle-orm';
 import { type ApiDatabase, connectPostgres } from '../index';
 import { conversationMembers } from '../schema/chat';
@@ -8,7 +9,12 @@ import {
   listGroupMembers,
   listGroupMembersFor,
 } from '../chat/conversationMemberRepository';
-import { deleteConversation, findConversation } from '../chat/conversationRepository';
+import {
+  createConversation,
+  deleteConversation,
+  findConversation,
+} from '../chat/conversationRepository';
+import { createSpace } from '../spaces/spaceRepository';
 
 /**
  * Group conversations against a REAL server: the migration's constraints (one row per member, one
@@ -90,5 +96,32 @@ describe('group conversations', () => {
         and(eq(conversationMembers.oxyUserId, OWNER), eq(conversationMembers.conversationId, id)),
       );
     expect(left).toEqual([]);
+  });
+});
+
+describe('the wire', () => {
+  it('names Alia’s gemie on her own conversation and no gemie on a room, though both rows hold her id', async () => {
+    const own = newId();
+    const grouped = newId();
+    await createConversation(db, {
+      oxyUserId: OWNER,
+      conversationId: own,
+      title: 'Alia',
+      source: 'app',
+      agentId: ALIA_GEMIE_ID,
+    });
+    await group(grouped, ['a', 'b']);
+    const space = await createSpace(db, { oxyUserId: OWNER, name: 'Room', instructions: '' });
+    const rows = await Promise.all(
+      [own, grouped, space.conversationId].map((id) => findConversation(db, OWNER, id)),
+    );
+    expect(rows.map((row) => row?.agentId)).toEqual([ALIA_GEMIE_ID, ROOM_GEMIE_ID, ROOM_GEMIE_ID]);
+
+    const wire = await summarizeConversations(
+      db,
+      OWNER,
+      rows.flatMap((row) => (row ? [row] : [])),
+    );
+    expect(wire.map((summary) => summary.agentId)).toEqual([ALIA_GEMIE_ID, null, null]);
   });
 });

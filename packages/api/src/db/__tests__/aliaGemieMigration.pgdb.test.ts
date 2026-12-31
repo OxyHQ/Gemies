@@ -14,10 +14,6 @@ import {
 } from '../agents/agentRepository';
 import { TEST_CHARACTER } from './support/agent-character';
 import { findAutomationDefinitionById } from '../automation/automationDefinitionRepository';
-import {
-  isEmailAlertEnabled,
-  listEmailAlertPreferences,
-} from '../proactive/emailOutreachRepository';
 import { closePostgres, connectPostgres, type ApiDatabase } from '../index';
 
 /**
@@ -208,11 +204,10 @@ describe('0136: the rows that spelled Alia as null now name her gemie', () => {
         await tx.execute(sql`insert into email_outreach_decisions (id, mailbox_account_id, message_id, oxy_user_id, agent_id, verdict) values
           (${randomUUID()}, ${person}, ${alias.mailbox}, ${person}, null, 'important')`);
 
-        // The rollout window: the image that runs reads the pre-cut spellings as Alia's gemie.
+        // The rollout window: the image that runs reads a pre-cut task as Alia's gemie. Email
+        // switches no longer read a null row: 0139 made the column NOT NULL, so none exists.
         const window = {
           task: (await findAutomationDefinitionById(tx, alias.aliaTask))?.actorSelection,
-          alerts: await isEmailAlertEnabled(tx, person, ALIA_GEMIE_ID),
-          switches: await listEmailAlertPreferences(tx, person),
         };
 
         for (const statement of statements(REWRITE)) await tx.execute(sql.raw(statement));
@@ -257,8 +252,6 @@ describe('0136: the rows that spelled Alia as null now name her gemie', () => {
     expect(observed).toEqual({
       window: {
         task: { mode: 'fixed', agentId: ALIA_GEMIE_ID },
-        alerts: false,
-        switches: new Map([[ALIA_GEMIE_ID, false]]),
       },
       alerts: { switch: ALIA_GEMIE_ID },
       decisions: { [alias.mailbox]: ALIA_GEMIE_ID },
