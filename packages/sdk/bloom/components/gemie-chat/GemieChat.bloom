@@ -14,7 +14,6 @@
 
 import Api
 import ChatKit
-import ComposerSuggestions
 import Conversation
 import GemieCall
 import Realtime
@@ -257,7 +256,7 @@ public struct GemieChat: View {
       if let welcomeView = empty, store.state != .ready && spoken.isEmpty {
         welcomeView()
         .bottomToolbar(
-          welcomeComposer(foot),
+          composer(foot, welcome: GemieHost.shared.host?.suggestions ?? []),
           { placement: "overlay", scrollEdge: "none", keyboard: "follow", tabs: true },
         )
         .toastHost()
@@ -434,7 +433,7 @@ public struct GemieChat: View {
   }
 
   /// The composer.
-  func composer(_ foot: ChatFootState) -> some View {
+  func composer(_ foot: ChatFootState, welcome: [GemieSuggestion] = []) -> some View {
     VStack(alignment: .center, spacing: .xs) {
       // Where the person's words are when they are not in the turn being answered yet, and the CLI's question waiting for them.
       if let followUp = store.followUp { ChatFollowUp(state: followUp, agentName: askerName()) }
@@ -472,6 +471,7 @@ public struct GemieChat: View {
         // Closed while the thread is read, and while a usage limit's dialog says what stands in the way (`closed || loading`).
         disabled: store.limit != none || reading(),
         starters: starters,
+        welcome: welcome,
         firstTurn: store.messages.isEmpty && store.earlier.isEmpty && !foot.busy,
         onStarter: { prompt in sendWords(prompt) },
         images: offer(GEMIE_FEATURE_IMAGES),
@@ -479,21 +479,6 @@ public struct GemieChat: View {
         onCanvas: { canvasOpen = true },
         onShare: { kind in sharing = kind },
       )
-    }
-  }
-
-  /// An empty conversation's composer: the host app's suggestions over it (`GemieHostApp.suggestions`, the React SDK's
-  /// `welcomeSuggestions`), a press putting its words in the composer; with none, the composer alone.
-  func welcomeComposer(_ foot: ChatFootState) -> some View {
-    let offered = GemieHost.shared.host?.suggestions ?? []
-    VStack(alignment: .leading, spacing: .xs) {
-      if !offered.isEmpty {
-        ComposerSuggestions(
-          rows: welcomeSuggestionRows(offered),
-          onPick: { id in if let words = suggestionText(offered, id) { write(words) } },
-        )
-      }
-      composer(foot)
     }
   }
 }
@@ -516,9 +501,4 @@ struct ChatFootState {
   let notice: String?
   let reply: ChatReply?
   let questions: [ChatQuestion]
-}
-
-/// The rows of the host app's suggestions over an empty conversation's composer: each a whole line.
-func welcomeSuggestionRows(_ suggestions: [GemieSuggestion]) -> [SuggestionRow] {
-  suggestions.map { s in SuggestionRow(id: s.id, before: s.text, match: "", after: "", selected: false) }
 }
