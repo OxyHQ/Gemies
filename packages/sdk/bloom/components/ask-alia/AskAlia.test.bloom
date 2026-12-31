@@ -61,7 +61,13 @@ func askGemieSteps() -> [String] {
   let ask = AskAlia(account: "ask-gemie-test")
   var steps: [String] = []
   steps.append("signed out opens: \(ask.open(gemie: "sindi")), sign-ins \(signIns), on \(ask.gemie ?? "Alia")")
+  ask.openDraft("Hidden")
+  steps.append("signed out presented: \(ask.presented), sign-ins \(signIns)")
   signedIn = true
+  ask.openDraft("A draft")
+  steps.append("presented: \(ask.presented), draft \(ask.draftOf(none))")
+  ask.dismiss()
+  steps.append("dismissed: \(!ask.presented), draft \(ask.draftOf(none))")
   steps.append("Alia opens: \(ask.open(draft: "For Alia")), titled \(ask.title)")
   steps.append("Sindi opens: \(ask.open(gemie: "sindi", draft: "Flats in Barcelona")), on \(ask.gemie ?? "Alia"), draft \(ask.draftOf("sindi"))")
   steps.append("Sindi's thread is the account's: \(ask.thread(of: "sindi").account)")
@@ -77,6 +83,9 @@ test("the sheet opens on the gemie it is asked, each with its own draft, and on 
   #expect(
     await askGemieSteps() == [
       "signed out opens: false, sign-ins 1, on Alia",
+      "signed out presented: false, sign-ins 2",
+      "presented: true, draft A draft",
+      "dismissed: true, draft A draft",
       "Alia opens: true, titled Alia",
       "Sindi opens: true, on sindi, draft Flats in Barcelona",
       "Sindi's thread is the account's: ask-gemie-test",
