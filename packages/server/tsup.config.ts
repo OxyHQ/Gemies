@@ -7,7 +7,7 @@ import { defineConfig } from 'tsup';
  * TypeScript the way `@gemies/sdk` does for Metro, would be unusable there.
  */
 export default defineConfig({
-  entry: ['src/index.ts', 'src/internal.ts'],
+  entry: ['src/index.ts', 'src/internal.ts', 'src/csp.ts'],
   format: ['esm', 'cjs'],
   target: 'node22',
   platform: 'node',

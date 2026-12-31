@@ -126,6 +126,24 @@ try {
 
 if (loaded !== 2) problems.push(`Only ${loaded} of 2 entry points loaded.`);
 
+// `./csp`, the SDK's CSP for a server, must load both ways and carry its sources.
+for (const [condition, file] of [
+  ['require', './dist/csp.cjs'],
+  ['import', './dist/csp.js'],
+]) {
+  try {
+    const csp =
+      condition === 'require'
+        ? require(file)
+        : await import(new URL(file, `file://${PACKAGE_ROOT}/`).href);
+    if (typeof csp.withGemiesSdkCsp !== 'function' || !csp.GEMIES_SDK_CSP?.connectSrc?.length) {
+      problems.push(`${file} does not export GEMIES_SDK_CSP and withGemiesSdkCsp.`);
+    }
+  } catch (error) {
+    problems.push(`${condition} of ${file} threw: ${error.message}`);
+  }
+}
+
 /**
  * The assertions above encode the RULE. This compiles the actual consumer.
  *
