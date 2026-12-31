@@ -6,7 +6,6 @@
 
 import ChatKit
 import Voice
-import lazy { AskAliaScreen } from "./AskAliaScreen"
 
 /// The widest a phrase grows the launcher, in points (`maxVoiceCaptionWidth`, the SDK's 240).
 let LAUNCHER_READING = 240.0
@@ -34,10 +33,8 @@ public struct AskAliaButton: View {
   @State private var awake: Int = SUGGESTIONS_AWAKE
   /// The width the phrase it reads asks of it (`target`), none while it rests on its title.
   @State private var width: Double? = none
-  /// This launcher's sheet is open: it unfolds from the launcher's glass (`glassID`) and folds back into it.
-  @State private var open: Bool = false
+  /// The app's sheet unfolds from this launcher's glass while it is on screen.
   @Namespace private var scope
-  private let viewport = Viewport.shared
 
   /// The suggestion its face is reading, none at rest.
   func reading(_ words: AskAliaWords) -> AskAliaSuggestion? {
@@ -68,16 +65,16 @@ public struct AskAliaButton: View {
   /// `onPress(origin, suggestion)`: a suggestion on its face opens the sheet with its draft, else with `prompt` sent.
   func press(_ words: AskAliaWords) {
     if let suggestion = reading(words) {
-      if AskAlia.shared.open(draft: suggestion.draft) { open = true }
-    } else if AskAlia.shared.open(prompt: prompt) {
-      open = true
+      AskAlia.shared.present(draft: suggestion.draft, from: scope)
+    } else {
+      AskAlia.shared.present(prompt: prompt, from: scope)
     }
   }
 
   public var body: some View {
     let words = askAliaWords(AskAlia.shared.locale)
     let title = label ?? words.ask
-    let shut = !open && !AskAlia.shared.presented
+    let shut = !AskAlia.shared.presented
     // Her call goes on with the sheet closed (`useAliaVoicePresentation`): the launcher reads what is said in it, the person's own words
     // after their name, over her voice light in the accent of whoever speaks.
     let call = shut ? AskAlia.shared.call : none
@@ -156,23 +153,6 @@ public struct AskAliaButton: View {
         showing = true
       }
     }
-    // The sheet unfolds from the launcher's glass and folds back into it (`AliaSheetPresentation`: matched geometry).
-    .sheet(
-      open,
-      {
-        BottomSheet(Deferred { AskAliaScreen() })
-        .sizing(.fill)
-        .detached(viewport.regular)
-        .glassID("ask-alia", scope)
-        .glassTransition(.matchedGeometry)
-        .label("Alia")
-      },
-      {
-        onDismiss: {
-          open = false
-          wake()
-        },
-      },
-    )
+    .onChange(of: shut) { _, closed in if closed { wake() } }
   }
 }

@@ -11,7 +11,7 @@ struct AskAliaScreen: View {
     if let gemie = AskAlia.shared.gemie {
       AskGemieChat(agent: gemie)
     } else {
-      AliaChat()
+      AliaChat(showsWelcomeDeck: false)
       .task(id: AskAlia.shared.account) { await AskAlia.shared.loadCurrent() }
     }
   }

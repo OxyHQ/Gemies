@@ -3,8 +3,8 @@
 //
 // The screen declares its top toolbar (title "Alia" over her thread, and over her welcome where the host's original had it; a root screen's
 // menu button is the app shell's, `.rootToolbarLeading`; her recent conversations and a new one once there is a conversation to leave) and its composer at the foot. With a thread (the person's last conversation with Alia, or
-// the one they start by sending), the thread; with none, her welcome: Bloom's welcome deck over the cards of `WelcomeSuggestions`, each
-// action writing its prompt in the composer. Nothing is invented: no reply, no history.
+// the one they start by sending), the thread. The home can show its welcome deck. Sheets use the person's greeting and the
+// host's suggestions over the composer.
 
 import Api
 import ChatKit
@@ -17,6 +17,8 @@ public struct AliaChat: View {
   /// The welcome's title: "Alia", as her sheet's toolbar (`AliaSheetTopToolbar`) has it in every Oxy app; none on the Gemies app's home, where the
   /// original's welcome toolbar had none (the greeting is the mark).
   var welcomeTitle: String = "Alia"
+  /// The app's home owns its deck. Embedded sheets use the host's suggestions and the chat greeting.
+  var showsWelcomeDeck: Bool = true
   /// Opens Alia's editor from the conversation's menu (her identity locked, her accounts the person's own: ADR 0035), by her gemie's id; none
   /// leaves it out (an app that is not Gemies).
   var onEditAgent: ((String) -> Void)? = none
@@ -52,6 +54,7 @@ public struct AliaChat: View {
       empty: {
         AliaWelcome(
           title: welcomeTitle,
+          showsDeck: showsWelcomeDeck,
           actions: { AliaToolbarActions(recent: recent, talking: talking, words: words, onOpen: open, onNewChat: startNew) },
         )
       },
@@ -106,13 +109,27 @@ struct AliaToolbarActions: View {
 /// and while the cards are read (the first one has scrolled away) a close in their place and in the menu button's, which folds the deck back to its top.
 struct AliaWelcome: View {
   let title: String
+  let showsDeck: Bool
+  private let host = ChatHost.shared
   let actions: () -> View
   @State private var reading: Bool = false
   /// Each press of the close asks the deck to fold (`SuggestionStack`'s `foldRequest`).
   @State private var folds: Int = 0
 
   var body: some View {
-    AliaWelcomeDeck(reading: $reading, folds: folds)
+    Group {
+      if showsDeck {
+        AliaWelcomeDeck(reading: $reading, folds: folds)
+      } else {
+        let lines = greetingLines(chatGreeting(chatText(host.locale), name: host.personName))
+        VStack {
+          WelcomeHeading(greeting: lines.first ?? "", subtitle: lines.count > 1 ? lines[1] : "")
+        }
+        .padding(.horizontal, .lg)
+        .frame(width: .full, height: .full)
+        .justify(.center)
+      }
+    }
     .topToolbar(
       TopToolbar(title)
         .toolbar {
