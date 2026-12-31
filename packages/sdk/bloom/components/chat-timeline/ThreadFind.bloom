@@ -6,8 +6,8 @@ public struct FindMessage {
 }
 
 public struct ThreadTurn {
-  let id: String
-  let preview: String
+  public let id: String
+  public let preview: String
 }
 
 public func matchingMessages(

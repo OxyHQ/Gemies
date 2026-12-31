@@ -193,28 +193,6 @@ final class ChatMessageState {
   var menu = ""
 }
 
-/// Only actions that belong to a real turn reach the menu. A message still
-/// queued can be copied or quoted but has no server identity to vote on.
-func turnActions(_ row: ChatRow, _ handlers: ChatHandlers, _ words: ChatActionWords) -> [MessageMenuAction] {
-  var extra: [MessageMenuAction] = []
-  if row.role == "assistant" && row.last && !row.text.isEmpty {
-    if !handlers.regenerateId.isEmpty && row.messageId == handlers.regenerateId {
-      extra.append(MessageMenuAction(label: words.regenerate, icon: .refresh, onPress: { handlers.onRegenerate(row) }))
-    }
-    if handlers.canVote {
-      extra.append(MessageMenuAction(label: words.like, icon: .thumbUp, onPress: { handlers.onVote(row, "up") }))
-      extra.append(MessageMenuAction(label: words.dislike, icon: .thumbDown, onPress: { handlers.onVote(row, "down") }))
-    }
-  }
-  return conversationMessageActions(
-    ConversationMenuWords(quick: words.quick, reply: words.reply, copy: words.copy, select: words.select),
-    reply: handlers.canReply && row.conversationId.isEmpty ? { handlers.onReply(row) } : none,
-    copy: row.text.isEmpty ? none : { handlers.onCopy(row) },
-    extra: extra,
-    select: handlers.waiting ? none : { handlers.reader.selected.toggle(row.id) },
-  )
-}
-
 /// The domain data around a turn. Bloom measures and draws the message itself,
 /// including its run, lifted preview, quote, reactions and arrival.
 struct ChatBubble: View {
@@ -228,6 +206,28 @@ struct ChatBubble: View {
   var entering: Bool = false
   var streaming: Bool = false
   private let prefs = ChatHost.shared
+
+  /// Only actions that belong to a real turn reach the menu. A message still
+  /// queued can be copied or quoted but has no server identity to vote on.
+  func turnActions(_ words: ChatActionWords) -> [MessageMenuAction] {
+    var extra: [MessageMenuAction] = []
+    if row.role == "assistant" && row.last && !row.text.isEmpty {
+      if !handlers.regenerateId.isEmpty && row.messageId == handlers.regenerateId {
+        extra.append(MessageMenuAction(label: words.regenerate, icon: .refresh, onPress: { handlers.onRegenerate(row) }))
+      }
+      if handlers.canVote {
+        extra.append(MessageMenuAction(label: words.like, icon: .thumbUp, onPress: { handlers.onVote(row, "up") }))
+        extra.append(MessageMenuAction(label: words.dislike, icon: .thumbDown, onPress: { handlers.onVote(row, "down") }))
+      }
+    }
+    return conversationMessageActions(
+      ConversationMenuWords(quick: words.quick, reply: words.reply, copy: words.copy, select: words.select),
+      reply: handlers.canReply && row.conversationId.isEmpty ? { handlers.onReply(row) } : none,
+      copy: row.text.isEmpty ? none : { handlers.onCopy(row) },
+      extra: extra,
+      select: handlers.waiting ? none : { handlers.reader.selected.toggle(row.id) },
+    )
+  }
 
   func work() -> some View {
     VStack(alignment: .leading, spacing: .sm) {
@@ -296,7 +296,7 @@ struct ChatBubble: View {
           allowJumbo: true,
           label: handlers.selecting ? selectionLabel(words.choose, text: row.text, attachment: words.attachment) : preview,
           menuLabel: preview,
-          actions: streaming ? [] : turnActions(row, handlers, words),
+          actions: streaming ? [] : turnActions(words),
           selection: handlers.reader.selected,
           selectable: !streaming && !handlers.waiting,
           menu: Binding(get: handlers.reader.menu, set: { key in handlers.reader.menu = key }),
@@ -1033,7 +1033,7 @@ struct ChatAgentRunLine: View {
 }
 
 /// How long a run's failure stays: long enough to read the line and what the server said.
-let AGENT_RUN_FAILURE_TOAST_MS = 10000
+let AGENT_RUN_FAILURE_TOAST_MS: Double = 10000
 
 /// One toast for a failure of the turn: the run's, replaced by the next one rather than stacked beside it (`FAILED_TURN_TOAST_ID`).
 let FAILED_TURN_TOAST_ID = "failed-turn"
