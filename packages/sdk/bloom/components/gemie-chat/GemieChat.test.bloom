@@ -97,3 +97,14 @@ test("a group's composer says Message and a gemie's asks it by name") {
   #expect(leadPlaceholder(members: 0, lead: "Craft", "en") == "Ask Craft...")
   #expect(leadPlaceholder(members: 0, lead: none, "en") == none)
 }
+
+test("welcome suggestions are composer drafts, even with a starter id, and yield to typing and the thread") {
+  let welcome = [GemieSuggestion(id: "starter-0", text: "Which messages need me?")]
+  let rows = composerHints([], draft: "", firstTurn: true, starters: ["Send immediately"], "en", welcome: welcome)
+  #expect(rows.count == 1)
+  #expect(rows[0].prompt == welcome[0].text)
+  #expect(rows[0].label == welcome[0].text)
+  #expect(!isStarterHint(rows[0]))
+  #expect(composerHints([], draft: "Hello", firstTurn: true, starters: [], "en", welcome: welcome).isEmpty)
+  #expect(composerHints([], draft: "", firstTurn: false, starters: [], "en", welcome: welcome).isEmpty)
+}

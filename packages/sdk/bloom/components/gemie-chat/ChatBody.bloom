@@ -533,17 +533,13 @@ func agentNames(_ agents: [ApiAgent]) -> [String] {
   return names
 }
 
-/// Alia's voice button (the empty composer's `emptyAction`: `GemieVoiceButton` of the SDK, tone `action`, the speaker with rays; Bloom's
-/// glyph set has the megaphone, its nearest). It takes send's place while the draft is empty. Voice mode has no native implementation
-/// yet (S5), so it says so.
-let VOICE_GLYPH = 18.0
-
+/// Use a Bloom glyph in every host. The standalone app's image catalog is private to that target.
 struct VoiceButton: View {
   let onPress: () -> Void
   private let prefs = ChatHost.shared
 
   var body: some View {
-    Button(Image("voice-mode", "").frame(width: VOICE_GLYPH, height: VOICE_GLYPH))
+    Button(Icon(.volumeUpFill))
     .style(.solid)
     .tint(.action)
     .shape(.circle)
@@ -601,9 +597,14 @@ public struct DraftHint {
 
 /// What the composer offers over the card: with files waiting, what to ask of them; with none, an empty draft and nothing said yet, the
 /// gemie's starters (its welcome suggestions, `GemieChatContent`'s `starters`), each its prompt.
-public func composerHints(_ items: [ChatAttachment], draft: String, firstTurn: Bool, starters: [String], _ locale: String) -> [DraftHint] {
+public func composerHints(_ items: [ChatAttachment], draft: String, firstTurn: Bool, starters: [String], _ locale: String, welcome: [GemieSuggestion] = []) -> [DraftHint] {
   if !items.isEmpty { return draftHints(items, locale) }
   if !firstTurn || !draft.trimmed().isEmpty { return [] }
+  // The host and the gemie share the composer's one suggestion slot. Namespace the
+  // host's keys so even an id like "starter-0" can only fill the draft.
+  if !welcome.isEmpty {
+    return welcome.map { item in DraftHint(id: "host-\(item.id)", label: item.text, emoji: "", prompt: item.text) }
+  }
   var out: [DraftHint] = []
   for index in 0..<starters.count {
     out.append(DraftHint(id: "starter-\(index)", label: starters[index], emoji: "", prompt: starters[index]))
