@@ -52,6 +52,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
@@ -141,13 +143,10 @@ fun aliaCaption(
   val font = inkFont(size)
   val offset = remember { Animatable(0f) }
   val opacity = remember { Animatable(1f) }
-  // The widths the layout measured (in points): the title's sets the window at rest, the phrase's the window it reads in.
-  var titleWidth by remember(title, size) { mutableDoubleStateOf(0.0) }
+  // Playback needs the space granted by the toolbar, which can be narrower than readingLimit.
+  var viewport by remember(shown, size) { mutableDoubleStateOf(0.0) }
   var inkWidth by remember(shown, size) { mutableDoubleStateOf(0.0) }
   val inset = max(6.0, round(height * 0.22))
-  val viewport =
-    if (showsTitle || readingLimit <= 0.0 || inkWidth <= 0.0) titleWidth
-    else min(readingLimit, max(height, inkWidth + 2.0 * inset))
   CaptionPlayback(
     phrase = if (showsTitle) "title" else phrase,
     text = shown,
@@ -183,18 +182,19 @@ fun aliaCaption(
     val ink = measurables[1].measure(loose)
     val measuredTitle = titlePlaced.width / density.density.toDouble()
     val measuredInk = ink.width / density.density.toDouble()
-    if (measuredTitle != titleWidth) titleWidth = measuredTitle
     if (measuredInk != inkWidth) inkWidth = measuredInk
-    val window =
+    val desired =
       if (showsTitle || readingLimit <= 0.0) measuredTitle
       else min(readingLimit, max(height, measuredInk + 2.0 * inset))
-    val width = (window * density.density).roundToInt().coerceIn(constraints.minWidth, max(constraints.minWidth, constraints.maxWidth))
-    val lineHeight = max(titlePlaced.height, ink.height).coerceIn(constraints.minHeight, max(constraints.minHeight, constraints.maxHeight))
+    val width = constraints.constrainWidth((desired * density.density).roundToInt())
+    val window = width / density.density.toDouble()
+    if (viewport != window) viewport = window
+    val lineHeight = constraints.constrainHeight(max(titlePlaced.height, ink.height))
     layout(width, lineHeight) {
-      // A reduced reading that does not fit is scaled to fit, as the host did.
-      val fit = if (reduced && measuredInk > window && measuredInk > 0.0) (window / measuredInk).toFloat() else 1f
+      // Keep a static caption centred even on the first frame back from a scrolling prompt.
+      val fit = if (!moving && ink.width > width) width.toFloat() / ink.width else 1f
       ink.placeWithLayer(0, (lineHeight - ink.height) / 2) {
-        translationX = offset.value * density.density
+        translationX = if (moving || (departing && !reduced)) offset.value * density.density else (width - ink.width * fit) / 2f
         alpha = if (measuredInk > 0.0) opacity.value else 0f
         scaleX = fit
         scaleY = fit

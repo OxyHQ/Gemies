@@ -111,6 +111,36 @@ test("the sheet opens on the gemie it is asked, each with its own draft, and on 
   )
 }
 
+@MainActor
+func launcherAvailability() -> [Bool] {
+  let account = "launcher-drafts"
+  let ask = AskAlia(account: account)
+  let drafts = ChatDraft.of(account)
+  let target = draftTarget(conversation: none, agent: none)
+  var available = [ask.canSuggestDraft]
+  ask.keepDraft("Plans for May", of: none)
+  available.append(ask.canSuggestDraft)
+  ask.keepDraft("", of: none)
+  available.append(ask.canSuggestDraft)
+  drafts.add(
+    ChatAttachment(id: "a", name: "a.png", kind: "image", mimeType: "image/png", size: 1, uri: "file:///a"),
+    to: target,
+  )
+  available.append(ask.canSuggestDraft)
+  drafts.discard(target)
+  ask.keepDraft("A different thread", of: "sindi")
+  available.append(ask.canSuggestDraft)
+  ask.presented = true
+  available.append(ask.canSuggestDraft)
+  ask.dismiss()
+  available.append(ask.canSuggestDraft)
+  return available
+}
+
+test("the launcher offers suggestions only for an empty Alia draft on a closed sheet") {
+  #expect(await launcherAvailability() == [true, false, true, false, true, false, true])
+}
+
 /// A message of a call, as `VoiceCall.messages` holds it.
 func voiceSaid(_ id: String, _ role: VoiceRole, _ content: String, streaming: Bool = false) -> VoiceMessage {
   VoiceMessage(id: id, role: role, content: content, timestamp: 0.0, isStreaming: streaming, toolInvocations: [])
