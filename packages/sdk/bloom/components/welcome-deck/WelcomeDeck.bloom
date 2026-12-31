@@ -22,7 +22,7 @@ public struct WelcomeSummary: View {
   var body: some View {
     HStack(alignment: .center, spacing: .md) {
       if !ornament.isEmpty {
-        Text(ornament).font("9").lines(1).shrink(.never).accessibilityHidden(true)
+        Text(ornament).font("2xl").lines(1).shrink(.never).accessibilityHidden(true)
       }
       VStack(alignment: .leading, spacing: "2xs") {
         Text(title).font(.lg).leading("22px").weight(.semibold).lines(1).frame(width: .full)
@@ -46,7 +46,7 @@ public struct WelcomeDetail: View {
       HStack(alignment: .center, spacing: .md) {
         Text(title).font(.xl).leading(.snug).weight(.semibold).role(.header).grow().shrink(.normal)
         if !ornament.isEmpty {
-          Text(ornament).font("9").lines(1).shrink(.never).accessibilityHidden(true)
+          Text(ornament).font("2xl").lines(1).shrink(.never).accessibilityHidden(true)
         }
       }
       .frame(width: .full)

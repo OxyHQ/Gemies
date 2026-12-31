@@ -7,6 +7,39 @@
     "signInFailed": "Something went wrong. Please try again.",
     "signOutFailed": "There was a problem signing you out. Please try again."
   },
+  "agentCreator": {
+    "accessory": "Accessory",
+    "avatarColorLabel": "Avatar {name}",
+    "avatarHistory": "Avatar history",
+    "closeEditor": "Close Gemie editor",
+    "color": "Avatar color",
+    "customColor": "Custom avatar color",
+    "description": "Description",
+    "descriptionInput": "Gemie description",
+    "descriptionPlaceholder": "What this Gemie does",
+    "details": "Appearance and details",
+    "editor": "Gemie editor",
+    "emotion": "Expression",
+    "eyewear": "Glasses",
+    "hexColor": "Hex color",
+    "hue": "Hue",
+    "label": "Label",
+    "labelInput": "Gemie label",
+    "labelPlaceholder": "Manager, marketer, painter",
+    "livePreview": "{name}, live avatar preview",
+    "name": "Name",
+    "nameInput": "Gemie name",
+    "newAgent": "New Gemie",
+    "newBot": "New bot",
+    "nextShape": "Next shape",
+    "off": "Off",
+    "previousShape": "Previous shape",
+    "redoAvatar": "Redo",
+    "saturationBrightness": "Saturation and brightness",
+    "shape": "Avatar shape",
+    "shapeLabel": "Shape {name}",
+    "undoAvatar": "Undo"
+  },
   "agents": {
     "autoSaved": "Saved",
     "backToAgents": "Back to Gemies",
@@ -423,6 +456,7 @@
         "tools": "Tools"
       },
       "limits": {
+        "close": "Close credits panel",
         "dailyFree": "Daily free credits",
         "planUsage": "Plan usage limits",
         "resetsDaily": "Resets every 24 hours",
@@ -905,6 +939,11 @@
       "organization": "Organization",
       "project": "Project"
     }
+  },
+  "selectedAgentPreview": {
+    "caption": "Choose who joins the conversation.",
+    "choose": "Choose your teammates",
+    "selected": "Selected Gemies: {names}"
   },
   "settings": {
     "accent": {

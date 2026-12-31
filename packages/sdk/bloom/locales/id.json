@@ -12,7 +12,8 @@
           "draft": "Bantu aku memilih langkah pertama. Tanyakan apa yang ingin kucapai.",
           "text": "Harus mulai dari mana?"
         }
-      }
+      },
+      "useSuggestion": "Gunakan saran"
     }
   },
   "chat": {

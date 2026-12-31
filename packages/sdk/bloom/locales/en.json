@@ -16,7 +16,8 @@
           "draft": "Help me choose a first step. Ask me what I want to achieve.",
           "text": "Where should I start?"
         }
-      }
+      },
+      "useSuggestion": "Use suggestion"
     }
   },
   "attach": {

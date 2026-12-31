@@ -84,8 +84,13 @@ public struct WelcomeSuggestion {
 }
 
 public func welcomeSuggestions(_ locale: String) -> [WelcomeSuggestion] {
+  deckSuggestions(welcomeCards(locale))
+}
+
+/// The host owns the prompts. Only presentation data crosses the view boundary.
+public func deckSuggestions(_ cards: [WelcomeCard]) -> [WelcomeSuggestion] {
   var out: [WelcomeSuggestion] = []
-  for card in welcomeCards(locale) {
+  for card in cards {
     out
     .append(
       WelcomeSuggestion(

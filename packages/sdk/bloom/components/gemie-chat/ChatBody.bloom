@@ -175,8 +175,8 @@ struct ChatBody: View {
   var conversationId: String? = none
   var onCleared: (() -> Void)? = none
   var onDeleted: (() -> Void)? = none
-  /// Alia's own thread: replies as plain text, not as bubbles.
-  var plain: Bool = false
+  /// Personal assistant features such as continuous replies and feedback.
+  var personal: Bool = false
   /// The earlier pages of a gemie's permanent thread, and where each of its conversations begins (`messages` holds them first).
   var history: ConversationHistory = ConversationHistory()
   var seams: [String] = []
@@ -217,15 +217,15 @@ struct ChatBody: View {
   var body: some View {
     if state == .ready || always {
       ChatThread(
-        rows: chatRows(messages, prefs.locale, !plain, seams: seams),
+        rows: chatRows(messages, prefs.locale, !personal, seams: seams),
         title: title,
         detailLabel: lead.flatMap { g in agentName(g) } ?? "",
         onDetail: detail(),
         tail: tail,
-        leadName: plain ? "Alia" : (lead.flatMap { g in agentName(g) } ?? ""),
+        leadName: personal ? "Alia" : (lead.flatMap { g in agentName(g) } ?? ""),
         leadAgent: lead,
         members: headerMembers(),
-        plain: plain,
+        personal: personal,
         onOpen: onOpen,
         onReply: onReply,
         history: history,
@@ -539,7 +539,7 @@ struct VoiceButton: View {
   private let prefs = ChatHost.shared
 
   var body: some View {
-    Button(Icon(.volumeUpFill))
+    Button(Icon(.voiceMode))
     .style(.solid)
     .tint(.action)
     .shape(.circle)
@@ -571,29 +571,12 @@ func voiceWords(_ locale: String) -> VoiceWords {
 }
 
 /// A tile of the composer's `attachments`: the picture is its local file (the camera's copy), never the data URL.
-struct DraftTile {
-  let id: String
-  let name: String
-  let kind: String
-  let src: String
+func draftTiles(_ items: [ChatAttachment]) -> [ConversationAttachment] {
+  items.map { item in ConversationAttachment(id: item.id, name: item.name, kind: item.kind, src: item.uri) }
 }
 
-func draftTiles(_ items: [ChatAttachment]) -> [DraftTile] {
-  var out: [DraftTile] = []
-  for item in items {
-    out.append(DraftTile(id: item.id, name: item.name, kind: item.kind, src: item.uri))
-  }
-  return out
-}
-
-/// A suggestion over the card while files wait (the captures of ChatGPT's composer): its emoji, its label and the text it puts in the draft.
-public struct DraftHint {
-  /// `starter-<n>` for one of a gemie's starters, which sends its prompt; any other id puts its prompt in the draft.
-  public let id: String
-  public let label: String
-  public let emoji: String
-  public let prompt: String
-}
+/// The public name used by clients of composerHints.
+public typealias DraftHint = ConversationSuggestion
 
 /// What the composer offers over the card: with files waiting, what to ask of them; with none, an empty draft and nothing said yet, the
 /// gemie's starters (its welcome suggestions, `GemieChatContent`'s `starters`), each its prompt.
@@ -603,11 +586,11 @@ public func composerHints(_ items: [ChatAttachment], draft: String, firstTurn: B
   // The host and the gemie share the composer's one suggestion slot. Namespace the
   // host's keys so even an id like "starter-0" can only fill the draft.
   if !welcome.isEmpty {
-    return welcome.map { item in DraftHint(id: "host-\(item.id)", label: item.text, emoji: "", prompt: item.text) }
+    return welcome.map { item in ConversationSuggestion(id: "host-\(item.id)", label: item.text, emoji: "", prompt: item.text) }
   }
   var out: [DraftHint] = []
   for index in 0..<starters.count {
-    out.append(DraftHint(id: "starter-\(index)", label: starters[index], emoji: "", prompt: starters[index]))
+    out.append(ConversationSuggestion(id: "starter-\(index)", label: starters[index], emoji: "", prompt: starters[index]))
   }
   return out
 }
@@ -623,18 +606,18 @@ func draftHints(_ items: [ChatAttachment], _ locale: String) -> [DraftHint] {
   if images > 1 {
     out
     .append(
-      DraftHint(id: "images", label: words.compareImages, emoji: "🔍", prompt: words.compareImages),
+      ConversationSuggestion(id: "images", label: words.compareImages, emoji: "🔍", prompt: words.compareImages),
     )
   }
   if items.count > 1 {
     out
     .append(
-      DraftHint(id: "files", label: words.compareFiles, emoji: "⚖️", prompt: words.compareFiles),
+      ConversationSuggestion(id: "files", label: words.compareFiles, emoji: "⚖️", prompt: words.compareFiles),
     )
   }
   if items.count > 0 {
     out
-    .append(DraftHint(id: "text", label: words.extractText, emoji: "🔠", prompt: words.extractText))
+    .append(ConversationSuggestion(id: "text", label: words.extractText, emoji: "🔠", prompt: words.extractText))
   }
   return out
 }

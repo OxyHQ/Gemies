@@ -12,7 +12,8 @@
           "draft": "İlk adımı seçmeme yardım et. Neyi başarmak istediğimi bana sor.",
           "text": "Nereden başlamalıyım?"
         }
-      }
+      },
+      "useSuggestion": "Öneriyi kullan"
     }
   },
   "chat": {

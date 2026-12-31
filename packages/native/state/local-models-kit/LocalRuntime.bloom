@@ -198,7 +198,7 @@ public func localRuntimeOffer(id: String, label: String, models: [String]) -> JS
     [
       "id": String.encode(id),
       "label": String.encode(label),
-      "models": JSONValue.encode(models.map { model in String.encode(model) }),
+      "models": Array.encode(models) { model in String.encode(model) },
     ],
   )
 }

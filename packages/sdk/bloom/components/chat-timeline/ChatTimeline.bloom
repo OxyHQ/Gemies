@@ -60,12 +60,16 @@ public func arrivingMessages(_ previous: [String], _ next: [TimelineMessageID]) 
   var arrived = Set<String>()
   if previous.isEmpty && next.count > 2 { return arrived }
   let known = Set(previous)
-  var overlaps = false
-  for row in next {
-    if known.contains(row.id) { overlaps = true }
-    else { arrived.insert(row.id) }
+  // Only entries beyond the last familiar message can have arrived. A page
+  // prepended to the history and a simultaneous new reply share one update.
+  var start = 0
+  if !previous.isEmpty {
+    for index in 0..<next.count {
+      if known.contains(next[index].id) { start = index + 1 }
+    }
+    if start == 0 { return arrived }
   }
-  if !previous.isEmpty && !overlaps { return Set<String>() }
+  for index in start..<next.count { arrived.insert(next[index].id) }
   return arrived
 }
 

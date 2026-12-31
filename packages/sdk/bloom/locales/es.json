@@ -16,7 +16,8 @@
           "draft": "Ayúdame a elegir un primer paso. Pregúntame qué quiero conseguir.",
           "text": "¿Por dónde puedo empezar?"
         }
-      }
+      },
+      "useSuggestion": "Usar sugerencia"
     }
   },
   "attach": {

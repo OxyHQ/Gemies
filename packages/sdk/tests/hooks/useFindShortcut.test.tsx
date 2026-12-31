@@ -20,15 +20,19 @@ describe('the find shortcut', () => {
   });
 });
 
-describe('who answers it', () => {
+describe.each([
+  { platform: 'Linux', modifier: { ctrlKey: true } },
+  { platform: 'MacIntel', modifier: { ctrlKey: false, metaKey: true } },
+])('who answers it on $platform', ({ platform, modifier }) => {
   const listeners = new Set<(event: unknown) => void>();
   const target = {
     addEventListener: (_: string, listener: never) => listeners.add(listener),
     removeEventListener: (_: string, listener: never) => listeners.delete(listener),
   };
   const press = () => {
+    vi.stubGlobal('navigator', { platform });
     const preventDefault = vi.fn();
-    for (const listener of listeners) listener(key({ preventDefault }));
+    for (const listener of listeners) listener(key({ ...modifier, preventDefault }));
     return preventDefault;
   };
   function Chat({ open }: { open: (() => void) | undefined }) {
@@ -48,6 +52,7 @@ describe('who answers it', () => {
   afterEach(() => {
     for (const renderer of renderers) act(() => renderer.unmount());
     renderers = [];
+    vi.unstubAllGlobals();
   });
 
   it('is the chat on top, and the one under it once that closes', () => {

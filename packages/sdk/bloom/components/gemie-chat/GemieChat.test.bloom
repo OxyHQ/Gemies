@@ -1,6 +1,39 @@
 import Api
 import ChatKit
 import GemieChat
+import ChatTimeline
+import ChatRows
+
+test("Finishing a reply only animates new lines, never an already visible paragraph or a queued prompt") {
+  let rows = [
+    ChatRow(id: "yesterday", kind: "day", role: "", text: ""),
+    ChatRow(id: "a-0", kind: "bubble", role: "user", text: "Hello", messageId: "a"),
+    ChatRow(id: "b-0", kind: "bubble", role: "assistant", text: "Hi", messageId: "b"),
+    ChatRow(id: "b-1", kind: "bubble", role: "assistant", text: "A second line", messageId: "b", segment: 1),
+    ChatRow(id: "c-0", kind: "bubble", role: "user", text: "Next", messageId: "c"),
+  ]
+  #expect(bubbleMessages(rows) == ["a", "b", "c"])
+  #expect(arrivingLines(Set(["b", "c"]), rows, shown: 1, waited: ["c"]) == ["b-1"])
+  #expect(arrivingLines(Set(["b"]), rows, shown: 2, waited: []).isEmpty)
+  #expect(arrivingLines(Set(["c"]), rows, shown: 0, waited: []) == ["c-0"])
+}
+
+test("Loading history before the first visible message does not replay arrival animations") {
+  let page = ["a", "b", "c", "d"].map { id in TimelineMessageID(id: id) }
+  #expect(arrivingMessages(["b", "c"], page) == Set(["d"]))
+  #expect(arrivingMessages(["d"], page).isEmpty)
+  #expect(arrivingMessages(["other"], page).isEmpty)
+  #expect(arrivingMessages([], page).isEmpty)
+}
+
+test("A continuation keeps its group member even without a visible name") {
+  let agents = [
+    try! JSON.decode(ApiAgent.self, from: "{\"id\":\"a\",\"name\":\"Sam\"}"),
+    try! JSON.decode(ApiAgent.self, from: "{\"id\":\"b\",\"name\":\"Sam\"}"),
+  ]
+  let row = ChatRow(id: "m-1", kind: "bubble", role: "assistant", text: "Next", first: false, authorId: "b")
+  #expect(messageMember(row, agents)?.id == "b")
+}
 
 test("Recent lists at most three of Alia's conversations, newest first, an untitled one by the new chat's name") {
   let page = try! JSON.decode(

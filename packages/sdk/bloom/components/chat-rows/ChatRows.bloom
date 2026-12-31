@@ -134,3 +134,38 @@ func replyQuote(_ target: ChatReply, _ locale: String) -> String {
   let sender = target.role == "user" ? String(localized: "chat.you", locale: locale) : target.author
   return sender.isEmpty ? words : "\(sender): \(words)"
 }
+
+/// Continuations omit the display name but keep the author's id. Resolve the
+/// id before matching a name, which can be shared by two group members.
+public func messageMember(_ row: ChatRow, _ members: [ApiAgent]) -> ApiAgent? {
+  if let id = row.authorId { return members.first(where: { member in member.id == id }) }
+  return none
+}
+
+/// A completed turn never repeats a segment that was visible in the stream.
+public func arrivingLines(_ arrived: Set<String>, _ rows: [ChatRow], shown: Int, waited: [String]) -> [String] {
+  if arrived.isEmpty { return [] }
+  var out: [String] = []
+  for row in rows {
+    if row.kind != "bubble" || !arrived.contains(row.messageId) { continue }
+    if row.role == "user" {
+      if !waited.contains(row.messageId) { out.append(row.id) }
+    } else if row.segment >= shown {
+      out.append(row.id)
+    }
+  }
+  return out
+}
+
+/// The messages of the thread's bubbles, in reading order, each once.
+public func bubbleMessages(_ rows: [ChatRow]) -> [String] {
+  var out: [String] = []
+  var known = Set<String>()
+  for row in rows {
+    if row.kind == "bubble" && !row.messageId.isEmpty && !known.contains(row.messageId) {
+      known.insert(row.messageId)
+      out.append(row.messageId)
+    }
+  }
+  return out
+}

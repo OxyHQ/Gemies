@@ -1,17 +1,40 @@
-// Alia's one sheet for the app (`GemieChatSheet`), in Bloom. The app mounts it once at its root, as `GemieAskProvider` mounts its
-// sheet, and anything opens it with `AskAlia.shared.ask()`:
-//
-//     .sheet(AskAlia.shared.presented, { AskAliaSheet() }, { onDismiss: { AskAlia.shared.dismiss() } })
-//
-// It holds Alia's conversation screen itself (`AliaChat`), the one the Gemies app's first tab draws: the same toolbar ("Alia", her
-// recent conversations, a new one), the same thread and composer with the host’s welcome suggestions. The sheet is only its host: its body is
-// what scrolls the screen, and it ends the screen's toolbar with its close (Bloom's `BottomSheet`, `sheetDismiss`). It fills its
-// room (`sizing="fill"`) and floats from tablet width up (`detached` from `md`). The screen is a chunk of its own (`AskAliaScreen.bloom`,
-// `import lazy`): the chat is not on an app's first screen, and loads once the page is idle or the sheet first opens.
+// Mount one presenter at the app root. Every launcher opens it through AskAlia.shared.ask().
+// Keep the presentation options on the sheet itself. The native presenters read them before
+// building its body, so only the conversation can be deferred.
 
+import SettingsDialog
 import lazy { AskAliaScreen } from "./AskAliaScreen"
 
-/// The sheet the app mounts once (`GemieAskSheet`).
+/// Owns the presentation and dismissal of all Ask Alia conversations in one app.
+public struct AskAliaPresentation: View {
+  public var onDismiss: () -> Void = {}
+  private let viewport = Viewport.shared
+  @Namespace private var unanchored
+
+  public var body: some View {
+    VStack {}
+      .sheet(
+        AskAlia.shared.presented,
+        {
+          BottomSheet(Deferred { AskAliaScreen() } placeholder: { ListSkeleton() })
+            .sizing(.fill)
+            .scrollable(false)
+            .dragIndicator(.handleOnly)
+            .detached(viewport.regular)
+            .glassID("ask-alia", AskAlia.shared.origin ?? unanchored)
+            .glassTransition(.matchedGeometry)
+            .label(AskAlia.shared.title)
+        },
+        { onDismiss: {
+          AskAlia.shared.dismiss()
+          onDismiss()
+        } },
+      )
+  }
+}
+
+/// Compatibility for hosts that still own their .sheet, including Oxy Accounts.
+/// New hosts should mount AskAliaPresentation() directly at the root.
 public struct AskAliaSheet: View {
   private let viewport = Viewport.shared
   @Namespace private var unanchored
@@ -21,6 +44,8 @@ public struct AskAliaSheet: View {
   public var body: some View {
     BottomSheet(Deferred { AskAliaScreen() })
     .sizing(.fill)
+    .scrollable(false)
+    .dragIndicator(.handleOnly)
     .detached(viewport.regular)
     .glassID("ask-alia", AskAlia.shared.origin ?? unanchored)
     .glassTransition(.matchedGeometry)
