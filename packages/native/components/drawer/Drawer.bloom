@@ -160,7 +160,7 @@ public struct GemiesSidebar: View {
 
   /// The chats the drawer lists for the search typed (the history's order, pins first).
   func drawerChats() -> [ChatHistoryRow] {
-    historyRows(history.conversations, history.collections, query: menu.query, now: Date.now)
+    historyRows(history.conversations, history.collections, query: menu.query, now: Date.now, gemie: { id in GemieRows.shared.row(id) })
   }
 
   /// A group's members among the person's gemies, in the order they answer (`sidebar.tsx`: `agentsById` of `myAgents`).

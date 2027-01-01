@@ -134,6 +134,10 @@ public struct ApiAgent: Codable, Equatable, Identifiable {
   }
 }
 
+/// Whether a gemie is the person's own assistant (`reach` `person`: Alia, whose chat is the person's home). Decided by what the gemie
+/// is, never by its handle or id; a conversation that names no gemie is no gemie's, never hers.
+public func isPersonsAssistant(_ agent: ApiAgent) -> Bool { agent.reach == "person" }
+
 /// The computer an external gemie runs on (`GET /agents/me`'s `external`): its command line, and whether it is connected now.
 public struct ApiAgentExternal: Codable, Equatable {
   public let cli: String?

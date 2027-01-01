@@ -20,10 +20,6 @@ public func savedDefaultGemie(_ account: String) -> String? {
   return store.defaultChoiceAccount == account ? store.defaultChoice : none
 }
 
-/// Whether a gemie is the person's own assistant (`reach` `person`, Alia's): the app opens it as its home, `"alia"`, never as a
-/// gemie's thread. Decided by what the gemie is, never by its handle or id.
-public func isPersonsAssistant(_ agent: ApiAgent) -> Bool { agent.reach == "person" }
-
 /// A handle as Oxy knows it: lowercase, without the sigil. Any number of `@` is the same handle (`/@pepe`, `/pepe` and `/@@pepe` are one
 /// account, as the original's [username]/index.tsx strips them).
 public func handleName(_ handle: String) -> String {

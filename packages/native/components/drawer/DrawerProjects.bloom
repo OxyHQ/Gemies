@@ -129,7 +129,7 @@ struct DrawerProjects: View {
   func items(_ now: Date) -> [TreeItem] {
     let locale = prefs.locale
     var out: [TreeItem] = []
-    for section in collectionSections(history.conversations, history.collections) {
+    for section in collectionSections(history.conversations, history.collections, gemie: { id in GemieRows.shared.row(id) }) {
       let collection = section.collection
       let open = collection.isExpanded ?? true
       var children: [TreeItem] = []
