@@ -5,13 +5,6 @@
   "bloomPin": "packages/native/pins/Bloom.pin",
   "consumers": [
     {
-      "repo": "Mention",
-      "line": "main",
-      "app": "packages/frontend",
-      "pin": "packages/frontend/pins/Gemies.pin",
-      "platforms": ["web", "android"]
-    },
-    {
       "repo": "Inbox",
       "line": "bloom",
       "app": "packages/frontend",
