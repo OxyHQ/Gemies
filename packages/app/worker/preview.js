@@ -75,7 +75,7 @@ const PREVIEWS = {
         `<p>The catalogue lists published Gemies by category: ${categories}. Search Gemies, open one to read what it does, and start a conversation with it.</p>`,
       ]),
       sectionOf('Official Gemies', [
-        '<p><strong>Alia</strong> is Oxy’s assistant and the default Gemie in every Oxy app, with an app of its own at <a href="https://alia.onl">alia.onl</a>. <strong>Codea</strong> is the expert programmer, with a command line tool and a VS Code extension.</p>',
+        '<p><strong>Alia</strong> is Oxy’s assistant and the default Gemie in every Oxy app.</p>',
       ]),
       sectionOf('Create your own', [
         `<p>${agents.createFirstHint} ${agents.createSubtitle}, and Alia builds it with you. A Gemie reaches nothing you have not switched on.</p>`,

@@ -44,8 +44,6 @@ export function segmentsOf(text: string): Segment[] {
 /** The addresses the home's strings name. */
 const ADDRESSES = {
   siteDomain: new URL(WEB_ORIGIN).host,
-  aliaDomain: 'alia.onl',
-  aliaUrl: 'https://alia.onl',
   sdkUrl: 'https://www.npmjs.com/package/@gemies/sdk',
   serverUrl: 'https://www.npmjs.com/package/@gemies/server',
   repository: SOURCE_CODE_URL.replace('https://', ''),
