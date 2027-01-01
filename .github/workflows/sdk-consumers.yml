@@ -1,6 +1,6 @@
 name: SDK consumers
 
-# The apps that read the Gemies SDK's Bloom package (packages/sdk/bloom) by path (consumers.json: Mention, oxy's accounts), checked
+# The apps in consumers.json that read the Gemies SDK's Bloom package (packages/sdk/bloom) by path are checked
 # against this pull request with their pins and their own compiler, Gemies at this change: OxyHQ/oxy's SDK consumer guard
 # (docs/engineering/build-and-deploy.md#the-sdk-consumer-guard). A GemiesSDK change that breaks them fails here, before it merges,
 # instead of on their pin bump; it lands new beside old. A pull request that touches neither packages/sdk/bloom, consumers.json nor

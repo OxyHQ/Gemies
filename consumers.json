@@ -12,13 +12,6 @@
       "platforms": ["web", "android"]
     },
     {
-      "repo": "oxy",
-      "line": "main",
-      "app": "packages/accounts/bloom",
-      "pin": "packages/accounts/bloom/pins/Gemies.pin",
-      "platforms": ["web"]
-    },
-    {
       "repo": "Homiio",
       "line": "bloom",
       "app": "packages/native",
