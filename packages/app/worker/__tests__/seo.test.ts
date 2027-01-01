@@ -124,6 +124,24 @@ describe('a listed page before the app', () => {
     }
   });
 
+  it('links the ecosystem with plain anchors, Oxy once and never nofollow', async () => {
+    for (const path of LISTED_PATHS) {
+      const html = await page(path);
+      const anchors = [...html.matchAll(/<a\b[^>]*>/g)].map((match) => match[0]);
+      expect(html, path).toContain('<a href="https://mention.org/">Mention</a>');
+      expect(html, path).toContain('<a href="https://oxy.so/">Oxy</a>');
+      expect(
+        anchors.filter((anchor) => anchor === '<a href="https://mention.org/">'),
+        path,
+      ).toHaveLength(1);
+      expect(
+        anchors.filter((anchor) => anchor === '<a href="https://oxy.so/">'),
+        path,
+      ).toHaveLength(1);
+      for (const anchor of anchors) expect(anchor, path).not.toMatch(/rel=/);
+    }
+  });
+
   it('is on no other page', async () => {
     for (const path of ['/download', '/agents/abc', '/c/abc', '/zzz', '/toString']) {
       expect(await page(path), path).not.toContain('id="preview"');
