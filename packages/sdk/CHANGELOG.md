@@ -1,5 +1,10 @@
 # @gemies/sdk
 
+## 10.22.1
+
+- Accept `@oxy.so/services` 18.x alongside the existing React releases. The SDK still imports
+  the same `@oxy.so/services/ui/client` entry point.
+
 ## 10.22.0
 
 ### Alia's conversations read the same whichever way the wire names her
