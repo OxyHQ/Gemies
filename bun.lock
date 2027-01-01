@@ -262,7 +262,7 @@
     },
     "packages/sdk": {
       "name": "@gemies/sdk",
-      "version": "10.22.0",
+      "version": "10.22.1",
       "dependencies": {
         "socket.io-client": "^4.8.3",
         "zustand": "^5.0.15",
@@ -280,7 +280,7 @@
         "@oxy.so/bloom": ">=23.0.0",
         "@oxy.so/bloom-data": ">=0.1.0",
         "@oxy.so/core": ">=7.1.0 <8",
-        "@oxy.so/services": ">=15.0.0 <16",
+        "@oxy.so/services": ">=15.0.0 <16 || ^18.0.0",
         "@react-native-async-storage/async-storage": "^2.2.0",
         "expo-audio": "^57.0.0 || ^58.0.0",
         "expo-blur": "^57.0.0 || ^58.0.0",
