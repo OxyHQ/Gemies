@@ -2465,7 +2465,7 @@
       },
       "official": {
         "question": "¿Qué Gemies puedes conocer primero?",
-        "p1": "Alia es la asistente de Oxy y el Gemie por defecto en todas las apps de Oxy, con app propia en [{{aliaDomain}}]({{aliaUrl}}). Codea es el programador experto."
+        "p1": "Alia es la asistente de Oxy y el Gemie por defecto en todas las apps de Oxy."
       },
       "code": {
         "question": "¿Dónde está el código de Gemies?",

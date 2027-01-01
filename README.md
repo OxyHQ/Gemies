@@ -88,11 +88,10 @@ commands, keep files and use the web for you.
 
 | | Gemie | What it does |
 |---|---|---|
-| 🔵 | **Alia** | Oxy's assistant. Has her own app, [OxyHQ/Alia](https://github.com/OxyHQ/Alia), at [alia.onl](https://alia.onl), and is the default gemie in every Oxy app. |
-| 💻 | **Codea** | The expert programmer. Its CLI and VS Code extension live in [OxyHQ/Codea](https://github.com/OxyHQ/Codea). |
+| 🔵 | **Alia** | Oxy's assistant and the default gemie in every Oxy app. The standalone Alia app (alia.onl) is retired: talk to her in Gemies. |
 
 Every gemie is the same kind of gemie ([ADR 0020](docs/adr/0020-every-agent-is-the-same-agent.md)):
-what makes Alia or Codea special is their configuration, never a branch in the code
+what makes Alia special is her configuration, never a branch in the code
 ([ADR 0034](docs/adr/0034-gemies-and-alia.md)).
 
 ## Put a gemie in your app
@@ -119,11 +118,9 @@ text-only entries are in the [SDK guide](packages/sdk/README.md). Servers use
 flowchart LR
   subgraph Apps
     G[Gemies app<br/>gemies.ai]
-    A[Alia app<br/>alia.onl]
     O[Other Oxy apps<br/>@gemies/sdk]
-    C[Codea CLI<br/>and VS Code]
   end
-  G & A & O & C --> API[Gemies API<br/>api.gemies.ai]
+  G & O --> API[Gemies API<br/>api.gemies.ai]
   API --> I[Integrations<br/>WhatsApp, Telegram, MCP]
   API --> H[GemiesOS]
   API --> DB[(PostgreSQL)]
