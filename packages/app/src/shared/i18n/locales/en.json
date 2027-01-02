@@ -649,6 +649,8 @@
     "reaction": "Reacted with {{emoji}}",
     "reactionFailed": "Your reaction couldn't be saved.",
     "replyToMessage": "Reply to message",
+    "minimizeCall": "Minimize and keep the call active",
+    "minimizeReply": "Minimize and follow the reply",
     "moreActions": "More message actions",
     "searchThreadPlaceholder": "Search this thread",
     "searchThreadHint": "Search everything you have said to this Gemie, across every conversation.",
