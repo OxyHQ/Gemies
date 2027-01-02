@@ -73,7 +73,10 @@ so the app needs a `ToastOutlet` (`OxyProvider` mounts one), or pass `onError` t
 language changes while its sheet is open. The SDK ships English and Spanish (regional Spanish tags
 such as `es-ES` and `es-MX` use Spanish); other languages fall back to English. `GemieChatSheet` and
 `GemieChatScreen` select their built-in copy from `labels.locale`. Pass `labels` to override any copy
-(`GemieChatLabels`), or `labels.t` for another catalogue. Nested overrides preserve the surrounding
+(`GemieChatLabels`), or `labels.t` for another catalogue. Return the requested key unchanged
+when your catalogue does not have a translation. The chat resolves it with its own locale and
+parameters when it opens, so the host can leave the SDK catalogue out of the initial bundle.
+Nested overrides preserve the surrounding
 chat's translations. Bloom's own strings follow `BloomProvider`'s `locale`.
 
 Entry points:

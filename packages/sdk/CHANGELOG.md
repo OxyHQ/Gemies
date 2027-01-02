@@ -2,6 +2,8 @@
 
 ## 10.26.0
 
+- Partial host translations can return a missing key unchanged to use the chat’s active locale.
+
 - Ask providers accept localized `welcomeCards` for Alia. Opening the stack leaves the
   keyboard closed. Choosing a card folds it and puts its prompt in the editable composer.
   Cards stay readable while a draft is in progress, with insertion disabled.
