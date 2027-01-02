@@ -427,6 +427,57 @@ describe('a visitor with an injected credential', () => {
   });
 });
 
+describe('the words a host hands over (`draft`)', () => {
+  const draft = 'How do I delete my account?';
+  /** The composer of each sheet on screen, the newest last. */
+  const typed = () =>
+    renderer?.root.findAllByType('Pill' as never).map((pill) => pill.props.value as string);
+
+  it('are in the composer, unsent, until the person sends them, and do not come back', async () => {
+    await open({ support: { ...visitor(), draft } });
+    expect(typed()).toEqual([draft]);
+    expect(calls().sort()).toEqual([...ON_OPEN].sort());
+
+    await act(async () => world.pill?.onSubmit());
+    await settle();
+    expect(turns().map(({ body }) => body?.messages)).toEqual([
+      [expect.objectContaining({ content: draft })],
+    ]);
+    expect(typed()).toEqual(['', '']);
+  });
+
+  it('stay erased while the dialog is open', async () => {
+    await open({ support: { ...visitor(), draft } });
+    await act(async () => world.pill?.onValueChange(''));
+    await settle();
+    expect(typed()).toEqual(['']);
+  });
+
+  it('never replace what the person left there', async () => {
+    useComposerDraftStore
+      .getState()
+      .setText({ account: null, target: `surface:support:${OXANA}` }, 'half a question');
+    await open({ support: { ...visitor(), draft } });
+    expect(typed()).toEqual(['half a question']);
+  });
+
+  it('are the ones of this opening', async () => {
+    await open({ support: visitor() });
+    expect(typed()).toEqual(['']);
+    await act(async () => sheet.current?.dismiss());
+    await act(async () => {
+      renderer?.update(
+        <BloomThemeProvider mode="light">
+          <GemieChatSheet ref={sheet} apiUrl={API} support={{ ...visitor(), draft }} />
+        </BloomThemeProvider>,
+      );
+      sheet.current?.present();
+    });
+    await settle();
+    expect(typed()).toEqual([draft]);
+  });
+});
+
 describe('an expired session', () => {
   it('on opening asks the host for a new one once, and reads with it', async () => {
     world.expired.add('token-1');

@@ -69,6 +69,12 @@ export interface GemieSupport {
    */
   footer?: ReactNode;
   /**
+   * Words put in the composer, never sent: what the person already wrote in the host's own box. Read
+   * each time the chat opens on a new conversation, and only into an empty composer, so what they
+   * left there wins. Drop it once used, or the next opening offers it again.
+   */
+  draft?: string;
+  /**
    * "Talk to a person", always offered beside the notice, was pressed: show the host's own form.
    * Omitted, pressing it makes the `footer` stand out.
    */

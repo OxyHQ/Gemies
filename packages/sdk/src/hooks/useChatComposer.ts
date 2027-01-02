@@ -12,7 +12,7 @@ import {
   useComposerDraftStore,
   useDraftAddress,
 } from '../runtime/composer-draft-store';
-import { useNewChatDraftTarget } from '../runtime/config';
+import { useGemieRuntime, useNewChatDraftTarget } from '../runtime/config';
 import { useGemieSession } from '../runtime/session';
 import { composeTurnText, type DiffComment } from '../runtime/thread/diff-comments';
 import type { SendOptions } from '../runtime/types';
@@ -148,6 +148,15 @@ export function useChatComposer({
     (id: string) => useComposerDraftStore.getState().removeDiffComment(address, id),
     [address],
   );
+  // The host's words for a support chat (`GemieSupport.draft`), once per opening. A chat opened to
+  // send a turn is not an empty one: its words have just left this same draft.
+  const { support } = useGemieRuntime();
+  const offered = useRef(initialTurn === undefined ? support?.draft : undefined);
+  useEffect(() => {
+    const words = offered.current;
+    offered.current = undefined;
+    if (words && conversationId === undefined && draft.text === '') setText(words);
+  }, [conversationId, draft.text, setText]);
   const edit = useTurnEdit({ target, messages, turnOptionsOf, onEditMessage: editMessage });
   const { editing } = edit;
 

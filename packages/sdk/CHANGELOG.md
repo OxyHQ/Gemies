@@ -5,7 +5,7 @@
 ### The chat dialog as a support desk: one gemie, for a visitor too
 
 - `GemieChatSheet` (and `GemieRuntimeProvider`, around any other chat of this package) takes
-  `support: { agentId, name, credential?, footer?, onRequestHuman?, onHandoff? }`. The chat is locked
+  `support: { agentId, name, credential?, footer?, draft?, onRequestHuman?, onHandoff? }`. The chat is locked
   to that gemie and has nothing but the conversation: no realtime socket, voice, dictation,
   attachments, models, reactions, votes, sharing, approvals or other gemies. It is the option that
   restricts the chat, never the gemie's id.
@@ -25,6 +25,8 @@
   many messages, a message that is too long (with no Retry: the same words would be refused again), or
   the reference the team can trace it by.
 - The support tools have names in the work log ("Searching the help centre").
+- `support.draft` opens the dialog with words in the composer, unsent: what the person wrote in the
+  host's own box. Only into an empty composer, once per opening.
 - It needs an API with support sessions on `/v1` (Gemies ADR 0054). Nothing changes without `support`.
 - A failed turn names the gemie that could not answer, where it always said "Alia": the copy of
   `chat.turnFailed` and `chat.turnInterrupted` takes `{{agent}}`.

@@ -542,6 +542,9 @@ function VisitorSupport({ session, onRequestHuman, onHandoff }: Props) {
   `locale`. Anything else in `labels` (a `greeting`, a `placeholder`) wins over the translation, and
   `welcomeGreeting` over both. The words are in `lib/support-locales/`; an ordinary chat ships
   English and Spanish only. Bloom has no Korean, so its avatar's alt text stays English there.
+- **Words already written** in the host's own box go in `support.draft`. They are in the composer when
+  the dialog opens, never sent, and never over something the person left there. Clear it when the
+  dialog closes (`onDismiss`), or the next opening offers them again.
 - **The notice** under the composer names the gemie as an AI and is always there, with "Talk to a
   person", in 15 languages (`lib/support-notice.ts`). `name` is required because that line may not
   wait for the profile.

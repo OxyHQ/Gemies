@@ -248,7 +248,7 @@ export function GemieRuntimeProvider({
   const inheritedHost = opensSupport ? NO_HOST : outer.host;
   const inheritedOffline = opensSupport ? null : outer.offline;
   // By its fields, so a host that writes the option inline does not re-render the chat with it.
-  const { agentId, name, footer } = support ?? {};
+  const { agentId, name, footer, draft } = support ?? {};
   const asksHuman = support?.onRequestHuman !== undefined;
   const latestSupport = useRef(support);
   latestSupport.current = support;
@@ -260,12 +260,13 @@ export function GemieRuntimeProvider({
             agentId,
             name,
             footer,
+            draft,
             onHandoff: (handoff) => latestSupport.current?.onHandoff?.(handoff),
             ...(asksHuman
               ? { onRequestHuman: (request) => latestSupport.current?.onRequestHuman?.(request) }
               : {}),
           },
-    [agentId, name, footer, asksHuman, outer.support],
+    [agentId, name, footer, draft, asksHuman, outer.support],
   );
   const restricted = profile !== null;
   const mergedHost = useMemo<GemieRuntimeHost>(() => {
