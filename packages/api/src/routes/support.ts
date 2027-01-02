@@ -105,6 +105,7 @@ export const supportCors: RequestHandler = cors({
     'Authorization',
     'Accept',
     'X-Support-Tenant',
+    'X-Support-Session',
     'X-Support-Ticket-Token',
   ],
   maxAge: 7200,

@@ -307,7 +307,8 @@ describe('CORS', () => {
       headers: {
         Origin: 'https://mention.org',
         'Access-Control-Request-Method': 'POST',
-        'Access-Control-Request-Headers': 'content-type,authorization,x-support-tenant',
+        'Access-Control-Request-Headers':
+          'content-type,authorization,x-support-tenant,x-support-session',
       },
     });
     expect(res.status).toBe(204);
@@ -317,6 +318,9 @@ describe('CORS', () => {
     );
     expect(res.headers.get('access-control-allow-headers')?.toLowerCase()).toContain(
       'authorization',
+    );
+    expect(res.headers.get('access-control-allow-headers')?.toLowerCase()).toContain(
+      'x-support-session',
     );
   });
 
