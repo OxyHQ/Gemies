@@ -2,17 +2,24 @@ import {
   type ActionApproval,
   decideApproval,
   listApprovals,
+  listOwnTickets,
+  readTicket,
   requestHandoff,
   streamChat,
   type SupportFetch,
   SupportRequestError,
+  type TicketStatus,
   type WireMessage,
+  writeTicket,
 } from './client';
 import { isValidEmail, type NormalizedSupportConfig } from './config';
 
 export interface SupportMessage {
   id: string;
-  role: 'user' | 'assistant';
+  /** `staff`: a person on the team, written to the conversation after a handoff. */
+  role: 'user' | 'assistant' | 'staff';
+  /** Who on the team wrote a `staff` message, when the server says. */
+  author?: string;
   content: string;
   /** `opening` is the local greeting: drawn in the visitor's language, never sent to the assistant. */
   kind?: 'opening';
@@ -27,8 +34,13 @@ export interface SupportState {
   /** Whether the last request carried a session token. */
   signedIn: boolean;
   turn: 'idle' | 'streaming';
-  error: null | 'network' | 'generic';
+  error: null | 'network' | 'generic' | 'ticket';
   messages: readonly SupportMessage[];
+  /**
+   * The request for a person this conversation became. While it is not closed, what the visitor
+   * writes goes to the team, not to the assistant, and the team's answers appear in `messages`.
+   */
+  ticket: { id: string; status: TicketStatus } | null;
   /** Text waiting in the composer (from `startConversation(draft)`). */
   draft: string;
   /** Changes whenever `draft` is set by the host, so the composer takes it even if it is equal. */
@@ -142,9 +154,44 @@ export function createSupportController(
     unread: 0,
     handoff: { visible: false, status: 'idle', error: null },
     approvals: [],
+    ticket: null,
     sessionId: loadSessionId(initialConfig.tenantId, storage),
     conversationId: undefined,
   };
+
+  /* The request for a person. Its secret (a visitor's only way back in) lives in this tab's storage
+     and in memory, and nowhere a host can read; a signed-in person needs none. */
+  const ticketKey = `oxy-support:${initialConfig.tenantId}:ticket`;
+  let ticketSecret: string | null = null;
+  let ticketCursor: string | null = null;
+  const seen = new Set<string>();
+  let pollTimer: ReturnType<typeof setTimeout> | undefined;
+  let syncing = false;
+  let restoring = false;
+
+  const saveTicket = (id: string | null): void => {
+    try {
+      if (id === null) storage?.setItem(ticketKey, '');
+      else storage?.setItem(ticketKey, JSON.stringify({ id, secret: ticketSecret }));
+    } catch {
+      // Storage may be blocked; the conversation simply does not survive a reload.
+    }
+  };
+
+  try {
+    const stored = storage?.getItem(ticketKey);
+    const parsed: unknown = stored ? JSON.parse(stored) : null;
+    if (typeof parsed === 'object' && parsed !== null) {
+      const { id, secret } = parsed as { id?: unknown; secret?: unknown };
+      if (typeof id === 'string' && /^[\w-]{8,80}$/.test(id)) {
+        ticketSecret = typeof secret === 'string' && secret !== '' ? secret : null;
+        state = { ...state, ticket: { id, status: 'open' } };
+        restoring = true;
+      }
+    }
+  } catch {
+    // An unreadable entry is no entry.
+  }
 
   const set = (patch: Partial<SupportState>): void => {
     if (destroyed) return;
@@ -164,8 +211,108 @@ export function createSupportController(
     return token;
   };
 
+  const forgetTicket = (): void => {
+    clearTimeout(pollTimer);
+    pollTimer = undefined;
+    ticketSecret = null;
+    ticketCursor = null;
+    seen.clear();
+    restoring = false;
+    saveTicket(null);
+  };
+
+  const fromServer = (m: {
+    id: string;
+    senderType: 'customer' | 'ai' | 'staff';
+    senderName: string | null;
+    body: string;
+  }): SupportMessage => ({
+    id: `s${m.id}`,
+    role: m.senderType === 'customer' ? 'user' : m.senderType === 'ai' ? 'assistant' : 'staff',
+    ...(m.senderType === 'staff' && m.senderName ? { author: m.senderName } : {}),
+    content: m.body,
+  });
+
+  /**
+   * Reads what the team wrote. The first read of a restored request replaces the local greeting with
+   * the whole conversation; a request opened in this tab only listens from the end, because the tab
+   * already shows everything before. A refusal (404) means the request is not this person's any more.
+   */
+  const syncTicket = async (): Promise<void> => {
+    const ticket = state.ticket;
+    if (ticket === null || syncing || destroyed) return;
+    syncing = true;
+    try {
+      const current = await readToken();
+      let after = ticketCursor ?? (restoring ? null : 'latest');
+      const fetched: SupportMessage[] = [];
+      let status = ticket.status;
+      for (let page = 0; page < 20; page += 1) {
+        const result = await readTicket(
+          config,
+          current,
+          { id: ticket.id, secret: ticketSecret },
+          after,
+          fetcher,
+        );
+        status = result.status;
+        for (const message of result.messages) {
+          if (seen.has(message.id)) continue;
+          seen.add(message.id);
+          fetched.push(fromServer(message));
+        }
+        ticketCursor = result.nextCursor ?? ticketCursor;
+        after = result.nextCursor;
+        if (!result.hasMore || after === null) break;
+      }
+      if (state.ticket?.id !== ticket.id) return;
+      const replace = restoring;
+      restoring = false;
+      const arrived = fetched.filter((m) => m.role === 'staff').length;
+      set({
+        ticket: { id: ticket.id, status },
+        ...(replace
+          ? { messages: [opening(), ...fetched] }
+          : fetched.length > 0
+            ? { messages: [...state.messages, ...fetched] }
+            : {}),
+        ...(!state.isOpen && arrived > 0 ? { unread: state.unread + arrived } : {}),
+      });
+    } catch (error) {
+      if (error instanceof SupportRequestError && error.status === 404) {
+        forgetTicket();
+        set({ ticket: null });
+        return;
+      }
+      // Offline or a hiccup: the next tick asks again.
+    } finally {
+      syncing = false;
+    }
+    schedulePoll();
+  };
+
+  const schedulePoll = (): void => {
+    clearTimeout(pollTimer);
+    pollTimer = undefined;
+    const ticket = state.ticket;
+    if (destroyed || ticket === null || ticket.status === 'closed') return;
+    pollTimer = setTimeout(() => void syncTicket(), state.isOpen ? 15_000 : 60_000);
+  };
+
+  const adoptTicket = (id: string, secret: string | null, restored = false): void => {
+    clearTimeout(pollTimer);
+    ticketSecret = secret;
+    ticketCursor = null;
+    seen.clear();
+    restoring = restored;
+    saveTicket(id);
+    set({ ticket: { id, status: 'open' } });
+    void syncTicket();
+  };
+
   const wire = (): WireMessage[] =>
     state.messages
+      .filter((m): m is SupportMessage & { role: 'user' | 'assistant' } => m.role !== 'staff')
       .filter((m) => m.kind !== 'opening' && m.content !== '')
       .map((m) => ({ role: m.role, content: m.content }));
 
@@ -180,6 +327,54 @@ export function createSupportController(
       if (state.conversationId === conversationId) set({ approvals });
     } catch {
       // Cards are an addition to the answer; failing to list them must not fail the turn.
+    }
+  };
+
+  /** A signed-in person with an open request and no conversation on screen is taken back to it. */
+  const findOwnTicket = async (current: string | null): Promise<void> => {
+    if (current === null || state.ticket !== null) return;
+    if (!state.messages.every((m) => m.kind === 'opening')) return;
+    try {
+      const [latest] = await listOwnTickets(config, current, fetcher);
+      if (latest && state.ticket === null && state.messages.every((m) => m.kind === 'opening')) {
+        adoptTicket(latest.id, null, true);
+      }
+    } catch {
+      // Finding an old request is a convenience; the assistant is still here.
+    }
+  };
+
+  /** What the visitor writes after a handoff goes to the team. */
+  const sendToTicket = async (content: string): Promise<void> => {
+    const ticket = state.ticket;
+    if (ticket === null) return;
+    const id = nextId();
+    set({ draft: '', error: null, messages: [...state.messages, { id, role: 'user', content }] });
+    try {
+      const current = await readToken();
+      const written = await writeTicket(
+        config,
+        current,
+        { id: ticket.id, secret: ticketSecret },
+        content,
+        randomId(),
+        fetcher,
+      );
+      seen.add(written.id);
+      if (state.ticket?.id === ticket.id)
+        set({ ticket: { id: ticket.id, status: written.status } });
+      schedulePoll();
+    } catch (error) {
+      const closed = error instanceof SupportRequestError && error.status === 409;
+      // The words go back to the composer: a message that did not reach the team is not lost.
+      set({
+        messages: state.messages.filter((m) => m.id !== id),
+        draft: content,
+        draftVersion: state.draftVersion + 1,
+        ...(closed
+          ? { ticket: { id: ticket.id, status: 'closed' as const }, error: null }
+          : { error: 'ticket' as const }),
+      });
     }
   };
 
@@ -214,6 +409,7 @@ export function createSupportController(
           signal: controller.signal,
           onText: append,
           onConversation: (conversationId) => set({ conversationId }),
+          onTicket: ({ ticketId, ticketToken }) => adoptTicket(ticketId, ticketToken),
         },
         fetcher,
       );
@@ -238,7 +434,9 @@ export function createSupportController(
   const fresh = (patch: Partial<SupportState> = {}): void => {
     inflight?.abort();
     inflight = undefined;
+    forgetTicket();
     set({
+      ticket: null,
       turn: 'idle',
       error: null,
       messages: [opening()],
@@ -267,7 +465,11 @@ export function createSupportController(
     open() {
       if (state.isOpen) return;
       set({ isOpen: true, hasOpened: true, unread: 0 });
-      void readToken().then(refreshApprovals);
+      void readToken().then(async (current) => {
+        await refreshApprovals();
+        await findOwnTicket(current);
+      });
+      if (state.ticket !== null) void syncTicket();
     },
     close() {
       if (state.isOpen) set({ isOpen: false });
@@ -278,7 +480,7 @@ export function createSupportController(
     },
     startConversation(draft) {
       const text = typeof draft === 'string' ? draft.slice(0, 4000) : '';
-      const untouched = state.messages.every((m) => m.kind === 'opening');
+      const untouched = state.ticket === null && state.messages.every((m) => m.kind === 'opening');
       if (!untouched) fresh();
       set({ draft: text, draftVersion: state.draftVersion + 1 });
       api.open();
@@ -286,6 +488,10 @@ export function createSupportController(
     async send(text) {
       const content = text.trim().slice(0, 4000);
       if (content === '' || state.turn === 'streaming') return;
+      if (state.ticket !== null) {
+        if (state.ticket.status !== 'closed') await sendToTicket(content);
+        return;
+      }
       set({
         draft: '',
         messages: [...state.messages, { id: nextId(), role: 'user', content }],
@@ -293,7 +499,8 @@ export function createSupportController(
       await runTurn();
     },
     async retry() {
-      if (state.turn === 'streaming' || state.error === null) return;
+      // A message to the team that did not go is back in the composer; only the assistant is asked again.
+      if (state.turn === 'streaming' || state.error === null || state.ticket !== null) return;
       if (!state.messages.some((m) => m.role === 'user')) return;
       await runTurn();
     },
@@ -331,6 +538,7 @@ export function createSupportController(
           handoff: { visible: true, status: 'sent', error: null },
           ...(conversationId ? { conversationId } : {}),
         });
+        if (result.ticketId) adoptTicket(result.ticketId, result.ticketToken ?? null);
         try {
           config.onHandoff?.({
             ...(conversationId ? { conversationId } : {}),
@@ -364,6 +572,7 @@ export function createSupportController(
     },
     destroy() {
       destroyed = true;
+      clearTimeout(pollTimer);
       inflight?.abort();
       inflight = undefined;
       listeners.clear();

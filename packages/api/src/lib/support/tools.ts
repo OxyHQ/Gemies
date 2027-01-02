@@ -29,6 +29,7 @@ import { log } from '../logger.js';
 import { untrustedPlainText } from '../untrusted-text.js';
 import { readServiceStatus, searchHelpCentre, type SupportFetcher } from './help-centre.js';
 import type { SupportAccountPort } from './oxy-account.js';
+import { hashTicketToken, newTicketToken } from './ticket-access.js';
 import type { SupportTenant } from './tenants.js';
 import type {
   NewSupportAuditLog,
@@ -90,7 +91,18 @@ export interface SupportToolContext {
   store: SupportStore;
   /** May a visitor file one more handoff? A signed-in person's is paced by the same hook. */
   admitHandoff(): Promise<boolean>;
+  /**
+   * Told of each ticket the assistant opened, so the route can hand the widget the way back into it
+   * (`alia.handoff`): a visitor's `ticketToken` exists only here and in that event.
+   */
+  recordHandoff?(handoff: SupportHandoff): void;
   fetcher?: SupportFetcher;
+}
+
+export interface SupportHandoff {
+  ticketId: string;
+  /** The secret of a visitor's ticket; null for a signed-in person, who is recognised by their account. */
+  ticketToken: string | null;
 }
 
 const EMAIL = z.string().trim().toLowerCase().email().max(254);
@@ -136,6 +148,7 @@ async function fileHandoff(context: SupportToolContext, input: HandoffInput) {
     };
   }
   const reason = untrustedPlainText(input.reason, 1_000);
+  const ticketToken = context.actor ? null : newTicketToken();
   const ticket = await context.store.createTicket(
     {
       tenantId: context.tenant.id,
@@ -150,6 +163,7 @@ async function fileHandoff(context: SupportToolContext, input: HandoffInput) {
       aiNoticeVersion: context.aiNoticeVersion,
       locale: context.locale,
       clientContext: context.clientContext,
+      customerTokenHash: ticketToken ? hashTicketToken(ticketToken) : null,
     },
     [
       ...transcriptOf(context),
@@ -168,6 +182,7 @@ async function fileHandoff(context: SupportToolContext, input: HandoffInput) {
       metadata: { category: input.category, channel: 'widget' },
     },
   );
+  context.recordHandoff?.({ ticketId: ticket.id, ticketToken });
   return {
     status: 'handed_off',
     ticketId: ticket.id,

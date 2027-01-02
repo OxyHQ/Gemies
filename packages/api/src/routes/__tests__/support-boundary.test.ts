@@ -18,7 +18,15 @@ const code = (relative: string) => codeOfFile(src(relative));
 
 describe('customer support stays off the generic inference surface', () => {
   it('never reaches the shared chat handler, and reads nothing through a lenient auth', () => {
-    for (const file of ['routes/support.ts', 'lib/support/runtime.ts', 'lib/support/tools.ts']) {
+    for (const file of [
+      'routes/support.ts',
+      'routes/support-staff.ts',
+      'routes/support-tickets.ts',
+      'routes/support-inbound-email.ts',
+      'lib/support/http.ts',
+      'lib/support/runtime.ts',
+      'lib/support/tools.ts',
+    ]) {
       const source = code(file);
       expect(source, file).not.toContain('handleChatCompletions');
       expect(source, file).not.toContain('optionalAuth');
@@ -44,11 +52,33 @@ describe('customer support stays off the generic inference surface', () => {
 
   it('checks a credential that is presented and asks for none otherwise', () => {
     const route = code('routes/support.ts');
-    expect(route).toContain(snippet('authenticateToken(req, res'));
-    expect(route).toContain('oxy_sk_');
+    const http = code('lib/support/http.ts');
+    expect(http).toContain(snippet('authenticateToken(req, res'));
+    expect(http).toContain('oxy_sk_');
     // A visitor's identity is the verified account, never a body field.
     expect(route).not.toMatch(/body\.(?:userId|user_id|accountId|actor)/);
     expect(code('lib/support/tools.ts')).not.toMatch(/userId:\s*z\./);
+  });
+
+  it('puts every staff route behind the operator key, and never behind a lenient auth', () => {
+    const staff = code('routes/support-staff.ts');
+    // Every route but `/me` is declared through `guarded`, which is `identify` + `requireStaff`.
+    expect(staff).toContain('[identify,requireStaff,');
+    expect(staff).toContain('SUPPORT_STAFF_PERMISSION');
+    expect(staff).not.toContain('optionalAuth');
+    // Staff authority is never a body or query field.
+    expect(staff).not.toMatch(/(?:body|query)\.(?:userId|isStaff|staff)/);
+    const routes = staff.match(/router\.(?:get|post)\(/g) ?? [];
+    const guardedRoutes = staff.match(/\.\.\.guarded\(/g) ?? [];
+    // `/me` is the only route declared outside `guarded`.
+    expect(routes.length - guardedRoutes.length).toBe(1);
+  });
+
+  it('never selects an internal note for a customer', () => {
+    const repository = code('db/support/supportRepository.ts');
+    const list = repository.slice(repository.indexOf('function listCustomerMessages') - 20);
+    expect(list.slice(0, list.indexOf('orderBy'))).toContain('isInternalNote');
+    expect(code('routes/support-tickets.ts')).not.toContain('listSupportMessages');
   });
 
   it('ships the widget script in the image that serves it', () => {

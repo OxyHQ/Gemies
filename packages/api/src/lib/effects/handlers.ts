@@ -17,7 +17,9 @@ import {
   type EffectKind,
   type EffectPayloads,
   type NotificationSendEffect,
+  type SupportEmailSendEffect,
 } from '../../domain/effect-outbox.js';
+import { sendSupportReplyEmail } from '../support/reply-email.js';
 
 export type EffectHandler<K extends EffectKind> = (
   payload: EffectPayloads[K],
@@ -87,9 +89,17 @@ export const sendNotificationEffect: EffectHandler<'notification.send'> = async 
   });
 };
 
+/** Mail a staff reply to the customer (`lib/support/reply-email.ts`); a refusal no retry can fix is permanent. */
+export const sendSupportEmailEffect: EffectHandler<'support.email.send'> = async (
+  payload: SupportEmailSendEffect,
+) => {
+  await sendSupportReplyEmail(getDb(), payload);
+};
+
 type Handlers = { [K in EffectKind]: EffectHandler<K> };
 
 export const EFFECT_HANDLERS: Handlers = {
   'credit.settle': settleCredits,
   'notification.send': sendNotificationEffect,
+  'support.email.send': sendSupportEmailEffect,
 };

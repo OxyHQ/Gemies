@@ -79,6 +79,11 @@ export interface Messages {
   approvalDone: string;
   approvalFailed: string;
   newConversation: string;
+  /** Who a reply from the team is from, when the server names no one. */
+  teamName: string;
+  /** Shown while a person has the request: the visitor is writing to them, not to the assistant. */
+  ticketNotice: string;
+  ticketClosed: string;
 }
 
 export type MessageKey = keyof Messages;
@@ -128,6 +133,10 @@ const en: Messages = {
   approvalDone: 'Done',
   approvalFailed: 'Failed',
   newConversation: 'New conversation',
+  teamName: 'Support team',
+  ticketNotice:
+    'You are writing to our support team, not the AI assistant. Their replies appear here and arrive by email too.',
+  ticketClosed: 'This request is closed. Start a new conversation to write to support again.',
 };
 
 const ar: Messages = {
@@ -173,6 +182,10 @@ const ar: Messages = {
   approvalDone: 'تم التنفيذ',
   approvalFailed: 'فشل التنفيذ',
   newConversation: 'محادثة جديدة',
+  teamName: 'فريق الدعم',
+  ticketNotice:
+    'أنت تكتب الآن إلى فريق الدعم، وليس إلى المساعد الذكي. ستظهر ردودهم هنا وتصلك أيضًا عبر البريد الإلكتروني.',
+  ticketClosed: 'تم إغلاق هذا الطلب. ابدأ محادثة جديدة لمراسلة الدعم من جديد.',
 };
 
 const bn: Messages = {
@@ -219,6 +232,10 @@ const bn: Messages = {
   approvalDone: 'সম্পন্ন',
   approvalFailed: 'ব্যর্থ',
   newConversation: 'নতুন কথোপকথন',
+  teamName: 'সাপোর্ট টিম',
+  ticketNotice:
+    'আপনি এখন আমাদের সাপোর্ট টিমকে লিখছেন, এআই সহকারীকে নয়। তাদের উত্তর এখানে দেখা যাবে এবং ইমেইলেও পাঠানো হবে।',
+  ticketClosed: 'এই অনুরোধটি বন্ধ হয়ে গেছে। আবার সাপোর্টে লিখতে নতুন কথোপকথন শুরু করুন।',
 };
 
 const ca: Messages = {
@@ -267,6 +284,11 @@ const ca: Messages = {
   approvalDone: 'Fet',
   approvalFailed: 'Ha fallat',
   newConversation: 'Conversa nova',
+  teamName: 'Equip de suport',
+  ticketNotice:
+    'Ara escrius a l’equip de suport, no a l’assistent d’IA. Les seves respostes apareixeran aquí i també te les enviarem per correu electrònic.',
+  ticketClosed:
+    'Aquesta sol·licitud està tancada. Inicia una conversa nova per tornar a escriure al suport.',
 };
 
 const de: Messages = {
@@ -315,6 +337,11 @@ const de: Messages = {
   approvalDone: 'Erledigt',
   approvalFailed: 'Fehlgeschlagen',
   newConversation: 'Neue Unterhaltung',
+  teamName: 'Support-Team',
+  ticketNotice:
+    'Sie schreiben jetzt an unser Support-Team, nicht an den KI-Assistenten. Die Antworten erscheinen hier und kommen auch per E-Mail.',
+  ticketClosed:
+    'Diese Anfrage ist geschlossen. Starten Sie eine neue Unterhaltung, um dem Support erneut zu schreiben.',
 };
 
 const es: Messages = {
@@ -362,6 +389,11 @@ const es: Messages = {
   approvalDone: 'Hecho',
   approvalFailed: 'Falló',
   newConversation: 'Conversación nueva',
+  teamName: 'Equipo de soporte',
+  ticketNotice:
+    'Ahora estás escribiendo al equipo de soporte, no al asistente de IA. Sus respuestas aparecerán aquí y también te llegarán por correo.',
+  ticketClosed:
+    'Esta solicitud está cerrada. Empieza una conversación nueva para volver a escribir a soporte.',
 };
 
 const fr: Messages = {
@@ -410,6 +442,11 @@ const fr: Messages = {
   approvalDone: 'Terminé',
   approvalFailed: 'Échec',
   newConversation: 'Nouvelle conversation',
+  teamName: 'Équipe d’assistance',
+  ticketNotice:
+    'Vous écrivez maintenant à l’équipe d’assistance, et non à l’assistant IA. Ses réponses s’affichent ici et vous parviennent aussi par e-mail.',
+  ticketClosed:
+    'Cette demande est clôturée. Démarrez une nouvelle conversation pour écrire de nouveau à l’assistance.',
 };
 
 const hi: Messages = {
@@ -455,6 +492,10 @@ const hi: Messages = {
   approvalDone: 'पूरा हुआ',
   approvalFailed: 'विफल',
   newConversation: 'नई बातचीत',
+  teamName: 'सहायता टीम',
+  ticketNotice:
+    'आप अब हमारी सहायता टीम को लिख रहे हैं, एआई सहायक को नहीं। उनके जवाब यहाँ दिखेंगे और ईमेल से भी आपको मिलेंगे।',
+  ticketClosed: 'यह अनुरोध बंद हो चुका है। सहायता टीम को फिर से लिखने के लिए नई बातचीत शुरू करें।',
 };
 
 const id: Messages = {
@@ -503,6 +544,11 @@ const id: Messages = {
   approvalDone: 'Selesai',
   approvalFailed: 'Gagal',
   newConversation: 'Percakapan baru',
+  teamName: 'Tim dukungan',
+  ticketNotice:
+    'Anda sedang menulis kepada tim dukungan kami, bukan asisten AI. Balasan mereka muncul di sini dan juga dikirim lewat e-mail.',
+  ticketClosed:
+    'Permintaan ini sudah ditutup. Mulai percakapan baru untuk menulis kembali ke dukungan.',
 };
 
 const it: Messages = {
@@ -551,6 +597,11 @@ const it: Messages = {
   approvalDone: 'Completato',
   approvalFailed: 'Non riuscito',
   newConversation: 'Nuova conversazione',
+  teamName: 'Team di supporto',
+  ticketNotice:
+    'Stai scrivendo al team di supporto, non all’assistente IA. Le sue risposte compaiono qui e ti arrivano anche via e-mail.',
+  ticketClosed:
+    'Questa richiesta è chiusa. Avvia una nuova conversazione per scrivere di nuovo al supporto.',
 };
 
 const ja: Messages = {
@@ -597,6 +648,11 @@ const ja: Messages = {
   approvalDone: '完了',
   approvalFailed: '失敗',
   newConversation: '新しい会話',
+  teamName: 'サポートチーム',
+  ticketNotice:
+    '現在、AIアシスタントではなくサポートチームにメッセージを送っています。返信はここに表示され、メールでも届きます。',
+  ticketClosed:
+    'この依頼は終了しました。もう一度サポートに連絡するには、新しい会話を始めてください。',
 };
 
 const ko: Messages = {
@@ -644,6 +700,10 @@ const ko: Messages = {
   approvalDone: '완료됨',
   approvalFailed: '실패함',
   newConversation: '새 대화',
+  teamName: '지원 팀',
+  ticketNotice:
+    '지금은 AI 어시스턴트가 아니라 지원 팀에 메시지를 보내고 있습니다. 답변은 여기에 표시되고 이메일로도 전달됩니다.',
+  ticketClosed: '이 요청은 종료되었습니다. 지원 팀에 다시 문의하려면 새 대화를 시작하세요.',
 };
 
 const pt: Messages = {
@@ -691,6 +751,11 @@ const pt: Messages = {
   approvalDone: 'Concluído',
   approvalFailed: 'Falhou',
   newConversation: 'Nova conversa',
+  teamName: 'Equipe de suporte',
+  ticketNotice:
+    'Você está escrevendo para a equipe de suporte, não para o assistente de IA. As respostas aparecem aqui e também chegam por e-mail.',
+  ticketClosed:
+    'Este pedido foi encerrado. Inicie uma nova conversa para escrever ao suporte novamente.',
 };
 
 const ru: Messages = {
@@ -739,6 +804,10 @@ const ru: Messages = {
   approvalDone: 'Выполнено',
   approvalFailed: 'Не удалось',
   newConversation: 'Новая переписка',
+  teamName: 'Команда поддержки',
+  ticketNotice:
+    'Вы пишете команде поддержки, а не ИИ-ассистенту. Ответы появятся здесь и придут вам по электронной почте.',
+  ticketClosed: 'Этот запрос закрыт. Начните новый диалог, чтобы снова написать в поддержку.',
 };
 
 const zh: Messages = {
@@ -783,6 +852,10 @@ const zh: Messages = {
   approvalDone: '已完成',
   approvalFailed: '已失败',
   newConversation: '新对话',
+  teamName: '支持团队',
+  ticketNotice:
+    '您现在是在给支持团队写信，而不是给 AI 助手。他们的回复会显示在这里，也会通过邮件发送给您。',
+  ticketClosed: '此请求已关闭。请开始新的对话，再次联系支持团队。',
 };
 
 export const MESSAGES: Readonly<Record<SupportLocale, Readonly<Messages>>> = {

@@ -15,7 +15,12 @@ import type { PowerLevel } from '../models/power-levels.js';
 import { buildSupportSystemPrompt } from './prompt.js';
 import { supportApprovalGate } from './approvals.js';
 import type { SupportLimits, SupportTenant } from './tenants.js';
-import { buildSupportTools, type SupportActor, type SupportToolContext } from './tools.js';
+import {
+  buildSupportTools,
+  type SupportActor,
+  type SupportHandoff,
+  type SupportToolContext,
+} from './tools.js';
 
 export interface SupportTurnInput {
   tenant: SupportTenant;
@@ -43,6 +48,8 @@ export interface SupportTurnResult {
   approval: { id: string; toolName: string; status: string } | null;
   outputTokens: number;
   toolsCalled: string[];
+  /** Tickets the assistant opened this turn, with the way back into each (`alia.handoff`). */
+  handoffs: SupportHandoff[];
 }
 
 export type SupportModelFactory = (
@@ -114,6 +121,7 @@ export async function runSupportTurn(
       })
     : undefined;
 
+  const handoffs: SupportHandoff[] = [];
   const { tools } = buildSupportTools(
     {
       tenant: input.tenant,
@@ -127,6 +135,7 @@ export async function runSupportTurn(
       history: input.messages,
       store: input.store,
       admitHandoff: input.admitHandoff,
+      recordHandoff: (handoff) => handoffs.push(handoff),
       ...(input.fetcher ? { fetcher: input.fetcher } : {}),
     },
     gate,
@@ -188,5 +197,6 @@ export async function runSupportTurn(
         : null,
     outputTokens: usage?.outputTokens ?? 0,
     toolsCalled,
+    handoffs,
   };
 }
