@@ -60,6 +60,13 @@ What the gate leaves on the request is `req.supportPrincipal`, never `req.user`.
 reads nobody else's. Verifying again makes a new principal. No socket takes the token: a visitor's page has
 no realtime.
 
+**How long it is kept.** A visitor's conversation is deleted 24 hours after its last message. By then
+nobody can read it: the session lasted 30 minutes. `purge_at` on `conversations` and `messages`
+(migrations 0216 and 0217) is the date, a CHECK allows it on a visitor's rows and no other, and the expiry
+sweep (`db/expiryTargets.ts`, every 5 minutes) deletes by it. A signed-in person's conversation with Oxana
+is an ordinary one, kept until they delete it. A ticket is a separate record for the team, with its own
+copy of the conversation, and has no retention rule.
+
 ## The guarded entry
 
 Every turn of a support gemie passes `lib/support/guarded-entry.ts`, whoever is asking:

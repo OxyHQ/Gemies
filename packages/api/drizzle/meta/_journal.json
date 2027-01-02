@@ -1513,6 +1513,20 @@
       "when": 1798900000000,
       "tag": "0215_oxana_gemie",
       "breakpoints": true
+    },
+    {
+      "idx": 216,
+      "version": "7",
+      "when": 1798900100000,
+      "tag": "0216_visitor_retention",
+      "breakpoints": true
+    },
+    {
+      "idx": 217,
+      "version": "7",
+      "when": 1798900200000,
+      "tag": "0217_visitor_retention_indexes",
+      "breakpoints": true
     }
   ]
 }

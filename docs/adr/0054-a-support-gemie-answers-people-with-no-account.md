@@ -51,8 +51,8 @@ So the ordinary chat path has to answer somebody with no account. Done carelessl
 - `/v1` is no longer reachable by accounts and applications only. What keeps that narrow is tested, not
   promised: `support-principal.test.ts` walks every route the API mounts and proves the gate refuses all
   but nine.
-- A visitor who verifies again is a new principal and starts a new conversation. Visitors' conversations
-  are kept like any other until a retention rule is decided.
+- A visitor who verifies again is a new principal and starts a new conversation. A visitor's
+  conversation is deleted 24 hours after its last message: by then nobody can read it.
 - A new support gemie for another product is a tenant in `tenants.ts` and a migration that writes the grant.
 - Turns of a support gemie have no durable execution thread and no analytics hooks; `support_audit_logs`
   is their record.
