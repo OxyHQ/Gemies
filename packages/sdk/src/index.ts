@@ -45,6 +45,7 @@ export type {
   DiffSelection,
   DiffSide,
 } from './runtime/thread/diff-comments';
+export { useAskGemieLauncher, type GemieAskLauncherState } from './components/ask-launcher';
 export { GemieAskProvider, useAskGemie } from './components/GemieAskProvider';
 export type {
   GemieAsk,

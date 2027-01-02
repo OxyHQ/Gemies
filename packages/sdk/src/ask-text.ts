@@ -2,6 +2,7 @@
 // The provider and its hook; the sheet loads with the first `ask`, and neither reaches the call's
 // modules. `useAskGemie` is the same hook as `@gemies/sdk/ask`'s.
 
+export { useAskGemieLauncher, type GemieAskLauncherState } from './components/ask-launcher';
 export { GemieAskProvider, useAskGemie } from './components/GemieAskProviderText';
 export type {
   GemieAsk,

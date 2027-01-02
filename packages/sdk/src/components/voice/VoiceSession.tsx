@@ -9,7 +9,7 @@
  * surface that offers a call gets this one, so they cannot disagree.
  */
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useVoiceRoom } from '../../hooks/useVoiceRoom';
 import { toastNotice } from '../../hooks/useVoiceLauncher';
 import { useAudioLevelMonitor } from '../../hooks/useAudioLevelMonitor';
@@ -27,6 +27,7 @@ export function VoiceSession({
   onMessagesSaved,
   onNotice = toastNotice,
   onStateChange,
+  onControlsChange,
   onEnd,
 }: VoiceSessionProps) {
   const labels = useLabels();
@@ -70,8 +71,25 @@ export function VoiceSession({
   }, [connect]);
 
   useEffect(() => {
-    onStateChange({ isConnected, agentState, waveAmplitude, messages });
-  }, [isConnected, agentState, waveAmplitude, messages, onStateChange]);
+    onStateChange({
+      isConnected,
+      agentState,
+      waveAmplitude,
+      messages,
+      callState,
+      isMuted,
+      toggleMute,
+    });
+  }, [
+    isConnected,
+    agentState,
+    waveAmplitude,
+    messages,
+    callState,
+    isMuted,
+    toggleMute,
+    onStateChange,
+  ]);
 
   // The call is about to reach its time limit: said once, and shown in the bar.
   const notice = endingSoonMs === null ? null : labels.voiceEndingSoon;
@@ -105,16 +123,24 @@ export function VoiceSession({
     }
   }, [errorCode, endedReason, roomState, onEnd, onNotice, labels]);
 
-  return (
-    <VoiceControls
-      roomState={roomState}
-      agentState={agentState}
-      isMuted={isMuted}
-      onToggleMute={toggleMute}
-      onEnd={onEnd}
-      notice={notice}
-      callState={callState}
-      labels={labels.voiceControls}
-    />
+  const controls = useMemo(
+    () => (
+      <VoiceControls
+        roomState={roomState}
+        agentState={agentState}
+        isMuted={isMuted}
+        onToggleMute={toggleMute}
+        onEnd={onEnd}
+        notice={notice}
+        callState={callState}
+        labels={labels.voiceControls}
+      />
+    ),
+    [roomState, agentState, isMuted, toggleMute, onEnd, notice, callState, labels.voiceControls],
   );
+  useEffect(() => {
+    onControlsChange?.(controls);
+  }, [controls, onControlsChange]);
+  useEffect(() => () => onControlsChange?.(null), [onControlsChange]);
+  return onControlsChange ? null : controls;
 }

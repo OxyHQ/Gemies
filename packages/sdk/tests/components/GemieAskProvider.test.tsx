@@ -59,6 +59,8 @@ import { GemieAskProvider as TextAskProvider } from '../../src/components/GemieA
 import { GemieAskProvider as LeanAskProvider, useAskGemie as useLeanAsk } from '../../src/ask-lean';
 import { useComposerDraftStore } from '../../src/runtime/composer-draft-store';
 import { useGemieActivityStore } from '../../src/lib/activity-store';
+import { createAskProvider } from '../../src/components/GemieAskCore';
+import { GemieAskSheet } from '../../src/components/GemieAskSheetBase';
 import {
   GemieAskProvider as EagerEntryProvider,
   useAskGemie as useEagerAskAgent,
@@ -353,6 +355,35 @@ describe.each([
 });
 
 describe('GemieAskProvider of the ask/lean entry', () => {
+  it('keeps the lazy module cold on request and still protects a draft found at first open', async () => {
+    world.canUsePrivateApi = true;
+    world.sheets = [];
+    world.presented = [];
+    useComposerDraftStore.setState({ account: world.account, drafts: {} });
+    const store = useComposerDraftStore.getState();
+    store.setText(store.address(null), 'Already here');
+    const preload = vi.fn(async () => undefined);
+    const Provider = createAskProvider(GemieAskSheet, preload);
+    let renderer: ReactTestRenderer | undefined;
+    await settle(() => {
+      renderer = create(
+        <Provider preload={false}>
+          <Button />
+        </Provider>,
+      );
+    });
+    expect(preload).not.toHaveBeenCalled();
+    expect(world.sheets).toEqual([]);
+    expect(ask.canSuggestDraft).toBe(true);
+    await settle(() => ask.askDraft('Replace nothing'));
+    expect(world.presented).toEqual([{ agent: undefined, turn: undefined }]);
+    expect(useComposerDraftStore.getState().drafts['']?.text).toBe('Already here');
+    await settle(() => ask.dismiss());
+    expect(ask.canSuggestDraft).toBe(false);
+    await settle(() => renderer?.unmount());
+    useComposerDraftStore.setState({ account: null, drafts: {} });
+  });
+
   it('hands the sheet the host’s chart cards', async () => {
     world.canUsePrivateApi = true;
     world.sheets = [];

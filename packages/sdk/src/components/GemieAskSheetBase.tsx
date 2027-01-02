@@ -12,7 +12,9 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import type { GemieTurn } from '../hooks/useChatComposer';
 import { selectGemieActivity, useGemieActivityStore } from '../lib/activity-store';
+import { CALL_REQUEST_TTL_MS } from '../lib/voice-call-request';
 import { isNewChatDraftEmpty, useComposerDraftStore } from '../runtime/composer-draft-store';
+import type { AskLauncherOrigin } from './ask-launcher';
 import { GemieChatSheet, type GemieChatSheetProps, type GemieChatSheetRef } from './GemieChatSheet';
 
 /** An opening can prefill an editable draft, send a turn or resume a stored conversation. */
@@ -20,6 +22,8 @@ export interface GemieAskOpening {
   turn: GemieTurn | undefined;
   conversationId?: string;
   draft?: string;
+  origin?: AskLauncherOrigin;
+  voiceRequestedAt?: number;
   /** Changes on every `ask`, so asking the same agent twice opens twice. */
   serial: number;
 }
@@ -51,9 +55,13 @@ export const GemieAskSheet = forwardRef<GemieChatSheetRef, GemieAskSheetProps>(
     useImperativeHandle(
       ref,
       () => ({
-        present: (turn?: GemieTurn) => sheetRef.current?.present(turn),
+        present: (turn, origin) => sheetRef.current?.present(turn, origin),
         resume: (conversationId: string) => sheetRef.current?.resume(conversationId),
         dismiss: () => sheetRef.current?.dismiss(),
+        startVoice: () => sheetRef.current?.startVoice?.(),
+        endVoice: () => sheetRef.current?.endVoice?.(),
+        toggleMute: () => sheetRef.current?.toggleMute?.(),
+        minimize: () => sheetRef.current?.minimize?.(),
       }),
       [],
     );
@@ -72,8 +80,15 @@ export const GemieAskSheet = forwardRef<GemieChatSheetRef, GemieAskSheetProps>(
           store.setText(store.address(null), opening.draft);
         }
       }
-      if (opening.conversationId !== undefined) sheetRef.current?.resume(opening.conversationId);
-      else sheetRef.current?.present(opening.turn);
+      if (
+        opening.voiceRequestedAt !== undefined &&
+        account &&
+        Date.now() - opening.voiceRequestedAt <= CALL_REQUEST_TTL_MS
+      )
+        sheetRef.current?.startVoice?.();
+      else if (opening.conversationId !== undefined)
+        sheetRef.current?.resume(opening.conversationId);
+      else sheetRef.current?.present(opening.turn, opening.origin);
       onOpened();
     }, [account, opening, onOpened]);
 

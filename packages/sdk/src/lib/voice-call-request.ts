@@ -25,12 +25,15 @@ interface VoiceCallRequestStore {
  * here — it asks, and whichever launcher is mounted for that conversation (that account, in time)
  * takes the request and opens the call. The sheet, the screen and the app share this one path.
  */
-export const useVoiceCallRequests = create<VoiceCallRequestStore>((set) => ({
-  request: null,
-  ask: (conversationId, accountId) =>
-    set({ request: { conversationId, accountId, at: Date.now() } }),
-  clear: () => set({ request: null }),
-}));
+export const createVoiceCallRequests = () =>
+  create<VoiceCallRequestStore>((set) => ({
+    request: null,
+    ask: (conversationId, accountId) =>
+      set({ request: { conversationId, accountId, at: Date.now() } }),
+    clear: () => set({ request: null }),
+  }));
+
+export const useVoiceCallRequests = createVoiceCallRequests();
 
 /** Whether `request` is for this conversation and account, and still worth opening. */
 export function isRequestFor(

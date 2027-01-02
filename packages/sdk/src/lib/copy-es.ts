@@ -220,6 +220,8 @@ export const COPY_ES: Readonly<Record<string, CopyEntry>> = {
   'chat.reactionFailed': 'No se ha podido guardar tu reacción.',
   'chat.reactToMessage': 'Reaccionar al mensaje',
   'chat.replyToMessage': 'Responder al mensaje',
+  'chat.minimizeCall': 'Minimizar y mantener activa la llamada',
+  'chat.minimizeReply': 'Minimizar y seguir la respuesta',
   'chat.moreActions': 'Más acciones del mensaje',
   'chat.readAloud': 'Leer en voz alta',
   'chat.readAloudFailed': 'No se pudo leer en voz alta',

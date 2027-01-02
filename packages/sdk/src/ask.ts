@@ -1,8 +1,9 @@
 // @gemies/sdk/ask — the app's one Alia sheet, without the chat in the entry bundle
-// `GemieAskProvider` and `useAskGemie` alone: the sheet they open is loaded with the first `ask`.
+// The provider and launcher hooks. The sheet can wait for the first `ask` with preload={false}.
 // An app mounts the provider at its root from here rather than from the root entry, which
 // would bring the whole chat along with it.
 
+export { useAskGemieLauncher, type GemieAskLauncherState } from './components/ask-launcher';
 export { GemieAskProvider, useAskGemie } from './components/GemieAskProviderLazy';
 export type {
   GemieAsk,

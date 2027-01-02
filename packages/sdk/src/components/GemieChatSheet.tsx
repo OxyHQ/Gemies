@@ -1,7 +1,10 @@
 import { AvatarFlightLayer, useAvatarFlights } from '@oxy.so/bloom/avatar-flight';
 import { AgentAvatarProvider } from '@oxy.so/bloom/agent-avatar';
 import { BottomSheet, type BottomSheetRef } from '@oxy.so/bloom/bottom-sheet';
+import { Button } from '@oxy.so/bloom/button';
+import { RiArrowDownSLine } from '@oxy.so/bloom/icons/RiArrowDownSLine';
 import {
+  type ReactNode,
   forwardRef,
   useCallback,
   useEffect,
@@ -9,13 +12,16 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import { useTheme } from '@oxy.so/bloom/theme';
-import { useWindowDimensions, View, StyleSheet } from 'react-native';
+import { AppState, useWindowDimensions, View, StyleSheet } from 'react-native';
 import { useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BREAKPOINTS } from '@oxy.so/bloom/styles';
-import { GemieChatLabelsProvider, type GemieChatLabels } from '../lib/labels';
+import { GemieChatLabelsProvider, type GemieChatLabels, useLabels } from '../lib/labels';
+import type { AskLauncher, AskLauncherOrigin } from './ask-launcher';
+import type { AskMode, AskSessionControls } from './ask-session';
 import type { GemieToolRenderers } from '../lib/tool-renderers';
 import type { GemieChartCards } from './charts/chart-cards';
 import { useShareHandler } from '../hooks/useShareHandler';
@@ -48,6 +54,14 @@ const THOUGHT_SHEET_HEIGHT = 0.7;
 
 /** The sheet floats (detached) from tablet width up; on a phone it is flush with the screen edges. */
 const DETACHED_FROM = BREAKPOINTS.md;
+const noLauncher = () => false;
+const noSubscription = () => () => {};
+
+function inBackground() {
+  return typeof document !== 'undefined'
+    ? document.visibilityState === 'hidden'
+    : AppState.currentState === 'background';
+}
 
 export interface GemieChatSheetProps {
   /** The agent the sheet opens on, any agent the person can reach; omitted, Alia. */
@@ -95,6 +109,8 @@ export interface GemieChatSheetProps {
   recentConversations?: boolean;
   /** The main sheet has fully closed, including when dismissed by a gesture or Back. */
   onDismiss?: () => void;
+  /** Internal. The Ask provider supplies one account-scoped launcher for Alia. */
+  launcher?: AskLauncher;
 }
 
 export interface GemieChatSheetRef {
@@ -103,11 +119,15 @@ export interface GemieChatSheetRef {
    * sent (an "ask Alia about this" button: a profile, a post, a file); without one, the sheet
    * opens on its welcome, with the composer focused.
    */
-  present: (turn?: GemieTurn) => void;
+  present: (turn?: GemieTurn, origin?: AskLauncherOrigin) => void;
   /** Opens the sheet on a stored conversation with its lead, where the person left it. */
   resume: (conversationId: string) => void;
   /** Closes the sheet and what is stacked on it, stopping a turn still being written. */
   dismiss: () => void;
+  startVoice?: () => void;
+  endVoice?: () => void;
+  toggleMute?: () => void;
+  minimize?: () => void;
 }
 
 export const GemieChatSheet = forwardRef<GemieChatSheetRef, GemieChatSheetProps>(
@@ -144,11 +164,33 @@ const GemieChatSheetBody = forwardRef<GemieChatSheetRef, GemieChatSheetProps>(
       headerMenu,
       recentConversations = true,
       onDismiss,
+      launcher,
     },
     ref,
   ) => {
     // Bloom's resolved mode, not the system's scheme.
     const { isDark } = useTheme();
+    const { t } = useLabels();
+    const phase = useRef<'closed' | 'open' | 'minimized'>('closed');
+    const [presentation, setPresentation] = useState(phase.current);
+    const mounted = presentation !== 'closed';
+    const minimized = presentation === 'minimized';
+    // Dismiss callbacks may fire inside the same gesture or after the exit animation.
+    const transition = useCallback((next: typeof phase.current) => {
+      phase.current = next;
+      setPresentation(next);
+    }, []);
+    const [mode, setMode] = useState<AskMode>(null);
+    const [origin, setOrigin] = useState<AskLauncherOrigin>();
+    const [startVoice, setStartVoice] = useState(false);
+    const onVoiceRequested = useCallback(() => setStartVoice(false), []);
+    const mainControls = useRef<AskSessionControls>(null);
+    const conversationControls = useRef<AskSessionControls>(null);
+    const hasLauncher = useSyncExternalStore(
+      launcher?.subscribePresence ?? noSubscription,
+      launcher?.visible ?? noLauncher,
+      noLauncher,
+    );
     // How far each sheet is presented (0 closed, 1 up): its chat takes the composer's focus at 1.
     const mainProgress = useSharedValue(0);
     const conversationProgress = useSharedValue(0);
@@ -165,6 +207,11 @@ const GemieChatSheetBody = forwardRef<GemieChatSheetRef, GemieChatSheetProps>(
       turn?: GemieTurn;
       conversationId?: string;
     } | null>(null);
+    const controls = conversation ? conversationControls : mainControls;
+    const endVoice = useCallback(() => {
+      setStartVoice(false);
+      controls.current?.endVoice();
+    }, [controls]);
 
     const registerMainDetach = useCallback((stop: (() => void) | null) => {
       mainDetachRef.current = stop;
@@ -174,26 +221,39 @@ const GemieChatSheetBody = forwardRef<GemieChatSheetRef, GemieChatSheetProps>(
     }, []);
 
     const startConversation = useCallback((turn: GemieTurn) => {
+      conversationDetachRef.current?.();
+      conversationControls.current?.endVoice();
       setConversation((current) => ({ key: (current?.key ?? 0) + 1, turn }));
     }, []);
     const resumeConversation = useCallback((conversationId: string) => {
+      conversationDetachRef.current?.();
+      conversationControls.current?.endVoice();
       setConversation((current) => ({ key: (current?.key ?? 0) + 1, conversationId }));
     }, []);
     // The chat inside follows its conversation (a first turn creates it, "start over" leaves it).
     const followConversation = useCallback((conversationId: string | undefined) => {
       setConversation((current) => (current ? { ...current, conversationId } : current));
     }, []);
-    useEffect(() => {
-      if (conversation) conversationRef.current?.present();
-    }, [conversation]);
+    const finish = useCallback(() => {
+      if (phase.current === 'closed') return;
+      transition('closed');
+      setOrigin(undefined);
+      launcher?.publish(null);
+      setStartVoice(false);
+      setConversation(null);
+      setMode(null);
+      onDismiss?.();
+    }, [launcher, onDismiss, transition]);
 
     // Back, and the menu's Clear: close the conversation, back to the main screen underneath.
     const closeConversation = useCallback(() => {
       conversationDetachRef.current?.();
+      conversationControls.current?.endVoice();
       conversationRef.current?.dismiss();
     }, []);
     const onConversationDismissAttempt = useCallback(() => {
       conversationDetachRef.current?.();
+      conversationControls.current?.endVoice();
       return true;
     }, []);
 
@@ -219,35 +279,128 @@ const GemieChatSheetBody = forwardRef<GemieChatSheetRef, GemieChatSheetProps>(
     const handleDismiss = useCallback(() => {
       conversationDetachRef.current?.();
       mainDetachRef.current?.();
+      controls.current?.endVoice();
+      if (phase.current === 'minimized') {
+        finish();
+        return;
+      }
       conversationRef.current?.dismiss();
       mainRef.current?.dismiss();
       closeThought();
-    }, [closeThought]);
+    }, [closeThought, controls, finish]);
+
+    // A hidden window cannot provide a hang-up button. A minimized call also needs at least
+    // one visible host control. Both paths dispose the owner, even while a dial is resolving.
+    useEffect(() => {
+      if (!mounted || (!launcher && voice === false)) return;
+      const stop = () => {
+        // Also cancel a dial which is still waiting for the conversation to be created.
+        endVoice();
+        if (phase.current === 'minimized' || mode === 'voice' || startVoice) {
+          mainDetachRef.current?.();
+          conversationDetachRef.current?.();
+          finish();
+        }
+      };
+      if (inBackground() || (minimized && !hasLauncher)) stop();
+      if (typeof document !== 'undefined') {
+        const visibility = () => {
+          if (inBackground()) stop();
+        };
+        document.addEventListener('visibilitychange', visibility);
+        window.addEventListener('pagehide', stop);
+        return () => {
+          document.removeEventListener('visibilitychange', visibility);
+          window.removeEventListener('pagehide', stop);
+        };
+      }
+      const subscription = AppState.addEventListener('change', (state) => {
+        if (state === 'background') stop();
+      });
+      return () => subscription.remove();
+    }, [mounted, launcher, voice, minimized, hasLauncher, mode, startVoice, endVoice, finish]);
+    useEffect(() => {
+      if (minimized && mode === null) finish();
+    }, [minimized, mode, finish]);
+    useEffect(
+      () => () => {
+        // An account switch can remove the provider without a dismissal animation.
+        conversationDetachRef.current?.();
+        mainDetachRef.current?.();
+        launcher?.publish(null);
+      },
+      [launcher],
+    );
+
+    const minimize = useCallback(() => {
+      const line = controls.current?.read();
+      if (!launcher?.visible() || !line || phase.current !== 'open' || inBackground()) return;
+      transition('minimized');
+      launcher.publish(line);
+      // The initial turn was already handed off. Remounting the visible composer must not send it.
+      setConversation((current) => (current?.turn ? { ...current, turn: undefined } : current));
+      closeThought();
+      conversationRef.current?.dismiss();
+      mainRef.current?.dismiss();
+    }, [controls, launcher, closeThought, transition]);
+    const present = useCallback(
+      (source?: AskLauncherOrigin) => {
+        setOrigin(source);
+        transition('open');
+        launcher?.publish(null);
+        mainRef.current?.present();
+        conversationRef.current?.present();
+      },
+      [launcher, transition],
+    );
 
     useImperativeHandle(
       ref,
       () => ({
-        present: (turn) => {
-          mainRef.current?.present();
+        present: (turn, source) => {
+          present(source);
           if (turn) startConversation(turn);
         },
         resume: (conversationId) => {
-          mainRef.current?.present();
+          present();
           resumeConversation(conversationId);
         },
         dismiss: handleDismiss,
+        startVoice: () => {
+          if (voice === false || inBackground()) {
+            if (!mounted) onDismiss?.();
+            return;
+          }
+          present();
+          setStartVoice(true);
+        },
+        minimize,
+        endVoice,
+        toggleMute: () => controls.current?.toggleMute(),
       }),
-      [handleDismiss, startConversation, resumeConversation],
+      [
+        present,
+        handleDismiss,
+        startConversation,
+        resumeConversation,
+        voice,
+        minimize,
+        controls,
+        endVoice,
+        mounted,
+        onDismiss,
+      ],
     );
 
     // Closing the main sheet (a drag, backdrop press, Back or Escape) closes what is stacked on it.
     const onMainDismissAttempt = useCallback(() => {
       mainDetachRef.current?.();
       conversationDetachRef.current?.();
+      controls.current?.endVoice();
       conversationRef.current?.dismiss();
       closeThought();
       return true;
-    }, [closeThought]);
+    }, [closeThought, controls]);
 
     const { width, height } = useWindowDimensions();
     const detached = width >= DETACHED_FROM;
@@ -261,6 +414,18 @@ const GemieChatSheetBody = forwardRef<GemieChatSheetRef, GemieChatSheetProps>(
     const flights = useAvatarFlights();
     // The conversation's bar: back to the main screen, the participants, share and the menu.
     const share = useShareHandler(onShare);
+    const minimizeButton = useMemo(
+      () =>
+        hasLauncher && mode !== null ? (
+          <Button
+            iconOnly
+            leadingIcon={RiArrowDownSLine}
+            accessibilityLabel={t(mode === 'voice' ? 'chat.minimizeCall' : 'chat.minimizeReply')}
+            onPress={minimize}
+          />
+        ) : undefined,
+      [hasLauncher, mode, t, minimize],
+    );
     const conversationChrome = useCallback<NonNullable<GemieChatContentProps['chrome']>>(
       ({ participants, conversationId }) => ({
         header: (
@@ -274,11 +439,12 @@ const GemieChatSheetBody = forwardRef<GemieChatSheetRef, GemieChatSheetProps>(
                 share && conversationId !== undefined ? () => share(conversationId) : undefined
               }
               menu={headerMenu}
+              trailing={minimizeButton}
             />
           </View>
         ),
       }),
-      [closeConversation, share, headerMenu],
+      [closeConversation, share, headerMenu, minimizeButton],
     );
     const shared = {
       flights,
@@ -299,27 +465,61 @@ const GemieChatSheetBody = forwardRef<GemieChatSheetRef, GemieChatSheetProps>(
       labels,
     };
 
-    // The provider wraps the sheets AND the flight layer: both draw avatars, and Bloom's avatars
-    // share one capability map only under the same provider.
+    const session = { minimized, launcher, onModeChange: setMode, startVoice, onVoiceRequested };
+    const main = (body: ReactNode) => (
+      <BottomSheet
+        ref={mainRef}
+        {...(origin ? { origin } : {})}
+        open={mounted && !minimized}
+        detached={detached}
+        scrollable={false}
+        manualActivation
+        animatedProgress={mainProgress}
+        onDismissAttempt={onMainDismissAttempt}
+        onDismiss={() => {
+          if (phase.current === 'open') finish();
+          else setOrigin(undefined);
+        }}
+        style={sheetStyle}
+      >
+        {body}
+      </BottomSheet>
+    );
+    const stacked = (body: ReactNode) => (
+      <BottomSheet
+        ref={conversationRef}
+        open={!minimized}
+        detached={detached}
+        scrollable={false}
+        manualActivation
+        animatedProgress={conversationProgress}
+        onDismissAttempt={onConversationDismissAttempt}
+        onDismiss={() => {
+          if (phase.current === 'open') setConversation(null);
+        }}
+        style={sheetStyle}
+      >
+        {body}
+      </BottomSheet>
+    );
+
+    // The controller owns the room and the stream above each sheet. Bloom still unmounts the
+    // entire panel, including the focused input, modal and keyboard, while minimized.
     return (
       <AgentAvatarProvider>
-        <BottomSheet
-          ref={mainRef}
-          detached={detached}
-          scrollable={false}
-          manualActivation
-          animatedProgress={mainProgress}
-          onDismissAttempt={onMainDismissAttempt}
-          onDismiss={() => {
-            setConversation(null);
-            onDismiss?.();
-          }}
-          style={sheetStyle}
-        >
-          {/* The main screen: the greeting, the suggestions and the composer. A first turn opens
-              the conversation in its own sheet over this one, so this chat stays empty. */}
+        {mounted ? (
           <GemieChatContent
             {...shared}
+            sheetSession={{
+              ...session,
+              active: !conversation,
+              controls: mainControls,
+              render: main,
+            }}
+            isFocused={!minimized && !conversation}
+            chrome={
+              minimizeButton && !conversation ? () => ({ actions: minimizeButton }) : undefined
+            }
             welcomeGreeting={welcomeGreeting}
             welcomeSubtitle={welcomeSubtitle}
             welcomeSuggestions={welcomeSuggestions}
@@ -334,30 +534,28 @@ const GemieChatSheetBody = forwardRef<GemieChatSheetRef, GemieChatSheetProps>(
             onDetachReady={registerMainDetach}
             onStart={startConversation}
           />
-        </BottomSheet>
+        ) : (
+          main(null)
+        )}
 
         {conversation ? (
-          <BottomSheet
+          <GemieChatContent
             key={conversation.key}
-            ref={conversationRef}
-            detached={detached}
-            scrollable={false}
-            manualActivation
-            animatedProgress={conversationProgress}
-            onDismissAttempt={onConversationDismissAttempt}
-            onDismiss={() => setConversation(null)}
-            style={sheetStyle}
-          >
-            <GemieChatContent
-              {...shared}
-              initialTurn={conversation.turn}
-              conversationId={conversation.conversationId}
-              onConversationChange={followConversation}
-              presentedProgress={conversationProgress}
-              onDetachReady={registerConversationDetach}
-              chrome={conversationChrome}
-            />
-          </BottomSheet>
+            {...shared}
+            sheetSession={{
+              ...session,
+              active: true,
+              controls: conversationControls,
+              render: stacked,
+            }}
+            isFocused={!minimized}
+            initialTurn={conversation.turn}
+            conversationId={conversation.conversationId}
+            onConversationChange={followConversation}
+            presentedProgress={conversationProgress}
+            onDetachReady={registerConversationDetach}
+            chrome={conversationChrome}
+          />
         ) : null}
         <BottomSheet
           ref={thoughtRef}

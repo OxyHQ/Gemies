@@ -39,6 +39,8 @@ import type { Message, SendOptions } from './types';
 
 export interface UseConversationThreadOptions {
   conversationId?: string;
+  /** A minimized session keeps its reader but no longer marks incoming messages as read. */
+  minimized?: boolean;
   /** The power level (or device model) every turn is sent with. */
   model?: string;
   agentId?: string;
@@ -100,6 +102,7 @@ function inFront(): boolean {
 
 export function useConversationThread({
   conversationId,
+  minimized = false,
   model,
   agentId,
   clientContext,
@@ -269,8 +272,8 @@ export function useConversationThread({
   // Opening a conversation with something unread reads it.
   const openUnread = (conversation?.unreadCount ?? 0) > 0;
   useEffect(() => {
-    if (conversationId && openUnread) markRead(conversationId);
-  }, [conversationId, openUnread, markRead]);
+    if (!minimized && conversationId && openUnread) markRead(conversationId);
+  }, [conversationId, openUnread, markRead, minimized]);
   loadingRef.current = isLoading;
   useEffect(() => {
     if (!conversationId || !realtime) return;
@@ -278,13 +281,13 @@ export function useConversationThread({
       const data = frame.data as RealtimeData['conversation'];
       if (data.conversation.id !== conversationId) return;
       // Open and in front of the person: what arrived is read (every surface's badge clears).
-      if (data.conversation.unreadCount > 0 && inFront()) markRead(conversationId);
+      if (!minimized && data.conversation.unreadCount > 0 && inFront()) markRead(conversationId);
       if (data.appended?.length) {
         const incoming = normalizeConversationMessages(data.appended);
         setMessages((prev) => mergeMessages(prev, incoming));
       }
     });
-  }, [conversationId, realtime, setMessages, markRead]);
+  }, [conversationId, realtime, setMessages, markRead, minimized]);
 
   // Send pending initial message for new conversations
   useEffect(() => {
