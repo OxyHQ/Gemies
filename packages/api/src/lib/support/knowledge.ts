@@ -34,8 +34,15 @@ const FETCH_TIMEOUT_MS = 5_000;
 const PAGE_SIZE = 100;
 const MAX_PAGES = 30;
 const MAX_CACHED_LANGUAGES = 40;
-/** The core facts put into the system prompt, in characters. */
-const CORE_PROMPT_CHARS = 6_000;
+/**
+ * The core facts put into the system prompt, in characters. The core is about 8,000 characters in
+ * the languages the site translates fully (the company, the account, Oxy One, the contact page and
+ * one document per product), so the limit leaves room for it to grow: whole documents are kept or
+ * left out, never cut in the middle, and the ones that say most come first (`coreKnowledge`).
+ */
+const CORE_PROMPT_CHARS = 14_000;
+/** The product names handed to the scope guard and the prompt: more than the site will ever list. */
+const MAX_CATALOGUE_PRODUCTS = 80;
 
 export const KNOWLEDGE_KINDS = ['core', 'help', 'newsroom', 'page', 'product', 'legal'] as const;
 export type KnowledgeKind = (typeof KNOWLEDGE_KINDS)[number];
@@ -314,9 +321,42 @@ export async function searchKnowledge(
   return { hits, available: true };
 }
 
+/** Whether a document introduces one of the tenant's products (every core and catalogue product does). */
+function isProductDoc(doc: KnowledgeDoc): boolean {
+  return doc.kind === 'product' || (doc.kind === 'core' && doc.tags.includes('product'));
+}
+
+/**
+ * The names of everything the tenant makes (its products and apps), as its own feed lists them: the
+ * catalogue products and the `core` document of each product. It is what tells the scope guard and the
+ * assistant that "Mention" or "Gemies" is a question about the tenant, not about some other company or
+ * an ordinary word, and it stays in step with the feed like everything else here: a product the site
+ * adds is known within a version check, one it retires is gone as fast, and no list of names lives in
+ * this code. `null` when the feed cannot be read.
+ */
+export async function productCatalogue(
+  tenant: SupportTenant,
+  locale: string | undefined,
+  options: { fetcher?: SupportFetcher } = {},
+): Promise<string[] | null> {
+  const index = await indexFor(tenant, languageOf(locale), options.fetcher ?? defaultFetch);
+  if (index === null) return null;
+  const names = new Map<string, string>();
+  for (const { doc } of index.docs) {
+    if (!isProductDoc(doc)) continue;
+    const name = doc.title.replace(/\s+/g, ' ').trim();
+    const key = fold(name);
+    if (name !== '' && !names.has(key)) names.set(key, name);
+  }
+  return [...names.values()].sort((a, b) => a.localeCompare(b)).slice(0, MAX_CATALOGUE_PRODUCTS);
+}
+
 /**
  * What the company is and does, as its own curated `core` documents say, for the system prompt: the
- * assistant answers "what is Oxy?" from this without a search, and without a help article.
+ * assistant answers "what is Oxy?" and "what is <one of its products>?" from this without a search,
+ * and without a help article. The company, its products list, the account, the plans and the contact
+ * page come first and a document per product after them; the text is cut between documents, so no
+ * product is left half-written and none is dropped while there is room for it.
  * `null` when the feed has not been read yet or has no core.
  */
 export async function coreKnowledge(
@@ -326,8 +366,26 @@ export async function coreKnowledge(
 ): Promise<string | null> {
   const index = await indexFor(tenant, languageOf(locale), options.fetcher ?? defaultFetch);
   if (index === null) return null;
-  const core = index.docs.filter((entry) => entry.doc.kind === 'core');
+  const core = index.docs.map(({ doc }) => doc).filter((doc) => doc.kind === 'core');
   if (core.length === 0) return null;
-  const text = core.map(({ doc }) => `### ${doc.title} (${doc.url})\n${doc.content}`).join('\n\n');
-  return text.slice(0, CORE_PROMPT_CHARS);
+  // A stable sort: the feed's own order (by id) holds inside each group.
+  const ordered = [
+    ...core.filter((doc) => !isProductDoc(doc)),
+    ...core.filter((doc) => isProductDoc(doc)),
+  ];
+  const kept: string[] = [];
+  let size = 0;
+  for (const doc of ordered) {
+    const section = `### ${doc.title} (${doc.url})\n${doc.content}`;
+    if (size + section.length > CORE_PROMPT_CHARS) {
+      if (kept.length === 0) {
+        kept.push(section.slice(0, CORE_PROMPT_CHARS));
+        size = CORE_PROMPT_CHARS;
+      }
+      continue;
+    }
+    kept.push(section);
+    size += section.length + 2;
+  }
+  return kept.join('\n\n');
 }

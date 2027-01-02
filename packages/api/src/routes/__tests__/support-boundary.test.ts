@@ -55,9 +55,15 @@ describe('customer support has no conversation engine of its own', () => {
       expect(source, file).not.toContain('handleChatCompletions');
       expect(source, file).not.toContain('optionalAuth');
     }
-    // The one model request support makes itself is the scope check.
-    expect(sourcesSaying('generateText(').filter((file) => file.includes('support'))).toEqual([
+    // The one model request the served code makes itself is the scope check. `scripts/support-eval.ts` is
+    // a one-shot that is never mounted or served: it runs her pipeline by hand, so a deployed answer can be
+    // read without a visitor's Turnstile token.
+    const support = sourcesSaying('generateText(').filter((file) => file.includes('support'));
+    expect(support.filter((file) => !file.startsWith('scripts/'))).toEqual([
       'lib/support/topic-guard.ts',
+    ]);
+    expect(support.filter((file) => file.startsWith('scripts/'))).toEqual([
+      'scripts/support-eval.ts',
     ]);
   });
 });

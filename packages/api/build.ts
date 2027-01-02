@@ -105,6 +105,21 @@ await esbuild.build({
   logLevel: 'info',
 });
 
+// Oxana's server-side evaluation: her real scope guard, prompt, tools and knowledge against the real model,
+// run as an ECS one-shot because a visitor's turn needs a human's Turnstile token (`src/scripts/support-eval.ts`).
+await esbuild.build({
+  entryPoints: ['src/scripts/support-eval.ts'],
+  bundle: true,
+  platform: 'node',
+  target: 'node20',
+  format: 'esm',
+  outfile: 'dist/scripts/support-eval.js',
+  plugins: [externalizeNodeModules],
+  sourcemap: false,
+  minify: false,
+  logLevel: 'info',
+});
+
 // The streaming-dictation canary is an ECS one-shot like the chat canary (production-dictation-canary.yml).
 await esbuild.build({
   entryPoints: ['src/scripts/dictation-stream-canary.ts'],

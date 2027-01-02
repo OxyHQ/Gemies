@@ -40,7 +40,7 @@ import { log } from '../logger.js';
 import { writeContentChunk, writeStopChunk } from '../streaming-helpers.js';
 import { untrustedPlainText } from '../untrusted-text.js';
 import { actorOf, subjectsOf } from './http.js';
-import { coreKnowledge } from './knowledge.js';
+import { coreKnowledge, productCatalogue } from './knowledge.js';
 import { type SupportMessages, supportMessage } from './messages.js';
 import { createTurnMeter, type TurnMeter } from './metered-model.js';
 import { budgetExhausted, offTopicStrikes, recordOffTopic, spendTokens } from './policy.js';
@@ -435,6 +435,7 @@ export async function screenGuardedTurn(
     }).wrap(model),
     tenantName: tenant.name,
     assistantName: SUPPORT_GEMIE_NAME,
+    products: await productCatalogue(tenant, turn.locale),
     messages: turn.history,
     signal,
   });
@@ -530,6 +531,7 @@ export async function supportAgentForTurn(
     locale: turn.locale,
     clientContext: turn.clientContext,
     coreFacts: await coreKnowledge(turn.tenant, turn.locale),
+    products: await productCatalogue(turn.tenant, turn.locale),
     now: new Date(),
   });
   const own = agent.systemPrompt?.trim();
