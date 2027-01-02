@@ -1,6 +1,6 @@
 {
-  "id": "357e6066-69b3-455b-8813-8dc9621457d8",
-  "prevId": "7ee90742-8c22-49f5-9c77-349cb591efdc",
+  "id": "7ee90742-8c22-49f5-9c77-349cb591efdc",
+  "prevId": "4c9a3951-76c7-435f-b0b6-c70ed1a7f833",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -52,9 +52,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "agent_knowledge_agent_position_idx": {
           "name": "agent_knowledge_agent_position_idx",
@@ -73,9 +73,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "agent_knowledge_library_file_id_idx": {
           "name": "agent_knowledge_library_file_id_idx",
@@ -88,37 +88,37 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "agent_knowledge_agent_id_fk": {
           "name": "agent_knowledge_agent_id_fk",
           "tableFrom": "agent_knowledge",
+          "tableTo": "agents",
           "columnsFrom": [
             "agent_id"
           ],
-          "tableTo": "agents",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "agent_knowledge_library_file_id_fk": {
           "name": "agent_knowledge_library_file_id_fk",
           "tableFrom": "agent_knowledge",
+          "tableTo": "library_files",
           "columnsFrom": [
             "library_file_id"
           ],
-          "tableTo": "library_files",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -188,9 +188,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "agent_oxy_app_permissions_grant_key": {
           "name": "agent_oxy_app_permissions_grant_key",
@@ -203,24 +203,24 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "agent_oxy_app_permissions_agent_id_fk": {
           "name": "agent_oxy_app_permissions_agent_id_fk",
           "tableFrom": "agent_oxy_app_permissions",
+          "tableTo": "agents",
           "columnsFrom": [
             "agent_id"
           ],
-          "tableTo": "agents",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -282,9 +282,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "agent_skills_agent_position_idx": {
           "name": "agent_skills_agent_position_idx",
@@ -303,9 +303,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "agent_skills_skill_id_idx": {
           "name": "agent_skills_skill_id_idx",
@@ -318,37 +318,37 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "agent_skills_agent_id_fk": {
           "name": "agent_skills_agent_id_fk",
           "tableFrom": "agent_skills",
+          "tableTo": "agents",
           "columnsFrom": [
             "agent_id"
           ],
-          "tableTo": "agents",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "agent_skills_skill_id_fk": {
           "name": "agent_skills_skill_id_fk",
           "tableFrom": "agent_skills",
+          "tableTo": "skills",
           "columnsFrom": [
             "skill_id"
           ],
-          "tableTo": "skills",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -687,9 +687,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "agents_owner_oxy_account_id_idx": {
           "name": "agents_owner_oxy_account_id_idx",
@@ -702,9 +702,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "agents_author_oxy_user_id_idx": {
           "name": "agents_author_oxy_user_id_idx",
@@ -717,9 +717,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "agents_category_idx": {
           "name": "agents_category_idx",
@@ -732,9 +732,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "agents_archetype_idx": {
           "name": "agents_archetype_idx",
@@ -747,9 +747,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "agents_published_featured_idx": {
           "name": "agents_published_featured_idx",
@@ -774,9 +774,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "agents_category_published_idx": {
           "name": "agents_category_published_idx",
@@ -795,9 +795,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "agents_space_idx": {
           "name": "agents_space_idx",
@@ -810,25 +810,25 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"agents\".\"space_id\" is not null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
         "agents_space_id_spaces_id_fk": {
           "name": "agents_space_id_spaces_id_fk",
           "tableFrom": "agents",
+          "tableTo": "spaces",
           "columnsFrom": [
             "space_id"
           ],
-          "tableTo": "spaces",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -961,9 +961,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "agent_reviews_agent_created_idx": {
           "name": "agent_reviews_agent_created_idx",
@@ -982,24 +982,24 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "agent_reviews_agent_id_fk": {
           "name": "agent_reviews_agent_id_fk",
           "tableFrom": "agent_reviews",
+          "tableTo": "agents",
           "columnsFrom": [
             "agent_id"
           ],
-          "tableTo": "agents",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1296,9 +1296,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "agent_sessions_oxy_user_id_idx": {
           "name": "agent_sessions_oxy_user_id_idx",
@@ -1311,9 +1311,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "agent_sessions_status_idx": {
           "name": "agent_sessions_status_idx",
@@ -1326,9 +1326,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "agent_sessions_runner_lease_expiry_idx": {
           "name": "agent_sessions_runner_lease_expiry_idx",
@@ -1341,10 +1341,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"agent_sessions\".\"status\" = 'running' and \"agent_sessions\".\"runner_lease_expires_at\" is not null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "agent_sessions_chat_lease_expiry_idx": {
           "name": "agent_sessions_chat_lease_expiry_idx",
@@ -1357,10 +1357,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"agent_sessions\".\"chat_lease_expires_at\" is not null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "agent_sessions_agent_status_created_idx": {
           "name": "agent_sessions_agent_status_created_idx",
@@ -1385,9 +1385,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "agent_sessions_parent_session_id_idx": {
           "name": "agent_sessions_parent_session_id_idx",
@@ -1400,10 +1400,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"agent_sessions\".\"parent_session_id\" is not null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "agent_sessions_automation_run_stage_key": {
           "name": "agent_sessions_automation_run_stage_key",
@@ -1422,63 +1422,63 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "agent_sessions_credit_reservation_operation_id_credit_operations_id_fk": {
           "name": "agent_sessions_credit_reservation_operation_id_credit_operations_id_fk",
           "tableFrom": "agent_sessions",
+          "tableTo": "credit_operations",
           "columnsFrom": [
             "credit_reservation_operation_id"
           ],
-          "tableTo": "credit_operations",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "agent_sessions_credit_reservation_product_allocation_id_product_credit_allocations_id_fk": {
           "name": "agent_sessions_credit_reservation_product_allocation_id_product_credit_allocations_id_fk",
           "tableFrom": "agent_sessions",
+          "tableTo": "product_credit_allocations",
           "columnsFrom": [
             "credit_reservation_product_allocation_id"
           ],
-          "tableTo": "product_credit_allocations",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "agent_sessions_parent_session_id_fk": {
           "name": "agent_sessions_parent_session_id_fk",
           "tableFrom": "agent_sessions",
+          "tableTo": "agent_sessions",
           "columnsFrom": [
             "parent_session_id"
           ],
-          "tableTo": "agent_sessions",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         },
         "agent_sessions_automation_run_id_fk": {
           "name": "agent_sessions_automation_run_id_fk",
           "tableFrom": "agent_sessions",
+          "tableTo": "automation_runs",
           "columnsFrom": [
             "automation_run_id"
           ],
-          "tableTo": "automation_runs",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1666,9 +1666,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "agent_goals_thread_status_created_idx": {
           "name": "agent_goals_thread_status_created_idx",
@@ -1693,9 +1693,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -1804,9 +1804,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "agent_inbox_items_pending_idx": {
           "name": "agent_inbox_items_pending_idx",
@@ -1825,10 +1825,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"agent_inbox_items\".\"status\" = 'pending'",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -1937,9 +1937,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "agent_memory_owner_agent_updated_idx": {
           "name": "agent_memory_owner_agent_updated_idx",
@@ -1964,9 +1964,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -2066,9 +2066,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -2163,9 +2163,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "agent_subscriptions_source_idx": {
           "name": "agent_subscriptions_source_idx",
@@ -2178,10 +2178,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"agent_subscriptions\".\"enabled\"",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -2260,9 +2260,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -2334,9 +2334,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "agent_team_members_team_position_idx": {
           "name": "agent_team_members_team_position_idx",
@@ -2355,9 +2355,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -2434,9 +2434,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -2557,9 +2557,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "agent_threads_agent_status_created_idx": {
           "name": "agent_threads_agent_status_created_idx",
@@ -2584,9 +2584,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -2734,8 +2734,8 @@
           "primaryKey": false,
           "notNull": false,
           "generated": {
-            "type": "stored",
-            "as": "case when \"type\" = 'short_term' then \"valid_until\" end"
+            "as": "case when \"type\" = 'short_term' then \"valid_until\" end",
+            "type": "stored"
           }
         },
         "created_at": {
@@ -2771,10 +2771,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"agent_memories\".\"superseded_at\" is null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "agent_memories_follow_up_due_idx": {
           "name": "agent_memories_follow_up_due_idx",
@@ -2787,10 +2787,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"agent_memories\".\"follow_up_at\" is not null and \"agent_memories\".\"followed_up_at\" is null and \"agent_memories\".\"superseded_at\" is null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "agent_memories_purge_idx": {
           "name": "agent_memories_purge_idx",
@@ -2803,10 +2803,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"agent_memories\".\"purge_at\" is not null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -2951,9 +2951,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "learning_rules_intent_idx": {
           "name": "learning_rules_intent_idx",
@@ -2966,9 +2966,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "learning_rules_priority_idx": {
           "name": "learning_rules_priority_idx",
@@ -2981,9 +2981,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "learning_rules_lookup_idx": {
           "name": "learning_rules_lookup_idx",
@@ -3014,9 +3014,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -3158,9 +3158,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "rollback_records_session_id_idx": {
           "name": "rollback_records_session_id_idx",
@@ -3173,9 +3173,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "rollback_records_tool_name_idx": {
           "name": "rollback_records_tool_name_idx",
@@ -3188,9 +3188,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "rollback_records_status_idx": {
           "name": "rollback_records_status_idx",
@@ -3203,9 +3203,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "rollback_records_expires_at_idx": {
           "name": "rollback_records_expires_at_idx",
@@ -3218,9 +3218,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "rollback_records_lookup_idx": {
           "name": "rollback_records_lookup_idx",
@@ -3251,9 +3251,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -3371,9 +3371,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "automation_actions_exact_tool_key": {
           "name": "automation_actions_exact_tool_key",
@@ -3416,9 +3416,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "automation_actions_resource_idx": {
           "name": "automation_actions_resource_idx",
@@ -3449,24 +3449,24 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "automation_actions_automation_id_automation_definitions_id_fk": {
           "name": "automation_actions_automation_id_automation_definitions_id_fk",
           "tableFrom": "automation_actions",
+          "tableTo": "automation_definitions",
           "columnsFrom": [
             "automation_id"
           ],
-          "tableTo": "automation_definitions",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3539,9 +3539,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "automation_actor_assignments_priority_idx": {
           "name": "automation_actor_assignments_priority_idx",
@@ -3566,9 +3566,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -3729,9 +3729,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "automation_definitions_event_idx": {
           "name": "automation_definitions_event_idx",
@@ -3750,9 +3750,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "automation_definitions_schedule_idx": {
           "name": "automation_definitions_schedule_idx",
@@ -3771,9 +3771,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -3905,9 +3905,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "automation_events_match_idx": {
           "name": "automation_events_match_idx",
@@ -3938,9 +3938,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -4064,9 +4064,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "automation_runs_alia_open_idx": {
           "name": "automation_runs_alia_open_idx",
@@ -4091,10 +4091,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"automation_runs\".\"selected_actor_type\" = 'alia' and \"automation_runs\".\"status\" in ('planned', 'running')",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "automation_runs_automation_started_idx": {
           "name": "automation_runs_automation_started_idx",
@@ -4113,9 +4113,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "automation_runs_requester_idx": {
           "name": "automation_runs_requester_idx",
@@ -4134,9 +4134,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -4297,9 +4297,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "automation_steps_run_idempotency_key": {
           "name": "automation_steps_run_idempotency_key",
@@ -4318,9 +4318,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "automation_steps_run_status_idx": {
           "name": "automation_steps_run_status_idx",
@@ -4339,9 +4339,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "automation_steps_run_stage_idx": {
           "name": "automation_steps_run_stage_idx",
@@ -4366,24 +4366,24 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "automation_steps_automation_action_id_automation_actions_id_fk": {
           "name": "automation_steps_automation_action_id_automation_actions_id_fk",
           "tableFrom": "automation_steps",
+          "tableTo": "automation_actions",
           "columnsFrom": [
             "automation_action_id"
           ],
-          "tableTo": "automation_actions",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -4478,15 +4478,15 @@
         "automation_watch_states_automation_id_automation_definitions_id_fk": {
           "name": "automation_watch_states_automation_id_automation_definitions_id_fk",
           "tableFrom": "automation_watch_states",
+          "tableTo": "automation_definitions",
           "columnsFrom": [
             "automation_id"
           ],
-          "tableTo": "automation_definitions",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -4598,9 +4598,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "credit_packages_active_sort_order_idx": {
           "name": "credit_packages_active_sort_order_idx",
@@ -4619,9 +4619,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -4741,9 +4741,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -4751,10 +4751,10 @@
       "uniqueConstraints": {
         "features_feature_id_key": {
           "name": "features_feature_id_key",
+          "nullsNotDistinct": false,
           "columns": [
             "feature_id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -4846,9 +4846,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "plan_features_feature_id_idx": {
           "name": "plan_features_feature_id_idx",
@@ -4861,37 +4861,37 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "plan_features_plan_id_fk": {
           "name": "plan_features_plan_id_fk",
           "tableFrom": "plan_features",
+          "tableTo": "plans",
           "columnsFrom": [
             "plan_id"
           ],
-          "tableTo": "plans",
           "columnsTo": [
             "plan_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "plan_features_feature_id_fk": {
           "name": "plan_features_feature_id_fk",
           "tableFrom": "plan_features",
+          "tableTo": "features",
           "columnsFrom": [
             "feature_id"
           ],
-          "tableTo": "features",
           "columnsTo": [
             "feature_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -5068,9 +5068,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "plans_product_active_idx": {
           "name": "plans_product_active_idx",
@@ -5089,9 +5089,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -5099,10 +5099,10 @@
       "uniqueConstraints": {
         "plans_plan_id_key": {
           "name": "plans_plan_id_key",
+          "nullsNotDistinct": false,
           "columns": [
             "plan_id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -5258,9 +5258,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "subscriptions_oxy_user_status_idx": {
           "name": "subscriptions_oxy_user_status_idx",
@@ -5279,9 +5279,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "subscriptions_oxy_user_product_status_idx": {
           "name": "subscriptions_oxy_user_product_status_idx",
@@ -5306,9 +5306,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "subscriptions_stripe_customer_id_idx": {
           "name": "subscriptions_stripe_customer_id_idx",
@@ -5321,9 +5321,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "subscriptions_plan_id_idx": {
           "name": "subscriptions_plan_id_idx",
@@ -5336,9 +5336,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -5439,8 +5439,8 @@
           "primaryKey": false,
           "notNull": false,
           "generated": {
-            "type": "stored",
-            "as": "(metadata ->> 'dedup')"
+            "as": "(metadata ->> 'dedup')",
+            "type": "stored"
           }
         },
         "created_at": {
@@ -5470,9 +5470,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "transactions_dedup_key_key": {
           "name": "transactions_dedup_key_key",
@@ -5485,9 +5485,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "transactions_oxy_user_created_at_idx": {
           "name": "transactions_oxy_user_created_at_idx",
@@ -5506,9 +5506,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "transactions_status_idx": {
           "name": "transactions_status_idx",
@@ -5521,9 +5521,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -5619,10 +5619,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"user_credits\".\"stripe_customer_id\" is not null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -5779,9 +5779,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "bot_users_auth_token_idx": {
           "name": "bot_users_auth_token_idx",
@@ -5800,25 +5800,25 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"bot_users\".\"auth_token\" is not null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
         "bot_users_bot_id_bots_id_fk": {
           "name": "bot_users_bot_id_bots_id_fk",
           "tableFrom": "bot_users",
+          "tableTo": "bots",
           "columnsFrom": [
             "bot_id"
           ],
-          "tableTo": "bots",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -6025,9 +6025,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "bots_agent_platform_key": {
           "name": "bots_agent_platform_key",
@@ -6046,10 +6046,10 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"bots\".\"agent_id\" is not null and \"bots\".\"user_id\" is not null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "bots_user_id_idx": {
           "name": "bots_user_id_idx",
@@ -6062,10 +6062,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"bots\".\"user_id\" is not null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "bots_profile_due_idx": {
           "name": "bots_profile_due_idx",
@@ -6078,10 +6078,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"bots\".\"profile_dirty_at\" is not null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -6212,9 +6212,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "channel_inbound_pending_idx": {
           "name": "channel_inbound_pending_idx",
@@ -6227,10 +6227,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"channel_inbound\".\"status\" in ('received', 'processing')",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "channel_inbound_ready_idx": {
           "name": "channel_inbound_ready_idx",
@@ -6243,38 +6243,38 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"channel_inbound\".\"status\" = 'received'",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
         "channel_inbound_bot_id_bots_id_fk": {
           "name": "channel_inbound_bot_id_bots_id_fk",
           "tableFrom": "channel_inbound",
+          "tableTo": "bots",
           "columnsFrom": [
             "bot_id"
           ],
-          "tableTo": "bots",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "channel_inbound_bot_user_id_bot_users_id_fk": {
           "name": "channel_inbound_bot_user_id_bot_users_id_fk",
           "tableFrom": "channel_inbound",
+          "tableTo": "bot_users",
           "columnsFrom": [
             "bot_user_id"
           ],
-          "tableTo": "bot_users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -6354,9 +6354,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -6446,9 +6446,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "conversation_members_conversation_position_key": {
           "name": "conversation_members_conversation_position_key",
@@ -6473,9 +6473,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "conversation_members_agent_idx": {
           "name": "conversation_members_agent_idx",
@@ -6488,9 +6488,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -6559,9 +6559,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "conversation_shares_oxy_user_conversation_key": {
           "name": "conversation_shares_oxy_user_conversation_key",
@@ -6580,9 +6580,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "conversation_shares_expires_at_idx": {
           "name": "conversation_shares_expires_at_idx",
@@ -6595,9 +6595,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -6751,9 +6751,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "conversations_oxy_user_updated_at_idx": {
           "name": "conversations_oxy_user_updated_at_idx",
@@ -6772,9 +6772,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "conversations_oxy_user_agent_updated_at_idx": {
           "name": "conversations_oxy_user_agent_updated_at_idx",
@@ -6799,9 +6799,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "conversations_agent_thread_updated_at_idx": {
           "name": "conversations_agent_thread_updated_at_idx",
@@ -6820,9 +6820,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "conversations_oxy_user_origin_app_updated_at_idx": {
           "name": "conversations_oxy_user_origin_app_updated_at_idx",
@@ -6847,9 +6847,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "conversations_purge_idx": {
           "name": "conversations_purge_idx",
@@ -6862,10 +6862,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"conversations\".\"purge_at\" is not null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -6948,9 +6948,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "gemie_conversations_pair_key": {
           "name": "gemie_conversations_pair_key",
@@ -6975,9 +6975,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -7143,9 +7143,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "messages_oxy_user_conversation_seq_key": {
           "name": "messages_oxy_user_conversation_seq_key",
@@ -7170,10 +7170,10 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"messages\".\"seq\" is not null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "messages_oxy_user_conversation_client_message_key": {
           "name": "messages_oxy_user_conversation_client_message_key",
@@ -7198,9 +7198,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "messages_purge_idx": {
           "name": "messages_purge_idx",
@@ -7213,26 +7213,26 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"messages\".\"purge_at\" is not null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "messages_search_idx": {
           "name": "messages_search_idx",
           "columns": [
             {
               "expression": "to_tsvector('simple', alia_message_text(\"content\"))",
-              "isExpression": true,
               "asc": true,
+              "isExpression": true,
               "nulls": "last"
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "gin",
           "where": "\"messages\".\"role\" in ('user', 'assistant')",
-          "concurrently": false
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -7354,9 +7354,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "context_edges_oxy_user_edge_type_updated_at_idx": {
           "name": "context_edges_oxy_user_edge_type_updated_at_idx",
@@ -7381,9 +7381,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "context_edges_to_node_id_idx": {
           "name": "context_edges_to_node_id_idx",
@@ -7396,37 +7396,37 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "context_edges_from_node_id_context_nodes_id_fk": {
           "name": "context_edges_from_node_id_context_nodes_id_fk",
           "tableFrom": "context_edges",
+          "tableTo": "context_nodes",
           "columnsFrom": [
             "from_node_id"
           ],
-          "tableTo": "context_nodes",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "context_edges_to_node_id_context_nodes_id_fk": {
           "name": "context_edges_to_node_id_context_nodes_id_fk",
           "tableFrom": "context_edges",
+          "tableTo": "context_nodes",
           "columnsFrom": [
             "to_node_id"
           ],
-          "tableTo": "context_nodes",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -7541,9 +7541,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "context_nodes_oxy_user_type_updated_at_idx": {
           "name": "context_nodes_oxy_user_type_updated_at_idx",
@@ -7568,9 +7568,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -7720,9 +7720,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "context_sources_oxy_user_kind_updated_at_idx": {
           "name": "context_sources_oxy_user_kind_updated_at_idx",
@@ -7747,9 +7747,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -7897,9 +7897,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "retrieval_strategies_oxy_user_intent_active_idx": {
           "name": "retrieval_strategies_oxy_user_intent_active_idx",
@@ -7924,9 +7924,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -8013,9 +8013,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "event_stream_entries_session_archived_seq_idx": {
           "name": "event_stream_entries_session_archived_seq_idx",
@@ -8040,9 +8040,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "event_stream_entries_session_type_timestamp_idx": {
           "name": "event_stream_entries_session_type_timestamp_idx",
@@ -8067,24 +8067,24 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "event_stream_entries_session_id_fk": {
           "name": "event_stream_entries_session_id_fk",
           "tableFrom": "event_stream_entries",
+          "tableTo": "agent_sessions",
           "columnsFrom": [
             "session_id"
           ],
-          "tableTo": "agent_sessions",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -8141,9 +8141,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "connected_account_grants_one_answering_idx": {
           "name": "connected_account_grants_one_answering_idx",
@@ -8156,38 +8156,38 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"connected_account_grants\".\"answers\"",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
         "connected_account_grants_account_id_connected_accounts_id_fk": {
           "name": "connected_account_grants_account_id_connected_accounts_id_fk",
           "tableFrom": "connected_account_grants",
+          "tableTo": "connected_accounts",
           "columnsFrom": [
             "account_id"
           ],
-          "tableTo": "connected_accounts",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "connected_account_grants_agent_id_agents_id_fk": {
           "name": "connected_account_grants_agent_id_agents_id_fk",
           "tableFrom": "connected_account_grants",
+          "tableTo": "agents",
           "columnsFrom": [
             "agent_id"
           ],
-          "tableTo": "agents",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -8317,9 +8317,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "connected_accounts_session_id_idx": {
           "name": "connected_accounts_session_id_idx",
@@ -8332,9 +8332,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -8587,9 +8587,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "mcp_catalogue_entries_health_checked_at_idx": {
           "name": "mcp_catalogue_entries_health_checked_at_idx",
@@ -8602,9 +8602,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -8759,9 +8759,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "mcp_oauth_states_created_at_idx": {
           "name": "mcp_oauth_states_created_at_idx",
@@ -8774,9 +8774,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -8826,15 +8826,15 @@
         "mcp_registry_logos_logo_id_connector_logos_id_fk": {
           "name": "mcp_registry_logos_logo_id_connector_logos_id_fk",
           "tableFrom": "mcp_registry_logos",
+          "tableTo": "connector_logos",
           "columnsFrom": [
             "logo_id"
           ],
-          "tableTo": "connector_logos",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -8984,9 +8984,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "mcp_servers_oxy_user_name_key": {
           "name": "mcp_servers_oxy_user_name_key",
@@ -9005,24 +9005,24 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "mcp_servers_logo_id_connector_logos_id_fk": {
           "name": "mcp_servers_logo_id_connector_logos_id_fk",
           "tableFrom": "mcp_servers",
+          "tableTo": "connector_logos",
           "columnsFrom": [
             "logo_id"
           ],
-          "tableTo": "connector_logos",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -9190,9 +9190,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "library_files_oxy_file_id_idx": {
           "name": "library_files_oxy_file_id_idx",
@@ -9205,9 +9205,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -9307,9 +9307,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -9458,9 +9458,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "moderation_enforcements_case_id_idx": {
           "name": "moderation_enforcements_case_id_idx",
@@ -9473,9 +9473,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "moderation_enforcements_subject_applied_idx": {
           "name": "moderation_enforcements_subject_applied_idx",
@@ -9512,9 +9512,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -9613,9 +9613,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "moderation_events_expires_at_idx": {
           "name": "moderation_events_expires_at_idx",
@@ -9628,9 +9628,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -9756,9 +9756,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "moderation_outboxes_lease_idx": {
           "name": "moderation_outboxes_lease_idx",
@@ -9777,9 +9777,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "moderation_outboxes_expires_at_idx": {
           "name": "moderation_outboxes_expires_at_idx",
@@ -9792,9 +9792,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -9990,9 +9990,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "reports_local_status_created_at_idx": {
           "name": "reports_local_status_created_at_idx",
@@ -10011,9 +10011,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "reports_crowdsource_case_id_idx": {
           "name": "reports_crowdsource_case_id_idx",
@@ -10026,9 +10026,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "reports_reporter_idx": {
           "name": "reports_reporter_idx",
@@ -10041,9 +10041,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -10164,9 +10164,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "audio_jobs_created_at_idx": {
           "name": "audio_jobs_created_at_idx",
@@ -10179,9 +10179,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -10333,9 +10333,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "notifications_unread_idx": {
           "name": "notifications_unread_idx",
@@ -10354,10 +10354,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"notifications\".\"status\" in ('pending', 'sent')",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "notifications_dismissed_at_idx": {
           "name": "notifications_dismissed_at_idx",
@@ -10370,10 +10370,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"notifications\".\"dismissed_at\" is not null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -10491,9 +10491,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "push_tokens_token_idx": {
           "name": "push_tokens_token_idx",
@@ -10506,9 +10506,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -10580,9 +10580,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "referral_redemptions_referral_id_idx": {
           "name": "referral_redemptions_referral_id_idx",
@@ -10595,24 +10595,24 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "referral_redemptions_referral_id_referrals_id_fk": {
           "name": "referral_redemptions_referral_id_referrals_id_fk",
           "tableFrom": "referral_redemptions",
+          "tableTo": "referrals",
           "columnsFrom": [
             "referral_id"
           ],
-          "tableTo": "referrals",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -10684,9 +10684,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "referrals_referred_by_idx": {
           "name": "referrals_referred_by_idx",
@@ -10699,10 +10699,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"referrals\".\"referred_by\" is not null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -10881,9 +10881,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "suggestions_scope_language_type_idx": {
           "name": "suggestions_scope_language_type_idx",
@@ -10908,9 +10908,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "suggestions_user_scope_idx": {
           "name": "suggestions_user_scope_idx",
@@ -10929,9 +10929,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "suggestions_trigger_words_idx": {
           "name": "suggestions_trigger_words_idx",
@@ -10944,9 +10944,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "gin",
-          "concurrently": false
+          "with": {}
         },
         "suggestions_expires_at_idx": {
           "name": "suggestions_expires_at_idx",
@@ -10959,10 +10959,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"suggestions\".\"expires_at\" is not null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -11055,9 +11055,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -11128,9 +11128,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "organization_agents_organization_id_idx": {
           "name": "organization_agents_organization_id_idx",
@@ -11143,24 +11143,24 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "organization_agents_organization_id_organizations_id_fk": {
           "name": "organization_agents_organization_id_organizations_id_fk",
           "tableFrom": "organization_agents",
+          "tableTo": "organizations",
           "columnsFrom": [
             "organization_id"
           ],
-          "tableTo": "organizations",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -11216,15 +11216,15 @@
         "organization_identity_archives_organization_id_organizations_id_fk": {
           "name": "organization_identity_archives_organization_id_organizations_id_fk",
           "tableFrom": "organization_identity_archives",
+          "tableTo": "organizations",
           "columnsFrom": [
             "organization_id"
           ],
-          "tableTo": "organizations",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -11326,10 +11326,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"organization_invites\".\"email\" is not null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "organization_invites_email_status_idx": {
           "name": "organization_invites_email_status_idx",
@@ -11348,10 +11348,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"organization_invites\".\"email\" is not null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "organization_invites_expires_at_idx": {
           "name": "organization_invites_expires_at_idx",
@@ -11364,24 +11364,24 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "organization_invites_organization_id_organizations_id_fk": {
           "name": "organization_invites_organization_id_organizations_id_fk",
           "tableFrom": "organization_invites",
+          "tableTo": "organizations",
           "columnsFrom": [
             "organization_id"
           ],
-          "tableTo": "organizations",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -11472,9 +11472,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "organization_members_one_owner_key": {
           "name": "organization_members_one_owner_key",
@@ -11487,10 +11487,10 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"organization_members\".\"role\" = 'owner'",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "organization_members_oxy_user_id_idx": {
           "name": "organization_members_oxy_user_id_idx",
@@ -11503,24 +11503,24 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "organization_members_organization_id_organizations_id_fk": {
           "name": "organization_members_organization_id_organizations_id_fk",
           "tableFrom": "organization_members",
+          "tableTo": "organizations",
           "columnsFrom": [
             "organization_id"
           ],
-          "tableTo": "organizations",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -11602,15 +11602,15 @@
           "columns": [
             {
               "expression": "lower(\"slug\")",
-              "isExpression": true,
               "asc": true,
+              "isExpression": true,
               "nulls": "last"
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "organizations_oxy_account_key": {
           "name": "organizations_oxy_account_key",
@@ -11623,9 +11623,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -11677,26 +11677,26 @@
         "email_alert_preferences_agent_id_fk": {
           "name": "email_alert_preferences_agent_id_fk",
           "tableFrom": "email_alert_preferences",
+          "tableTo": "agents",
           "columnsFrom": [
             "agent_id"
           ],
-          "tableTo": "agents",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "email_alert_preferences_user_agent_key": {
           "name": "email_alert_preferences_user_agent_key",
+          "nullsNotDistinct": true,
           "columns": [
             "oxy_user_id",
             "agent_id"
-          ],
-          "nullsNotDistinct": true
+          ]
         }
       },
       "policies": {},
@@ -11788,9 +11788,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "email_outreach_decisions_created_idx": {
           "name": "email_outreach_decisions_created_idx",
@@ -11803,24 +11803,24 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "email_outreach_decisions_agent_id_fk": {
           "name": "email_outreach_decisions_agent_id_fk",
           "tableFrom": "email_outreach_decisions",
+          "tableTo": "agents",
           "columnsFrom": [
             "agent_id"
           ],
-          "tableTo": "agents",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -11931,9 +11931,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "skill_files_s3_key_idx": {
           "name": "skill_files_s3_key_idx",
@@ -11946,9 +11946,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "skill_files_oxy_file_id_idx": {
           "name": "skill_files_oxy_file_id_idx",
@@ -11961,24 +11961,24 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "skill_files_version_id_fk": {
           "name": "skill_files_version_id_fk",
           "tableFrom": "skill_files",
+          "tableTo": "skill_versions",
           "columnsFrom": [
             "version_id"
           ],
-          "tableTo": "skill_versions",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -12085,9 +12085,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "skill_installs_user_enabled_idx": {
           "name": "skill_installs_user_enabled_idx",
@@ -12106,24 +12106,24 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "skill_installs_skill_id_fk": {
           "name": "skill_installs_skill_id_fk",
           "tableFrom": "skill_installs",
+          "tableTo": "skills",
           "columnsFrom": [
             "skill_id"
           ],
-          "tableTo": "skills",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -12296,9 +12296,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "skill_versions_skill_created_at_idx": {
           "name": "skill_versions_skill_created_at_idx",
@@ -12317,24 +12317,24 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "skill_versions_skill_id_fk": {
           "name": "skill_versions_skill_id_fk",
           "tableFrom": "skill_versions",
+          "tableTo": "skills",
           "columnsFrom": [
             "skill_id"
           ],
-          "tableTo": "skills",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -12500,8 +12500,8 @@
           "columns": [
             {
               "expression": "coalesce(\"owner_oxy_user_id\", '')",
-              "isExpression": true,
               "asc": true,
+              "isExpression": true,
               "nulls": "last"
             },
             {
@@ -12512,9 +12512,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "skills_visibility_idx": {
           "name": "skills_visibility_idx",
@@ -12527,9 +12527,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "skills_source_idx": {
           "name": "skills_source_idx",
@@ -12542,9 +12542,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "skills_owner_oxy_user_id_idx": {
           "name": "skills_owner_oxy_user_id_idx",
@@ -12557,9 +12557,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -12661,9 +12661,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "speech_clips_last_used_at_idx": {
           "name": "speech_clips_last_used_at_idx",
@@ -12676,9 +12676,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "speech_clips_oxy_file_id_idx": {
           "name": "speech_clips_oxy_file_id_idx",
@@ -12691,9 +12691,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -12818,9 +12818,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "api_key_usage_oxy_user_timestamp_idx": {
           "name": "api_key_usage_oxy_user_timestamp_idx",
@@ -12839,9 +12839,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "api_key_usage_oxy_user_auth_type_timestamp_idx": {
           "name": "api_key_usage_oxy_user_auth_type_timestamp_idx",
@@ -12866,9 +12866,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "api_key_usage_app_timestamp_idx": {
           "name": "api_key_usage_app_timestamp_idx",
@@ -12887,9 +12887,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "api_key_usage_timestamp_idx": {
           "name": "api_key_usage_timestamp_idx",
@@ -12902,9 +12902,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -13062,9 +13062,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -13152,10 +13152,10 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"voice_calls\".\"status\" = 'active'",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "voice_calls_oxy_user_started_at_idx": {
           "name": "voice_calls_oxy_user_started_at_idx",
@@ -13174,9 +13174,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -13307,9 +13307,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "call_audit_events_call_idx": {
           "name": "call_audit_events_call_idx",
@@ -13322,9 +13322,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "call_audit_events_number_idx": {
           "name": "call_audit_events_number_idx",
@@ -13349,9 +13349,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -13443,9 +13443,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "call_caller_ids_pending_number_key": {
           "name": "call_caller_ids_pending_number_key",
@@ -13458,9 +13458,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "call_caller_ids_verification_id_key": {
           "name": "call_caller_ids_verification_id_key",
@@ -13473,9 +13473,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -13569,10 +13569,10 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"call_consents\".\"revoked_at\" is null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "call_consents_number_idx": {
           "name": "call_consents_number_idx",
@@ -13585,9 +13585,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "call_consents_owner_idx": {
           "name": "call_consents_owner_idx",
@@ -13606,9 +13606,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -13857,8 +13857,8 @@
             },
             {
               "expression": "coalesce(\"destination_type\", '')",
-              "isExpression": true,
               "asc": true,
+              "isExpression": true,
               "nulls": "last"
             },
             {
@@ -13869,9 +13869,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "call_rates_lookup_idx": {
           "name": "call_rates_lookup_idx",
@@ -13908,9 +13908,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -14022,15 +14022,15 @@
         "call_transcript_entries_call_id_calls_id_fk": {
           "name": "call_transcript_entries_call_id_calls_id_fk",
           "tableFrom": "call_transcript_entries",
+          "tableTo": "calls",
           "columnsFrom": [
             "call_id"
           ],
-          "tableTo": "calls",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -14295,10 +14295,10 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"calls\".\"status\" in ('ringing', 'active') and \"calls\".\"direction\" = 'outbound'",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "calls_inbound_live_idx": {
           "name": "calls_inbound_live_idx",
@@ -14317,10 +14317,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"calls\".\"direction\" = 'inbound'",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "calls_provider_call_sid_key": {
           "name": "calls_provider_call_sid_key",
@@ -14339,10 +14339,10 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"calls\".\"provider_call_sid\" is not null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "calls_oxy_user_created_at_idx": {
           "name": "calls_oxy_user_created_at_idx",
@@ -14361,9 +14361,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "calls_live_idx": {
           "name": "calls_live_idx",
@@ -14382,10 +14382,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"calls\".\"status\" in ('ringing', 'active')",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "calls_proposed_idx": {
           "name": "calls_proposed_idx",
@@ -14398,10 +14398,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"calls\".\"status\" = 'proposed'",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "calls_unbilled_idx": {
           "name": "calls_unbilled_idx",
@@ -14414,10 +14414,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"calls\".\"billing\" is not null and \"calls\".\"billed_at\" is null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -14555,9 +14555,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -14739,9 +14739,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "gemie_phone_holds_open_idx": {
           "name": "gemie_phone_holds_open_idx",
@@ -14754,10 +14754,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"gemie_phone_holds\".\"status\" = 'held'",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -14862,9 +14862,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "gemie_phone_ledger_agent_idx": {
           "name": "gemie_phone_ledger_agent_idx",
@@ -14883,9 +14883,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -14991,9 +14991,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "gemie_phone_lots_agent_idx": {
           "name": "gemie_phone_lots_agent_idx",
@@ -15012,9 +15012,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -15165,9 +15165,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "phone_caller_records_owner_idx": {
           "name": "phone_caller_records_owner_idx",
@@ -15180,9 +15180,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -15294,9 +15294,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "phone_challenges_owner_idx": {
           "name": "phone_challenges_owner_idx",
@@ -15315,9 +15315,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "phone_challenges_call_idx": {
           "name": "phone_challenges_call_idx",
@@ -15330,10 +15330,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"phone_challenges\".\"call_id\" is not null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -15432,9 +15432,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "phone_messages_agent_idx": {
           "name": "phone_messages_agent_idx",
@@ -15453,9 +15453,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -15550,9 +15550,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -15649,8 +15649,8 @@
             },
             {
               "expression": "coalesce(\"agent_id\", '')",
-              "isExpression": true,
               "asc": true,
+              "isExpression": true,
               "nulls": "last"
             },
             {
@@ -15661,10 +15661,10 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"phone_trusted_numbers\".\"revoked_at\" is null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "phone_trusted_numbers_number_idx": {
           "name": "phone_trusted_numbers_number_idx",
@@ -15677,10 +15677,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"phone_trusted_numbers\".\"revoked_at\" is null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -15768,9 +15768,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "phone_unlocks_owner_idx": {
           "name": "phone_unlocks_owner_idx",
@@ -15789,9 +15789,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -15862,9 +15862,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -15983,9 +15983,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "sip_trunks_route_idx": {
           "name": "sip_trunks_route_idx",
@@ -16004,10 +16004,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"sip_trunks\".\"enabled\"",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -16118,24 +16118,24 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "credit_operation_attempts_operation_id_credit_operations_id_fk": {
           "name": "credit_operation_attempts_operation_id_credit_operations_id_fk",
           "tableFrom": "credit_operation_attempts",
+          "tableTo": "credit_operations",
           "columnsFrom": [
             "operation_id"
           ],
-          "tableTo": "credit_operations",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -16179,24 +16179,24 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "credit_operation_requests_operation_id_credit_operations_id_fk": {
           "name": "credit_operation_requests_operation_id_credit_operations_id_fk",
           "tableFrom": "credit_operation_requests",
+          "tableTo": "credit_operations",
           "columnsFrom": [
             "operation_id"
           ],
-          "tableTo": "credit_operations",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -16360,47 +16360,47 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "credit_operations_product_allocation_id_product_credit_allocations_id_fk": {
           "name": "credit_operations_product_allocation_id_product_credit_allocations_id_fk",
           "tableFrom": "credit_operations",
+          "tableTo": "product_credit_allocations",
           "columnsFrom": [
             "product_allocation_id"
           ],
-          "tableTo": "product_credit_allocations",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         },
         "credit_operations_book_id_credit_price_books_id_fk": {
           "name": "credit_operations_book_id_credit_price_books_id_fk",
           "tableFrom": "credit_operations",
+          "tableTo": "credit_price_books",
           "columnsFrom": [
             "book_id"
           ],
-          "tableTo": "credit_price_books",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "credit_operations_alia_request_id_key": {
           "name": "credit_operations_alia_request_id_key",
+          "nullsNotDistinct": false,
           "columns": [
             "alia_request_id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -16476,15 +16476,15 @@
         "credit_price_book_models_book_id_credit_price_books_id_fk": {
           "name": "credit_price_book_models_book_id_credit_price_books_id_fk",
           "tableFrom": "credit_price_book_models",
+          "tableTo": "credit_price_books",
           "columnsFrom": [
             "book_id"
           ],
-          "tableTo": "credit_price_books",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -16630,24 +16630,24 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "credit_reconciliations_operation_id_credit_operations_id_fk": {
           "name": "credit_reconciliations_operation_id_credit_operations_id_fk",
           "tableFrom": "credit_reconciliations",
+          "tableTo": "credit_operations",
           "columnsFrom": [
             "operation_id"
           ],
-          "tableTo": "credit_operations",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -16791,9 +16791,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "credit_pack_orders_user_created_idx": {
           "name": "credit_pack_orders_user_created_idx",
@@ -16812,9 +16812,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "credit_pack_orders_pending_idx": {
           "name": "credit_pack_orders_pending_idx",
@@ -16827,10 +16827,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"credit_pack_orders\".\"status\" = 'pending'",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -17060,9 +17060,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -17234,9 +17234,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -17323,9 +17323,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -17406,9 +17406,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -17501,9 +17501,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -17624,9 +17624,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "external_agent_links_machine_idx": {
           "name": "external_agent_links_machine_idx",
@@ -17639,9 +17639,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -17716,9 +17716,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "external_agent_pairings_expiry_idx": {
           "name": "external_agent_pairings_expiry_idx",
@@ -17731,9 +17731,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "external_agent_pairings_owner_idx": {
           "name": "external_agent_pairings_owner_idx",
@@ -17746,9 +17746,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -17818,9 +17818,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -17902,9 +17902,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "external_agent_tool_calls_created_idx": {
           "name": "external_agent_tool_calls_created_idx",
@@ -17917,9 +17917,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -17985,10 +17985,10 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"external_computer_egress\".\"disabled_at\" is null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -18079,9 +18079,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "external_egress_events_created_idx": {
           "name": "external_egress_events_created_idx",
@@ -18094,9 +18094,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -18195,9 +18195,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "external_approval_grants_conversation_idx": {
           "name": "external_approval_grants_conversation_idx",
@@ -18216,9 +18216,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "external_approval_grants_expiry_idx": {
           "name": "external_approval_grants_expiry_idx",
@@ -18231,9 +18231,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -18352,9 +18352,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "external_approval_requests_created_idx": {
           "name": "external_approval_requests_created_idx",
@@ -18367,9 +18367,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -18490,9 +18490,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "external_turn_checkpoints_created_idx": {
           "name": "external_turn_checkpoints_created_idx",
@@ -18505,9 +18505,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -18613,24 +18613,24 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "space_memory_documents_space_id_spaces_id_fk": {
           "name": "space_memory_documents_space_id_spaces_id_fk",
           "tableFrom": "space_memory_documents",
+          "tableTo": "spaces",
           "columnsFrom": [
             "space_id"
           ],
-          "tableTo": "spaces",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -18707,9 +18707,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "spaces_conversation_key": {
           "name": "spaces_conversation_key",
@@ -18728,9 +18728,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -18870,10 +18870,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"agent_work_items\".\"status\" = 'pending'",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "agent_work_agent_status_idx": {
           "name": "agent_work_agent_status_idx",
@@ -18892,9 +18892,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "agent_work_root_idx": {
           "name": "agent_work_root_idx",
@@ -18907,9 +18907,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "agent_work_session_key": {
           "name": "agent_work_session_key",
@@ -18922,9 +18922,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "agent_work_source_call_key": {
           "name": "agent_work_source_call_key",
@@ -18943,9 +18943,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "agent_work_heartbeat_key": {
           "name": "agent_work_heartbeat_key",
@@ -18958,10 +18958,10 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"agent_work_items\".\"kind\" = 'heartbeat' and \"agent_work_items\".\"status\" in ('pending', 'running')",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "agent_work_delivery_idx": {
           "name": "agent_work_delivery_idx",
@@ -18974,10 +18974,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"agent_work_items\".\"delivery_mode\" = 'requested' and \"agent_work_items\".\"delivered_at\" is null and \"agent_work_items\".\"status\" in ('completed', 'failed')",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -19059,9 +19059,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "conversation_activities_expiry_idx": {
           "name": "conversation_activities_expiry_idx",
@@ -19074,9 +19074,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -19165,26 +19165,26 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "reaction_states_conversation_fk": {
           "name": "reaction_states_conversation_fk",
           "tableFrom": "message_reaction_states",
+          "tableTo": "conversations",
           "columnsFrom": [
             "oxy_user_id",
             "conversation_id"
           ],
-          "tableTo": "conversations",
           "columnsTo": [
             "oxy_user_id",
             "conversation_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -19364,9 +19364,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "reaction_events_delivery_idx": {
           "name": "reaction_events_delivery_idx",
@@ -19391,9 +19391,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "reaction_events_target_idx": {
           "name": "reaction_events_target_idx",
@@ -19418,26 +19418,26 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "reaction_events_conversation_fk": {
           "name": "reaction_events_conversation_fk",
           "tableFrom": "reaction_events",
+          "tableTo": "conversations",
           "columnsFrom": [
             "oxy_user_id",
             "conversation_id"
           ],
-          "tableTo": "conversations",
           "columnsTo": [
             "oxy_user_id",
             "conversation_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -19545,9 +19545,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "account_events_created_at_idx": {
           "name": "account_events_created_at_idx",
@@ -19560,9 +19560,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -19631,9 +19631,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "conversation_collection_items_oxy_user_conversation_idx": {
           "name": "conversation_collection_items_oxy_user_conversation_idx",
@@ -19652,24 +19652,24 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "conversation_collection_items_collection_id_fk": {
           "name": "conversation_collection_items_collection_id_fk",
           "tableFrom": "conversation_collection_items",
+          "tableTo": "conversation_collections",
           "columnsFrom": [
             "collection_id"
           ],
-          "tableTo": "conversation_collections",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -19771,9 +19771,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -19829,24 +19829,24 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "channel_binding_codes_agent_id_agents_id_fk": {
           "name": "channel_binding_codes_agent_id_agents_id_fk",
           "tableFrom": "channel_binding_codes",
+          "tableTo": "agents",
           "columnsFrom": [
             "agent_id"
           ],
-          "tableTo": "agents",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -19920,9 +19920,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "channel_bindings_agent_idx": {
           "name": "channel_bindings_agent_idx",
@@ -19935,24 +19935,24 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "channel_bindings_agent_id_agents_id_fk": {
           "name": "channel_bindings_agent_id_agents_id_fk",
           "tableFrom": "channel_bindings",
+          "tableTo": "agents",
           "columnsFrom": [
             "agent_id"
           ],
-          "tableTo": "agents",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -20118,9 +20118,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "channel_replies_due_idx": {
           "name": "channel_replies_due_idx",
@@ -20133,10 +20133,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"channel_replies\".\"status\" in ('reserved', 'sending')",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "channel_replies_provider_message_idx": {
           "name": "channel_replies_provider_message_idx",
@@ -20155,25 +20155,25 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"channel_replies\".\"provider_message_id\" is not null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
         "channel_replies_inbound_id_channel_inbound_id_fk": {
           "name": "channel_replies_inbound_id_channel_inbound_id_fk",
           "tableFrom": "channel_replies",
+          "tableTo": "channel_inbound",
           "columnsFrom": [
             "inbound_id"
           ],
-          "tableTo": "channel_inbound",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -20444,9 +20444,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "action_approvals_idempotency_uidx": {
           "name": "action_approvals_idempotency_uidx",
@@ -20459,9 +20459,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "action_approvals_session_idx": {
           "name": "action_approvals_session_idx",
@@ -20474,9 +20474,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "action_approvals_routine_idx": {
           "name": "action_approvals_routine_idx",
@@ -20495,9 +20495,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "action_approvals_request_veto_idx": {
           "name": "action_approvals_request_veto_idx",
@@ -20522,10 +20522,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"action_approvals\".\"status\" = 'rejected'",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "action_approvals_conversation_idx": {
           "name": "action_approvals_conversation_idx",
@@ -20550,9 +20550,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "action_approvals_sweep_idx": {
           "name": "action_approvals_sweep_idx",
@@ -20577,9 +20577,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -20696,9 +20696,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "mobile_device_actions_expiry_idx": {
           "name": "mobile_device_actions_expiry_idx",
@@ -20711,24 +20711,24 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "mobile_device_actions_device_id_mobile_devices_id_fk": {
           "name": "mobile_device_actions_device_id_mobile_devices_id_fk",
           "tableFrom": "mobile_device_actions",
+          "tableTo": "mobile_devices",
           "columnsFrom": [
             "device_id"
           ],
-          "tableTo": "mobile_devices",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -20823,9 +20823,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -20901,9 +20901,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -21041,9 +21041,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "effect_outbox_claim_idx": {
           "name": "effect_outbox_claim_idx",
@@ -21068,9 +21068,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "effect_outbox_lease_idx": {
           "name": "effect_outbox_lease_idx",
@@ -21089,9 +21089,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "effect_outbox_expiry_idx": {
           "name": "effect_outbox_expiry_idx",
@@ -21104,9 +21104,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -21241,9 +21241,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "usage_limit_waits_claim_idx": {
           "name": "usage_limit_waits_claim_idx",
@@ -21268,9 +21268,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "usage_limit_waits_expiry_idx": {
           "name": "usage_limit_waits_expiry_idx",
@@ -21283,9 +21283,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -21389,9 +21389,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "support_audit_logs_ticket_idx": {
           "name": "support_audit_logs_ticket_idx",
@@ -21404,9 +21404,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "support_audit_logs_conversation_idx": {
           "name": "support_audit_logs_conversation_idx",
@@ -21425,24 +21425,24 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "support_audit_logs_ticket_id_support_tickets_id_fk": {
           "name": "support_audit_logs_ticket_id_support_tickets_id_fk",
           "tableFrom": "support_audit_logs",
+          "tableTo": "support_tickets",
           "columnsFrom": [
             "ticket_id"
           ],
-          "tableTo": "support_tickets",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -21541,24 +21541,24 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "support_decisions_ticket_id_support_tickets_id_fk": {
           "name": "support_decisions_ticket_id_support_tickets_id_fk",
           "tableFrom": "support_decisions",
+          "tableTo": "support_tickets",
           "columnsFrom": [
             "ticket_id"
           ],
-          "tableTo": "support_tickets",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -21688,9 +21688,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "support_messages_email_message_uidx": {
           "name": "support_messages_email_message_uidx",
@@ -21709,10 +21709,10 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"support_messages\".\"email_message_id\" is not null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "support_messages_client_request_uidx": {
           "name": "support_messages_client_request_uidx",
@@ -21731,25 +21731,25 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"support_messages\".\"client_request_id\" is not null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
         "support_messages_ticket_id_support_tickets_id_fk": {
           "name": "support_messages_ticket_id_support_tickets_id_fk",
           "tableFrom": "support_messages",
+          "tableTo": "support_tickets",
           "columnsFrom": [
             "ticket_id"
           ],
-          "tableTo": "support_tickets",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -21951,9 +21951,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "support_tickets_activity_idx": {
           "name": "support_tickets_activity_idx",
@@ -21978,9 +21978,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "support_tickets_user_idx": {
           "name": "support_tickets_user_idx",
@@ -21999,9 +21999,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "support_tickets_conversation_idx": {
           "name": "support_tickets_conversation_idx",
@@ -22020,9 +22020,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "support_tickets_email_message_uidx": {
           "name": "support_tickets_email_message_uidx",
@@ -22041,10 +22041,10 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"support_tickets\".\"external_email_message_id\" is not null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -22070,10 +22070,10 @@
   },
   "enums": {},
   "schemas": {},
-  "views": {},
   "sequences": {},
   "roles": {},
   "policies": {},
+  "views": {},
   "_meta": {
     "columns": {},
     "schemas": {},

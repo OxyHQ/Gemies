@@ -41,7 +41,7 @@ export interface ConversationExportOptions {
   userLabel?: string;
 }
 
-const DEFAULT_ASSISTANT = 'Alia';
+const DEFAULT_ASSISTANT = 'Gemies';
 const DEFAULT_USER = 'You';
 
 /** `YYYY-MM-DD` in the reader's own timezone, not the UTC one `toISOString` gives. */

@@ -1,6 +1,6 @@
 -- oxy:deploy-phase=pre
 --
--- The sweep's two indexes, and the validation of the checks 0216 added NOT VALID.
+-- The sweep's two indexes, and the validation of the checks 0217 added NOT VALID.
 --
 -- ## LOCKS
 --

@@ -1,6 +1,6 @@
 {
-  "id": "7ee90742-8c22-49f5-9c77-349cb591efdc",
-  "prevId": "4c9a3951-76c7-435f-b0b6-c70ed1a7f833",
+  "id": "4c9a3951-76c7-435f-b0b6-c70ed1a7f833",
+  "prevId": "68ff0451-4931-438b-acf7-f67454ff5976",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -6712,12 +6712,6 @@
           "notNull": true,
           "default": 0
         },
-        "purge_at": {
-          "name": "purge_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -6850,22 +6844,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "conversations_purge_idx": {
-          "name": "conversations_purge_idx",
-          "columns": [
-            {
-              "expression": "purge_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"conversations\".\"purge_at\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {},
@@ -6873,10 +6851,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "conversations_purge_check": {
-          "name": "conversations_purge_check",
-          "value": "(\"conversations\".\"purge_at\" is not null) = (\"conversations\".\"oxy_user_id\" like 'support-visitor:%')"
-        },
         "conversations_source_check": {
           "name": "conversations_source_check",
           "value": "\"conversations\".\"source\" in ('app', 'telegram', 'api', 'web', 'discord', 'whatsapp', 'slack')"
@@ -7111,12 +7085,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "purge_at": {
-          "name": "purge_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -7202,22 +7170,6 @@
           "method": "btree",
           "with": {}
         },
-        "messages_purge_idx": {
-          "name": "messages_purge_idx",
-          "columns": [
-            {
-              "expression": "purge_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"messages\".\"purge_at\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "messages_search_idx": {
           "name": "messages_search_idx",
           "columns": [
@@ -7240,10 +7192,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "messages_purge_check": {
-          "name": "messages_purge_check",
-          "value": "(\"messages\".\"purge_at\" is not null) = (\"messages\".\"oxy_user_id\" like 'support-visitor:%')"
-        },
         "messages_role_check": {
           "name": "messages_role_check",
           "value": "\"messages\".\"role\" in ('user', 'assistant')"

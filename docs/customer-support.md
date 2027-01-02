@@ -11,7 +11,7 @@ all in code.
 
 ## Oxana
 
-She is an ordinary `agents` row (`OXANA_GEMIE_ID`, migration 0215) with one grant, `support:oxy`. That
+She is an ordinary `agents` row (`OXANA_GEMIE_ID`, migration 0216) with one grant, `support:oxy`. That
 **operator grant** is what makes a gemie a support gemie. Only a migration can write it
 (`domain/capability-grants.ts`), and nothing decides by her id. It gives her two tools and no others:
 
@@ -62,7 +62,7 @@ no realtime.
 
 **How long it is kept.** A visitor's conversation is deleted 24 hours after its last message. By then
 nobody can read it: the session lasted 30 minutes. `purge_at` on `conversations` and `messages`
-(migrations 0216 and 0217) is the date, a CHECK allows it on a visitor's rows and no other, and the expiry
+(migrations 0217 and 0218) is the date, a CHECK allows it on a visitor's rows and no other, and the expiry
 sweep (`db/expiryTargets.ts`, every 5 minutes) deletes by it. A signed-in person's conversation with Oxana
 is an ordinary one, kept until they delete it. A ticket is a separate record for the team, with its own
 copy of the conversation, and has no retention rule.

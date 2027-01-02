@@ -1,7 +1,7 @@
 /**
  * Publishes the support gemies whose Oxy account now exists.
  *
- * A support gemie's row is seeded before her account is (migration 0215): Oxy mints an official bot from
+ * A support gemie's row is seeded before her account is (migration 0216): Oxy mints an official bot from
  * its own registry, and until then the row names `pending-oxy-account:<handle>`, which Oxy resolves to
  * nobody. This runs after every rollout (`scripts/seed.ts`) and, once Oxy answers the handle, writes the
  * account and lists her. Nobody has to order the two deploys.

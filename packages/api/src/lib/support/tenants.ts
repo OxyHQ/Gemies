@@ -19,7 +19,7 @@ import type { PowerLevel } from '../models/power-levels.js';
 export const SUPPORT_GEMIE_NAME = 'Oxana';
 
 /**
- * Oxana's `agents` row (migration 0215): an ordinary gemie, seeded the way Alia's was (0135) until
+ * Oxana's `agents` row (migration 0216): an ordinary gemie, seeded the way Alia's was (0135) until
  * Oxy mints her account (`seed.ts`). What makes her a support gemie is her `support:oxy` grant, never
  * this id: it only says which gemie a visitor's session is for.
  */

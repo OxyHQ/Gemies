@@ -13,7 +13,7 @@
 -- ## LOCKS
 --
 -- Both tables are hot. A nullable column with no default and a NOT VALID check change only the
--- catalogue: neither scans. 0217 builds the indexes and validates.
+-- catalogue: neither scans. 0218 builds the indexes and validates.
 ALTER TABLE "conversations" ADD COLUMN "purge_at" timestamp with time zone;--> statement-breakpoint
 ALTER TABLE "messages" ADD COLUMN "purge_at" timestamp with time zone;--> statement-breakpoint
 ALTER TABLE "conversations" ADD CONSTRAINT "conversations_purge_check" CHECK (("conversations"."purge_at" is not null) = ("conversations"."oxy_user_id" like 'support-visitor:%')) NOT VALID;--> statement-breakpoint
