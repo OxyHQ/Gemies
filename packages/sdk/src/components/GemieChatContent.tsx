@@ -98,6 +98,7 @@ import { GemieGroupWelcome } from './GemieGroupWelcome';
 import { GemieWelcomeMessage } from './GemieWelcomeMessage';
 import { AmbientField } from './AmbientField';
 import { InertWhen } from './InertWhen';
+import { SupportLabelsProvider } from './SupportLabels';
 import { SupportNotice } from './SupportNotice';
 import { GemieBetweenGemies } from './GemieBetweenGemies';
 import { FollowUpStatus } from './thread/FollowUpStatus';
@@ -1127,8 +1128,9 @@ export function GemieChatContent({
     [runtime, onFeatureLocked, hostOpens, hostCloses, hostNavigates, onConversationChange],
   );
 
+  const LabelsProvider = parent.support ? SupportLabelsProvider : GemieChatLabelsProvider;
   return (
-    <GemieChatLabelsProvider labels={labels}>
+    <LabelsProvider labels={labels}>
       <GemieRuntimeProvider apiUrl={apiUrl ?? parent.apiUrl} host={host} app={chatApp}>
         <GemieToolRenderersProvider value={toolRenderers ?? NO_RENDERERS}>
           <GemieFileDiffRendererProvider value={fileDiffRenderer ?? null}>
@@ -1142,7 +1144,7 @@ export function GemieChatContent({
           </GemieFileDiffRendererProvider>
         </GemieToolRenderersProvider>
       </GemieRuntimeProvider>
-    </GemieChatLabelsProvider>
+    </LabelsProvider>
   );
 }
 

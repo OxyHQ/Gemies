@@ -49,7 +49,13 @@ import {
   parseHostAction,
 } from './stream-events';
 import { hasUsableStreamOutput, type StreamOutputEvidence } from './stream-outcome';
-import { failureDetail, readGemieMeta, traceIdOf, type FailedTurn } from './turn-failure';
+import {
+  failureDetail,
+  readGemieMeta,
+  supportFailure,
+  traceIdOf,
+  type FailedTurn,
+} from './turn-failure';
 import type { AgentRun, Message, SendOptions, ToolInvocation } from './types';
 import { PROVIDER_USAGE_LIMIT_TYPE, UsageLimitError, usageResetOf } from './usage-limit-error';
 import { useGemieRealtime } from '../realtime/react';
@@ -972,12 +978,25 @@ export function useConversationStream({
           // Session expired or signed out mid-request: friendly sign-in prompt
           // instead of the raw server error string.
           if (response.status === 401) {
+            if (restricted && !isSessionRequiredBody(errorData)) {
+              setError(new Error(labels.signInRequired));
+              return keepFailedTurn(true, labels.signInRequired);
+            }
             // A visitor has nowhere to sign in: the turn waits for a new session, with Retry.
             if (isSessionRequiredBody(errorData)) {
               setError(new Error(labels.sendFailed));
               return keepFailedTurn(true);
             }
             throw new Error(labels.signInRequired);
+          }
+
+          if (restricted) {
+            const failure = supportFailure(
+              { ...errObj, status: response.status, traceId: traceIdOf(errorData) },
+              labels.t,
+            );
+            setError(new Error(labels.sendFailed));
+            return keepFailedTurn(failure.retryable, failure.detail);
           }
 
           // A turn that failed before any output, answered before the stream
@@ -1402,6 +1421,14 @@ export function useConversationStream({
                 }
                 // Check for usage limit errors (rate limit, credits, model access, a provider's)
                 const providerLimit = err.details?.limitType === PROVIDER_USAGE_LIMIT_TYPE;
+                if (restricted) {
+                  const failure = supportFailure({ ...err, traceId: traceIdOf(parsed) }, labels.t);
+                  setError(new Error(labels.sendFailed));
+                  setIsLoading(false);
+                  abortThisTurn();
+                  source.cancel();
+                  return keepFailedTurn(failure.retryable, failure.detail);
+                }
                 if (
                   providerLimit ||
                   errorCode(err) === 'MODEL_NOT_IN_PLAN' ||
@@ -1495,7 +1522,9 @@ export function useConversationStream({
                   // Remembered, never rendered — see `syntheticTail`. The
                   // server sends a stop chunk and [DONE] right after, and the
                   // `done` branch turns this into the error under the turn.
-                  const detail = failureDetail(meta);
+                  const detail = restricted
+                    ? supportFailure(meta, labels.t).detail
+                    : failureDetail(meta);
                   syntheticTail = {
                     retryable: meta.retryable,
                     ...(detail === undefined ? {} : { detail }),
@@ -1716,9 +1745,12 @@ export function useConversationStream({
               );
         setError(finalError);
         setComposerPhase('error');
+        // A support chat never repeats words it did not write: the browser's are in its own language.
         return keepFailedTurn(
           true,
-          failureDetail({ message: finalError.message, traceId: refusedTraceId }),
+          restricted
+            ? undefined
+            : failureDetail({ message: finalError.message, traceId: refusedTraceId }),
         );
       } finally {
         // Batches belong to the current turn. An older finally must not flush or clear

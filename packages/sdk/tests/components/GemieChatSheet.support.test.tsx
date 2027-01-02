@@ -235,13 +235,18 @@ vi.mock('@oxy.so/services/ui/client', () => {
 });
 
 import { Button } from '@oxy.so/bloom/button';
+import { loadBloomLocale, LocaleProvider } from '@oxy.so/bloom/locale';
 import { BloomThemeProvider } from '@oxy.so/bloom/theme';
 import { GemieChatSheet, type GemieChatSheetRef } from '../../src/components/GemieChatSheet';
 import { SupportNotice } from '../../src/components/SupportNotice';
 import { withVoiceCall } from '../../src/components/voice/withVoiceCall';
+import { COPY_EN } from '../../src/lib/copy-en';
+import { DEFAULT_LABELS } from '../../src/lib/labels';
+import { SUPPORT_LOCALES } from '../../src/lib/support-locales';
 import { AI_NOTICE_VERSION } from '../../src/lib/support-notice';
 import { useComposerDraftStore } from '../../src/runtime/composer-draft-store';
 import type { GemieSupport } from '../../src/runtime/support';
+import { useThoughtStore } from '../../src/runtime/thought-store';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -543,7 +548,9 @@ describe('a turn that goes wrong', () => {
     world.turn = () => json({ error: { message: 'Too many messages today', code: 'LIMIT' } }, 429);
     await write('Hi');
     expect(calls()).not.toContain('DELETE /v1/conversations/made');
-    expect(JSON.stringify(world.toasts)).toContain('Too many messages today');
+    // In the chat's own words, never the server's.
+    expect(JSON.stringify(world.toasts)).toContain("You've sent too many messages");
+    expect(JSON.stringify(world.toasts)).not.toMatch(/today|LIMIT/);
     expect(world.pill?.placeholder).toContain('Oxana');
     world.turn = null;
     world.sent = [];
@@ -754,5 +761,179 @@ describe('a signed-in person', () => {
     expect(world.pill).toMatchObject({ showVoice: false, addMenu: [], permissions: [] });
     expect(world.sockets).toBe(0);
     expect(printed()).toContain('You are talking to Oxana, an AI assistant, not a person.');
+  });
+});
+
+describe('the language of the host’s page', () => {
+  /** The chat's own English, parameters and all: none of it may be on a translated screen. */
+  const ENGLISH = [
+    ...Object.values(COPY_EN).flatMap((entry) =>
+      typeof entry === 'string' ? [entry] : Object.values(entry),
+    ),
+    ...Object.values(DEFAULT_LABELS).flatMap((label) => (typeof label === 'string' ? [label] : [])),
+    DEFAULT_LABELS.placeholder('{{name}}'),
+    DEFAULT_LABELS.activity('{{name}}', 'writing'),
+    DEFAULT_LABELS.activity('{{name}}', 'tool'),
+    DEFAULT_LABELS.activity('{{name}}', 'thinking'),
+  ]
+    .filter((words) => /[a-z]{3}/i.test(words.replace(/\{\{\w+\}\}|%\{\w+\}/g, '')))
+    .map(
+      (words) =>
+        new RegExp(
+          `^${words
+            .replace(/[.*+?^$()|[\]\\]/g, '\\$&')
+            .replace(/\{\{\w+\}\}|%\{\w+\}/g, '.+')
+            .replace(/[{}]/g, '\\$&')}$`,
+        ),
+    );
+  const SPOKEN = /^(children|label|title|placeholder|description|hint|aria-label|.*Label|.*Hint)$/;
+
+  /** Every string a person reads or hears, with the pill's and the toasts' of this moment. */
+  function said(): string[] {
+    const words: string[] = [];
+    const read = (value: unknown, key = 'children'): void => {
+      if (typeof value === 'string') {
+        if (SPOKEN.test(key)) words.push(value);
+      } else if (Array.isArray(value)) {
+        for (const one of value) read(one, key);
+      } else if (value !== null && typeof value === 'object') {
+        for (const [name, one] of Object.entries(value)) {
+          read(one, name === 'children' ? 'children' : name);
+        }
+      }
+    };
+    read(renderer?.toJSON());
+    for (const label of Object.values(world.pill?.labels ?? {})) read(label);
+    read(world.pill?.placeholder);
+    for (const [line, options] of world.toasts) {
+      read(line);
+      read((options as { description?: string } | undefined)?.description);
+      read((options as { action?: { label: string } } | undefined)?.action?.label);
+    }
+    return words;
+  }
+
+  /** The whole dialog: its opening, a turn with her tools, its details, and every way it fails. */
+  async function everything(props: SheetProps): Promise<string[]> {
+    const words = new Set<string>();
+    const note = () => {
+      for (const one of said()) words.add(one);
+    };
+    world.conversations = [row('earlier', OXANA)];
+    await open(props);
+    note();
+    world.turn = () =>
+      new Response(
+        ['support_search_knowledge', 'support_handoff_to_human', 'support_list_invoices']
+          .map(
+            (name, index) =>
+              `data: ${JSON.stringify({
+                choices: [
+                  {
+                    index: 0,
+                    delta: {
+                      tool_calls: [{ id: `c${index}`, function: { name, arguments: '{}' } }],
+                    },
+                  },
+                ],
+              })}\n\n${named('alia.tool_result', { tool_call_id: `c${index}`, name, output: {} })}`,
+          )
+          .concat(`data: ${word('42')}\n\ndata: [DONE]\n\n`)
+          .join(''),
+      );
+    await write('1');
+    note();
+    const details = renderer?.root
+      .findAll((node) => typeof node.props.accessibilityHint === 'string' && node.props.onPress)
+      .at(-1);
+    await act(async () => details?.props.onPress());
+    await settle();
+    note();
+    for (const tab of ['sources', 'activity']) {
+      await act(async () => useThoughtStore.getState().setTab(tab as 'sources'));
+      note();
+    }
+    for (const [status, code] of [
+      [429, 'support_rate_limited'],
+      [413, 'message_too_long'],
+      [500, 'server_error'],
+      [404, 'agent_unavailable'],
+    ] as const) {
+      world.turn = () => json({ error: { code, message: 'The words of the server' } }, status);
+      await write('2');
+      note();
+    }
+    world.turn = () => {
+      throw new TypeError('Failed to fetch');
+    };
+    await write('3');
+    note();
+    return [...words];
+  }
+
+  it.each(Object.keys(SUPPORT_LOCALES))('is the whole dialog’s in %s', async (language) => {
+    await loadBloomLocale(language);
+    const words = await everything({ support: visitor(), labels: { locale: language } });
+    const { copy, labels } = SUPPORT_LOCALES[language] as (typeof SUPPORT_LOCALES)[string];
+    const expected = new Set([...Object.values(copy), ...Object.values(labels)]);
+    const english = words.filter(
+      (one) => !expected.has(one) && ENGLISH.some((words) => words.test(one)),
+    );
+    expect(english).toEqual([]);
+    expect(words.filter((one) => /server|fetch|unavailable/i.test(one))).toEqual([]);
+    // In another script English shows whoever wrote it, Bloom included, which has no Korean.
+    if (['ar', 'bn', 'hi', 'ja', 'ko', 'ru', 'zh'].includes(language)) {
+      const latin = words.filter((one) =>
+        /[a-z]{3}/i.test(one.replace(/Oxana|Title of earlier|support@oxy\.so/g, '')),
+      );
+      expect(latin).toEqual(language === 'ko' ? ['Agent avatar'] : []);
+    }
+    for (const key of [
+      'chat.support.tooManyMessages',
+      'chat.support.messageTooLong',
+      'tasks.tool.done.support_search_knowledge',
+      'tasks.tool.done.support_handoff_to_human',
+      'thought.noSources',
+      'chat.copy',
+    ] as const) {
+      expect(words, key).toContain(copy[key]);
+    }
+    for (const label of ['composerSend', 'recentConversations', 'back'] as const) {
+      expect(words, label).toContain(labels[label]);
+    }
+  });
+
+  it('follows BloomProvider’s when the host passes none', async () => {
+    await loadBloomLocale('fr');
+    sheet = createRef<GemieChatSheetRef>();
+    await act(async () => {
+      renderer = create(
+        <BloomThemeProvider mode="light">
+          <LocaleProvider locale="fr-CA">
+            <GemieChatSheet ref={sheet} apiUrl={API} support={visitor()} />
+          </LocaleProvider>
+        </BloomThemeProvider>,
+      );
+    });
+    await act(async () => sheet.current?.present());
+    await settle();
+    expect(printed()).toContain('comment puis-je vous aider');
+    expect(printed()).toContain('Parler à une personne');
+  });
+
+  it('keeps what the host says itself, over the dialog’s language', async () => {
+    await open({ support: visitor(), labels: { locale: 'de', greeting: 'Servus' } });
+    expect(printed()).toContain('Servus');
+    expect(world.pill?.labels.send).toBe(SUPPORT_LOCALES.de?.labels.composerSend);
+  });
+
+  it('offers no retry for a message that is too long', async () => {
+    await open({ support: visitor() });
+    world.turn = () => json({ error: { code: 'message_too_long', message: 'At most 1000' } }, 413);
+    await write('Hi');
+    const [line, options] = world.toasts[0] as [string, { description: string; action?: unknown }];
+    expect(line).toBe("Oxana couldn't answer right now.");
+    expect(options.description).toBe('Your message is too long. Send a shorter one.');
+    expect(options.action).toBeUndefined();
   });
 });

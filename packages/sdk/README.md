@@ -536,6 +536,12 @@ function VisitorSupport({ session, onRequestHuman, onHandoff }: Props) {
   `POST /v1/chat/completions`. An earlier conversation: `GET /v1/conversations/:id`, and
   `POST …/read` when it has something unread. Stop: `POST /v1/chat/turns/:id/cancel`. A dropped
   answer: `GET /v1/chat/turns/:id/stream`. Never `/ws`.
+- **Its language** is the host's page's: pass `labels={{ locale }}`, a BCP 47 tag (`pt-BR` reads as
+  `pt`). The whole dialog speaks it, Bloom's own words included: ar, bn, ca, de, en, es, fr, hi, id,
+  it, ja, ko, pt, ru, zh; English for any other. Without `labels.locale` it follows `BloomProvider`'s
+  `locale`. Anything else in `labels` (a `greeting`, a `placeholder`) wins over the translation, and
+  `welcomeGreeting` over both. The words are in `lib/support-locales/`; an ordinary chat ships
+  English and Spanish only. Bloom has no Korean, so its avatar's alt text stays English there.
 - **The notice** under the composer names the gemie as an AI and is always there, with "Talk to a
   person", in 15 languages (`lib/support-notice.ts`). `name` is required because that line may not
   wait for the profile.
@@ -544,7 +550,8 @@ function VisitorSupport({ session, onRequestHuman, onHandoff }: Props) {
   reading is read again, and a message sent to the old conversation starts a new one, which replaces
   it on screen. With no new token the message stays in the thread with Retry.
 - **Limits** (`alia.support`) read as the gemie's answer. For a spent day, a full conversation or too
-  many messages, the `footer` and "Talk to a person" stand out.
+  many messages, the `footer` and "Talk to a person" stand out. A failed turn is told in the
+  dialog's language and never in the server's words.
 - **A person.** `onRequestHuman` gets `{ agentId, conversationId, locale, aiNoticeVersion, transcript }`.
   The host sends the ticket itself, never with the visitor's token:
 

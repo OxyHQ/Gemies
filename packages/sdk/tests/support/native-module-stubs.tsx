@@ -93,11 +93,13 @@ export function reactNativeModule(platform: { OS: string }) {
           this.value = value;
         }
         setValue() {}
+        stopAnimation() {}
         interpolate() {
           return 0;
         }
       },
-      timing: () => ({ start: (done?: () => void) => done?.() }),
+      timing: () => ({ start: (done?: () => void) => done?.(), stop: () => {} }),
+      spring: () => ({ start: (done?: () => void) => done?.(), stop: () => {} }),
     },
     Easing: new Proxy({}, { get: () => (x: unknown) => x }),
   };

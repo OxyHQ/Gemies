@@ -22,7 +22,7 @@ const PLACEHOLDER = /\{\{\s*(\w+)\s*\}\}|%\{(\w+)\}/g;
  * The default translator: the English in `copy-en.ts`, with `{{count}}` plurals and parameters.
  * A key it does not know answers itself, so a missing string is visible rather than blank.
  */
-function createCopy(catalogue: Readonly<Record<string, CopyEntry>>): Translate {
+export function createCopy(catalogue: Readonly<Record<string, CopyEntry>>): Translate {
   return (key, params) => {
     const entry = catalogue[key];
     if (entry === undefined) return key;

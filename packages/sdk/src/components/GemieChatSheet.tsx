@@ -38,6 +38,7 @@ import {
 } from './GemieChatContent';
 import { GemieChatHeader } from './GemieChatHeader';
 import { GemieRecentConversations } from './GemieRecentConversations';
+import { SupportLabelsProvider } from './SupportLabels';
 import { ThoughtPanel } from './thought/ThoughtPanel';
 import type { GemieSuggestion } from '../types';
 
@@ -103,7 +104,10 @@ export interface GemieChatSheetProps {
   isDarkMode?: boolean;
   /** The chat's voice call: on by default, `false` for text only, an object for the host's callbacks. */
   voice?: GemieChatContentProps['voice'];
-  /** Overrides for the chat's own copy (header, composer, plan, research…); omitted, English. */
+  /**
+   * Overrides for the chat's own copy (header, composer, plan, research…), and its language:
+   * `{ locale }`, a BCP 47 tag. English and Spanish; a support chat (`support`) speaks 15 languages.
+   */
   labels?: Partial<GemieChatLabels>;
   /**
    * Draws the header's share button once there is a conversation; omitted, no share button.
@@ -139,14 +143,15 @@ export interface GemieChatSheetRef {
 
 export const GemieChatSheet = forwardRef<GemieChatSheetRef, GemieChatSheetProps>(
   function GemieChatSheet({ support, ...props }, ref) {
+    const LabelsProvider = support === undefined ? GemieChatLabelsProvider : SupportLabelsProvider;
     const body = (
-      <GemieChatLabelsProvider labels={props.labels}>
+      <LabelsProvider labels={props.labels}>
         <GemieChatSheetBody
           {...props}
           {...(support ? { onShare: undefined, voice: false, launcher: undefined } : {})}
           ref={ref}
         />
-      </GemieChatLabelsProvider>
+      </LabelsProvider>
     );
     if (support === undefined) return body;
     // Around every sheet, so the greeting, the conversation and the work panel share one session.

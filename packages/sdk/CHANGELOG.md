@@ -18,6 +18,13 @@
   languages. It does not wait for a request. `onRequestHuman` gets the conversation for the host's own
   form; the `footer` stands out when a limit answers (`alia.support`), and `onHandoff` hears of a ticket
   the gemie opened (`alia.handoff`).
+- The whole dialog speaks 15 languages (ar, bn, ca, de, en, es, fr, hi, id, it, ja, ko, pt, ru, zh):
+  the one of `labels.locale`, which the host passes from its page, else `BloomProvider`'s. What a host
+  puts in `labels` still wins. An ordinary chat keeps English and Spanish.
+- A support turn that fails says so in that language, never in the server's or the browser's words: too
+  many messages, a message that is too long (with no Retry: the same words would be refused again), or
+  the reference the team can trace it by.
+- The support tools have names in the work log ("Searching the help centre").
 - It needs an API with support sessions on `/v1` (Gemies ADR 0054). Nothing changes without `support`.
 - A failed turn names the gemie that could not answer, where it always said "Alia": the copy of
   `chat.turnFailed` and `chat.turnInterrupted` takes `{{agent}}`.

@@ -213,6 +213,11 @@ export function GemieChatLabelsProvider({
   return <LabelsContext.Provider value={value}>{children}</LabelsContext.Provider>;
 }
 
+/** The labels already in reach, or `null` where nothing provides any. */
+export function useInheritedLabels(): GemieChatLabels | null {
+  return useContext(LabelsContext);
+}
+
 export function useLabels(): GemieChatLabels {
   return useContext(LabelsContext) ?? DEFAULT_LABELS;
 }

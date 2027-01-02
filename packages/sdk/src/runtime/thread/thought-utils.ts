@@ -1,3 +1,4 @@
+import { getToolPillLabel, isSupportTool } from '../../lib/task-labels';
 import { getToolLabel } from '../../lib/tool-registry';
 import type { FailedTurn } from '../turn-failure';
 import type { Message, ToolInvocation } from '../types';
@@ -394,6 +395,7 @@ type Translate = (key: string, params?: Record<string, unknown>) => string;
 
 /** A tool's label in the reader's language, where the app has one. */
 export function toolLabel(toolName: string, t: Translate): string {
+  if (isSupportTool(toolName)) return getToolPillLabel(toolName, t);
   return TRANSLATED_TOOLS.has(toolName) ? t(`thought.tool.${toolName}`) : getToolLabel(toolName);
 }
 
