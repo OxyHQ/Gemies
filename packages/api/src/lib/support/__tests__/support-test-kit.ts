@@ -19,7 +19,9 @@ const usage = (output: number) => ({
 
 export type ScriptedStep =
   | { text: string; outputTokens?: number }
-  | { call: string; input: Record<string, unknown>; text?: string };
+  | { call: string; input: Record<string, unknown>; text?: string }
+  /** The provider fails this step before it says anything, as Kaana's stream `error` event does. */
+  | { fail: unknown };
 
 export interface ScriptedCall {
   toolNames: string[];
@@ -42,32 +44,37 @@ export function scriptedModel(steps: readonly ScriptedStep[]) {
       next += 1;
       if (!step) throw new Error('scriptedModel has no steps');
       const chunks: LanguageModelV3StreamPart[] =
-        'call' in step
+        'fail' in step
           ? [
               { type: 'stream-start' as const, warnings: [] },
-              {
-                type: 'tool-call' as const,
-                toolCallId: `call-${next}`,
-                toolName: step.call,
-                input: JSON.stringify(step.input),
-              },
-              {
-                type: 'finish' as const,
-                finishReason: { unified: 'tool-calls' as const, raw: 'tool_calls' },
-                usage: usage(5),
-              },
+              { type: 'error' as const, error: step.fail },
             ]
-          : [
-              { type: 'stream-start' as const, warnings: [] },
-              { type: 'text-start' as const, id: 't' },
-              { type: 'text-delta' as const, id: 't', delta: step.text },
-              { type: 'text-end' as const, id: 't' },
-              {
-                type: 'finish' as const,
-                finishReason: { unified: 'stop' as const, raw: 'stop' },
-                usage: usage(step.outputTokens ?? 10),
-              },
-            ];
+          : 'call' in step
+            ? [
+                { type: 'stream-start' as const, warnings: [] },
+                {
+                  type: 'tool-call' as const,
+                  toolCallId: `call-${next}`,
+                  toolName: step.call,
+                  input: JSON.stringify(step.input),
+                },
+                {
+                  type: 'finish' as const,
+                  finishReason: { unified: 'tool-calls' as const, raw: 'tool_calls' },
+                  usage: usage(5),
+                },
+              ]
+            : [
+                { type: 'stream-start' as const, warnings: [] },
+                { type: 'text-start' as const, id: 't' },
+                { type: 'text-delta' as const, id: 't', delta: step.text },
+                { type: 'text-end' as const, id: 't' },
+                {
+                  type: 'finish' as const,
+                  finishReason: { unified: 'stop' as const, raw: 'stop' },
+                  usage: usage(step.outputTokens ?? 10),
+                },
+              ];
       return {
         stream: simulateReadableStream({ chunks, initialDelayInMs: null, chunkDelayInMs: null }),
       };
