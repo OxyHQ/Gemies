@@ -37,8 +37,9 @@ describe('the scope guard', () => {
     const system = guardCalls[0]?.system ?? '';
     expect(system).toContain('OFF: anything else');
     expect(system).toMatch(
-      /A name that is not in this list and is not Oxy is not one of its products/,
+      /Spellings, translations and short forms of these names are the same product/,
     );
+    expect(system).toMatch(/A name that is none of them and is not Oxy is not one of its products/);
   });
 
   it('leans to ON for anything that could be a product when the list could not be read', async () => {

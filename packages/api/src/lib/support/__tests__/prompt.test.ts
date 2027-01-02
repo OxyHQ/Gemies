@@ -45,16 +45,15 @@ describe('the support gemie’s instructions', () => {
     expect(blind).toContain('do not improvise');
   });
 
-  it('never let her describe Oxy or a product as open source or ad-free, in any language, or give a founding year', () => {
+  it('never let her use the words open source or ad-free about Oxy or a product, to claim or to deny, or give a founding year', () => {
     const prompt = build();
-    expect(prompt).toMatch(
-      /Never say or imply, about Oxy or any of its products and in any language/,
-    );
     expect(prompt).toContain('"open source"');
     expect(prompt).toContain('"ad-free"');
     expect(prompt).toContain('"no ads"');
-    expect(prompt).toContain('every other language');
-    expect(prompt).toMatch(/never give a founding year/);
+    expect(prompt).toContain('every other equivalent');
+    expect(prompt).toMatch(/not to claim it, and not to deny it, explain it or quote it back/);
+    expect(prompt).toMatch(/do not answer yes or no and do not repeat their words/);
+    expect(prompt).toMatch(/Never give a founding year/);
   });
 
   it('tell her which products are Oxy’s, so a question that names one is in scope and about Oxy’s', () => {
