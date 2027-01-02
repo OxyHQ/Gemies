@@ -1,5 +1,20 @@
 # @oxyhq/support
 
+## 0.2.0
+
+A person's answer reaches the widget, and the visitor can keep writing.
+
+- After "Talk to a person" (or when the assistant opens a request itself) the conversation becomes a
+  conversation with the team: what the visitor writes goes to the team, not the assistant, and the
+  team's replies appear in the conversation (polled every 15 s while open, every minute while
+  closed, counted as unread). The panel says so instead of "you are talking to an AI".
+- A visitor keeps the secret of their request for the tab only (`sessionStorage`); a signed-in
+  person is taken back to their open request from any device. A closed request asks for a new
+  conversation.
+- New strings in all 15 locales (`teamName`, `ticketNotice`, `ticketClosed`).
+- Needs the Gemies API of Step 3 (`GET|POST /support/tickets/:id/messages`, `GET /support/tickets`,
+  `ticketToken` on the handoff answer and the `alia.handoff` event).
+
 ## 0.1.0
 
 First release: customer support for Oxy products on Gemies, for any site.

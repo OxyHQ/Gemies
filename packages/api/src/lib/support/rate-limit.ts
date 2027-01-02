@@ -16,7 +16,7 @@ import { log } from '../logger.js';
 import { checkWindowLimit } from '../sliding-window-limiter.js';
 
 export interface SupportRateSubject {
-  kind: 'ip' | 'session' | 'user';
+  kind: 'ip' | 'session' | 'user' | 'email' | 'ticket';
   id: string;
 }
 

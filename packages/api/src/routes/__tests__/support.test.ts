@@ -714,6 +714,8 @@ describe('POST /support/handoff', () => {
       ok: true,
       ticketId: 'ticket-1',
       status: 'open',
+      // A visitor is handed the secret of their ticket once; only its hash is stored.
+      ticketToken: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
       conversationId: 'conversation-0003',
     });
     const [saved] = store.tickets;

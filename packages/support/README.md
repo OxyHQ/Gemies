@@ -110,8 +110,17 @@ All requests go to `apiBaseUrl`, carry `X-Support-Tenant: <tenantId>`, send no c
 | --- | --- |
 | `POST /support/chat` (SSE: OpenAI-shaped `choices[0].delta.content`, `alia.conversation`, `[DONE]`) | `tenantId`, `locale`, `aiNoticeVersion`, `messages`, `clientContext`, `sessionId`, `conversationId` |
 | `POST /support/handoff` | `tenantId`, `locale`, `aiNoticeVersion`, `clientContext`, `sessionId`, `conversationId`, `email` (signed out), `reason`, `transcript` (last 30 messages) |
+| `GET /support/tickets` (signed in) | none; the person's open requests, to find their way back |
+| `GET /support/tickets/:id/messages?after=` | none; what the team and the visitor have written (`X-Support-Ticket-Token` for a visitor) |
+| `POST /support/tickets/:id/messages` | `body`, `clientRequestId`; a follow-up to the team |
 | `GET /v1/action-approvals?conversationId=` (signed in) | none; the confirm-gated drafts of the conversation |
 | `POST /v1/action-approvals/:id/approve` or `/reject` (signed in) | none |
+
+A request for a person answers with `ticketId` and, for a visitor, a `ticketToken` that is shown once
+and kept in this tab's `sessionStorage` under `oxy-support:<tenant>:ticket`; the same secret arrives
+in the `alia.handoff` event when the assistant opens the request itself. It is the visitor's only way
+back into the conversation (a signed-in person is recognised by their account), and it is sent only
+to the ticket's own routes.
 
 There is no `model` in any request: the assistant and its power level are the tenant's, on the
 server. The session id lives in `sessionStorage` (per tab and tenant); the conversation itself is

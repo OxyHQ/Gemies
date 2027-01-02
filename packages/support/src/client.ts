@@ -29,6 +29,8 @@ export interface ChatRequest {
   signal?: AbortSignal;
   onText(delta: string): void;
   onConversation(conversationId: string): void;
+  /** The assistant opened a request for a person; a visitor's `ticketToken` is in this event and nowhere else. */
+  onTicket?(ticket: { ticketId: string; ticketToken: string | null }): void;
 }
 
 export interface HandoffRequest {
@@ -62,12 +64,14 @@ export function buildHeaders(
   config: NormalizedSupportConfig,
   token: string | null,
   accept: string,
+  ticketToken?: string | null,
 ): Record<string, string> {
   return {
     'Content-Type': 'application/json',
     Accept: accept,
     'X-Support-Tenant': config.tenantId,
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(ticketToken ? { 'X-Support-Ticket-Token': ticketToken } : {}),
   };
 }
 
@@ -156,6 +160,17 @@ export async function streamChat(
       if (typeof id === 'string' && id !== '') request.onConversation(id);
       return;
     }
+    if (event === 'alia.handoff') {
+      const ticketId = parsed.ticketId;
+      if (typeof ticketId === 'string' && ticketId !== '') {
+        const secret = parsed.ticketToken;
+        request.onTicket?.({
+          ticketId,
+          ticketToken: typeof secret === 'string' && secret !== '' ? secret : null,
+        });
+      }
+      return;
+    }
     if (event !== '' && event !== 'message') return;
     const choices = parsed.choices;
     const first = Array.isArray(choices) ? choices[0] : undefined;
@@ -188,21 +203,142 @@ export async function streamChat(
   if (!done) throw new SupportRequestError('stream', 'The answer broke off');
 }
 
-/** Asks for a person. Resolves with the conversation the team will open, when the server names one. */
+export interface HandoffResult {
+  conversationId?: string;
+  /** The request for a person, and (for a visitor) the secret that gets them back into it. */
+  ticketId?: string;
+  ticketToken?: string;
+}
+
+/** Asks for a person. Resolves with the conversation and ticket the team will open, when the server names them. */
 export async function requestHandoff(
   config: NormalizedSupportConfig,
   token: string | null,
   request: HandoffRequest,
   fetcher: SupportFetch,
-): Promise<{ conversationId?: string }> {
+): Promise<HandoffResult> {
   const response = await send(fetcher, `${config.apiBaseUrl}/support/handoff`, {
     method: 'POST',
     headers: buildHeaders(config, token, 'application/json'),
     body: JSON.stringify(buildHandoffPayload(config, request)),
   });
   const body: unknown = await response.json().catch(() => null);
-  const id = isRecord(body) ? body.conversationId : undefined;
-  return typeof id === 'string' && id !== '' ? { conversationId: id } : {};
+  if (!isRecord(body)) return {};
+  const text = (value: unknown): string | undefined =>
+    typeof value === 'string' && value !== '' ? value : undefined;
+  const conversationId = text(body.conversationId);
+  const ticketId = text(body.ticketId);
+  const ticketToken = text(body.ticketToken);
+  return {
+    ...(conversationId ? { conversationId } : {}),
+    ...(ticketId ? { ticketId } : {}),
+    ...(ticketToken ? { ticketToken } : {}),
+  };
+}
+
+export type TicketStatus = 'open' | 'pending' | 'resolved' | 'closed';
+const TICKET_STATUSES: readonly string[] = ['open', 'pending', 'resolved', 'closed'];
+
+export interface TicketMessage {
+  id: string;
+  senderType: 'customer' | 'ai' | 'staff';
+  senderName: string | null;
+  body: string;
+}
+
+export interface TicketPage {
+  status: TicketStatus;
+  messages: TicketMessage[];
+  nextCursor: string | null;
+  hasMore: boolean;
+}
+
+const asStatus = (value: unknown): TicketStatus =>
+  typeof value === 'string' && TICKET_STATUSES.includes(value) ? (value as TicketStatus) : 'open';
+
+function readMessage(value: unknown): TicketMessage | null {
+  if (!isRecord(value) || typeof value.id !== 'string' || typeof value.body !== 'string') {
+    return null;
+  }
+  const type = value.senderType;
+  if (type !== 'customer' && type !== 'ai' && type !== 'staff') return null;
+  return {
+    id: value.id,
+    senderType: type,
+    senderName: typeof value.senderName === 'string' ? value.senderName.slice(0, 80) : null,
+    body: value.body.slice(0, 10_000),
+  };
+}
+
+/** The customer-visible messages of a request, after a cursor (`'latest'`: none, just the end). */
+export async function readTicket(
+  config: NormalizedSupportConfig,
+  token: string | null,
+  ticket: { id: string; secret: string | null },
+  after: string | null,
+  fetcher: SupportFetch,
+): Promise<TicketPage> {
+  const query = after ? `?after=${encodeURIComponent(after)}` : '';
+  const response = await send(
+    fetcher,
+    `${config.apiBaseUrl}/support/tickets/${encodeURIComponent(ticket.id)}/messages${query}`,
+    { method: 'GET', headers: buildHeaders(config, token, 'application/json', ticket.secret) },
+  );
+  const body: unknown = await response.json().catch(() => null);
+  if (!isRecord(body)) throw new SupportRequestError('http', 'Support answered nonsense');
+  const messages = Array.isArray(body.messages) ? body.messages : [];
+  return {
+    status: asStatus(isRecord(body.ticket) ? body.ticket.status : undefined),
+    messages: messages.map(readMessage).filter((m): m is TicketMessage => m !== null),
+    nextCursor: typeof body.nextCursor === 'string' ? body.nextCursor : null,
+    hasMore: body.hasMore === true,
+  };
+}
+
+/** A follow-up from the customer, on the request the team is handling. */
+export async function writeTicket(
+  config: NormalizedSupportConfig,
+  token: string | null,
+  ticket: { id: string; secret: string | null },
+  text: string,
+  clientRequestId: string,
+  fetcher: SupportFetch,
+): Promise<{ id: string; status: TicketStatus }> {
+  const response = await send(
+    fetcher,
+    `${config.apiBaseUrl}/support/tickets/${encodeURIComponent(ticket.id)}/messages`,
+    {
+      method: 'POST',
+      headers: buildHeaders(config, token, 'application/json', ticket.secret),
+      body: JSON.stringify({ body: text, clientRequestId }),
+    },
+  );
+  const body: unknown = await response.json().catch(() => null);
+  const message = isRecord(body) ? readMessage(body.message) : null;
+  if (message === null) throw new SupportRequestError('http', 'Support answered nonsense');
+  return {
+    id: message.id,
+    status: asStatus(isRecord(body) && isRecord(body.ticket) ? body.ticket.status : undefined),
+  };
+}
+
+/** The signed-in person's open requests, newest first: how they find their way back from another device. */
+export async function listOwnTickets(
+  config: NormalizedSupportConfig,
+  token: string,
+  fetcher: SupportFetch,
+): Promise<{ id: string; status: TicketStatus }[]> {
+  const response = await send(fetcher, `${config.apiBaseUrl}/support/tickets`, {
+    method: 'GET',
+    headers: buildHeaders(config, token, 'application/json'),
+  });
+  const body: unknown = await response.json().catch(() => null);
+  const list = isRecord(body) && Array.isArray(body.tickets) ? body.tickets : [];
+  return list.flatMap((item) =>
+    isRecord(item) && typeof item.id === 'string'
+      ? [{ id: item.id, status: asStatus(item.status) }]
+      : [],
+  );
 }
 
 /** The confirm-gated writes the assistant drafted in this conversation (ADR 0044). Signed in only. */

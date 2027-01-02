@@ -135,8 +135,10 @@ export function mountPanel(root: HTMLElement, controller: SupportController) {
   let draftVersion = 0;
   let wasOpen = false;
 
-  const speaker = (role: 'assistant' | 'user') =>
-    t(role === 'assistant' ? 'assistantName' : 'youName');
+  const speaker = (message: { role: 'assistant' | 'user' | 'staff'; author?: string }) =>
+    message.role === 'staff'
+      ? (message.author ?? t('teamName'))
+      : t(message.role === 'assistant' ? 'assistantName' : 'youName');
 
   const renderApproval = (approval: SupportApproval): HTMLElement => {
     const pending = approval.status === 'pending';
@@ -199,10 +201,16 @@ export function mountPanel(root: HTMLElement, controller: SupportController) {
     }
     fresh.setAttribute('aria-label', t('newConversation'));
     fresh.title = t('newConversation');
-    fresh.hidden = state.messages.every((m) => m.kind === 'opening');
+    fresh.hidden = state.messages.every((m) => m.kind === 'opening') && state.ticket === null;
     close.setAttribute('aria-label', t('closeLabel'));
     close.title = t('closeLabel');
-    setText(notice, t('aiNoticeBanner'));
+    // Once a person has the request, the banner says so: the visitor is no longer talking to the assistant.
+    const withTeam = state.ticket !== null && state.ticket.status !== 'closed';
+    const ticketClosed = state.ticket?.status === 'closed';
+    setText(
+      notice,
+      t(ticketClosed ? 'ticketClosed' : withTeam ? 'ticketNotice' : 'aiNoticeBanner'),
+    );
     log.setAttribute('aria-label', t('messagesLabel'));
     log.setAttribute('aria-busy', String(state.turn === 'streaming'));
 
@@ -230,7 +238,7 @@ export function mountPanel(root: HTMLElement, controller: SupportController) {
         rendered.set(message.id, entry);
         log.append(el);
       }
-      setText(entry.el.firstElementChild as HTMLElement, `${speaker(message.role)}: `);
+      setText(entry.el.firstElementChild as HTMLElement, `${speaker(message)}: `);
       setRichText(entry.body, message.kind === 'opening' ? t('openingMessage') : message.content);
       entry.el.hidden = message.kind !== 'opening' && message.content === '';
     }
@@ -253,6 +261,7 @@ export function mountPanel(root: HTMLElement, controller: SupportController) {
     if (state.error !== null) {
       setText(errorText, t(state.error === 'network' ? 'errorNetwork' : 'errorGeneric'));
     }
+    retry.hidden = state.error === 'ticket';
     setText(retry, t('retry'));
     signInBar.hidden = state.signedIn || config.onRequestSignIn === undefined;
     setText(signInText, t('signInPrompt'));
@@ -262,7 +271,8 @@ export function mountPanel(root: HTMLElement, controller: SupportController) {
     input.placeholder = t('composerPlaceholder');
     send.setAttribute('aria-label', t('send'));
     send.title = t('send');
-    send.disabled = state.turn === 'streaming';
+    send.disabled = state.turn === 'streaming' || ticketClosed;
+    input.disabled = ticketClosed;
     if (state.draftVersion !== draftVersion) {
       draftVersion = state.draftVersion;
       input.value = state.draft;
@@ -296,6 +306,7 @@ export function mountPanel(root: HTMLElement, controller: SupportController) {
 
     // The person's address, when the tenant gave one: in the footer, and beside a failed request.
     setText(person, t('talkToPerson'));
+    person.hidden = state.ticket !== null && state.ticket.status !== 'closed';
     if (branding.supportEmail !== undefined) {
       const sentence = t('handoffFallback', { email: '{email}' });
       setEmailSentence(footFallback, sentence, branding.supportEmail);

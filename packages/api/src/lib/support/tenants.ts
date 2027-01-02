@@ -88,6 +88,11 @@ const OXY: SupportTenant = {
 
 const TENANTS: ReadonlyMap<string, SupportTenant> = new Map([[OXY.id, OXY]]);
 
+/** Every tenant, for the lanes that find one by something other than its id (a mail's recipient). */
+export function supportTenants(): readonly SupportTenant[] {
+  return [...TENANTS.values()];
+}
+
 export function findSupportTenant(id: unknown): SupportTenant | null {
   return typeof id === 'string' ? (TENANTS.get(id) ?? null) : null;
 }

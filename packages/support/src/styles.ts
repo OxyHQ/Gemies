@@ -44,6 +44,7 @@ export const STYLES = `
 .log{flex:1;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:10px;overscroll-behavior:contain}
 .msg{max-width:88%;padding:9px 12px;border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere}
 .msg[data-role=assistant]{align-self:flex-start;background:var(--bubble);border-end-start-radius:4px}
+.msg[data-role=staff]{align-self:flex-start;background:var(--soft);border:1px solid var(--accent);border-end-start-radius:4px}
 .msg[data-role=user]{align-self:flex-end;background:var(--accent);color:var(--on-accent);border-end-end-radius:4px}
 .msg a{color:inherit;text-decoration:underline}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
