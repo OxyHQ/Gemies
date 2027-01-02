@@ -729,8 +729,8 @@
     "sources": "Sources",
     "sourcesCount": "%{count} sources",
     "conversationOptions": "Conversation options",
-    "turnFailed": "Alia couldn't answer right now.",
-    "turnInterrupted": "Alia was interrupted before finishing.",
+    "turnFailed": "{{agent}} couldn't answer right now.",
+    "turnInterrupted": "{{agent}} was interrupted before finishing.",
     "turnFailedRetryHint": "Try again.",
     "retry": "Retry",
     "exportFailed": "Couldn't export this conversation.",
@@ -934,6 +934,10 @@
       "attachment": "Attachment",
       "loadEarlier": "Load earlier messages",
       "title": "Jump to a turn"
+    },
+    "support": {
+      "messageTooLong": "Your message is too long. Send a shorter one.",
+      "tooManyMessages": "You've sent too many messages. Wait a while before trying again."
     }
   },
   "creditPacks": {
@@ -1048,7 +1052,9 @@
         "shellExec": "Running command",
         "fileEdit": "Editing file",
         "codeInterpreter": "Running code",
-        "sendMessage": "Writing to a Gemie"
+        "sendMessage": "Writing to a Gemie",
+        "support_handoff_to_human": "Passing this to a person on the team",
+        "support_search_knowledge": "Searching the help centre"
       },
       "done": {
         "browse": "Browsed",
@@ -1060,7 +1066,9 @@
         "shellExec": "Ran command",
         "fileEdit": "Edited file",
         "codeInterpreter": "Ran code",
-        "sendMessage": "Wrote to a Gemie"
+        "sendMessage": "Wrote to a Gemie",
+        "support_handoff_to_human": "Passed to a person on the team",
+        "support_search_knowledge": "Searched the help centre"
       }
     }
   },

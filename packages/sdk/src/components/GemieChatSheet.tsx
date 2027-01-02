@@ -25,9 +25,10 @@ import type { AskMode, AskSession, AskSessionControls } from './ask-session';
 import type { GemieToolRenderers } from '../lib/tool-renderers';
 import type { GemieChartCards } from './charts/chart-cards';
 import { useShareHandler } from '../hooks/useShareHandler';
-import type { GemieRuntimeHost } from '../runtime/config';
+import { type GemieRuntimeHost, GemieRuntimeProvider, useLeadId } from '../runtime/config';
 import type { GemieHostTools } from '../runtime/host-tools';
 import type { GemieConversationShare } from '../runtime/sharing';
+import type { GemieSupport } from '../runtime/support';
 import { useThoughtStore } from '../runtime/thought-store';
 import type { GemieTurn } from '../hooks/useChatComposer';
 import {
@@ -37,6 +38,7 @@ import {
 } from './GemieChatContent';
 import { GemieChatHeader } from './GemieChatHeader';
 import { GemieRecentConversations } from './GemieRecentConversations';
+import { SupportLabelsProvider } from './SupportLabels';
 import { ThoughtPanel } from './thought/ThoughtPanel';
 import type { GemieSuggestion } from '../types';
 
@@ -64,6 +66,12 @@ function inBackground() {
 }
 
 export interface GemieChatSheetProps {
+  /**
+   * Opens the sheet as a support desk: on this one gemie, with nothing but the conversation, for a
+   * signed-in person or, with a `credential`, for a visitor with no account and no `OxyProvider`.
+   * `agent`, `model`, `voice`, `hostTools` and `onShare` do nothing beside it.
+   */
+  support?: GemieSupport;
   /** The agent the sheet opens on, any agent the person can reach; omitted, Alia. */
   agent?: GemieChatAgentRef;
   /** App context injected into system prompt */
@@ -96,7 +104,10 @@ export interface GemieChatSheetProps {
   isDarkMode?: boolean;
   /** The chat's voice call: on by default, `false` for text only, an object for the host's callbacks. */
   voice?: GemieChatContentProps['voice'];
-  /** Overrides for the chat's own copy (header, composer, plan, research…); omitted, English. */
+  /**
+   * Overrides for the chat's own copy (header, composer, plan, research…), and its language:
+   * `{ locale }`, a BCP 47 tag. English and Spanish; a support chat (`support`) speaks 15 languages.
+   */
   labels?: Partial<GemieChatLabels>;
   /**
    * Draws the header's share button once there is a conversation; omitted, no share button.
@@ -133,16 +144,28 @@ export interface GemieChatSheetRef {
 }
 
 export const GemieChatSheet = forwardRef<GemieChatSheetRef, GemieChatSheetProps>(
-  function GemieChatSheet(props, ref) {
+  function GemieChatSheet({ support, ...props }, ref) {
+    const LabelsProvider = support === undefined ? GemieChatLabelsProvider : SupportLabelsProvider;
+    const body = (
+      <LabelsProvider labels={props.labels}>
+        <GemieChatSheetBody
+          {...props}
+          {...(support ? { onShare: undefined, voice: false, launcher: undefined } : {})}
+          ref={ref}
+        />
+      </LabelsProvider>
+    );
+    if (support === undefined) return body;
+    // Around every sheet, so the greeting, the conversation and the work panel share one session.
     return (
-      <GemieChatLabelsProvider labels={props.labels}>
-        <GemieChatSheetBody {...props} ref={ref} />
-      </GemieChatLabelsProvider>
+      <GemieRuntimeProvider apiUrl={props.apiUrl} support={support}>
+        {body}
+      </GemieRuntimeProvider>
     );
   },
 );
 
-const GemieChatSheetBody = forwardRef<GemieChatSheetRef, GemieChatSheetProps>(
+const GemieChatSheetBody = forwardRef<GemieChatSheetRef, Omit<GemieChatSheetProps, 'support'>>(
   (
     {
       agent,
@@ -171,6 +194,7 @@ const GemieChatSheetBody = forwardRef<GemieChatSheetRef, GemieChatSheetProps>(
     },
     ref,
   ) => {
+    const leadId = useLeadId(agent?.id);
     // Bloom's resolved mode, not the system's scheme.
     const { isDark } = useTheme();
     const { t } = useLabels();
@@ -532,7 +556,7 @@ const GemieChatSheetBody = forwardRef<GemieChatSheetRef, GemieChatSheetProps>(
             onSuggestionQuery={onSuggestionQuery}
             welcomeAccessory={
               recentConversations ? (
-                <GemieRecentConversations agentId={agent?.id} onOpen={resumeConversation} />
+                <GemieRecentConversations agentId={leadId} onOpen={resumeConversation} />
               ) : undefined
             }
             presentedProgress={mainProgress}

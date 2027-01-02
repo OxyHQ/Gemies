@@ -12,7 +12,7 @@ import {
   useStore,
   withStore,
 } from '@oxy.so/bloom-data';
-import { useAuth, useOxy } from '@oxy.so/services/ui/client';
+import { useAuth } from '@oxy.so/services/ui/client';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform } from 'react-native';
@@ -21,6 +21,7 @@ import { type GemieApi, useGemieApi } from './api';
 import { useGemieRuntime } from './config';
 import { answerSource, useAnswer } from './data/answer';
 import { ACCOUNT, gemieRead } from './data/read';
+import { useGemieSession } from './session';
 import { useBoundAction } from './use-bound-action';
 
 /**
@@ -285,7 +286,7 @@ rereadOn('reset', connections);
 /**
  * What the person connected, each account on its own. `enabled: false` reads nothing: the chat is
  * embedded in apps whose origin the connector routes do not answer, and asks only for a turn that
- * used a connector.
+ * used a connector. A support chat reads none.
  */
 export function useConnections({
   enabled = true,
@@ -293,8 +294,9 @@ export function useConnections({
   enabled?: boolean;
 } = {}): RecordView<Connection[]> {
   const api = useGemieApi();
-  const { canUsePrivateApi } = useOxy();
-  return useAnswer(connections, ...(canUsePrivateApi && enabled ? [api] : [skip]));
+  const { canUsePrivateApi } = useGemieSession();
+  const { support } = useGemieRuntime();
+  return useAnswer(connections, ...(canUsePrivateApi && enabled && !support ? [api] : [skip]));
 }
 
 /** A logo path the API answered, as a URL on its origin. */

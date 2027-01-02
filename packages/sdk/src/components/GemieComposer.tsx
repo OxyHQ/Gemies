@@ -144,6 +144,8 @@ export interface GemieComposerProps<T extends GemieSuggestion = GemieSuggestion>
   disableKeyboardAvoidance?: boolean;
   /** The field itself, for a host that moves focus into it. */
   inputRef?: RefObject<TextInputHandle | null>;
+  /** Whether the composer offers dictation (the mic). Default `true`. */
+  dictation?: boolean;
   /** Dictation's language, a BCP-47 tag; omitted, the platform's own. */
   speechLanguage?: string;
   /** The Gemies API, which transcribes dictation; omitted, `EXPO_PUBLIC_GEMIES_API_URL` or production. */
@@ -184,6 +186,7 @@ function GemieComposerBody<T extends GemieSuggestion>({
   onKeyPress,
   disableKeyboardAvoidance = false,
   inputRef,
+  dictation: dictates = true,
   speechLanguage,
   apiUrl,
   onError,
@@ -377,6 +380,7 @@ function GemieComposerBody<T extends GemieSuggestion>({
           permissions={modes ?? NO_MODES}
           permission={mode}
           onPermissionChange={onModeChange}
+          showVoice={dictates}
           voiceState={
             dictation.isTranscribing
               ? 'transcribing'

@@ -729,8 +729,8 @@
     "sources": "Fuentes",
     "sourcesCount": "%{count} fuentes",
     "conversationOptions": "Opciones de la conversación",
-    "turnFailed": "Alia no ha podido responder ahora mismo.",
-    "turnInterrupted": "Alia se interrumpió antes de terminar.",
+    "turnFailed": "{{agent}} no ha podido responder ahora mismo.",
+    "turnInterrupted": "{{agent}} se interrumpió antes de terminar.",
     "turnFailedRetryHint": "Inténtalo de nuevo.",
     "retry": "Reintentar",
     "exportFailed": "No se pudo exportar esta conversación.",
@@ -934,6 +934,10 @@
       "attachment": "Adjunto",
       "loadEarlier": "Cargar mensajes anteriores",
       "title": "Ir a un turno"
+    },
+    "support": {
+      "messageTooLong": "Tu mensaje es demasiado largo. Envía uno más corto.",
+      "tooManyMessages": "Has enviado demasiados mensajes. Espera un poco antes de volver a intentarlo."
     }
   },
   "creditPacks": {
@@ -1048,7 +1052,9 @@
         "shellExec": "Ejecutando comando",
         "fileEdit": "Editando archivo",
         "codeInterpreter": "Ejecutando código",
-        "sendMessage": "Escribiendo a un Gemie"
+        "sendMessage": "Escribiendo a un Gemie",
+        "support_handoff_to_human": "Pasando la petición a una persona del equipo",
+        "support_search_knowledge": "Buscando en el centro de ayuda"
       },
       "done": {
         "browse": "Navegó",
@@ -1060,7 +1066,9 @@
         "shellExec": "Ejecutó un comando",
         "fileEdit": "Editó un archivo",
         "codeInterpreter": "Ejecutó código",
-        "sendMessage": "Escribió a un Gemie"
+        "sendMessage": "Escribió a un Gemie",
+        "support_handoff_to_human": "Pasó la petición a una persona del equipo",
+        "support_search_knowledge": "Buscó en el centro de ayuda"
       }
     }
   },

@@ -20,8 +20,6 @@ const ALIA_THE_GEMIE = new Set([
   'agents.editor.work.computerAlia',
   'agents.editor.work.computerNote',
   'authorize.returnToApp',
-  'chat.turnFailed',
-  'chat.turnInterrupted',
   'chatHeader.shareCopiedDescription',
   'chatHeader.shareText',
   'gemie.connectors.connected.description',

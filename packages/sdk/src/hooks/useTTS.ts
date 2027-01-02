@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef } from 'react';
 import type { AudioPlayer, AudioSample, AudioStatus } from 'expo-audio';
 import { makeMutable, withTiming } from 'react-native-reanimated';
-import { useOxy } from '@oxy.so/services/ui/client';
 import { errorMessage } from '../lib/utils';
 import { create } from 'zustand';
 import { createAudioLevelMeter } from '../lib/audio-level';
 import { loadExpoAudio } from '../lib/deferred/expo-audio';
 import { requestSpeechClip } from '../lib/speech-synthesis';
 import { GEMIES_API_URL } from '../lib/origins';
+import { useGemieSession } from '../runtime/session';
 import { bindAudioSession } from '../lib/audio-session-binding';
 
 // ============== OPTIONS ==============
@@ -89,7 +89,7 @@ export function useTTS(options: UseTTSOptions = {}) {
   const voiceModel = options.model;
   const tonePref = options.tone ?? 'default';
 
-  const { oxyServices } = useOxy();
+  const { oxyServices } = useGemieSession();
   // Per-field selectors: subscribing to the whole store re-renders every
   // consumer on any playback transition. Actions are static store refs, so
   // selecting them individually never triggers a re-render.

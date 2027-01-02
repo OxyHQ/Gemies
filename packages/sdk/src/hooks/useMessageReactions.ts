@@ -1,5 +1,4 @@
 import { toast } from '@oxy.so/bloom/toast';
-import { useOxy } from '@oxy.so/services/ui/client';
 import { useStore, withStore } from '@oxy.so/bloom-data';
 import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
 import { useLabels } from '../lib/labels';
@@ -11,6 +10,7 @@ import {
   readMessageReactionAcknowledgement,
   type MessageReactionSnapshot,
 } from '../runtime/message-reactions';
+import { useGemieSession } from '../runtime/session';
 import { storeReaction } from '../runtime/data/reactions';
 import { useGemieRealtime } from '../realtime/react';
 
@@ -28,7 +28,7 @@ export function useMessageReactions({
 } = {}) {
   const { t } = useLabels();
   const api = useGemieApi();
-  const { user } = useOxy();
+  const { user } = useGemieSession();
   const store = useStore();
   const [version, changed] = useReducer((value: number) => value + 1, 0);
   const callbacks = useRef({ onChange, t });
