@@ -9,6 +9,7 @@ import {
 } from '../db/approvals/actionApprovalRepository.js';
 import { getDb } from '../db/index.js';
 import { wakeActionApprovals } from '../lib/approvals/worker.js';
+import { isSupportApproval } from '../lib/support/agent-id.js';
 import { publishConversation } from '../lib/realtime/conversations.js';
 
 const router = Router();
@@ -78,8 +79,18 @@ for (const action of ['approve', 'reject'] as const) {
     ownerRoute(async (owner, req, res) => {
       const id = req.params.id;
       if (typeof id !== 'string') return res.status(404).json({ error: 'Approval not found' });
-      const row = await decideActionApproval(getDb(), owner, id, decisions[action]);
-      if (!row) return res.status(404).json({ error: 'Approval not found' });
+      const decided = await decideActionApproval(getDb(), owner, id, decisions[action]);
+      if (!decided) return res.status(404).json({ error: 'Approval not found' });
+      // A customer-support draft runs now, as the person who just confirmed it, with the bearer of
+      // THIS request: nothing stores one for a worker to use later (`lib/support/approvals.ts`).
+      const row =
+        action === 'approve' && decided.status === 'approved' && isSupportApproval(decided)
+          ? await (async () => {
+              const { executeSupportApproval } = await import('../lib/support/approvals.js');
+              const { databaseSupportStore } = await import('./support.js');
+              return executeSupportApproval(getDb(), req, decided, databaseSupportStore());
+            })()
+          : decided;
       void publishConversation(row.oxyUserId, row.conversationId);
       void wakeActionApprovals();
       res.json(toClient(row));

@@ -55,3 +55,4 @@ export * from './mobile-devices';
 export * from './command-receipts';
 export * from './effect-outbox';
 export * from './usage-limit-waits';
+export * from './support';

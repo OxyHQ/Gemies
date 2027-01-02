@@ -436,11 +436,18 @@ export async function executeApprovedAction(
   db: ReturnType<typeof getDb>,
   approval: ActionApproval,
   executors: ApprovalExecutors,
+  /**
+   * A draft of customer support (`lib/support/approvals.ts`) belongs to no gemie row: its drafts are
+   * always confirmed, so there is no setting to read. Everything else about dispatch is the same.
+   */
+  options: { noAgentSetting?: boolean } = {},
 ): Promise<ActionApproval> {
   if (approval.status !== 'approved') return approval;
   // Check the live setting on dispatch. Either value honors this existing draft's
   // explicit decision. The setting controls proposal creation, never auto-dispatch.
-  const setting = await readAgentApprovalSetting(db, approval.agentId);
+  const setting = options.noAgentSetting
+    ? { enabled: true }
+    : await readAgentApprovalSetting(db, approval.agentId);
   const claim = await claimActionExecution(db, approval);
   if (!claim) throw new Error('An approval worker already owns execution');
   if (claim.status !== 'executing') return claim;

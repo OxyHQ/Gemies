@@ -153,6 +153,8 @@ const ALLOWED: Readonly<Record<string, string>> = {
     'POLICY: ToolSet -> ToolSet, wrapping results. Gathers nothing.',
   'packages/api/src/lib/tools/turn-tool-journal.ts':
     'POLICY: journals execution for an already assembled ToolSet. Preserves its membership and gathers no tools.',
+  'packages/api/src/lib/support/tools.ts':
+    "SOURCE: one origin (customer support's own tools for `/support/chat`, by who is asking). It serves no gemie's turn and merges nothing; `lib/support/runtime.ts` hands the set to its own loop.",
   'packages/api/src/lib/tool-budget.ts':
     'POLICY: fits the ONE assembled set to the per-request tool budget. Registers it whole plus the one `loadTools` tool it owns; gathers from no source.',
 };
