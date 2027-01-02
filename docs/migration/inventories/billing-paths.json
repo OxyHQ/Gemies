@@ -208,9 +208,9 @@
           "fn": "refreshFreeCreditsIfDue",
           "module": "db/billing/userCreditsRepository.ts",
           "classification": "ENTITLEMENT",
-          "callers": ["lib/user-credits-helpers.ts"],
+          "callers": ["lib/credits-manager.ts", "lib/user-credits-helpers.ts"],
           "reachable": true,
-          "entrypoint": "getRefreshedUserCredits, the balance-display path. A compare-and-set that tops credits_free back to credits_free_limit once a day."
+          "entrypoint": "getRefreshedUserCredits, the balance-display path, and reserveCredits, so a turn renews the allowance itself. A compare-and-set that tops credits_free back to credits_free_limit once a day."
         },
         {
           "fn": "spendCreditsFreeFirst",

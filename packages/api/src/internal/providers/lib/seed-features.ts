@@ -68,7 +68,7 @@ const FEATURES: FeatureSeed[] = [
   {
     featureId: 'memory',
     label: 'Memory',
-    description: 'Alia remembers context across conversations',
+    description: 'Gemies remembers context across conversations',
     category: 'Features',
     featureType: 'boolean',
     sortOrder: 3,
@@ -104,7 +104,7 @@ const FEATURES: FeatureSeed[] = [
   {
     featureId: 'skills',
     label: 'Skills',
-    description: 'Extend Alia with custom capabilities',
+    description: 'Extend Gemies with custom capabilities',
     category: 'Features',
     featureType: 'boolean',
     sortOrder: 7,
@@ -113,7 +113,7 @@ const FEATURES: FeatureSeed[] = [
   {
     featureId: 'roles-personas',
     label: 'Roles & personas',
-    description: 'Customize Alia behavior and personality',
+    description: 'Customize Gemies behavior and personality',
     category: 'Features',
     featureType: 'boolean',
     sortOrder: 8,
@@ -230,7 +230,7 @@ const FEATURES: FeatureSeed[] = [
   {
     featureId: 'api-access',
     label: 'API access',
-    description: 'Programmatic access to Alia via REST API',
+    description: 'Programmatic access to Gemies via REST API',
     category: 'Features',
     featureType: 'boolean',
     sortOrder: 21,
@@ -239,7 +239,7 @@ const FEATURES: FeatureSeed[] = [
   {
     featureId: 'priority-support',
     label: 'Priority support',
-    description: 'Faster response times from the Alia team',
+    description: 'Faster response times from the Gemies team',
     category: 'Features',
     featureType: 'boolean',
     sortOrder: 22,
@@ -248,7 +248,7 @@ const FEATURES: FeatureSeed[] = [
   {
     featureId: 'voice-mode',
     label: 'Voice conversations',
-    description: 'Real-time voice conversations with Alia',
+    description: 'Real-time voice conversations with Gemies',
     category: 'Features',
     featureType: 'boolean',
     sortOrder: 23,
