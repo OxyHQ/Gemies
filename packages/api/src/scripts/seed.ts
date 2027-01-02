@@ -99,6 +99,7 @@ import { seedCompedAccounts } from '../lib/seed-comped-accounts.js';
 import { seedPlans } from '../lib/seed-plans.js';
 import { seedSkills } from '../lib/skills/seed.js';
 import { seedSuggestions } from '../lib/seed-suggestions.js';
+import { seedOxana } from '../lib/support/seed.js';
 
 const logger = log.seed;
 
@@ -130,6 +131,8 @@ const SEEDERS: readonly { readonly name: string; readonly run: () => Promise<unk
    */
   { name: 'comped_accounts', run: seedCompedAccounts },
   { name: 'suggestions', run: seedSuggestions },
+  /** Not reference data: her Oxy account, once Oxy has minted it. It never throws. */
+  { name: 'support_gemie', run: seedOxana },
   /**
    * Last, and order-independent: `skills` is referenced by `agent_skills`, which
    * nothing here seeds, so it has no parent to wait for. Placed at the end so

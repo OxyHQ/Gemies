@@ -139,6 +139,9 @@ export function authenticateTokenOrApiKey(req: Request, res: Response, next: Nex
     void machineCredentialAuth(req, res, next);
     return;
   }
+  // A support visitor the gate admitted to this exact route (`middleware/support-principal.ts`).
+  // Before the channel lane, so its headers cannot add an identity to one.
+  if (req.supportPrincipal) return next();
   // Already authenticated (e.g., by channel bot pre-middleware)
   if (req.user) {
     return next();

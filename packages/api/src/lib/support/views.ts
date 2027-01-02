@@ -22,7 +22,7 @@ export function staffTicketSummary(ticket: SupportTicket, messageCount: number) 
     subject: ticket.subject,
     requesterEmail: ticket.requesterEmail,
     requesterName: ticket.requesterName,
-    // Only a signed-in widget session proves who someone is. A typed or mailed address never does.
+    // Only a signed-in chat proves who someone is. A typed or mailed address never does.
     identity: ticket.userId ? ('account' as const) : ('unverified' as const),
     assigneeId: ticket.assigneeId,
     assigneeName: ticket.assigneeName,

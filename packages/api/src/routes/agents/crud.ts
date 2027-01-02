@@ -68,6 +68,7 @@ import {
   DEFAULT_NEW_AGENT_GRANTS,
   formatCapabilityGrant,
   isCapabilityGrant,
+  withoutOperatorGrants,
   withoutRetiredGrants,
 } from '../../domain/capability-grants.js';
 import {
@@ -448,10 +449,13 @@ const capabilityGrantSchema = z
  * the sender can fix — an editor that loaded the agent before `shell`/`files`
  * were retired echoes them back on every autosave, and refusing that would 400
  * the whole save, prompt and all. Any other unknown grant is still a 400.
+ *
+ * An operator's grant (`support:<tenant>`) is dropped for the same reason: the editor echoes what the
+ * row holds, and the repository keeps it whatever is sent.
  */
 const capabilityGrantsSchema = z
   .array(z.string())
-  .transform(withoutRetiredGrants)
+  .transform((grants) => withoutOperatorGrants(withoutRetiredGrants(grants)))
   .pipe(z.array(capabilityGrantSchema));
 
 /**

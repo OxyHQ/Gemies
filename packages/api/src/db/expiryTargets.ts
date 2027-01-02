@@ -42,7 +42,7 @@
 import type { ExpirySweepTarget } from '@oxy.so/db/expiry';
 import { agentMemories } from './schema/agent-memories';
 import { moderationEvents, moderationOutboxes } from './schema/moderation';
-import { conversationShares } from './schema/chat';
+import { conversationShares, conversations, messages } from './schema/chat';
 import { audioJobs, notifications } from './schema/notifications';
 import { MCP_OAUTH_STATE_TTL_SECONDS, mcpOauthStates } from './schema/integrations';
 import { emailOutreachDecisions } from './schema/proactive';
@@ -69,6 +69,26 @@ import { EXTERNAL_CHECKPOINT_RETENTION_SECONDS } from '../domain/external-agent.
 const DAY = 24 * 60 * 60;
 
 export const EXPIRY_TARGETS: readonly ExpirySweepTarget[] = [
+  {
+    table: messages,
+    /**
+     * The condition as a column, like `notifications.dismissed_at`: `purge_at` IS the deadline (24 hours
+     * after it was written) and a CHECK lets only a support visitor's row have one. Before the
+     * conversations, so that a thread never goes while an older message of it stays.
+     */
+    column: messages.purgeAt,
+    retentionSeconds: 0,
+    reason:
+      "What a support visitor and the gemie said (ADR 0054), 24 hours on: their session is long over and nobody can read it. An account's messages have no date and are never swept. A handoff copied what the team needs into its ticket.",
+  },
+  {
+    table: conversations,
+    /** As above, 24 hours after the last thing said in it. */
+    column: conversations.purgeAt,
+    retentionSeconds: 0,
+    reason:
+      "A support visitor's conversation (ADR 0054), 24 hours after its last message. An account's conversations have no date and are never swept.",
+  },
   {
     table: agentMemories,
     /**

@@ -48,6 +48,7 @@ import { safeRefund } from '../credits-manager.js';
 import { log } from '../logger.js';
 import { gemieOxyAccountId } from '../gemie-oxy-actor.js';
 import type { StoredAgentIdentity } from '../../domain/agent.js';
+import { supportTenantGrant } from '../../domain/capability-grants.js';
 import { getOrCreateUserCredits } from '../user-credits-helpers.js';
 import { enqueueAgentSession } from '../task-queue.js';
 
@@ -107,6 +108,7 @@ export interface HirableAgent {
   readonly _id: string;
   readonly identity: StoredAgentIdentity;
   readonly price: number | null;
+  readonly capabilityGrants: readonly string[];
 }
 
 export type AgentSessionHandoff =
@@ -154,7 +156,13 @@ export async function startAgentSession(input: {
   readonly goalId?: string;
 }): Promise<AgentSessionHandoff> {
   const { agent, userId, task, origin } = input;
-  if (gemieOxyAccountId(agent) === null) return { ok: false, reason: 'no_background_work' };
+  if (
+    gemieOxyAccountId(agent) === null ||
+    // A support gemie answers only behind its guarded entry (`canReachAgent`).
+    supportTenantGrant(agent.capabilityGrants) !== null
+  ) {
+    return { ok: false, reason: 'no_background_work' };
+  }
   const price = agentHirePrice(agent);
 
   /**

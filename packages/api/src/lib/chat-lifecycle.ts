@@ -56,6 +56,11 @@ export interface LifecycleContext {
    * (writing style, proactive suggestions) skip it. The usage record does not.
    */
   personalization?: false;
+  /**
+   * A support gemie's turn (ADR 0054): nothing is learned, scored or counted from it into anybody's
+   * stores. Its record is the support audit trail.
+   */
+  guarded?: true;
   /** The embedding app (`host.app`), which labels a conversation this turn creates. */
   originApp?: string;
   /**
@@ -331,6 +336,7 @@ export function runPostChatHooks(
   observation: TurnObservation,
   errorClass: string | null,
 ): void {
+  if (ctx.guarded) return;
   const {
     userId,
     messages,

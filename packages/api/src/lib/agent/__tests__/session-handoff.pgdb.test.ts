@@ -164,7 +164,12 @@ async function seedAgent(price: number): Promise<HirableAgent> {
     category: 'research',
     price,
   });
-  return { _id: agent._id, identity: agent.identity, price };
+  return {
+    _id: agent._id,
+    identity: agent.identity,
+    price,
+    capabilityGrants: agent.capabilityGrants,
+  };
 }
 
 /**

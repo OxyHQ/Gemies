@@ -17,6 +17,11 @@
 > through Oxy, no new `alia_sk_*`, no provider billing in Alia) stand, now as permanent
 > properties. Everything below is unchanged, as the record of the decision as taken.
 
+> **Amended by [ADR 0054](./0054-a-support-gemie-answers-people-with-no-account.md), 2027-01-02.**
+> Condition 1 (requests are authorized against Oxy Accounts and Applications) has one exception: a visitor
+> who passed a Turnstile check may call nine named `/v1` routes, only to talk to the tenant's support
+> gemie. Every other route refuses that visitor.
+
 ## Context
 
 Alia serves two different audiences from one code path.

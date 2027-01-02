@@ -20,6 +20,7 @@
  * Import seams (`ai`, `../chat-core.js`, `../logger.js`) match the paths the
  * route used inline so the timeout suite's module mocks keep intercepting them.
  */
+import type { LanguageModelV3 } from '@ai-sdk/provider';
 import { hasToolCall, type ModelMessage, type ToolSet } from 'ai';
 import { getAIModel, type ResolvedModel } from '../chat-core.js';
 import { log } from '../logger.js';
@@ -112,6 +113,10 @@ export const NON_STREAMING_TIMEOUT_MS = 70_000;
 export interface TurnStepBounds {
   readonly maxSteps: number;
   readonly maxToolCalls: number;
+  /** What all the steps together may write, in tokens. Absent: each step has its own cap and no more. */
+  readonly maxOutputTokens?: number;
+  /** The last step may only answer, never call a tool it has no step left to read. */
+  readonly answerOnLastStep?: boolean;
 }
 
 export const CHAT_TURN_STEP_BOUNDS: TurnStepBounds = { maxSteps: 5, maxToolCalls: 15 };
@@ -127,6 +132,8 @@ export interface BuildBaseConfigParams {
   resolved: ResolvedModel;
   /** The turn's tool-loop bounds ({@link turnStepBounds}); an ordinary chat turn's when absent. */
   stepBounds?: TurnStepBounds;
+  /** Puts something around the turn's model: a support turn's meter (`lib/support/metered-model.ts`). */
+  wrapModel?: (model: LanguageModelV3) => LanguageModelV3;
   /** Request body — read for `temperature`, `max_tokens`, `stream`, and `replyLayout`. */
   body: Record<string, unknown> & { stream?: boolean };
   convertedMessages: ModelMessage[];
@@ -233,11 +240,14 @@ export function buildBaseConfig(params: BuildBaseConfigParams): BaseConfigResult
     reasoningTokens: 0,
   };
 
-  const model = getAIModel(resolved, 'chat', oxyUserId, serviceToken, {
+  const hosted = getAIModel(resolved, 'chat', oxyUserId, serviceToken, {
     onInferenceAttempt: params.onInferenceAttempt,
     reasoningEffort,
     onInferenceRequest,
   });
+  const model = params.wrapModel ? params.wrapModel(hosted) : hosted;
+  const bounds = params.stepBounds ?? CHAT_TURN_STEP_BOUNDS;
+  const { maxOutputTokens: turnOutputTokens } = bounds;
 
   const prompt = splitSystemMessages(convertedMessages);
 
@@ -256,12 +266,25 @@ export function buildBaseConfig(params: BuildBaseConfigParams): BaseConfigResult
     ...(body.temperature === undefined ? {} : { temperature: body.temperature }),
     tools: truncatedTools,
     ...toolRouting,
+    ...(bounds.answerOnLastStep
+      ? {
+          prepareStep: ({ stepNumber }: { stepNumber: number }) =>
+            stepNumber >= bounds.maxSteps - 1 ? { toolChoice: 'none' as const } : {},
+        }
+      : {}),
     maxRetries: 0, // Fail fast to application-level provider fallback
     // AI SDK v6: stopWhen replaces maxSteps. Without this, the SDK defaults to
     // stepCountIs(1) which stops after tool calls without generating a text response.
     // `askUserQuestion` ends the turn: its answers are the next message.
     stopWhen: [
-      stepBudget((params.stepBounds ?? CHAT_TURN_STEP_BOUNDS).maxSteps),
+      stepBudget(bounds.maxSteps),
+      ...(turnOutputTokens === undefined
+        ? []
+        : [
+            ({ steps }: { steps: readonly { usage: { outputTokens?: number } }[] }) =>
+              steps.reduce((sum, step) => sum + (step.usage.outputTokens ?? 0), 0) >=
+              turnOutputTokens,
+          ]),
       hasToolCall(ASK_USER_QUESTION_TOOL),
       ...(params.stopForApproval ? [params.stopForApproval] : []),
     ],

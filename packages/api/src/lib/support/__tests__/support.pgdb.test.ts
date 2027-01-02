@@ -151,7 +151,8 @@ describe('a confirm-gated support write, on the real approval rails', () => {
     const built = context(userId, conversation);
     const tenant = findSupportTenant('oxy');
     if (!tenant) throw new Error('oxy tenant');
-    built.ctx.tenant = tenant;
+    // The approval rails are for a tenant that turns the account tools on; Oxy's assistant does not.
+    built.ctx.tenant = { ...tenant, accountTools: true };
     return built;
   }
 

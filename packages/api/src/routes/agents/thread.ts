@@ -115,6 +115,7 @@ const byId: ThreadGemieLoader = async (req, res) => {
     oxyUserId: req.user?.id ?? '',
     accessToken: req.accessToken,
     surfaceApplicationId: await appSurfaceOf(req),
+    guardedEntry: true,
   });
   if (turnAgent.kind === 'agent') return turnAgent.agent;
   if (turnAgent.kind === 'identity_unavailable') {

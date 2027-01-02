@@ -87,7 +87,7 @@ for (const action of ['approve', 'reject'] as const) {
         action === 'approve' && decided.status === 'approved' && isSupportApproval(decided)
           ? await (async () => {
               const { executeSupportApproval } = await import('../lib/support/approvals.js');
-              const { databaseSupportStore } = await import('./support.js');
+              const { databaseSupportStore } = await import('../lib/support/store.js');
               return executeSupportApproval(getDb(), req, decided, databaseSupportStore());
             })()
           : decided;

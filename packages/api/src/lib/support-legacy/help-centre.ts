@@ -1,4 +1,6 @@
 /**
+ * TEMPORARY, with the rest of this directory (`routes/support-legacy.ts`).
+ *
  * The help centre the assistant answers from, and the status page it reports.
  *
  * Both are the tenant's own public APIs (`SupportTenant.helpCentreApiUrl`, `statusApiUrl`), read

@@ -67,6 +67,7 @@ import {
   optionalAuth,
 } from '../../middleware/auth.js';
 import { apiKeyRateLimit } from '../../middleware/api-key-rate-limit.js';
+import { visitorRateLimit } from '../../middleware/support-principal.js';
 import { handleChatCompletions } from '../v1/chat-completions.js';
 import { codeOfFile, snippet } from '../../__tests__/support/source-code.js';
 
@@ -118,6 +119,7 @@ const KNOWN_MIDDLEWARE: ReadonlyArray<readonly [unknown, string]> = [
   [authenticateToken, 'authenticateToken'],
   [authenticateTokenOrApiKey, 'authenticateTokenOrApiKey'],
   [apiKeyRateLimit, 'apiKeyRateLimit'],
+  [visitorRateLimit, 'visitorRateLimit'],
   [handleChatCompletions, 'handleChatCompletions'],
 ];
 
@@ -390,31 +392,43 @@ const AUTHENTICATED: readonly string[] = ['authenticateTokenOrApiKey', 'apiKeyRa
  * channel-bot or Telegram secret. The bots keep `/conversations`.
  */
 const PERSON: readonly string[] = ['authenticateToken', 'apiKeyRateLimit'];
+/**
+ * The same person, or a visitor the support gate admitted to that exact route (ADR 0054). Which of
+ * these routes the gate admits is `support-principal.test.ts`'s subject: five of them, and it refuses
+ * the rest before this chain runs.
+ */
+const PERSON_OR_VISITOR: readonly string[] = [
+  'visitorRateLimit',
+  '?visitorOrElse',
+  'apiKeyRateLimit',
+];
 
 const FROZEN_CHAINS: Readonly<Record<string, readonly string[]>> = {
   ...Object.fromEntries(APPROVAL_ROUTES.map((route) => [route, PERSON])),
-  'DELETE /v1/conversations/:id': PERSON,
-  'DELETE /v1/conversations/:id/messages': PERSON,
-  'DELETE /v1/conversations/:id/share': PERSON,
-  'GET /v1/conversations': PERSON,
-  'GET /v1/conversations/:id': PERSON,
-  'PATCH /v1/conversations/:id/messages/:messageId/vote': PERSON,
-  'POST /v1/conversations/:id/messages/:messageId/reactions': PERSON,
-  'POST /v1/conversations/:id/messages/:messageId/poll-vote': PERSON,
-  'POST /v1/conversations': PERSON,
-  'POST /v1/conversations/:id/read': PERSON,
-  'DELETE /v1/conversations/collections/:collectionId': PERSON,
-  'DELETE /v1/conversations/collections/:collectionId/conversations/:conversationId': PERSON,
-  'GET /v1/conversations/collections': PERSON,
-  'PATCH /v1/conversations/:id': PERSON,
-  'PATCH /v1/conversations/collections/:collectionId': PERSON,
-  'POST /v1/conversations/collections': PERSON,
-  'POST /v1/conversations/collections/import': PERSON,
-  'PUT /v1/conversations/collections/:collectionId/conversations/:conversationId': PERSON,
-  'POST /v1/conversations/:id/share': PERSON,
-  'POST /v1/conversations/new': PERSON,
-  'GET /v1/agents/:id/profile': PERSON,
-  'GET /v1/agents/:id/features': PERSON,
+  'DELETE /v1/conversations/:id': PERSON_OR_VISITOR,
+  'DELETE /v1/conversations/:id/messages': PERSON_OR_VISITOR,
+  'DELETE /v1/conversations/:id/share': PERSON_OR_VISITOR,
+  'GET /v1/conversations': PERSON_OR_VISITOR,
+  'GET /v1/conversations/:id': PERSON_OR_VISITOR,
+  'PATCH /v1/conversations/:id/messages/:messageId/vote': PERSON_OR_VISITOR,
+  'POST /v1/conversations/:id/messages/:messageId/reactions': PERSON_OR_VISITOR,
+  'POST /v1/conversations/:id/messages/:messageId/poll-vote': PERSON_OR_VISITOR,
+  'POST /v1/conversations': PERSON_OR_VISITOR,
+  'POST /v1/conversations/:id/read': PERSON_OR_VISITOR,
+  'DELETE /v1/conversations/collections/:collectionId': PERSON_OR_VISITOR,
+  'DELETE /v1/conversations/collections/:collectionId/conversations/:conversationId':
+    PERSON_OR_VISITOR,
+  'GET /v1/conversations/collections': PERSON_OR_VISITOR,
+  'PATCH /v1/conversations/:id': PERSON_OR_VISITOR,
+  'PATCH /v1/conversations/collections/:collectionId': PERSON_OR_VISITOR,
+  'POST /v1/conversations/collections': PERSON_OR_VISITOR,
+  'POST /v1/conversations/collections/import': PERSON_OR_VISITOR,
+  'PUT /v1/conversations/collections/:collectionId/conversations/:conversationId':
+    PERSON_OR_VISITOR,
+  'POST /v1/conversations/:id/share': PERSON_OR_VISITOR,
+  'POST /v1/conversations/new': PERSON_OR_VISITOR,
+  'GET /v1/agents/:id/profile': PERSON_OR_VISITOR,
+  'GET /v1/agents/:id/features': PERSON_OR_VISITOR,
   // Public: a share link is its own authority (`routes/shared.ts`).
   'GET /v1/shared/:token': [],
   // Public: the catalogue is readable without a credential, which is what makes
@@ -486,14 +500,14 @@ describe('the compatibility surface gains no auth mechanism (#139 ws6, ADR 0004)
     for (const endpoint of conversations) {
       // Person auth first, mounted before the channel-bot pre-auth and the blanket lane, so
       // neither of those can have admitted the request.
-      expect(endpoint.chain).toEqual(['authenticateToken', 'apiKeyRateLimit']);
+      expect(endpoint.chain).toEqual(PERSON_OR_VISITOR);
       expect(endpoint.chain).not.toContain('?anonymous');
       expect(endpoint.chain).not.toContain('authenticateTokenOrApiKey');
     }
     const v1Source = read('routes/v1.ts');
-    expect(v1Source.indexOf("router.use('/conversations', authenticateToken")).toBeLessThan(
-      v1Source.indexOf('router.use(authenticateTokenOrApiKey'),
-    );
+    expect(
+      v1Source.indexOf("router.use('/conversations', visitorOr(authenticateToken)"),
+    ).toBeLessThan(v1Source.indexOf('router.use(authenticateTokenOrApiKey'));
   });
 
   it('has no duplicate inline channel authentication', () => {

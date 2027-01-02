@@ -161,6 +161,34 @@ export function withoutRetiredGrants(grants: readonly string[]): string[] {
   return grants.filter((grant) => !retired.includes(grant.split(':', 1)[0] ?? grant));
 }
 
+/**
+ * A family only a reviewed change to this repository grants: a migration writes it on a row, and no
+ * owner, editor, generator or tool can. It is outside {@link CAPABILITY_FAMILIES}, so the wire never
+ * accepts it ({@link isCapabilityGrant} is false for it), the repository drops it from every write and
+ * keeps what the row already holds.
+ *
+ * `support:<tenant>` is customer support for one tenant (`lib/support/tenants.ts`): the tenant's
+ * published knowledge and its human handoff. It decides more than tools. Its gemie is answered by
+ * nobody's credits and may be reached by a visitor with no account, so the grant is also what puts
+ * every turn of that gemie behind the guarded entry (`lib/support/guarded-entry.ts`) and what closes
+ * every other way to run it. An owner who could write it could open free inference.
+ */
+const OPERATOR_GRANT = /^support:([A-Za-z0-9_-]{1,40})$/;
+
+/** The tenant whose customer support a gemie is, from its stored grants; `null` for every other. */
+export function supportTenantGrant(stored: readonly string[]): string | null {
+  for (const grant of stored) {
+    const match = OPERATOR_GRANT.exec(grant);
+    if (match?.[1]) return match[1];
+  }
+  return null;
+}
+
+/** A grant list with the operator's entries removed: what anybody but a migration may write. */
+export function withoutOperatorGrants(grants: readonly string[]): string[] {
+  return grants.filter((grant) => !OPERATOR_GRANT.test(grant));
+}
+
 export const CAPABILITY_FAMILIES = [
   ...FIXED_CAPABILITY_FAMILIES,
   ...INSTANCED_CAPABILITY_FAMILIES,

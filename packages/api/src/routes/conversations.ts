@@ -16,6 +16,8 @@ import { createGroupConversation } from '../db/chat/conversationMemberRepository
 import { isGemieConversation } from '../db/chat/gemieConversationRepository.js';
 import { parseGroupMembers } from '../domain/conversation-groups.js';
 import { canReachAgent } from '../lib/agent-account.js';
+import { startVisitorConversation } from '../lib/support/visitor-conversation.js';
+import { visitorOr, visitorRateLimit } from '../middleware/support-principal.js';
 import { accountEventHead } from '../db/realtime/accountEventRepository.js';
 import { summarizeConversations } from '../lib/chat/conversation-summary.js';
 import { publishConversation, publishConversationDeleted } from '../lib/realtime/conversations.js';
@@ -266,147 +268,168 @@ const BETWEEN_GEMIES = {
   },
 } as const;
 
-router.post('/new', authenticateToken, async (req: Request, res: Response) => {
-  try {
-    if (!req.user?.id) {
-      return res.status(401).json({ error: 'Unauthorized' });
-    }
-
-    const originApp = requestedApp(req.body?.app);
-    if (originApp === null) return res.status(400).json(INVALID_APP);
-
-    const conversationId = randomUUID();
-    /**
-     * `agent_id` is `text` with no foreign key (`db/schema/chat.ts` says why),
-     * but a conversation is only started with an agent this person can open from
-     * this app (`canReachAgent`, ADR 0021): every other id — missing, private,
-     * or confined to another app — is the same 404.
-     */
-    const agentId = typeof req.body?.agentId === 'string' ? req.body.agentId : undefined;
-
-    /**
-     * `threadId` starts the next stretch of a thread that is an `agent_threads` row: Alia's, whose
-     * loose chats are not her thread (`lib/gemie-thread.ts`), so `agentId` alone would start one
-     * more loose chat. The thread must be this person's, its gemie must still be reachable, and an
-     * `agentId` sent beside it must be that gemie's; every refusal is the same 404.
-     */
-    const threadId = req.body?.threadId;
-    if (threadId !== undefined && (typeof threadId !== 'string' || threadId === '')) {
-      return res.status(400).json({ error: 'threadId must be a non-empty thread id' });
-    }
-
-    /**
-     * `agentIds` starts a GROUP: two to six agents that each answer every message, in this order.
-     * It is the alternative to `agentId` (one agent's thread), never an addition to it. Each
-     * member passes the same reach rule as a single agent, and any that does not is the same 404,
-     * so the answer says nothing about which one it was.
-     */
-    if (req.body?.agentIds !== undefined) {
-      if (agentId !== undefined) {
-        return res.status(400).json({ error: 'agentId and agentIds are exclusive' });
+router.post(
+  '/new',
+  visitorRateLimit,
+  visitorOr(authenticateToken),
+  async (req: Request, res: Response) => {
+    try {
+      const visitor = req.supportPrincipal;
+      const ownerId = req.user?.id ?? visitor?.id;
+      if (!ownerId) {
+        return res.status(401).json({ error: 'Unauthorized' });
       }
-      if (threadId !== undefined) {
-        return res.status(400).json({ error: 'threadId and agentIds are exclusive' });
+      if (visitor) {
+        // A visitor starts conversations with the one gemie it may reach and nothing else, paced.
+        const started = await startVisitorConversation(req, visitor);
+        if (!started.ok) {
+          if (started.retryAfterSeconds !== undefined) {
+            res.setHeader('Retry-After', String(started.retryAfterSeconds));
+            return res.status(429).json({ error: 'Too many requests. Try again later.' });
+          }
+          return res.status(404).json({ error: 'Agent not found' });
+        }
+        req.body = started.body;
       }
-      const members = parseGroupMembers(req.body.agentIds);
-      if (!members.ok) return res.status(400).json({ error: members.error });
-      const surfaceApplicationId = await appSurfaceOf(req);
-      for (const memberId of members.agentIds) {
-        const agent = await findAgentById(getDb(), memberId);
+
+      const originApp = requestedApp(req.body?.app);
+      if (originApp === null) return res.status(400).json(INVALID_APP);
+
+      const conversationId = randomUUID();
+      /**
+       * `agent_id` is `text` with no foreign key (`db/schema/chat.ts` says why),
+       * but a conversation is only started with an agent this person can open from
+       * this app (`canReachAgent`, ADR 0021): every other id — missing, private,
+       * or confined to another app — is the same 404.
+       */
+      const agentId = typeof req.body?.agentId === 'string' ? req.body.agentId : undefined;
+
+      /**
+       * `threadId` starts the next stretch of a thread that is an `agent_threads` row: Alia's, whose
+       * loose chats are not her thread (`lib/gemie-thread.ts`), so `agentId` alone would start one
+       * more loose chat. The thread must be this person's, its gemie must still be reachable, and an
+       * `agentId` sent beside it must be that gemie's; every refusal is the same 404.
+       */
+      const threadId = req.body?.threadId;
+      if (threadId !== undefined && (typeof threadId !== 'string' || threadId === '')) {
+        return res.status(400).json({ error: 'threadId must be a non-empty thread id' });
+      }
+
+      /**
+       * `agentIds` starts a GROUP: two to six agents that each answer every message, in this order.
+       * It is the alternative to `agentId` (one agent's thread), never an addition to it. Each
+       * member passes the same reach rule as a single agent, and any that does not is the same 404,
+       * so the answer says nothing about which one it was.
+       */
+      if (req.body?.agentIds !== undefined) {
+        if (agentId !== undefined) {
+          return res.status(400).json({ error: 'agentId and agentIds are exclusive' });
+        }
+        if (threadId !== undefined) {
+          return res.status(400).json({ error: 'threadId and agentIds are exclusive' });
+        }
+        const members = parseGroupMembers(req.body.agentIds);
+        if (!members.ok) return res.status(400).json({ error: members.error });
+        const surfaceApplicationId = await appSurfaceOf(req);
+        for (const memberId of members.agentIds) {
+          const agent = await findAgentById(getDb(), memberId);
+          if (
+            agent === null ||
+            // A room's members are personas. The person's own assistant (Alia) stays outside rooms
+            // as she stays outside spaces; a member writes to her instead (`sendMessage`, ADR 0042).
+            agent.reach !== 'grants' ||
+            (await canReachAgent(agent, {
+              oxyUserId: ownerId,
+              accessToken: req.accessToken,
+              surfaceApplicationId,
+            })) !== 'reachable'
+          ) {
+            return res.status(404).json({ error: 'Agent not found' });
+          }
+        }
+        const group = await createGroupConversation(getDb(), {
+          oxyUserId: ownerId,
+          conversationId,
+          title:
+            typeof req.body?.title === 'string' && req.body.title.trim() !== ''
+              ? req.body.title.trim().slice(0, 100)
+              : 'New group',
+          source: sourceFromBody(req.body?.source) ?? 'app',
+          agentIds: members.agentIds,
+          ...(originApp === undefined ? {} : { originApp }),
+        });
+        void publishConversation(ownerId, group.conversation.conversationId);
+        return res.json({
+          id: group.conversation.conversationId,
+          title: group.conversation.title,
+          source: group.conversation.source,
+          agentId: publicAgentId(group.conversation.agentId),
+          memberAgentIds: group.memberAgentIds,
+          app: group.conversation.originApp,
+          createdAt: group.conversation.createdAt,
+          updatedAt: group.conversation.updatedAt,
+        });
+      }
+
+      const thread =
+        threadId === undefined ? undefined : await findAgentThread(getDb(), ownerId, threadId);
+      if (
+        threadId !== undefined &&
+        (thread === undefined || (agentId ?? thread.agentId) !== thread.agentId)
+      ) {
+        return res.status(404).json({ error: 'Thread not found' });
+      }
+      const gemieId = thread?.agentId ?? agentId;
+
+      if (gemieId !== undefined) {
+        const agent = await findAgentById(getDb(), gemieId);
         if (
           agent === null ||
-          // A room's members are personas. The person's own assistant (Alia) stays outside rooms
-          // as she stays outside spaces; a member writes to her instead (`sendMessage`, ADR 0042).
-          agent.reach !== 'grants' ||
           (await canReachAgent(agent, {
-            oxyUserId: req.user.id,
+            oxyUserId: ownerId,
             accessToken: req.accessToken,
-            surfaceApplicationId,
+            surfaceApplicationId: await appSurfaceOf(req),
+            // Opens a conversation; its turns go through the guarded entry.
+            guardedEntry: true,
           })) !== 'reachable'
         ) {
           return res.status(404).json({ error: 'Agent not found' });
         }
       }
-      const group = await createGroupConversation(getDb(), {
-        oxyUserId: req.user.id,
+
+      const conversation = await createConversation(getDb(), {
+        oxyUserId: ownerId,
         conversationId,
-        title:
-          typeof req.body?.title === 'string' && req.body.title.trim() !== ''
-            ? req.body.title.trim().slice(0, 100)
-            : 'New group',
+        title: 'New chat',
         source: sourceFromBody(req.body?.source) ?? 'app',
-        agentIds: members.agentIds,
+        // A conversation that names no gemie is Alia's (ADR 0034 §4).
+        agentId: gemieId ?? ALIA_GEMIE_ID,
+        ...(thread === undefined ? {} : { agentThreadId: thread.id }),
         ...(originApp === undefined ? {} : { originApp }),
       });
-      void publishConversation(req.user.id, group.conversation.conversationId);
-      return res.json({
-        id: group.conversation.conversationId,
-        title: group.conversation.title,
-        source: group.conversation.source,
-        agentId: publicAgentId(group.conversation.agentId),
-        memberAgentIds: group.memberAgentIds,
-        app: group.conversation.originApp,
-        createdAt: group.conversation.createdAt,
-        updatedAt: group.conversation.updatedAt,
+      void publishConversation(ownerId, conversation.conversationId);
+
+      res.json({
+        id: conversation.conversationId,
+        title: conversation.title,
+        source: conversation.source,
+        agentId: publicAgentId(conversation.agentId),
+        threadId: conversation.agentThreadId,
+        app: conversation.originApp,
+        createdAt: conversation.createdAt,
+        updatedAt: conversation.updatedAt,
       });
+    } catch (error: unknown) {
+      log.chat.error({ err: error }, 'Error creating conversation');
+      res.status(500).json({ error: 'Failed to create conversation' });
     }
-
-    const thread =
-      threadId === undefined ? undefined : await findAgentThread(getDb(), req.user.id, threadId);
-    if (
-      threadId !== undefined &&
-      (thread === undefined || (agentId ?? thread.agentId) !== thread.agentId)
-    ) {
-      return res.status(404).json({ error: 'Thread not found' });
-    }
-    const gemieId = thread?.agentId ?? agentId;
-
-    if (gemieId !== undefined) {
-      const agent = await findAgentById(getDb(), gemieId);
-      if (
-        agent === null ||
-        (await canReachAgent(agent, {
-          oxyUserId: req.user.id,
-          accessToken: req.accessToken,
-          surfaceApplicationId: await appSurfaceOf(req),
-        })) !== 'reachable'
-      ) {
-        return res.status(404).json({ error: 'Agent not found' });
-      }
-    }
-
-    const conversation = await createConversation(getDb(), {
-      oxyUserId: req.user.id,
-      conversationId,
-      title: 'New chat',
-      source: sourceFromBody(req.body?.source) ?? 'app',
-      // A conversation that names no gemie is Alia's (ADR 0034 §4).
-      agentId: gemieId ?? ALIA_GEMIE_ID,
-      ...(thread === undefined ? {} : { agentThreadId: thread.id }),
-      ...(originApp === undefined ? {} : { originApp }),
-    });
-    void publishConversation(req.user.id, conversation.conversationId);
-
-    res.json({
-      id: conversation.conversationId,
-      title: conversation.title,
-      source: conversation.source,
-      agentId: publicAgentId(conversation.agentId),
-      threadId: conversation.agentThreadId,
-      app: conversation.originApp,
-      createdAt: conversation.createdAt,
-      updatedAt: conversation.updatedAt,
-    });
-  } catch (error: unknown) {
-    log.chat.error({ err: error }, 'Error creating conversation');
-    res.status(500).json({ error: 'Failed to create conversation' });
-  }
-});
+  },
+);
 
 // Get all conversations for the authenticated user with cursor-based pagination
 router.get('/', authenticateTokenOrApiKey, async (req: Request, res: Response) => {
   try {
-    const localAccountId = req.user?.id ?? channelAccountOf(req);
+    const localAccountId = req.user?.id ?? channelAccountOf(req) ?? req.supportPrincipal?.id;
     if (!localAccountId) {
       return res.status(401).json({ error: 'Unauthorized' });
     }
@@ -489,7 +512,7 @@ router.get('/', authenticateTokenOrApiKey, async (req: Request, res: Response) =
 // Get a specific conversation by ID
 router.get('/:id', authenticateTokenOrApiKey, async (req: Request, res: Response) => {
   try {
-    const localAccountId = req.user?.id ?? channelAccountOf(req);
+    const localAccountId = req.user?.id ?? channelAccountOf(req) ?? req.supportPrincipal?.id;
     if (!localAccountId) {
       return res.status(401).json({ error: 'Unauthorized' });
     }
@@ -969,21 +992,27 @@ router.patch('/:id', authenticateToken, async (req: Request, res: Response) => {
   }
 });
 
-router.post('/:id/read', authenticateToken, async (req: Request, res: Response) => {
-  try {
-    if (!req.user?.id) {
-      return res.status(401).json({ error: 'Unauthorized' });
+router.post(
+  '/:id/read',
+  visitorRateLimit,
+  visitorOr(authenticateToken),
+  async (req: Request, res: Response) => {
+    try {
+      const ownerId = req.user?.id ?? req.supportPrincipal?.id;
+      if (!ownerId) {
+        return res.status(401).json({ error: 'Unauthorized' });
+      }
+      const conversationId = String(req.params.id);
+      if (!(await markConversationRead(getDb(), ownerId, conversationId))) {
+        return res.status(404).json({ error: 'Conversation not found' });
+      }
+      void publishConversation(ownerId, conversationId);
+      res.json({ success: true });
+    } catch (error: unknown) {
+      log.chat.error({ err: error }, 'Error marking a conversation read');
+      res.status(500).json({ error: 'Failed to mark the conversation read' });
     }
-    const conversationId = String(req.params.id);
-    if (!(await markConversationRead(getDb(), req.user.id, conversationId))) {
-      return res.status(404).json({ error: 'Conversation not found' });
-    }
-    void publishConversation(req.user.id, conversationId);
-    res.json({ success: true });
-  } catch (error: unknown) {
-    log.chat.error({ err: error }, 'Error marking a conversation read');
-    res.status(500).json({ error: 'Failed to mark the conversation read' });
-  }
-});
+  },
+);
 
 export default router;

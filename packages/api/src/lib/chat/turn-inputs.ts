@@ -41,6 +41,11 @@ export interface TurnIdentity {
   readonly channelGemieId?: string | null;
   /** The app the turn comes from, by its verified app assertion (`lib/app-surface.ts`), or `null`. */
   readonly surfaceApplicationId: string | null;
+  /**
+   * The owner of a support gemie's turn that came through the guarded entry (ADR 0054): a person, or a
+   * visitor's principal. It opens the gemie and nothing else: no memory, profile or plan is read.
+   */
+  readonly guardedOwnerId?: string;
   /** `false` when the person turned personalization off for this turn: no memory profile is read. */
   readonly loadUserMemory?: boolean;
 }
@@ -117,6 +122,16 @@ export async function resolveTurnGemie(identity: TurnIdentity): Promise<TurnAgen
         return { kind: 'unavailable', reason: 'out_of_reach' };
       }
       return await loadUnattendedTurnAgent(getDb(), { agentId: channelGemieId, oxyUserId });
+    }
+    if (identity.guardedOwnerId !== undefined) {
+      if (requestedAgentId === undefined) return { kind: 'unavailable', reason: 'out_of_reach' };
+      return await loadTurnAgent(getDb(), {
+        agentId: requestedAgentId,
+        oxyUserId: identity.guardedOwnerId,
+        accessToken: identity.accessToken,
+        surfaceApplicationId: identity.surfaceApplicationId,
+        guardedEntry: true,
+      });
     }
     if (requestedAgentId === undefined) return { kind: 'agent', agent: await loadAliaGemie() };
     if (oxyUserId === undefined) return { kind: 'unavailable', reason: 'out_of_reach' };

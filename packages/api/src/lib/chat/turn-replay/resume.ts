@@ -96,8 +96,9 @@ async function storedSnapshot(
   seq: number | undefined,
 ): Promise<TurnSnapshot | null> {
   const messageId = req.query.assistantMessageId;
-  if (!req.user?.id || turn.conversationId === null || typeof messageId !== 'string') return null;
-  const row = await findClientMessageRow(getDb(), req.user.id, turn.conversationId, messageId);
+  const ownerId = req.user?.id ?? req.supportPrincipal?.id;
+  if (!ownerId || turn.conversationId === null || typeof messageId !== 'string') return null;
+  const row = await findClientMessageRow(getDb(), ownerId, turn.conversationId, messageId);
   const message = row ? toClientMessage(row) : null;
   if (message?.role !== 'assistant') return null;
   return {

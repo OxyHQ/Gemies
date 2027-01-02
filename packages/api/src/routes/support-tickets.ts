@@ -83,7 +83,7 @@ export function createSupportTicketsRouter(): Router {
   function tenantOf(req: Request, res: Response): SupportTenant | null {
     const header = req.get('x-support-tenant');
     if (header === undefined) {
-      fail(res, 400, 'unknown_tenant', 'This support widget is not set up for that product.');
+      fail(res, 400, 'unknown_tenant', 'Support is not set up for that product.');
       return null;
     }
     return resolveTenant(req, res, header);
@@ -138,7 +138,7 @@ export function createSupportTicketsRouter(): Router {
           return fail(res, 400, 'invalid_cursor', 'That cursor is not one support issued.');
         const ticket = await ownTicket(req, res, tenant);
         if (!ticket) return;
-        // `after=latest`: the widget already shows the conversation, and only wants what comes next.
+        // `after=latest`: the chat already shows the conversation, and only wants what comes next.
         const messages = latest
           ? []
           : await listCustomerMessages(getDb(), tenant.id, ticket.id, after, PAGE);

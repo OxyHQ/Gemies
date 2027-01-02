@@ -78,6 +78,7 @@ import {
   findAgentByOxyHandle,
   type HydratedAgent,
 } from './agent-identity.js';
+import { supportTenantGrant } from '../domain/capability-grants.js';
 import { agentOpensOn } from './agent-availability.js';
 import { unattendedReach } from './automation-actors.js';
 import { log } from './logger.js';
@@ -611,6 +612,14 @@ function isConflict(error: unknown): boolean {
  * is one it is confined to. The owner is not exempt. An answer Oxy could not
  * give is `identity_unavailable`, never `reachable`. Asked only once WHO said
  * yes, so a refusal costs no Oxy round trip.
+ *
+ * ## And HOW: a support gemie answers only behind its guarded entry
+ *
+ * A gemie that holds the operator's support grant (`supportTenantGrant`) costs nobody credits, so what
+ * bounds it is the guarded entry of a chat turn (`lib/support/guarded-entry.ts`). Every other way to
+ * run one (a room, a message from another gemie, a session, a voice call, a suggestion) would skip
+ * those bounds, so it is out of reach unless the caller says it is the guarded turn, or only opens
+ * or reads the person's own conversation with it.
  */
 export async function canReachAgent(
   agent: AgentRecord,
@@ -619,8 +628,13 @@ export async function canReachAgent(
     accessToken: string | undefined;
     /** The verified app assertion's application (`appSurfaceOf`), or `null`. Never a client value. */
     surfaceApplicationId: string | null;
+    /** The caller runs the guarded entry, or runs nothing at all. See above. */
+    guardedEntry?: boolean;
   },
 ): Promise<AgentReach> {
+  if (supportTenantGrant(agent.capabilityGrants) !== null && caller.guardedEntry !== true) {
+    return 'out_of_reach';
+  }
   const who = await whoMayReach(agent, caller);
   if (who !== 'reachable') return who;
   return agentOpensOn(agent, caller.surfaceApplicationId);
@@ -724,7 +738,8 @@ export async function loadThreadAgent(
 ): Promise<HydratedAgent | null> {
   const agent = await findAgentByOxyHandle(db, params.username, { hireableOnly: false });
   if (agent === null) return null;
-  if ((await canReachAgent(agent, params)) !== 'reachable') return null;
+  // Opens the person's thread and reads it; the turn itself goes through the guarded entry.
+  if ((await canReachAgent(agent, { ...params, guardedEntry: true })) !== 'reachable') return null;
   return attachAgentIdentity(agent);
 }
 
@@ -800,6 +815,8 @@ export async function loadTurnAgent(
     oxyUserId: string;
     accessToken: string | undefined;
     surfaceApplicationId: string | null;
+    /** {@link canReachAgent}'s: a support gemie is unavailable without it. */
+    guardedEntry?: boolean;
   },
 ): Promise<TurnAgent> {
   const agent = await findAgentById(db, params.agentId);

@@ -59,7 +59,18 @@
  */
 
 import { readInboxWakesPerHour } from '../../domain/agent';
-import { and, asc, desc, eq, getTableColumns, inArray, max, sql, type SQL } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  getTableColumns,
+  inArray,
+  isNull,
+  max,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
 import { sqlColumnName } from '@oxy.so/db';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import type { ApiDatabase, Executor } from '../index';
@@ -89,7 +100,7 @@ import type {
   StoredAgentIdentity,
 } from '../../domain/agent';
 import type { AgentFeatureGates, AgentStarter } from '../../domain/agent-features';
-import { withoutRetiredGrants } from '../../domain/capability-grants';
+import { withoutOperatorGrants, withoutRetiredGrants } from '../../domain/capability-grants';
 import { escapeLikePattern } from '@oxy.so/utils/sql';
 
 type AgentRow = typeof agents.$inferSelect;
@@ -316,6 +327,65 @@ export function toAgentRecord(row: AgentRow): AgentRecord {
 export async function findAgentById(db: Executor, id: string): Promise<AgentRecord | null> {
   const [row] = await db.select().from(agents).where(eq(agents.id, id)).limit(1);
   return row ? toAgentRecord(row) : null;
+}
+
+/**
+ * Gives a row seeded before its Oxy account the account Oxy has now minted, and lists it. Matched by the
+ * placeholder it holds: `false` when it was already done.
+ */
+export async function adoptPendingAgentAccount(
+  db: Executor,
+  input: {
+    agentId: string;
+    placeholder: string;
+    oxyAccountId: string;
+    ownerOxyAccountId: string | null;
+  },
+): Promise<boolean> {
+  const rows = await db
+    .update(agents)
+    .set({
+      oxyAccountId: input.oxyAccountId,
+      authorOxyUserId: input.oxyAccountId,
+      ownerOxyAccountId: input.ownerOxyAccountId,
+      isPublished: true,
+      updatedAt: new Date(),
+    })
+    .where(and(eq(agents.id, input.agentId), eq(agents.oxyAccountId, input.placeholder)))
+    .returning({ id: agents.id });
+  return rows.length > 0;
+}
+
+/** Writes the owner of an account-backed row that has none. Never replaces one. */
+export async function setMissingAgentOwner(
+  db: Executor,
+  agentId: string,
+  oxyAccountId: string,
+  ownerOxyAccountId: string,
+): Promise<void> {
+  await db
+    .update(agents)
+    .set({ ownerOxyAccountId, updatedAt: new Date() })
+    .where(
+      and(
+        eq(agents.id, agentId),
+        eq(agents.oxyAccountId, oxyAccountId),
+        isNull(agents.ownerOxyAccountId),
+      ),
+    );
+}
+
+/** What an agent's row grants it, or `null` when there is no such agent. */
+export async function findAgentCapabilityGrants(
+  db: Executor,
+  id: string,
+): Promise<readonly string[] | null> {
+  const [row] = await db
+    .select({ grants: agents.capabilityGrants })
+    .from(agents)
+    .where(eq(agents.id, id))
+    .limit(1);
+  return row?.grants ?? null;
 }
 
 /**
@@ -946,7 +1016,7 @@ export async function createAgent(db: Executor, input: CreateAgentInput): Promis
         tags: input.tags ?? [],
         price: input.price ?? null,
         scheduleInterval: input.scheduleInterval ?? null,
-        capabilityGrants: input.capabilityGrants ?? [],
+        capabilityGrants: withoutOperatorGrants(input.capabilityGrants ?? []),
         isPublished: input.isPublished ?? true,
         access: input.access ?? 'private',
         ...(input.systemPrompt !== undefined && { systemPrompt: input.systemPrompt }),
@@ -1036,6 +1106,20 @@ export async function updateAgent(
 
   return db.transaction(async (tx) => {
     if (!(await lockAgent(tx, id))) return null;
+
+    if (columns.capabilityGrants !== undefined) {
+      // An operator's grant is neither added nor removed by an edit (`withoutOperatorGrants`).
+      const [current] = await tx
+        .select({ grants: agents.capabilityGrants })
+        .from(agents)
+        .where(eq(agents.id, id));
+      const held = current?.grants ?? [];
+      const editable = new Set(withoutOperatorGrants(held));
+      patch.capabilityGrants = [
+        ...withoutOperatorGrants(columns.capabilityGrants),
+        ...held.filter((grant) => !editable.has(grant)),
+      ];
+    }
 
     if (inboxWakesPerHour !== undefined || columns.archetypeConfig !== undefined) {
       // Preserve the independently edited wake limit when a client replaces its archetype fields.

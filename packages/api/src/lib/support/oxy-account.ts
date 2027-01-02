@@ -1,7 +1,7 @@
 /**
  * What support reads and does in Oxy for the person it is talking to, and only for them.
  *
- * Every call runs as the person (`oxy.withUser`): exactly the bearer the widget sent, verified by
+ * Every call runs as the person (`oxy.withUser`): exactly the bearer the page sent, verified by
  * Oxy's middleware, never Gemies's service identity and never stored. The account is the one that
  * bearer belongs to; no method takes a user id. Oxy applies its own rules on top (who pays, who may
  * cancel), so a request for someone else's subscription is refused there even if it got this far.

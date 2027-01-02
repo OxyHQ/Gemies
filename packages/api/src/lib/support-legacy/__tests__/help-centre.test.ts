@@ -5,14 +5,14 @@ import {
   resetHelpCentreCache,
   searchHelpCentre,
 } from '../help-centre.js';
-import { findSupportTenant } from '../tenants.js';
+import { findLegacySupportTenant } from '../tenants.js';
 
 vi.mock('../../logger.js', () => {
   const child = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
   return { createLogger: () => child, log: new Proxy({}, { get: () => child }) };
 });
 
-const tenant = findSupportTenant('oxy');
+const tenant = findLegacySupportTenant('oxy');
 if (!tenant) throw new Error('the oxy tenant is registered');
 
 const articles = [
