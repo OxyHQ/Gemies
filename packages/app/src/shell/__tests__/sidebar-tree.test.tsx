@@ -4,6 +4,8 @@ import { dirname, join } from 'node:path';
 import type React from 'react';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import en from '@/shared/i18n/locales/en.json';
+import es from '@/shared/i18n/locales/es.json';
 
 /**
  * The sidebar's tree, driven through its own menus.
@@ -727,6 +729,16 @@ describe('the sidebar list', () => {
     });
     expect(chatIds()).toEqual([]);
     expect(sections()[0]!.items.map((item: { key: string }) => item.key)).toEqual(['agent:a1']);
+  });
+
+  it('labels the legal links so each fits its one-line row without clipping', () => {
+    // Bloom draws a row's label on one line and clips the rest; "Consumer Health Data Privacy"
+    // (the page's full title, kept in the footers) lost "Privacy" at the sidebar's width.
+    const ROW_LABEL_MAX = 24;
+    for (const key of ['privacyPolicy', 'healthPrivacy', 'termsOfService'] as const) {
+      expect(en.sidebar[key].length).toBeLessThanOrEqual(ROW_LABEL_MAX);
+      expect(es.sidebar[key].length).toBeLessThanOrEqual(ROW_LABEL_MAX);
+    }
   });
 
   it('keeps the links in the account menu signed in, so only Settings is a row under the history', async () => {

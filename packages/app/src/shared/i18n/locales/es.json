@@ -474,7 +474,7 @@
     "logOut": "Cerrar sesión",
     "termsOfService": "Términos de Servicio",
     "privacyPolicy": "Política de Privacidad",
-    "healthPrivacy": "Privacidad de datos de salud del consumidor",
+    "healthPrivacy": "Privacidad de salud",
     "today": "Hoy",
     "yesterday": "Ayer",
     "previous7Days": "Últimos 7 días",
@@ -2650,6 +2650,8 @@
         "noResults": "Ningún conector coincide con «{{query}}».",
         "retry": "Reintentar",
         "search": "Buscar conectores",
+        "signIn": "Iniciar sesión",
+        "signedOut": "Inicia sesión para explorar y conectar conectores.",
         "title": "Conectores",
         "connectedCount": {
           "one": "Conectado",

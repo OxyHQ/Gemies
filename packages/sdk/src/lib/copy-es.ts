@@ -369,6 +369,8 @@ export const COPY_ES: Readonly<Record<string, CopyEntry>> = {
   },
   'gemie.connectors.store.retry': 'Reintentar',
   'gemie.connectors.store.search': 'Buscar conectores',
+  'gemie.connectors.store.signIn': 'Iniciar sesión',
+  'gemie.connectors.store.signedOut': 'Inicia sesión para explorar y conectar conectores.',
   'gemie.connectors.store.sort': 'Ordenar por',
   'gemie.connectors.store.sortBy.featured': 'Destacados',
   'gemie.connectors.store.sortBy.name': 'Nombre',

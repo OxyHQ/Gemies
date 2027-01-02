@@ -474,7 +474,7 @@
     "logOut": "Log out",
     "termsOfService": "Terms of Service",
     "privacyPolicy": "Privacy Policy",
-    "healthPrivacy": "Consumer Health Data Privacy",
+    "healthPrivacy": "Health Data Privacy",
     "today": "Today",
     "yesterday": "Yesterday",
     "previous7Days": "Previous 7 days",
@@ -2650,6 +2650,8 @@
         "noResults": "No connector matches “{{query}}”.",
         "retry": "Retry",
         "search": "Search connectors",
+        "signIn": "Sign in",
+        "signedOut": "Sign in to browse and connect connectors.",
         "title": "Connectors",
         "connectedCount": {
           "one": "Connected",
