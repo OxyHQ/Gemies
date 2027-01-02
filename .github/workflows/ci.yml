@@ -483,13 +483,6 @@ jobs:
       - name: Check server SDK entry points
         run: bun run --filter @gemies/server check:entrypoints
 
-      # `@oxyhq/support` is private: nothing releases it, and only the API image builds its embed, so
-      # its other entry points would be built nowhere. This builds it and reads its `dist/`: every export resolves, the chat panel stays behind its one `import()` so the
-      # entry stays tiny, and `dist/embed.global.js` is standalone (no React, no React Native, no
-      # voice call) and inside its own gzip budget. Its unit tests run in `bun run test` above.
-      - name: Build support package and check its entry points
-        run: bun run --filter @oxyhq/support build && bun run --filter @oxyhq/support check:package
-
   # lint-and-test's hosted twin in the Seldon race: the same name, services and steps.
   lint-and-test-hosted:
     name: ${{ vars.CI_SELDON_RACE == 'true' && 'Lint & Test' || 'Lint & Test (seldon twin, off)' }}

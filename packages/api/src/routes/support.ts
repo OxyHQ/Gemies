@@ -7,9 +7,6 @@
  * | `POST /support/handoff` | a visitor or a signed-in person: a request for a human teammate |
  * | `/support/tickets`, `/support/staff`, `/support/inbound-email` | the ticket's two sides, and its mail |
  *
- * The old widget's `GET /support/embed.js` and `POST /support/chat` are temporary and live in
- * `support-legacy.ts`.
- *
  * The conversation itself is not here. A support gemie is a gemie: people and visitors talk to her on
  * the ordinary `/v1` routes, and what is different about her turns is `lib/support/guarded-entry.ts`
  * (ADR 0054).
@@ -32,12 +29,6 @@ import express, {
 } from 'express';
 import { z } from 'zod';
 import { createSupportInboundEmailRouter } from './support-inbound-email.js';
-import {
-  createSupportLegacyChatRouter,
-  legacyMessageChars,
-  serveEmbed,
-  type SupportLegacyDeps,
-} from './support-legacy.js';
 import { createSupportStaffRouter, type SupportStaffDeps } from './support-staff.js';
 import { createSupportTicketsRouter } from './support-tickets.js';
 import { hashTicketToken, newTicketToken } from '../lib/support/ticket-access.js';
@@ -137,8 +128,6 @@ export interface SupportRouterDeps {
   turnstileFetch?: TurnstileFetch;
   /** Oxy's service-identity check for `/support/inbound-email`, for a test. */
   authenticateInbound?: RequestHandler;
-  /** The old widget's lane, for a test. Temporary (`support-legacy.ts`). */
-  legacy?: SupportLegacyDeps;
 }
 
 const defaultDeps = (): SupportRouterDeps => ({
@@ -151,8 +140,6 @@ export function createSupportRouter(deps: SupportRouterDeps = defaultDeps()): Ro
   // One budget per router, not per process: each has its own counters.
   const handoffCeiling = addressCeiling(30);
   const sessionCeiling = addressCeiling(20);
-
-  router.get('/embed.js', serveEmbed(deps.legacy?.embedCandidates));
 
   // Server to server, from Oxy's mail server: not a browser route, so no CORS, and its own body limit.
   router.use(
@@ -167,7 +154,6 @@ export function createSupportRouter(deps: SupportRouterDeps = defaultDeps()): Ro
   router.use('/staff', createSupportStaffRouter(deps.staff));
   router.use('/tickets', createSupportTicketsRouter());
   router.use(express.json({ limit: '256kb' }));
-  router.use(createSupportLegacyChatRouter(store, deps.legacy));
 
   // A logged-out visitor proves they are a browser a person is using (Cloudflare Turnstile) and
   // gets a short-lived session for this tenant, origin and page session (`lib/support/session.ts`).
@@ -263,12 +249,8 @@ export function createSupportRouter(deps: SupportRouterDeps = defaultDeps()): Ro
 
         // A visitor's way back into the ticket: shown once, kept by the page for the tab, stored hashed.
         const ticketToken = actor ? null : newTicketToken();
-        const longest = Math.max(
-          limits.maxMessageChars,
-          legacyMessageChars(tenant.id, actor !== null),
-        );
         const transcript = body.transcript
-          .filter((message) => message.content.length <= longest)
+          .filter((message) => message.content.length <= limits.maxMessageChars)
           .map((message) => ({
             senderType: message.role === 'user' ? ('customer' as const) : ('ai' as const),
             senderId: message.role === 'user' ? (actor?.userId ?? null) : null,
