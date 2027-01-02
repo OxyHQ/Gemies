@@ -53,7 +53,27 @@ import {
 } from '../lib/support/runtime.js';
 import { oxyAccountPort, type SupportAccountPort } from '../lib/support/oxy-account.js';
 import { admitSupportRequest } from '../lib/support/rate-limit.js';
-import { isKnownSupportOrigin } from '../lib/support/tenants.js';
+import {
+  budgetExhausted,
+  hasVisitorSession,
+  offTopicStrikes,
+  recordOffTopic,
+  spendTokens,
+} from '../lib/support/policy.js';
+import { supportMessage } from '../lib/support/messages.js';
+import {
+  createSupportSession,
+  SESSION_TTL_SECONDS,
+  type TurnstileFetch,
+  verificationConfigured,
+  verifyTurnstile,
+} from '../lib/support/session.js';
+import { checkTopic } from '../lib/support/topic-guard.js';
+import {
+  findSupportTenant,
+  isKnownSupportOrigin,
+  SUPPORT_GEMIE_NAME,
+} from '../lib/support/tenants.js';
 import type { SupportStore } from '../lib/support/tools.js';
 import { untrustedPlainText } from '../lib/untrusted-text.js';
 import {
@@ -143,6 +163,35 @@ function serveEmbed(candidates?: readonly string[]): RequestHandler {
 }
 
 /* -------------------------------------------------------------------------- */
+/*  The support gemie's avatar                                                 */
+/* -------------------------------------------------------------------------- */
+
+const ASSET_DIRECTORIES = [
+  // The bundle (`packages/api/dist/index.js`, and the Docker image's `/app/packages/api/dist`).
+  fileURLToPath(new URL('../assets/support/', import.meta.url)),
+  // The source tree (`packages/api/src/routes/support.ts`), under tests and `bun run dev`.
+  fileURLToPath(new URL('../../assets/support/', import.meta.url)),
+];
+
+const avatars = new Map<string, Buffer>();
+
+/** A tenant's avatar image, read once. `null` when this build does not ship it. */
+export function readAvatar(file: string, directories: readonly string[] = ASSET_DIRECTORIES) {
+  const cached = avatars.get(file);
+  if (cached) return cached;
+  const directory = directories.find((candidate) => existsSync(`${candidate}${file}`));
+  if (!directory) return null;
+  const body = readFileSync(`${directory}${file}`);
+  avatars.set(file, body);
+  return body;
+}
+
+/** Test seam. */
+export function resetAvatars(): void {
+  avatars.clear();
+}
+
+/* -------------------------------------------------------------------------- */
 /*  Requests                                                                   */
 /* -------------------------------------------------------------------------- */
 
@@ -168,6 +217,13 @@ const chatBodySchema = z.object({
   clientContext: z.string().max(500).optional(),
   sessionId: idSchema,
   conversationId: idSchema.optional(),
+});
+
+const sessionBodySchema = z.object({
+  tenantId: tenantIdSchema,
+  locale: localeSchema,
+  sessionId: idSchema,
+  turnstileToken: z.string().min(1).max(4_096),
 });
 
 const handoffBodySchema = z.object({
@@ -196,6 +252,10 @@ export interface SupportRouterDeps {
   fetcher?: Parameters<typeof runSupportTurn>[0]['fetcher'];
   /** Staff inbox seams, for a test. */
   staff?: SupportStaffDeps;
+  /** Cloudflare's `siteverify`, for a test. */
+  turnstileFetch?: TurnstileFetch;
+  /** Where the tenants' avatar images are, for a test. */
+  assetCandidates?: readonly string[];
   /** Oxy's service-identity check for `/support/inbound-email`, for a test. */
   authenticateInbound?: RequestHandler;
 }
@@ -236,6 +296,7 @@ export function createSupportRouter(deps: SupportRouterDeps = defaultDeps()): Ro
   // One budget per router, not per process: each has its own counters.
   const chatCeiling = addressCeiling(120);
   const handoffCeiling = addressCeiling(30);
+  const sessionCeiling = addressCeiling(20);
 
   router.get('/embed.js', serveEmbed(deps.embedCandidates));
 
@@ -252,6 +313,102 @@ export function createSupportRouter(deps: SupportRouterDeps = defaultDeps()): Ro
   router.use('/staff', createSupportStaffRouter(deps.staff));
   router.use('/tickets', createSupportTicketsRouter());
   router.use(express.json({ limit: '256kb' }));
+
+  // Who the assistant is: the one source of the widget's name, avatar and accent, so a rename in
+  // `SUPPORT_GEMIE_NAME` reaches every open page. Public and cacheable: it says nothing private.
+  router.get('/identity', (req: Request, res: Response) => {
+    const tenantId = typeof req.query.tenantId === 'string' ? req.query.tenantId : '';
+    const tenant = resolveTenant(req, res, tenantId);
+    if (!tenant) return;
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.json({
+      tenantId: tenant.id,
+      gemie: {
+        name: SUPPORT_GEMIE_NAME,
+        avatarUrl: `${req.protocol}://${req.get('host')}/support/avatar/${tenant.id}.png`,
+        accentColor: tenant.gemie.accentColor,
+      },
+      verification:
+        verificationConfigured(tenant) && tenant.turnstileSiteKey
+          ? { provider: 'turnstile', siteKey: tenant.turnstileSiteKey }
+          : null,
+    });
+  });
+
+  // The avatar image: committed with the API (`packages/api/assets/support/`), shown by any page
+  // that embeds the widget.
+  router.get('/avatar/:tenantId.png', (req: Request, res: Response) => {
+    const tenant = findSupportTenant(req.params.tenantId);
+    const image = tenant ? readAvatar(tenant.gemie.avatarFile, deps.assetCandidates) : null;
+    if (!image) {
+      res.status(404).json({ error: 'avatar_unavailable' });
+      return;
+    }
+    res.setHeader('Content-Type', 'image/png');
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.status(200).send(image);
+  });
+
+  // A logged-out visitor proves they are a browser a person is using (Cloudflare Turnstile) and
+  // gets a short-lived session for this tenant, origin and widget session (`lib/support/session.ts`).
+  router.post(
+    '/session',
+    sessionCeiling,
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const parsed = sessionBodySchema.safeParse(req.body);
+        if (!parsed.success) {
+          return fail(res, 400, 'invalid_request', 'The request is not what support expects.');
+        }
+        const body = parsed.data;
+        const tenant = resolveTenant(req, res, body.tenantId);
+        if (!tenant) return;
+        const origin = req.get('origin');
+        if (origin === undefined) {
+          return fail(res, 403, 'origin_not_allowed', 'Sessions are started from a browser page.');
+        }
+        if (!verificationConfigured(tenant)) {
+          return fail(
+            res,
+            503,
+            'verification_unavailable',
+            'Verification is not available right now. Use the contact form or email.',
+          );
+        }
+        const admission = await admitSupportRequest(
+          'session',
+          [
+            { kind: 'ip', id: req.ip ?? 'unknown' },
+            { kind: 'session', id: body.sessionId },
+          ],
+          { perMinute: 5, perDay: 30 },
+        );
+        if (!admission.allowed) return retryAfter(res, admission.retryAfterSeconds);
+        const outcome = await verifyTurnstile(body.turnstileToken, req.ip, deps.turnstileFetch);
+        if (outcome === 'unavailable') {
+          return fail(
+            res,
+            503,
+            'verification_unavailable',
+            'Verification is not available right now. Use the contact form or email.',
+          );
+        }
+        if (outcome === 'failed') {
+          return fail(res, 400, 'verification_failed', 'The verification did not pass. Try again.');
+        }
+        const token = await createSupportSession({
+          tenantId: tenant.id,
+          origin,
+          sessionId: body.sessionId,
+        });
+        res.status(200).json({ token, expiresInSeconds: SESSION_TTL_SECONDS });
+      } catch (error) {
+        next(error);
+      }
+    },
+  );
 
   router.post(
     '/chat',
@@ -283,6 +440,16 @@ export function createSupportRouter(deps: SupportRouterDeps = defaultDeps()): Ro
             );
           }
           throw error;
+        }
+
+        // A visitor must have passed the challenge (`POST /support/session`); a person is known.
+        if (!actor && !(await hasVisitorSession(req, tenant, body.sessionId))) {
+          return fail(
+            res,
+            401,
+            'session_required',
+            'Verify that you are human to start a conversation.',
+          );
         }
 
         const admission = await admitSupportRequest(
@@ -331,12 +498,75 @@ export function createSupportRouter(deps: SupportRouterDeps = defaultDeps()): Ro
           choices: [{ index: 0, delta, finish_reason: finish }],
         });
 
+        /** A reply the service itself gives, with no model behind it. */
+        const say = (text: string) => {
+          stream.data(chunk({ content: text }, null));
+          stream.data(chunk({}, 'stop'));
+          stream.data('[DONE]');
+          res.end();
+        };
+        const words = { name: SUPPORT_GEMIE_NAME, email: tenant.supportEmail };
+        const subjects = subjectsOf(req, actor, body.sessionId);
+
         try {
+          // Limits first, each answered without spending a token.
+          const userTurns = body.messages.filter((message) => message.role === 'user').length;
+          if (userTurns > limits.maxTurns)
+            return say(supportMessage('turnLimit', body.locale, words));
+          if (await budgetExhausted(tenant)) {
+            log.general.warn({ tenant: tenant.id }, 'support.budget.refused: the day is spent');
+            stream.event('alia.error', {
+              error: {
+                code: 'support_budget_exhausted',
+                message: supportMessage('busy', body.locale, words),
+              },
+            });
+            stream.data(chunk({ content: supportMessage('busy', body.locale, words) }, null));
+            stream.data(chunk({}, 'stop'));
+            stream.data('[DONE]');
+            res.end();
+            return;
+          }
+          if ((await offTopicStrikes(subjects)) >= tenant.offTopic.blockAt) {
+            return say(supportMessage('offTopic', body.locale, words));
+          }
+
+          // The scope lock: a tiny separate check before the assistant is asked anything.
+          const guard = await checkTopic({
+            model: await deps.model(limits.powerLevel, actor?.userId),
+            tenantName: tenant.name,
+            assistantName: SUPPORT_GEMIE_NAME,
+            messages,
+            signal: controller.signal,
+          });
+          await spendTokens(tenant, guard.tokens);
+          if (guard.verdict === 'off_topic') {
+            const { strikes, flagged } = await recordOffTopic(tenant, subjects, {
+              conversationId,
+            });
+            await store
+              .audit({
+                tenantId: tenant.id,
+                conversationId,
+                userId: actor?.userId ?? null,
+                action: flagged ? 'abuse_flag' : 'off_topic_refused',
+                aiNoticeVersion: body.aiNoticeVersion,
+                metadata: { strikes, sessionId: body.sessionId },
+              })
+              .catch((err: unknown) =>
+                log.general.error({ err }, 'Support could not audit a refusal'),
+              );
+            return say(supportMessage('offTopic', body.locale, words));
+          }
+
           const result = await runSupportTurn(
             {
               tenant,
               actor,
-              account: actor ? (deps.account ?? oxyAccountPort)(req, actor.userId) : null,
+              account:
+                actor && tenant.accountTools
+                  ? (deps.account ?? oxyAccountPort)(req, actor.userId)
+                  : null,
               locale: body.locale,
               aiNoticeVersion: body.aiNoticeVersion,
               clientContext: body.clientContext
@@ -359,6 +589,7 @@ export function createSupportRouter(deps: SupportRouterDeps = defaultDeps()): Ro
             deps.model,
             { text: (delta) => stream.data(chunk({ content: delta }, null)) },
           );
+          await spendTokens(tenant, result.totalTokens);
           if (result.approval) {
             stream.event('alia.approval', {
               approvalId: result.approval.id,
@@ -450,7 +681,8 @@ export function createSupportRouter(deps: SupportRouterDeps = defaultDeps()): Ro
           .map((message) => ({
             senderType: message.role === 'user' ? ('customer' as const) : ('ai' as const),
             senderId: message.role === 'user' ? (actor?.userId ?? null) : null,
-            senderName: message.role === 'user' ? (actor?.name ?? null) : 'AI assistant',
+            senderName:
+              message.role === 'user' ? (actor?.name ?? null) : `${SUPPORT_GEMIE_NAME} (AI)`,
             body: message.content,
           }));
         const firstUser = body.transcript.find((message) => message.role === 'user')?.content;

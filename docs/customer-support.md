@@ -1,64 +1,102 @@
 # Customer support
 
-Oxy's customer support is a Gemies assistant with a person one click away. The widget is
-[`@oxyhq/support`](../packages/support/README.md) (React and a `<script>` embed); this is the
-backend it talks to, `packages/api/src/routes/support.ts`. One backend serves many products: each is
-a **tenant** in `lib/support/tenants.ts` (today `oxy`), with its help centre, its support email, the
-browser origins that may embed its widget and its bounds, all in code.
+Oxy's customer support is **Oxana**, a Gemies assistant with a person one click away. The widget is
+[`@oxyhq/support`](../packages/support/README.md) (React and a `<script>` embed); this is the backend
+it talks to, `packages/api/src/routes/support.ts`. One backend serves many products: each is a
+**tenant** in `lib/support/tenants.ts` (today `oxy`), with its knowledge feed, its support email, the
+browser origins that may embed its widget, its bounds and its gemie, all in code.
+
+## Oxana
+
+She is an ordinary gemie: an `agents` row (`OXANA_GEMIE_ID`, migration 0215), seeded the way Alia's
+was (0135) with a placeholder Oxy account until Oxy mints her `bot` account from its registry
+(`officialBots`), after which a follow-up migration, like 0212, writes the account id and publishes
+her. Her **name is one constant**, `SUPPORT_GEMIE_NAME` in `tenants.ts`: the system prompt, the
+widget's header, greeting and labels (served by `GET /support/identity`), the inbox's sender label and
+the tests all read it, so a rename is that line (and her Oxy account's display name).
+
+Her avatar is `packages/api/assets/support/oxana.png`, made with the Oxy illustration system and served
+at `GET /support/avatar/<tenant>.png` (the Dockerfile copies `assets/`; `dockerfileShipsRuntimeData.test.ts`
+is the gate). The same file is what her Oxy account's avatar is set to.
+
+What she has: the engine's identity guard and remit rule (`lib/identity-guard.ts`, the same as every
+gemie's), the tenant's knowledge base and a human handoff, **nothing else**. What she does not have:
+account reads, billing, confirm-gated writes (`SupportTenant.accountTools` is off for Oxy), memory, the
+web, or any model choice. Support answers from the conversation it is given and remembers no visitor,
+and nothing is shared between visitors.
 
 ## Routes
 
 | Route | Who | What |
 | --- | --- | --- |
 | `GET /support/embed.js` | anyone | The built `packages/support/dist/embed.global.js`: `application/javascript`, `Cache-Control: public, max-age=300`, `Access-Control-Allow-Origin: *`. The API image builds it in its own stage (`packages/api/Dockerfile`, `support-embed`). |
-| `POST /support/chat` | a signed-in person or a visitor | SSE in the shape the widget reads: `choices[0].delta.content` chunks, `alia.conversation`, `alia.approval` when a confirm-gated draft is waiting, `alia.error`, `[DONE]`. |
-| `POST /support/handoff` | the same | A ticket for a person: `{ ok, ticketId, status: 'open' }`. A visitor must leave a valid `email`; a signed-in person's is their account's. |
-| `GET /support/tickets`, `GET\|POST /support/tickets/:id/messages` | the request's customer | Read what the team answered and write back ([below](#the-customers-way-back)). |
-| `/support/staff/*` | staff with Oxy's `support.operate` | The inbox ([below](#the-human-inbox)). |
-| `POST /support/inbound-email` | Oxy Inbox's workload only | Mail sent to `support@oxy.so`, forwarded by Oxy ([below](#email-in-and-out)). |
-| `GET /v1/action-approvals`, `POST /v1/action-approvals/:id/approve` or `/reject` | signed in | The drafts of [ADR 0044](./adr/0044-action-approvals.md). The widget's `X-Support-Tenant` header is allowed on `/v1`'s CORS for this. |
+| `GET /support/identity?tenantId=` | a tenant's site | `{ gemie: { name, avatarUrl, accentColor }, verification }`: the one source of who the assistant is, and whether a visitor can be verified. Cached 5 minutes. |
+| `GET /support/avatar/<tenant>.png` | anyone | The avatar image. |
+| `POST /support/session` | a visitor, from a tenant's page | Cloudflare Turnstile token in, a 30-minute support session out (below). |
+| `POST /support/chat` | a signed-in person, or a visitor holding a session | SSE in the shape the widget reads: `choices[0].delta.content` chunks, `alia.conversation`, `alia.handoff`, `alia.error`, `[DONE]`. |
+| `POST /support/handoff` | a person or a visitor | A ticket for a person: `{ ok, ticketId, status: 'open' }`. A visitor must leave a valid `email`; a signed-in person's is their account's. Needs no session: it is the way out when verification or the assistant is unavailable. |
 
 ## Signed out, and why only here
 
 A visitor has no account, so there is nothing to meter: `/alia/chat` and `/v1/chat/completions`
 refuse them and keep doing so (ADR 0004; `routes/__tests__/inference-boundary.test.ts`, and
 `support-boundary.test.ts` for this side). `/support/chat` reaches the model through
-`lib/support/runtime.ts`, a loop of its own, and stands in for credits with the tenant's bounds:
+`lib/support/runtime.ts` and stands in for credits with the bounds of `lib/support/policy.ts`:
 
-- a burst window and a daily cap per address **and** per session (`lib/support/rate-limit.ts`, Redis
-  with an in-process fallback, never fail-open);
-- at most 12 messages read, 1 500 characters a message, 8 000 in all, and 600 tokens of answer over
-  at most 3 steps, on the cheapest Kaana power level;
-- three tools only: help centre search, public status, and a request for a person (which needs an
-  email). No memory is read or written for a visitor, and nothing is shared between visitors.
+1. **Who.** A signed-in person (`Authorization: Bearer`, verified by Oxy's middleware; a bad token is a
+   401, not a downgrade), or a visitor with a **support session**: `POST /support/session` checks a
+   Cloudflare Turnstile token with `siteverify` and mints 32 random bytes, stored hashed with a 30 min
+   expiry and bound to the tenant, the browser origin and the widget session id. Nothing but the two
+   support routes reads it, and it grants nothing else. There is **no bypass**: without the tenant's
+   `turnstileSiteKey` (public, in `tenants.ts`) and the server's `TURNSTILE_SECRET_KEY`, verification is
+   unavailable, `identity.verification` is `null`, `/support/session` answers 503 and the widget offers
+   the human inbox and `support@oxy.so`.
+2. **How often.** Burst and daily caps per address **and** per session (or per account), Redis with an
+   in-process fallback, never fail-open (`lib/support/rate-limit.ts`).
+3. **How much.** Messages, characters, answer tokens, tool steps and user turns per conversation, all per
+   audience; the cheapest Kaana power level for everybody.
+4. **How much in total.** A daily token budget for the whole tenant. When it is spent the stream says so
+   (`alia.error` `support_budget_exhausted`, plus the words in the person's language with
+   `support@oxy.so`) and no model is asked; the widget opens the human inbox.
+5. **Scope.** The system prompt confines her to Oxy; a separate guard call (`topic-guard.ts`), which
+   reads the visitor's words as quoted data under its own instructions, refuses off-topic requests with
+   a fixed, translated sentence (`messages.ts`, 15 languages) and counts them per address and session:
+   `support.abuse.flag` is logged and `support_audit_logs` gets `abuse_flag` from the third, and from
+   the eighth the refusal is given with no model call at all.
 
-A signed-in person (`Authorization: Bearer`, verified by Oxy's middleware; a bad token is a 401, not a
-downgrade) gets larger bounds and their own account's tools. **The actor is `req.user.id`.** No
-body field or tool input names a user, and every Oxy call is made as that person
-(`oxy.withUser(req, …)`, `lib/support/oxy-account.ts`).
+The values are in `tenants.ts` (`SupportLimits`, `dailyTokenBudget`, `offTopic`), as code constants;
+`tenants.test.ts` pins their shape.
 
-## Tools for a signed-in person
+The actor of a signed-in person is `req.user.id`. No body field or tool input names a user.
 
-| Tool | Effect |
-| --- | --- |
-| `support_search_help`, `support_get_service_status` | Read the tenant's public help centre (cached 5 min, stale copy kept an hour) and status. |
-| `support_get_account_summary`, `support_list_subscriptions`, `support_list_invoices`, `support_open_billing_portal` | Read the person's own account in Oxy. |
-| `support_cancel_subscription`, `support_create_feature_proposal` | Confirm-gated. The policy is applied with approvals **forced on**: the tool saves a frozen ADR 0044 draft under the virtual gemie `support:<tenant>` and runs only after the person presses Confirm. The draft's preview shows facts read from Oxy (plan, end date), not what the model remembers. |
-| `support_request_refund`, `support_request_account_deletion`, `support_handoff_to_human` | Always a human: they only open a ticket, with the conversation attached. The assistant never refunds or deletes. |
+## What she knows
 
-Executing an approved draft is done by the approve route itself, as the person who just pressed
-Confirm, with the bearer of that request (`lib/support/approvals.ts`): the state machine, the
-committed `approved → executing` claim and the idempotency key are `executeApprovedAction`'s. Nothing
-stores a bearer for a worker. The approval worker only closes a draft that was approved and never
-executed (the approving request died), as `failed`.
+`lib/support/knowledge.ts` reads the tenant's **knowledge feed** (`SupportTenant.knowledgeApiUrl`,
+OxyHQ/website `GET /api/support/knowledge`): every published help article, newsroom article, product,
+about and legal page, and a curated `core` about the company, in the visitor's language with an English
+fallback per document. Published content only; nothing private is, or could be, in it. The `core`
+documents are put in the system prompt, so "what is Oxy?" is answered with no search; the
+`support_search_knowledge` tool searches everything else (rarity-weighted, accent-insensitive, core first).
+
+**Sync.** The feed's `GET …/version` changes when any document is published, edited, unpublished or
+deleted. A copy is trusted for 30 s, then the version is asked again and the feed re-read only when it
+moved, so a publication reaches her in about a minute and an unpublished page leaves just as fast, with
+no push channel and no secret. A failed refresh keeps the last good copy for an hour; with none, she
+says the knowledge is unavailable and offers a person.
+
+## People, and when
+
+She offers a teammate only when the person asks, when she searched and cannot answer, or for refunds,
+account deletion, security, legal and abuse reports; never for a question she can answer and never to ask
+a signed-in person who they are. The tool `support_handoff_to_human` opens a ticket with the
+conversation attached (a visitor must give an email at that moment).
 
 ## Transparency and audit
 
-The widget says it is an AI (EU AI Act, Art. 50) and sends `aiNoticeVersion`; it is recorded on every
-turn (`support_audit_logs.action = 'chat_turn'`) and on every ticket. The system prompt makes the
-assistant say what it is, answer from the help centre with the article's link, invent no account or
-billing data, and hand refunds, account deletion, security problems and anything uncertain to a
-person.
+The widget says it is an AI (EU AI Act, Art. 50), names her, and sends `aiNoticeVersion`; it is recorded
+on every turn (`support_audit_logs.action = 'chat_turn'`) and on every ticket. The identity guard and the
+prompt make her say what she is, answer from the published content with the page's link, invent no
+account or billing data, and hand everything uncertain to a person.
 
 ## The human inbox
 

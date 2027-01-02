@@ -11,6 +11,21 @@
  */
 import type { PowerLevel } from '../models/power-levels.js';
 
+/**
+ * The name of Oxy's support gemie. The ONE place it is written: the system prompt, the widget's
+ * header, greeting and labels (served by `GET /support/identity`), the inbox's sender label and the
+ * tests all read it from here, so renaming her is this line alone. Once her Oxy account exists the
+ * account's own display name wins over this one (`routes/support.ts`, identity); this is what she is
+ * called until then, and what a deployment that cannot reach Oxy falls back to.
+ */
+export const SUPPORT_GEMIE_NAME = 'Oxana';
+
+/**
+ * Oxana's `agents` row (migration 0215): an ordinary gemie, seeded the way Alia's was (0135) until
+ * Oxy mints her account. Matched by this id, never by her name.
+ */
+export const OXANA_GEMIE_ID = '01a2d51f-01f7-759f-9ca5-06c6d1582b0d';
+
 export interface SupportLimits {
   /** Messages of the conversation the assistant reads: the newest ones. */
   maxMessages: number;
@@ -26,6 +41,8 @@ export interface SupportLimits {
   perMinute: number;
   /** Requests per day, with the same keys. */
   perDay: number;
+  /** User messages in one conversation. The next one is refused with a pointer to a person. */
+  maxTurns: number;
   /** The Kaana power level the assistant runs at for this audience. */
   powerLevel: PowerLevel;
   /** Requests for a person per address (visitor) or account (signed in) per day. */
@@ -35,13 +52,38 @@ export interface SupportLimits {
 export interface SupportTenant {
   id: string;
   name: string;
-  /** The help centre's API (`GET /api/help`); articles are read-only and public. */
-  helpCentreApiUrl: string;
-  /** Where an article lives for a reader: `<helpCentreArticleUrl>/<slug>`. */
-  helpCentreArticleUrl: string;
-  /** The tenant's public status (`GET /api/status`). */
-  statusApiUrl: string;
+  /**
+   * The public knowledge feed the assistant answers from (`lib/support/knowledge.ts`): every
+   * published help article, newsroom article, product and legal page, plus the curated core about the
+   * company. Read-only, published content only; `GET <url>/version` says when it changed.
+   */
+  knowledgeApiUrl: string;
   supportEmail: string;
+  /** The support gemie of this tenant: one named, ordinary gemie. */
+  gemie: {
+    /** Its `agents` row. */
+    agentId: string;
+    /** A hex accent for the widget until the account's own colour is known. */
+    accentColor: string;
+    /** The committed avatar image, under `packages/api/assets/support/`. */
+    avatarFile: string;
+  };
+  /**
+   * The tenant's Cloudflare Turnstile site key (public), or null while none exists. With no key,
+   * or without the server's secret, a visitor cannot start an anonymous chat: there is no bypass,
+   * and the widget offers the human inbox instead (`lib/support/session.ts`).
+   */
+  turnstileSiteKey: string | null;
+  /**
+   * Whether the assistant may read the signed-in person's own account and draft confirm-gated
+   * changes (the `support_*` account tools). Off for Oxy: its assistant has the knowledge base and
+   * the human handoff and nothing that costs or changes anything.
+   */
+  accountTools: boolean;
+  /** Spend ceiling for the whole tenant per UTC day, in model tokens (input + output). */
+  dailyTokenBudget: number;
+  /** Refusals of off-topic requests per address or session per day: flagged at, blocked at. */
+  offTopic: { flagAt: number; blockAt: number };
   /** Exact origins that may embed the widget; localhost is added outside production. */
   allowedOrigins: readonly string[];
   anonymous: SupportLimits;
@@ -51,10 +93,17 @@ export interface SupportTenant {
 const OXY: SupportTenant = {
   id: 'oxy',
   name: 'Oxy',
-  helpCentreApiUrl: 'https://website-api.oxy.so/api/help',
-  helpCentreArticleUrl: 'https://oxy.so/help',
-  statusApiUrl: 'https://website-api.oxy.so/api/status',
+  knowledgeApiUrl: 'https://website-api.oxy.so/api/support/knowledge',
   supportEmail: 'support@oxy.so',
+  gemie: {
+    agentId: OXANA_GEMIE_ID,
+    accentColor: '#7c3aed',
+    avatarFile: 'oxana.png',
+  },
+  turnstileSiteKey: null,
+  accountTools: false,
+  dailyTokenBudget: 5_000_000,
+  offTopic: { flagAt: 3, blockAt: 8 },
   allowedOrigins: [
     'https://oxy.so',
     'https://www.oxy.so',
@@ -62,26 +111,29 @@ const OXY: SupportTenant = {
     'https://gemies.ai',
   ],
   anonymous: {
-    maxMessages: 12,
-    maxMessageChars: 1_500,
-    maxTotalChars: 8_000,
-    maxOutputTokens: 600,
+    maxMessages: 10,
+    maxMessageChars: 1_000,
+    maxTotalChars: 6_000,
+    maxOutputTokens: 500,
     maxSteps: 3,
-    perMinute: 6,
-    perDay: 60,
+    perMinute: 5,
+    perDay: 40,
+    maxTurns: 15,
     // Nobody pays for a visitor's turn, so it runs on the cheapest level.
     powerLevel: 'instant',
     handoffsPerDay: 5,
   },
   signedIn: {
-    maxMessages: 24,
-    maxMessageChars: 4_000,
-    maxTotalChars: 24_000,
-    maxOutputTokens: 1_200,
-    maxSteps: 6,
-    perMinute: 20,
-    perDay: 400,
-    powerLevel: 'auto',
+    maxMessages: 20,
+    maxMessageChars: 2_000,
+    maxTotalChars: 16_000,
+    maxOutputTokens: 800,
+    maxSteps: 3,
+    perMinute: 10,
+    perDay: 150,
+    maxTurns: 40,
+    // Support answers from a knowledge base: the cheapest level is enough for a person too.
+    powerLevel: 'instant',
     handoffsPerDay: 10,
   },
 };

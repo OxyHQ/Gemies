@@ -1,0 +1,45 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { findAgentById } from '../agents/agentRepository';
+import { OXANA_GEMIE_ID, SUPPORT_GEMIE_NAME } from '../../lib/support/tenants';
+import { closePostgres, connectPostgres, type ApiDatabase } from '../index';
+
+/**
+ * 0215: Oxana, Oxy's support gemie, is an ordinary `agents` row seeded by id, with no grants, no
+ * mailbox and no tasks, public but not yet listed (her Oxy account is minted by Oxy's registry, as
+ * Alia's was, and a later migration writes it).
+ */
+
+let db: ApiDatabase;
+
+beforeAll(() => {
+  const connected = connectPostgres(process.env.DATABASE_URL);
+  if (!connected) throw new Error('DATABASE_URL is not set; vitest.pg.globalSetup.ts must run.');
+  db = connected;
+});
+
+afterAll(async () => {
+  await closePostgres();
+});
+
+describe('0215: Oxana is a gemie like every other', () => {
+  it('is seeded by the id the support lane names her by', async () => {
+    const oxana = await findAgentById(db, OXANA_GEMIE_ID);
+    expect(oxana).not.toBeNull();
+    expect(oxana).toMatchObject({
+      id: OXANA_GEMIE_ID,
+      identity: { source: 'oxy', oxyAccountId: 'pending-oxy-account:oxana' },
+      ownerOxyAccountId: null,
+      category: 'support',
+      access: 'public',
+      isPublished: false,
+      memoryStore: 'gemie',
+      reach: 'grants',
+      mailbox: false,
+      taskAuthority: 'session',
+      capabilityGrants: [],
+    });
+    expect(oxana?.tagline).toContain('support');
+    // Her name is one constant in code, not a column: the account she will get is named from it.
+    expect(SUPPORT_GEMIE_NAME).toBe('Oxana');
+  });
+});

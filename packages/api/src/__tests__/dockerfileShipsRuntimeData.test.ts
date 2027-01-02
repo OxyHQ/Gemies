@@ -124,6 +124,13 @@ describe('the runtime image ships what the code reads by path', () => {
    * shipping an empty catalogue — but the copy still has to be declared, and
    * this is what notices when it stops being.
    */
+  it('copies the support gemie avatar the support route reads by path', () => {
+    expect(copiedIntoPackage).toContain('assets');
+    const routeSource = readFileSync(`${packageRoot}src/routes/support.ts`, 'utf8');
+    expect(routeSource).toContain("'../assets/support/'");
+    expect(existsSync(`${packageRoot}assets/support/oxana.png`)).toBe(true);
+  });
+
   it('copies the built-in skills directory into the image', () => {
     expect(copiedIntoPackage).toContain('skills');
   });

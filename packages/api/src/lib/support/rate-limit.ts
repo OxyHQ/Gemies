@@ -16,7 +16,7 @@ import { log } from '../logger.js';
 import { checkWindowLimit } from '../sliding-window-limiter.js';
 
 export interface SupportRateSubject {
-  kind: 'ip' | 'session' | 'user' | 'email' | 'ticket';
+  kind: 'ip' | 'session' | 'user' | 'email' | 'ticket' | 'tenant';
   id: string;
 }
 
@@ -46,10 +46,10 @@ function nextUtcMidnight(now: number): number {
   return (Math.floor(now / DAY_MS) + 1) * DAY_MS;
 }
 
-function countLocally(key: string, now: number): { count: number; resetAt: number } {
+function countLocally(key: string, now: number, by = 1): { count: number; resetAt: number } {
   const current = localDaily.get(key);
   if (current && current.resetAt > now) {
-    current.count += 1;
+    current.count += by;
     return current;
   }
   if (!current && localDaily.size >= LOCAL_MAX_KEYS) {
@@ -59,26 +59,66 @@ function countLocally(key: string, now: number): { count: number; resetAt: numbe
       if (!oldest.done) localDaily.delete(oldest.value);
     }
   }
-  const fresh = { count: 1, resetAt: nextUtcMidnight(now) };
+  const fresh = { count: by, resetAt: nextUtcMidnight(now) };
   localDaily.set(key, fresh);
   return fresh;
 }
 
-/** Counts one request against the day's cap. Returns the count and when the day ends. */
-async function countToday(key: string, now: number): Promise<{ count: number; resetAt: number }> {
+/** Adds `by` to the day's counter at `key`. Returns the count and when the day ends. */
+async function countToday(
+  key: string,
+  now: number,
+  by = 1,
+): Promise<{ count: number; resetAt: number }> {
   const redis = getRedisClient();
   if (redis) {
     const resetAt = nextUtcMidnight(now);
     const dayKey = `${key}:${new Date(now).toISOString().slice(0, 10)}`;
     try {
-      const count = await withRedisTimeout(redis.incr(dayKey));
-      if (count === 1) await withRedisTimeout(redis.pexpire(dayKey, resetAt - now + 60_000));
+      const count = await withRedisTimeout(redis.incrby(dayKey, by));
+      if (count === by) await withRedisTimeout(redis.pexpire(dayKey, resetAt - now + 60_000));
       return { count, resetAt };
     } catch (err) {
       log.rateLimit.error({ err }, 'Redis daily support limit failed; counting in this process');
     }
   }
-  return countLocally(key, now);
+  return countLocally(key, now, by);
+}
+
+/** The day's counter at `key`, without counting. */
+async function readToday(key: string, now: number): Promise<number> {
+  const redis = getRedisClient();
+  if (redis) {
+    const dayKey = `${key}:${new Date(now).toISOString().slice(0, 10)}`;
+    try {
+      return Number((await withRedisTimeout(redis.get(dayKey))) ?? 0);
+    } catch (err) {
+      log.rateLimit.error({ err }, 'Redis daily support counter failed; reading this process');
+    }
+  }
+  const current = localDaily.get(key);
+  return current && current.resetAt > now ? current.count : 0;
+}
+
+/**
+ * A named daily counter for a subject, for what is not a request: tokens spent, off-topic strikes.
+ * `tenant` and `scope` keep budgets apart; the subject is hashed like a rate-limit key.
+ */
+export async function addSupportCounter(
+  scope: string,
+  subject: SupportRateSubject,
+  by = 1,
+  now = Date.now(),
+): Promise<number> {
+  return (await countToday(keyOf(`${scope}:count`, subject), now, by)).count;
+}
+
+export async function readSupportCounter(
+  scope: string,
+  subject: SupportRateSubject,
+  now = Date.now(),
+): Promise<number> {
+  return readToday(keyOf(`${scope}:count`, subject), now);
 }
 
 /**

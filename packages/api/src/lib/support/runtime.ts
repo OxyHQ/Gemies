@@ -1,6 +1,9 @@
 /**
  * One support turn: the model, the tools and the bounds they run under.
  *
+ * The assistant is the tenant's support gemie (`SUPPORT_GEMIE_NAME`). Its tools are the knowledge
+ * search and the human handoff; the account tools exist only for a tenant that turns them on.
+ *
  * This is NOT `handleChatCompletions` and must not become a second mount of it: that handler is
  * authenticated and metered per account (ADR 0004, `routes/__tests__/inference-boundary.test.ts`),
  * and support's signed-out visitors are neither. This is a small loop of its own, on the same
@@ -16,7 +19,8 @@ import { getAIModel, resolveModel, utilityOutputTokens } from '../chat-core.js';
 import type { PowerLevel } from '../models/power-levels.js';
 import { buildSupportSystemPrompt } from './prompt.js';
 import { supportApprovalGate } from './approvals.js';
-import type { SupportLimits, SupportTenant } from './tenants.js';
+import { coreKnowledge } from './knowledge.js';
+import { SUPPORT_GEMIE_NAME, type SupportLimits, type SupportTenant } from './tenants.js';
 import {
   buildSupportTools,
   SUPPORT_TOOL_NAMES,
@@ -30,8 +34,7 @@ const MODEL_ATTEMPTS = 2;
 
 /** Tools that only read: running them twice changes nothing anywhere. */
 const REPEATABLE_TOOLS: ReadonlySet<string> = new Set([
-  SUPPORT_TOOL_NAMES.searchHelp,
-  SUPPORT_TOOL_NAMES.serviceStatus,
+  SUPPORT_TOOL_NAMES.searchKnowledge,
   SUPPORT_TOOL_NAMES.accountSummary,
   SUPPORT_TOOL_NAMES.listSubscriptions,
   SUPPORT_TOOL_NAMES.listInvoices,
@@ -85,6 +88,8 @@ export interface SupportTurnResult {
   /** The confirm-gated draft this turn parked or found, when the person has yet to decide. */
   approval: { id: string; toolName: string; status: string } | null;
   outputTokens: number;
+  /** Input and output tokens of the whole turn, counted against the tenant's daily budget. */
+  totalTokens: number;
   toolsCalled: string[];
   /** Tickets the assistant opened this turn, with the way back into each (`alia.handoff`). */
   handoffs: SupportHandoff[];
@@ -149,15 +154,16 @@ export async function runSupportTurn(
 ): Promise<SupportTurnResult> {
   const limits = input.actor ? input.tenant.signedIn : input.tenant.anonymous;
   const userMessages = input.messages.filter((message) => message.role === 'user');
-  const gate = input.actor
-    ? supportApprovalGate({
-        tenantId: input.tenant.id,
-        oxyUserId: input.actor.userId,
-        conversationId: input.conversationId,
-        userMessages: userMessages.map((message) => message.content),
-        requestText: userMessages.at(-1)?.content ?? '',
-      })
-    : undefined;
+  const gate =
+    input.actor && input.tenant.accountTools
+      ? supportApprovalGate({
+          tenantId: input.tenant.id,
+          oxyUserId: input.actor.userId,
+          conversationId: input.conversationId,
+          userMessages: userMessages.map((message) => message.content),
+          requestText: userMessages.at(-1)?.content ?? '',
+        })
+      : undefined;
 
   const handoffs: SupportHandoff[] = [];
   const { tools } = buildSupportTools(
@@ -186,6 +192,10 @@ export async function runSupportTurn(
 
   const system = buildSupportSystemPrompt({
     tenant: input.tenant,
+    assistantName: SUPPORT_GEMIE_NAME,
+    coreFacts: await coreKnowledge(input.tenant, input.locale, {
+      ...(input.fetcher ? { fetcher: input.fetcher } : {}),
+    }),
     actor: input.actor,
     locale: input.locale,
     aiNoticeVersion: input.aiNoticeVersion,
@@ -238,6 +248,7 @@ export async function runSupportTurn(
             ? { id: current.id, toolName: current.toolName, status: current.status }
             : null,
         outputTokens: usage?.outputTokens ?? 0,
+        totalTokens: (usage?.inputTokens ?? 0) + (usage?.outputTokens ?? 0),
         toolsCalled,
         handoffs,
       };

@@ -73,7 +73,9 @@ export async function executeSupportApproval(
   if (!tenant || approval.oxyUserId !== req.user?.id) return approval;
   const { approvalExecutors } = buildSupportTools(
     {
-      tenant,
+      // A draft the person already confirmed is settled whatever the tenant's tools are now: the
+      // flag decides whether the assistant may CREATE drafts, never whether a confirmed one runs.
+      tenant: { ...tenant, accountTools: true },
       locale: 'en',
       conversationId: approval.conversationId,
       sessionId: null,

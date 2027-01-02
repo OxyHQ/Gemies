@@ -222,6 +222,10 @@ COPY --from=builder --chown=bun:bun /build/packages/api/prompts ./packages/api/p
 # missing COPY.
 COPY --from=builder --chown=bun:bun /build/packages/api/skills ./packages/api/skills
 
+# The support gemie's avatar, read by path by `routes/support.ts` (`GET /support/avatar/<tenant>.png`).
+# Without it the avatar answers 404 and the widget shows no face.
+COPY --from=builder --chown=bun:bun /build/packages/api/assets ./packages/api/assets
+
 # Security hardening: run as the unprivileged "bun" user shipped in the image.
 USER bun
 
