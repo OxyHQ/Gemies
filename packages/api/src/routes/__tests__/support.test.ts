@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import express from 'express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { KaanaError } from '@kaana.ai/sdk';
 import { utilityOutputTokens } from '../../lib/chat-core.js';
 import { createInternalCors } from '../../lib/cors-origins.js';
 
@@ -456,6 +457,130 @@ describe('POST /support/chat, signed out', () => {
       aiNoticeVersion: NOTICE,
       conversationId: 'conversation-0001',
     });
+  });
+});
+
+describe('POST /support/chat, the hand-off tool and a visitor without an email', () => {
+  it.each(['', '   ', 'none', 'no email', 'bob at example dot com'])(
+    'asks for an address instead of failing the turn when the model sends %j',
+    async (email) => {
+      script(
+        { call: 'support_handoff_to_human', input: { reason: 'wants a person', email } },
+        { text: 'What email can the team write to?' },
+      );
+      const { sse } = await chat(chatBody());
+      expect(sse?.event('alia.error')).toHaveLength(0);
+      expect(sse?.text).toBe('What email can the team write to?');
+      expect(store.tickets).toHaveLength(0);
+      // The model is shown that nothing was filed, so it asks the person.
+      expect(JSON.stringify(scripted.calls[1]?.prompt)).toMatch(/No ticket was created/);
+    },
+  );
+
+  it('offers the model no email format or pattern a provider could reject its arguments by', async () => {
+    script({ text: 'ok' });
+    await chat(chatBody());
+    const { buildSupportTools } = await import('../../lib/support/tools.js');
+    const { findSupportTenant } = await import('../../lib/support/tenants.js');
+    const { asSchema } = await import('ai');
+    const tenant = findSupportTenant('oxy');
+    if (!tenant) throw new Error('the oxy tenant is missing');
+    const { tools } = buildSupportTools(
+      {
+        tenant,
+        locale: 'en',
+        conversationId: 'c',
+        sessionId: null,
+        aiNoticeVersion: null,
+        clientContext: null,
+        actor: null,
+        account: null,
+        history: [],
+        store: store.store,
+        admitHandoff: async () => true,
+      },
+      undefined,
+    );
+    for (const [name, tool] of Object.entries(tools)) {
+      const schema = JSON.stringify(
+        asSchema((tool as { inputSchema: never }).inputSchema).jsonSchema,
+      );
+      expect(schema, name).not.toMatch(/"format"|"pattern"/);
+    }
+  });
+});
+
+describe('POST /support/chat, a model that fails', () => {
+  const providerError = () =>
+    new KaanaError({
+      code: 'provider_error',
+      message: 'the model failed to serve the request',
+      retryable: true,
+      requestId: 'req-provider',
+      status: null,
+      afterOutput: false,
+    });
+
+  it('repeats a turn whose read-only step failed before any output, and answers', async () => {
+    script({ fail: providerError() }, { text: 'Use the chat to reach a person.' });
+    const { sse } = await chat(chatBody());
+    expect(sse?.event('alia.error')).toHaveLength(0);
+    expect(sse?.text).toBe('Use the chat to reach a person.');
+    expect(sse?.done).toBe(true);
+    expect(scripted.calls).toHaveLength(2);
+  });
+
+  it('repeats a turn that failed after only reading, and the read runs again', async () => {
+    script(
+      { call: 'support_search_help', input: { question: 'human support' } },
+      { fail: providerError() },
+      { call: 'support_search_help', input: { question: 'human support' } },
+      { text: 'Write to support.' },
+    );
+    const { sse } = await chat(chatBody());
+    expect(sse?.event('alia.error')).toHaveLength(0);
+    expect(sse?.text).toBe('Write to support.');
+  });
+
+  it('reports the failure when the repeat fails too, as a typed error and not an answer', async () => {
+    script({ fail: providerError() }, { fail: providerError() });
+    const { sse } = await chat(chatBody());
+    expect(scripted.calls).toHaveLength(2);
+    expect(sse?.event('alia.error')[0]).toMatchObject({ error: { code: 'support_unavailable' } });
+    expect(sse?.done).toBe(false);
+  });
+
+  it('never repeats a refusal Kaana does not call retryable', async () => {
+    script(
+      {
+        fail: new KaanaError({
+          code: 'invalid_request',
+          message: 'no',
+          retryable: false,
+          requestId: 'req-no',
+          status: 400,
+        }),
+      },
+      { text: 'should not run' },
+    );
+    const { sse } = await chat(chatBody());
+    expect(scripted.calls).toHaveLength(1);
+    expect(sse?.event('alia.error')).toHaveLength(1);
+  });
+
+  it('never runs a hand-off twice: a failure after one is reported, not repeated', async () => {
+    script(
+      {
+        call: 'support_handoff_to_human',
+        input: { reason: 'wants a person', email: 'visitor@example.test' },
+      },
+      { fail: providerError() },
+      { text: 'should not run' },
+    );
+    const { sse } = await chat(chatBody());
+    expect(store.tickets).toHaveLength(1);
+    expect(scripted.calls).toHaveLength(2);
+    expect(sse?.event('alia.error')).toHaveLength(1);
   });
 });
 

@@ -8,8 +8,10 @@
  * steps it takes, how many tokens it may write in total.
  */
 import { type ModelMessage, stepCountIs, streamText } from 'ai';
+import { KaanaError } from '@kaana.ai/sdk';
 import type { LanguageModelV3 } from '@ai-sdk/provider';
 import { awaitingApproval } from '../../domain/action-approval.js';
+import { log } from '../logger.js';
 import { getAIModel, resolveModel, utilityOutputTokens } from '../chat-core.js';
 import type { PowerLevel } from '../models/power-levels.js';
 import { buildSupportSystemPrompt } from './prompt.js';
@@ -17,10 +19,46 @@ import { supportApprovalGate } from './approvals.js';
 import type { SupportLimits, SupportTenant } from './tenants.js';
 import {
   buildSupportTools,
+  SUPPORT_TOOL_NAMES,
   type SupportActor,
   type SupportHandoff,
   type SupportToolContext,
 } from './tools.js';
+
+/** The first try and one more. */
+const MODEL_ATTEMPTS = 2;
+
+/** Tools that only read: running them twice changes nothing anywhere. */
+const REPEATABLE_TOOLS: ReadonlySet<string> = new Set([
+  SUPPORT_TOOL_NAMES.searchHelp,
+  SUPPORT_TOOL_NAMES.serviceStatus,
+  SUPPORT_TOOL_NAMES.accountSummary,
+  SUPPORT_TOOL_NAMES.listSubscriptions,
+  SUPPORT_TOOL_NAMES.listInvoices,
+]);
+
+/**
+ * May the turn start over after this failure? Only when the person has read nothing yet, Kaana
+ * itself says the request can be repeated (`retryable`, and it failed before any output), and every
+ * tool the failed try ran only reads. A ticket, a draft or a refund request is never run twice.
+ * The second try is a new model request with its own idempotency key; if it fails too, the
+ * failure is reported as it is.
+ */
+function canRepeatTurn(
+  error: unknown,
+  emitted: number,
+  toolsCalled: readonly string[],
+  signal: AbortSignal,
+): boolean {
+  return (
+    !signal.aborted &&
+    emitted === 0 &&
+    error instanceof KaanaError &&
+    error.retryable &&
+    !error.afterOutput &&
+    toolsCalled.every((name) => REPEATABLE_TOOLS.has(name))
+  );
+}
 
 export interface SupportTurnInput {
   tenant: SupportTenant;
@@ -146,57 +184,71 @@ export async function runSupportTurn(
     content: message.content,
   }));
 
-  const result = streamText({
-    model: await model(limits.powerLevel, input.actor?.userId),
-    system: buildSupportSystemPrompt({
-      tenant: input.tenant,
-      actor: input.actor,
-      locale: input.locale,
-      aiNoticeVersion: input.aiNoticeVersion,
-      clientContext: input.clientContext,
-      now: new Date(),
-    }),
-    messages: modelMessages,
-    tools,
-    // Each step may write the tenant's answer size (plus the allowance a reasoning model spends
-    // before its first word); the whole turn may write no more than the answer size in total.
-    maxOutputTokens: utilityOutputTokens(limits.maxOutputTokens),
-    stopWhen: [
-      stepCountIs(limits.maxSteps),
-      ({ steps }) =>
-        steps.reduce((sum, step) => sum + (step.usage.outputTokens ?? 0), 0) >=
-        utilityOutputTokens(limits.maxOutputTokens),
-    ],
-    abortSignal: input.signal,
+  const system = buildSupportSystemPrompt({
+    tenant: input.tenant,
+    actor: input.actor,
+    locale: input.locale,
+    aiNoticeVersion: input.aiNoticeVersion,
+    clientContext: input.clientContext,
+    now: new Date(),
   });
-
-  const toolsCalled: string[] = [];
-  let emitted = 0;
   // Characters are a cap on what leaves, whatever the model meters: about four per token.
   const charBudget = limits.maxOutputTokens * 6;
-  for await (const part of result.fullStream) {
-    if (part.type === 'text-delta' && part.text) {
-      const room = charBudget - emitted;
-      if (room <= 0) continue;
-      const text = part.text.length > room ? part.text.slice(0, room) : part.text;
-      emitted += text.length;
-      sink.text(text);
-    } else if (part.type === 'tool-call') {
-      toolsCalled.push(part.toolName);
-    } else if (part.type === 'error') {
-      throw part.error;
+
+  for (let attempt = 1; ; attempt += 1) {
+    const toolsCalled: string[] = [];
+    let emitted = 0;
+    try {
+      const result = streamText({
+        model: await model(limits.powerLevel, input.actor?.userId),
+        system,
+        messages: modelMessages,
+        tools,
+        // Each step may write the tenant's answer size (plus the allowance a reasoning model spends
+        // before its first word); the whole turn may write no more than the answer size in total.
+        maxOutputTokens: utilityOutputTokens(limits.maxOutputTokens),
+        stopWhen: [
+          stepCountIs(limits.maxSteps),
+          ({ steps }) =>
+            steps.reduce((sum, step) => sum + (step.usage.outputTokens ?? 0), 0) >=
+            utilityOutputTokens(limits.maxOutputTokens),
+        ],
+        abortSignal: input.signal,
+      });
+
+      for await (const part of result.fullStream) {
+        if (part.type === 'text-delta' && part.text) {
+          const room = charBudget - emitted;
+          if (room <= 0) continue;
+          const text = part.text.length > room ? part.text.slice(0, room) : part.text;
+          emitted += text.length;
+          sink.text(text);
+        } else if (part.type === 'tool-call') {
+          toolsCalled.push(part.toolName);
+        } else if (part.type === 'error') {
+          throw part.error;
+        }
+      }
+
+      const usage = await result.totalUsage;
+      const current = gate?.current;
+      return {
+        approval:
+          current && awaitingApproval(current.status)
+            ? { id: current.id, toolName: current.toolName, status: current.status }
+            : null,
+        outputTokens: usage?.outputTokens ?? 0,
+        toolsCalled,
+        handoffs,
+      };
+    } catch (error) {
+      if (attempt >= MODEL_ATTEMPTS || !canRepeatTurn(error, emitted, toolsCalled, input.signal)) {
+        throw error;
+      }
+      log.general.warn(
+        { err: error, tenant: input.tenant.id, conversationId: input.conversationId, toolsCalled },
+        'Support repeats a turn the model failed before it said anything',
+      );
     }
   }
-
-  const usage = await result.totalUsage;
-  const current = gate?.current;
-  return {
-    approval:
-      current && awaitingApproval(current.status)
-        ? { id: current.id, toolName: current.toolName, status: current.status }
-        : null,
-    outputTokens: usage?.outputTokens ?? 0,
-    toolsCalled,
-    handoffs,
-  };
 }
