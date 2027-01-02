@@ -1,5 +1,11 @@
 # @gemies/sdk
 
+## Unreleased
+
+- `useAskGemie()` offers `askDraft(text)` and `canSuggestDraft` on every Ask entry, including
+  `@gemies/sdk/ask/lean`. A suggestion fills the empty composer for review. Existing work stays
+  intact and the person still chooses when to send.
+
 ## 10.23.0
 
 - The connectors store is public. A visitor who is not signed in sees the catalogue, read-only: names,

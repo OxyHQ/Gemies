@@ -93,6 +93,8 @@ export interface GemieChatSheetProps {
   headerMenu?: React.ReactNode;
   /** The person's latest conversations with the lead, under the greeting. Default `true`. */
   recentConversations?: boolean;
+  /** The main sheet has fully closed, including when dismissed by a gesture or Back. */
+  onDismiss?: () => void;
 }
 
 export interface GemieChatSheetRef {
@@ -141,6 +143,7 @@ const GemieChatSheetBody = forwardRef<GemieChatSheetRef, GemieChatSheetProps>(
       onShare,
       headerMenu,
       recentConversations = true,
+      onDismiss,
     },
     ref,
   ) => {
@@ -307,7 +310,10 @@ const GemieChatSheetBody = forwardRef<GemieChatSheetRef, GemieChatSheetProps>(
           manualActivation
           animatedProgress={mainProgress}
           onDismissAttempt={onMainDismissAttempt}
-          onDismiss={() => setConversation(null)}
+          onDismiss={() => {
+            setConversation(null);
+            onDismiss?.();
+          }}
           style={sheetStyle}
         >
           {/* The main screen: the greeting, the suggestions and the composer. A first turn opens

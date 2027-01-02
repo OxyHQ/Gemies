@@ -285,6 +285,20 @@ export const useComposerDraftStore = create<DraftStoreState>((set, get) => {
   };
 });
 
+/** A launcher may suggest words only when the new chat has no work of the person's own. */
+export function isNewChatDraftEmpty({ drafts }: DraftStoreState): boolean {
+  const draft = drafts[keyOf(null)];
+  return (
+    !draft ||
+    (draft.text === '' &&
+      draft.attachments.length === 0 &&
+      draft.diffComments.length === 0 &&
+      draft.mcpServerId === null &&
+      draft.skillNames.length === 0 &&
+      draft.editing === undefined)
+  );
+}
+
 /** The draft of `target`, as a component reads it. */
 export function useComposerDraft(target: DraftTarget): ComposerDraft {
   return useComposerDraftStore((state) => state.drafts[keyOf(target)] ?? EMPTY_DRAFT);

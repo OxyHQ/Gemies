@@ -209,6 +209,19 @@ resume('sindi', conversationId); // a stored conversation, where the person left
 dismiss(); // e.g. after a host tool changed the page under the sheet
 ```
 
+For a launcher suggestion, use `askDraft` from the same hook, including on
+`@gemies/sdk/ask/lean`. Keep the title bound to `ask()` and show the suggestion only while
+`canSuggestDraft` is true. Give the suggestion its own accessible label describing the action.
+
+```tsx
+const { ask, askDraft, canSuggestDraft } = useAskGemie();
+const onPress = canSuggestDraft && suggestion ? () => askDraft(suggestion.draft) : () => ask();
+```
+
+The suggestion opens Alia's normal focused composer for editing. The person chooses when to send.
+An existing draft, including attachments and tool selections, stays intact. A visitor goes to
+sign-in and can choose a suggestion again afterwards.
+
 Mount it from `@gemies/sdk/ask`: that entry is the provider and its hook alone, and the sheet
 loads with the first `ask` (fetched in the background once the person is signed in), so the chat
 stays out of the app's entry bundle. The root entry exports the same two, with the whole chat

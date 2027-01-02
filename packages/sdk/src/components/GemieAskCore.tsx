@@ -68,6 +68,10 @@ export interface GemieAsk {
    * ("ask Sindi about this listing"). Signed out, opens Oxy's sign-in instead.
    */
   ask: (agentKey?: string, turn?: GemieTurn) => void;
+  /** Offer an editable suggestion in Alia's empty composer. Never sends or replaces a draft. */
+  askDraft: (text: string) => void;
+  /** Whether the launcher can offer a suggestion. For a visitor it opens sign-in only. */
+  readonly canSuggestDraft: boolean;
   /** Open the sheet on the agent `agentKey` (omitted, Alia), on its stored conversation `conversationId`. */
   resume: (agentKey: string | undefined, conversationId: string) => void;
   /**
@@ -86,9 +90,12 @@ export function useAskGemie(): GemieAsk {
   return ask;
 }
 
-/** The opening that waits for the sheet of agent `key` to be the one mounted. */
-interface Opening extends GemieAskOpening {
+/** A pending opening and the sheet it belongs to must never follow an account change. */
+interface Session {
+  account: string | undefined;
   key: string | undefined;
+  opening: GemieAskOpening | null;
+  presented: boolean;
 }
 
 /** The sheet a provider mounts: `GemieAskSheet`, imported statically or behind `lazy` + `Suspense`. */
@@ -109,22 +116,27 @@ export function createAskProvider(Sheet: AskSheetComponent, preload?: () => Prom
     { agents, welcomeSuggestions, children, labels, ...sheet },
     ref,
   ) {
-    const { canUsePrivateApi, signIn } = useAuth();
+    const { canUsePrivateApi, isPrivateApiPending, signIn, user } = useAuth();
+    const account = user?.id;
     const { currentLanguage } = useOxy();
     const localizedLabels = useMemo(
       () => ({ ...labels, locale: labels?.locale ?? currentLanguage }),
       [labels, currentLanguage],
     );
     const sheetRef = useRef<GemieChatSheetRef>(null);
-    const [opening, setOpening] = useState<Opening | null>(null);
-    const [current, setCurrent] = useState<string | undefined>(undefined);
-    /** Nothing is mounted before the first `ask`. */
-    const [asked, setAsked] = useState(false);
+    const [session, setSession] = useState<Session | null>(null);
+    const [preloaded, setPreloaded] = useState(preload === undefined);
+    const [draftReady, setDraftReady] = useState<string | null>(null);
+    const active = canUsePrivateApi && session?.account === account ? session : null;
+    const current = active?.key;
+    useEffect(() => {
+      if (session && !active) setSession(null);
+    }, [session, active]);
     const agentsRef = useRef(agents);
     agentsRef.current = agents;
 
     const open = useCallback(
-      (agentKey: string | undefined, turn?: GemieTurn, conversationId?: string) => {
+      (agentKey: string | undefined, request: Omit<GemieAskOpening, 'serial'>) => {
         if (agentKey !== undefined && agentsRef.current?.[agentKey] === undefined) {
           throw new Error(`GemieAskProvider has no agent "${agentKey}"`);
         }
@@ -132,50 +144,80 @@ export function createAskProvider(Sheet: AskSheetComponent, preload?: () => Prom
           void signIn().catch(() => undefined);
           return;
         }
-        setAsked(true);
-        setCurrent(agentKey);
-        setOpening((previous) => ({
-          key: agentKey,
-          turn,
-          ...(conversationId === undefined ? {} : { conversationId }),
-          serial: (previous?.serial ?? 0) + 1,
-        }));
+        setSession((previous) => {
+          // A second press, even in the same frame, must not replace an opening or a call.
+          if (request.draft !== undefined && previous?.presented) return previous;
+          return {
+            account,
+            key: agentKey,
+            opening: { ...request, serial: (previous?.opening?.serial ?? 0) + 1 },
+            presented: true,
+          };
+        });
       },
-      [canUsePrivateApi, signIn],
+      [account, canUsePrivateApi, signIn],
     );
-    const ask = useCallback((agentKey?: string, turn?: GemieTurn) => open(agentKey, turn), [open]);
+    const ask = useCallback(
+      (agentKey?: string, turn?: GemieTurn) => open(agentKey, { turn }),
+      [open],
+    );
+    const askDraft = useCallback(
+      (text: string) => {
+        if (text.trim() && !isPrivateApiPending) open(undefined, { turn: undefined, draft: text });
+      },
+      [isPrivateApiPending, open],
+    );
     const resume = useCallback(
       (agentKey: string | undefined, conversationId: string) =>
-        open(agentKey, undefined, conversationId),
+        open(agentKey, { turn: undefined, conversationId }),
       [open],
     );
     const dismiss = useCallback(() => sheetRef.current?.dismiss(), []);
 
-    const opened = useCallback(() => setOpening(null), []);
+    const opened = useCallback(() => {
+      setSession((previous) => (previous ? { ...previous, opening: null } : previous));
+    }, []);
+    const dismissed = useCallback(() => {
+      setSession((previous) => (previous ? { ...previous, presented: false } : previous));
+    }, []);
 
     // Signed in, the sheet's module comes down in the background, ahead of the first `ask`.
     useEffect(() => {
-      if (canUsePrivateApi && preload !== undefined) void preload().catch(() => undefined);
-    }, [canUsePrivateApi]);
+      if (canUsePrivateApi && !preloaded && preload !== undefined) {
+        void preload()
+          .then(() => setPreloaded(true))
+          .catch(() => undefined);
+      }
+    }, [canUsePrivateApi, preloaded]);
 
     const agentId = current === undefined ? undefined : agents?.[current]?.id;
     const agent = useMemo(() => (agentId === undefined ? undefined : { id: agentId }), [agentId]);
-    const value = useMemo<GemieAsk>(() => ({ ask, resume, dismiss }), [ask, resume, dismiss]);
+    const canSuggestDraft =
+      !isPrivateApiPending &&
+      (!canUsePrivateApi || (!!account && draftReady === account && !active?.presented));
+    const value = useMemo<GemieAsk>(
+      () => ({ ask, askDraft, canSuggestDraft, resume, dismiss }),
+      [ask, askDraft, canSuggestDraft, resume, dismiss],
+    );
     useImperativeHandle(ref, () => value, [value]);
 
     return (
       <AskContext.Provider value={value}>
         {children}
-        {canUsePrivateApi && asked ? (
+        {canUsePrivateApi && (preloaded || active) ? (
           <Sheet
             key={agentId ?? 'alia'}
             ref={sheetRef}
             {...sheet}
             labels={localizedLabels}
             agent={agent}
+            account={account}
+            asked={active !== null}
+            onDraftReady={setDraftReady}
+            onDismiss={dismissed}
             welcomeSuggestions={agent === undefined ? welcomeSuggestions : undefined}
             // A different agent is a new sheet: the opening waits for that one to mount.
-            opening={opening !== null && opening.key === current ? opening : null}
+            opening={active?.opening ?? null}
             onOpened={opened}
           />
         ) : null}

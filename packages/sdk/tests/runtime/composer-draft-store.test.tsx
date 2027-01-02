@@ -1,6 +1,7 @@
 import { act, create } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  isNewChatDraftEmpty,
   releaseAttachmentUri,
   useComposerDraft,
   useComposerDraftStore,
@@ -42,6 +43,44 @@ function picture(id: string, uri = `blob:http://app/${id}`): GemieAttachment {
 
 describe('one draft per composer', () => {
   beforeEach(() => store().bindAccount('A'));
+
+  it('protects every draft choice from suggestions and ignores unrelated conversations', () => {
+    const target = store().address(null);
+    const point = { side: 'new' as const, line: 1 };
+    const choices: Partial<ComposerDraft>[] = [
+      { text: ' ' },
+      { attachments: [picture('local')] },
+      { mcpServerId: 'selected' },
+      { skillNames: ['writing'] },
+      {
+        editing: {
+          messageId: 'reply',
+          before: { text: '', diffComments: [], mcpServerId: null, skillNames: [] },
+        },
+      },
+      {
+        diffComments: [
+          {
+            id: 'note',
+            path: 'file',
+            text: 'Keep this',
+            range: { from: point, to: point },
+            lines: { side: 'new', start: 1, end: 1 },
+            snippet: '+value',
+          },
+        ],
+      },
+    ];
+    store().setText(store().address('unrelated'), 'An existing chat');
+    store().setText(target, '');
+    expect(isNewChatDraftEmpty(store())).toBe(true);
+    for (const choice of choices) {
+      store().restore(target, choice);
+      expect(isNewChatDraftEmpty(store())).toBe(false);
+      store().clear(target);
+      expect(isNewChatDraftEmpty(store())).toBe(true);
+    }
+  });
 
   it('keeps each conversation’s text and files to itself', () => {
     store().setText(store().address('c1'), 'first chat');

@@ -86,6 +86,19 @@ const sheets = () => mounted().root.findAllByType('section');
 const chats = () => mounted().root.findAllByType('article');
 
 describe('Alia sheet content-sized presentation', () => {
+  it('marks the launcher available only after the main sheet closes', () => {
+    const onDismiss = vi.fn();
+    const ref = createRef<GemieChatSheetRef>();
+    act(() => {
+      renderer = create(<GemieChatSheet ref={ref} voice={false} onDismiss={onDismiss} />);
+    });
+    act(() => ref.current?.resume('existing-conversation'));
+    act(() => sheets()[1].props.onDismiss());
+    expect(onDismiss).not.toHaveBeenCalled();
+    act(() => sheets()[0].props.onDismiss());
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+
   it('lets Bloom size the main Screen to its content and preserves it through resize', () => {
     const ref = mount();
     expect(sheets()[0].props).toMatchObject({ scrollable: false, open: false });

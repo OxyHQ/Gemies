@@ -12,6 +12,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const world = vi.hoisted(() => ({
   canUsePrivateApi: false,
+  pending: false,
+  account: 'reader',
   currentLanguage: 'en',
   signIn: vi.fn(async () => ({ status: 'dialog-opened' as const })),
   sheets: [] as Array<Record<string, unknown>>,
@@ -22,7 +24,12 @@ const world = vi.hoisted(() => ({
 
 vi.mock('@oxy.so/services/ui/client', () => ({
   useOxy: () => ({ currentLanguage: world.currentLanguage }),
-  useAuth: () => ({ canUsePrivateApi: world.canUsePrivateApi, signIn: world.signIn }),
+  useAuth: () => ({
+    canUsePrivateApi: world.canUsePrivateApi,
+    user: world.canUsePrivateApi ? { id: world.account } : undefined,
+    isPrivateApiPending: world.pending,
+    signIn: world.signIn,
+  }),
 }));
 // The default sheet's Bloom chart cards; the sheet itself is stubbed below.
 vi.mock('../../src/components/charts/default-chart-cards', () => ({}));
@@ -35,6 +42,7 @@ vi.mock('../../src/components/GemieChatSheet', () => ({
         world.resumed.push({ agent: props.agent, conversationId }),
       dismiss: () => {
         world.dismissed += 1;
+        if (typeof props.onDismiss === 'function') props.onDismiss();
       },
     }));
     return null;
@@ -48,7 +56,9 @@ import {
 } from '../../src/components/GemieAskProvider';
 import { GemieAskProvider as LazyAskProvider } from '../../src/components/GemieAskProviderLazy';
 import { GemieAskProvider as TextAskProvider } from '../../src/components/GemieAskProviderText';
-import { GemieAskProvider as LeanAskProvider } from '../../src/components/GemieAskProviderLean';
+import { GemieAskProvider as LeanAskProvider, useAskGemie as useLeanAsk } from '../../src/ask-lean';
+import { useComposerDraftStore } from '../../src/runtime/composer-draft-store';
+import { useGemieActivityStore } from '../../src/lib/activity-store';
 import {
   GemieAskProvider as EagerEntryProvider,
   useAskGemie as useEagerAskAgent,
@@ -57,6 +67,7 @@ import {
 it('exports the root provider and hook from the eager entry', () => {
   expect(EagerEntryProvider).toBe(RootAskProvider);
   expect(useEagerAskAgent).toBe(useAskGemie);
+  expect(useLeanAsk).toBe(useAskGemie);
 });
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -111,6 +122,10 @@ describe.each([
 
   beforeEach(() => {
     world.canUsePrivateApi = false;
+    world.pending = false;
+    world.account = 'reader';
+    useComposerDraftStore.setState({ account: null, drafts: {} });
+    useGemieActivityStore.setState({ local: {} });
     world.currentLanguage = 'en';
     world.signIn.mockClear();
     world.sheets = [];
@@ -124,6 +139,106 @@ describe.each([
   });
 
   describe('the provider', () => {
+    it('offers an editable suggestion once, without starting or resuming a conversation', async () => {
+      world.canUsePrivateApi = true;
+      await mount();
+      await settle();
+      expect(ask.canSuggestDraft).toBe(true);
+      expect(world.sheets).toEqual([]);
+      await settle(() => {
+        ask.askDraft('What should I do next?');
+        ask.askDraft('Accidental second press');
+      });
+
+      expect(world.presented).toEqual([{ agent: undefined, turn: undefined }]);
+      expect(world.resumed).toEqual([]);
+      const store = useComposerDraftStore.getState();
+      expect(store.drafts['']?.text).toBe('What should I do next?');
+      expect(ask.canSuggestDraft).toBe(false);
+      await settle(() => store.setText(store.address(null), 'My changes'));
+      await settle(() => ask.dismiss());
+      expect(ask.canSuggestDraft).toBe(false);
+      await settle(() => providerRef.current?.askDraft('Leave my changes alone'));
+      expect(useComposerDraftStore.getState().drafts['']?.text).toBe('My changes');
+      await settle(() => store.clear(store.address(null)));
+      expect(ask.canSuggestDraft).toBe(false);
+      await settle(() => ask.dismiss());
+      expect(ask.canSuggestDraft).toBe(true);
+    });
+
+    it('keeps a late edit and does not offer suggestions over an active turn or another agent', async () => {
+      world.canUsePrivateApi = true;
+      await mount();
+      await settle();
+      const store = useComposerDraftStore.getState();
+      await settle(() => {
+        ask.askDraft('The offer');
+        store.setText(store.address(null), 'Just typed');
+      });
+      expect(useComposerDraftStore.getState().drafts['']?.text).toBe('Just typed');
+      await settle(() => ask.dismiss());
+      const activity = useGemieActivityStore.getState();
+      await settle(() => {
+        store.clear(store.address(null));
+        activity.setLocal('other', 'thinking');
+      });
+      expect(ask.canSuggestDraft).toBe(false);
+      await settle(() => ask.askDraft('While busy'));
+      expect(useComposerDraftStore.getState().drafts).toEqual({});
+      await settle(() => {
+        activity.setLocal('other', 'idle');
+        ask.resume('sindi', 'existing');
+      });
+      expect(ask.canSuggestDraft).toBe(false);
+      const previous = world.presented.length;
+      await settle(() => ask.askDraft('Replace the open sheet'));
+      expect(world.presented).toHaveLength(previous);
+      expect(world.sheets.at(-1)?.agent).toEqual({ id: 'agent-sindi' });
+      expect(useComposerDraftStore.getState().drafts).toEqual({});
+    });
+
+    it('waits for a resolved session and never replays a visitor’s press after sign-in', async () => {
+      world.pending = true;
+      await mount();
+      expect(ask.canSuggestDraft).toBe(false);
+      await settle(() => ask.askDraft('During restore'));
+      expect(world.signIn).not.toHaveBeenCalled();
+      const refresh = () =>
+        renderer?.update(
+          <GemieAskProvider>
+            <Button />
+          </GemieAskProvider>,
+        );
+      world.pending = false;
+      await settle(refresh);
+      expect(ask.canSuggestDraft).toBe(true);
+      await settle(() => ask.askDraft('Guest suggestion'));
+      expect(world.signIn).toHaveBeenCalledTimes(1);
+      world.canUsePrivateApi = true;
+      await settle(refresh);
+      expect(world.presented).toEqual([]);
+      expect(useComposerDraftStore.getState().drafts).toEqual({});
+    });
+
+    it('cancels a pending opening when the reader changes', async () => {
+      world.canUsePrivateApi = true;
+      await mount();
+      await settle(() => {
+        ask.askDraft('Only for the first reader');
+        world.account = 'other';
+        renderer?.update(
+          <GemieAskProvider>
+            <Button />
+          </GemieAskProvider>,
+        );
+      });
+      expect(world.presented).toEqual([]);
+      expect(useComposerDraftStore.getState()).toMatchObject({ account: 'other', drafts: {} });
+      await settle(() => ask.ask());
+      expect(world.presented).toEqual([{ agent: undefined, turn: undefined }]);
+      expect(useComposerDraftStore.getState().drafts).toEqual({});
+    });
+
     it('signed out, mounts no sheet and asks Oxy to sign the person in', async () => {
       await mount();
       await settle(() => ask.ask('sindi'));

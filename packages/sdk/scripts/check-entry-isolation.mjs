@@ -414,6 +414,8 @@ for (const { entry } of ASK_ENTRIES) {
     path.join(SRC, 'components', 'GemieAskSheetLean.tsx'),
     path.join(SRC, 'components', 'GemieChatContent.tsx'),
     path.join(SRC, 'components', 'GemieChatSheet.tsx'),
+    path.join(SRC, 'runtime', 'composer-draft-store.ts'),
+    path.join(SRC, 'lib', 'activity-store.ts'),
     path.join(SRC, 'components', 'Markdown.tsx'),
     path.join(SRC, 'hooks', 'useVoiceRoom.ts'),
   ]) {
