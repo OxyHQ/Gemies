@@ -772,6 +772,35 @@ describe('POST /support/handoff', () => {
   });
 });
 
+describe('the per-address ceiling', () => {
+  it('answers 429 to a flood before it looks at credentials or bodies', async () => {
+    const app = express();
+    app.use(
+      '/support',
+      createSupportRouter({ model: async () => holder.model as never, store: {} as never }),
+    );
+    const lone = await new Promise<Server>((resolve) => {
+      const started = app.listen(0, '127.0.0.1', () => resolve(started));
+    });
+    try {
+      const url = `http://127.0.0.1:${(lone.address() as AddressInfo).port}/support/handoff`;
+      const statuses: number[] = [];
+      for (let i = 0; i < 31; i += 1) {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer expired' },
+          body: '{}',
+        });
+        statuses.push(res.status);
+      }
+      expect(statuses.slice(0, 30).every((status) => status === 401)).toBe(true);
+      expect(statuses[30]).toBe(429);
+    } finally {
+      await new Promise<void>((resolve) => lone.close(() => resolve()));
+    }
+  });
+});
+
 it('keeps a subscription fixture self-consistent', () => {
   expect(subscription().offers[0]?.current).toBe(true);
 });

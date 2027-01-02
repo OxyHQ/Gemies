@@ -47,7 +47,7 @@ export const SUPPORT_TOOL_NAMES = {
   createFeatureProposal: 'support_create_feature_proposal',
   requestRefund: 'support_request_refund',
   requestAccountDeletion: 'support_request_account_deletion',
-  handoffToHuman: 'support_handoff_to_human',
+  escalate: 'support_handoff_to_human',
 } as const;
 const NAMES = SUPPORT_TOOL_NAMES;
 
@@ -260,7 +260,7 @@ function build(context: SupportToolContext): ToolSet {
     'read',
   );
 
-  tools[NAMES.handoffToHuman] = declareToolEffect(
+  tools[NAMES.escalate] = declareToolEffect(
     tool({
       description:
         'Hand this conversation to a human teammate. Use it when the person asks for a person, when you are unsure, or when you cannot resolve it from the help centre. It creates a support ticket with this conversation attached.',
@@ -277,12 +277,12 @@ function build(context: SupportToolContext): ToolSet {
         ),
       }),
       execute: async (input: { reason: string; category: SupportCategory; email?: string }) =>
-        guarded(context, NAMES.handoffToHuman, () =>
+        guarded(context, NAMES.escalate, () =>
           fileHandoff(context, {
             category: input.category,
             reason: input.reason,
             ...(input.email ? { email: input.email } : {}),
-            toolName: NAMES.handoffToHuman,
+            toolName: NAMES.escalate,
             subjectPrefix: 'Help requested',
           }),
         ),

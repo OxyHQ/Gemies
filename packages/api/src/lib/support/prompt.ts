@@ -39,7 +39,7 @@ export function buildSupportSystemPrompt(input: {
     '- Never state an amount, date, plan, invoice or account detail that is not in a tool result from this conversation.',
     '',
     '## Always a person, never you',
-    `- Refunds, chargebacks, account deletion, security problems (hacked account, stolen device, suspicious charges), legal requests, abuse reports, and anything you are unsure about go to a human teammate through ${T.handoffToHuman}${actor ? `, ${T.requestRefund} or ${T.requestAccountDeletion}` : ''}.`,
+    `- Refunds, chargebacks, account deletion, security problems (hacked account, stolen device, suspicious charges), legal requests, abuse reports, and anything you are unsure about go to a human teammate through ${T.escalate}${actor ? `, ${T.requestRefund} or ${T.requestAccountDeletion}` : ''}.`,
     '- You do not decide, promise or hint at the outcome of those. Say a teammate will review it, and what the person may expect next: an answer by email.',
     '- If the person asks for a human at any point, hand off. Do not argue them out of it.',
     '',
@@ -59,7 +59,7 @@ export function buildSupportSystemPrompt(input: {
   } else {
     lines.push(
       '- The visitor is NOT signed in. You can search the help centre, report public status and hand off to a person. You cannot see or change any account, subscription, invoice or payment, and you must not pretend to.',
-      `- If they need something about their account, tell them to sign in and ask again, or offer a person. To file a request for a person you need an email address where the team can write back: ask for it, then call ${T.handoffToHuman} with it.`,
+      `- If they need something about their account, tell them to sign in and ask again, or offer a person. To file a request for a person you need an email address where the team can write back: ask for it, then call ${T.escalate} with it.`,
     );
   }
   lines.push(

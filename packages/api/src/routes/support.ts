@@ -29,6 +29,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import cors from 'cors';
+import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 import express, {
   type NextFunction,
   type Request,
@@ -252,6 +253,24 @@ function subjectsOf(
   ];
 }
 
+/**
+ * A coarse ceiling per address, before anything else is done for the request: it covers the
+ * credential check (`identify`) and the body work, which the finer pacing below (per session, per
+ * account, daily; `lib/support/rate-limit.ts`, shared across tasks) only reaches after. It is
+ * per process and generous on purpose: a shared office address is many people, and what it must
+ * stop is a flood, not a busy NAT.
+ */
+function addressCeiling(limit: number) {
+  return rateLimit({
+    windowMs: 60_000,
+    limit,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    keyGenerator: (req) => ipKeyGenerator(req.ip ?? ''),
+    handler: (_req, res) => retryAfter(res, 60),
+  });
+}
+
 /* -------------------------------------------------------------------------- */
 /*  The router                                                                 */
 /* -------------------------------------------------------------------------- */
@@ -299,228 +318,249 @@ function sse(res: Response) {
 export function createSupportRouter(deps: SupportRouterDeps = defaultDeps()): Router {
   const router = Router();
   const { store } = deps;
+  // One budget per router, not per process: each has its own counters.
+  const chatCeiling = addressCeiling(120);
+  const handoffCeiling = addressCeiling(30);
 
   router.get('/embed.js', serveEmbed(deps.embedCandidates));
 
   router.use(supportCors);
   router.use(express.json({ limit: '256kb' }));
 
-  router.post('/chat', identify, async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      const parsed = chatBodySchema.safeParse(req.body);
-      if (!parsed.success) {
-        return fail(res, 400, 'invalid_request', 'The request is not what support expects.');
-      }
-      const body = parsed.data;
-      const tenant = resolveTenant(req, res, body.tenantId);
-      if (!tenant) return;
-
-      const actor = actorOf(req);
-      const limits = actor ? tenant.signedIn : tenant.anonymous;
-
-      let messages: ReturnType<typeof boundMessages>;
+  router.post(
+    '/chat',
+    chatCeiling,
+    identify,
+    async (req: Request, res: Response, next: NextFunction) => {
       try {
-        messages = boundMessages(body.messages, limits);
+        const parsed = chatBodySchema.safeParse(req.body);
+        if (!parsed.success) {
+          return fail(res, 400, 'invalid_request', 'The request is not what support expects.');
+        }
+        const body = parsed.data;
+        const tenant = resolveTenant(req, res, body.tenantId);
+        if (!tenant) return;
+
+        const actor = actorOf(req);
+        const limits = actor ? tenant.signedIn : tenant.anonymous;
+
+        let messages: ReturnType<typeof boundMessages>;
+        try {
+          messages = boundMessages(body.messages, limits);
+        } catch (error) {
+          if (error instanceof SupportInputError) {
+            return fail(
+              res,
+              error.code === 'bad_order' || error.code === 'no_messages' ? 400 : 413,
+              error.code,
+              error.message,
+            );
+          }
+          throw error;
+        }
+
+        const admission = await admitSupportRequest(
+          'chat',
+          subjectsOf(req, actor, body.sessionId),
+          {
+            perMinute: limits.perMinute,
+            perDay: limits.perDay,
+          },
+        );
+        if (!admission.allowed) return retryAfter(res, admission.retryAfterSeconds);
+
+        const conversationId = body.conversationId ?? `support_${randomUUID().replaceAll('-', '')}`;
+        const controller = new AbortController();
+        res.on('close', () => controller.abort());
+
+        // The notice version shown is recorded before the model is asked anything: a turn that
+        // fails or is abandoned still happened, and what the person was told is on the record.
+        await store
+          .audit({
+            tenantId: tenant.id,
+            conversationId,
+            userId: actor?.userId ?? null,
+            action: 'chat_turn',
+            aiNoticeVersion: body.aiNoticeVersion,
+            metadata: {
+              signedIn: actor !== null,
+              locale: body.locale,
+              messages: messages.length,
+              sessionId: body.sessionId,
+            },
+          })
+          .catch((err: unknown) =>
+            log.general.error({ err }, 'Support could not audit a chat turn'),
+          );
+
+        const stream = sse(res);
+        stream.event('alia.conversation', { conversationId });
+        const id = `chatcmpl-${randomUUID()}`;
+        const created = Math.floor(Date.now() / 1000);
+        const chunk = (delta: Record<string, unknown>, finish: string | null) => ({
+          id,
+          object: 'chat.completion.chunk',
+          created,
+          model: 'support',
+          choices: [{ index: 0, delta, finish_reason: finish }],
+        });
+
+        try {
+          const result = await runSupportTurn(
+            {
+              tenant,
+              actor,
+              account: actor ? (deps.account ?? oxyAccountPort)(req, actor.userId) : null,
+              locale: body.locale,
+              aiNoticeVersion: body.aiNoticeVersion,
+              clientContext: body.clientContext
+                ? untrustedPlainText(body.clientContext, 200) || null
+                : null,
+              sessionId: body.sessionId,
+              conversationId,
+              messages,
+              store,
+              admitHandoff: async () =>
+                (
+                  await admitSupportRequest('handoff', subjectsOf(req, actor, body.sessionId), {
+                    perMinute: 5,
+                    perDay: limits.handoffsPerDay,
+                  })
+                ).allowed,
+              ...(deps.fetcher ? { fetcher: deps.fetcher } : {}),
+              signal: controller.signal,
+            },
+            deps.model,
+            { text: (delta) => stream.data(chunk({ content: delta }, null)) },
+          );
+          if (result.approval) {
+            stream.event('alia.approval', {
+              approvalId: result.approval.id,
+              conversationId,
+              ...result.approval,
+            });
+          }
+          for (const name of new Set(result.toolsCalled)) {
+            await store
+              .audit({
+                tenantId: tenant.id,
+                conversationId,
+                userId: actor?.userId ?? null,
+                action: 'tool_call',
+                toolName: name,
+                aiNoticeVersion: body.aiNoticeVersion,
+              })
+              .catch((err: unknown) =>
+                log.general.error({ err }, 'Support could not audit a tool'),
+              );
+          }
+          stream.data(chunk({}, 'stop'));
+          stream.data('[DONE]');
+        } catch (error) {
+          if (!controller.signal.aborted) {
+            log.general.error(
+              { err: error, tenant: tenant.id, conversationId },
+              'Support turn failed',
+            );
+            stream.event('alia.error', {
+              error: {
+                code: 'support_unavailable',
+                message: 'The assistant could not finish its answer.',
+              },
+            });
+          }
+        }
+        res.end();
       } catch (error) {
-        if (error instanceof SupportInputError) {
+        if (res.headersSent) {
+          res.end();
+          return;
+        }
+        next(error);
+      }
+    },
+  );
+
+  router.post(
+    '/handoff',
+    handoffCeiling,
+    identify,
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const parsed = handoffBodySchema.safeParse(req.body);
+        if (!parsed.success) {
+          return fail(res, 400, 'invalid_request', 'The request is not what support expects.');
+        }
+        const body = parsed.data;
+        const tenant = resolveTenant(req, res, body.tenantId);
+        if (!tenant) return;
+
+        const actor = actorOf(req);
+        const email = actor ? actor.email : (body.email ?? null);
+        if (!actor && !email) {
           return fail(
             res,
-            error.code === 'bad_order' || error.code === 'no_messages' ? 400 : 413,
-            error.code,
-            error.message,
+            400,
+            'email_required',
+            'Leave an email address so the team can write back.',
           );
         }
-        throw error;
-      }
 
-      const admission = await admitSupportRequest('chat', subjectsOf(req, actor, body.sessionId), {
-        perMinute: limits.perMinute,
-        perDay: limits.perDay,
-      });
-      if (!admission.allowed) return retryAfter(res, admission.retryAfterSeconds);
+        const limits = actor ? tenant.signedIn : tenant.anonymous;
+        const admission = await admitSupportRequest(
+          'handoff',
+          subjectsOf(req, actor, body.sessionId),
+          { perMinute: 3, perDay: limits.handoffsPerDay },
+        );
+        if (!admission.allowed) return retryAfter(res, admission.retryAfterSeconds);
 
-      const conversationId = body.conversationId ?? `support_${randomUUID().replaceAll('-', '')}`;
-      const controller = new AbortController();
-      res.on('close', () => controller.abort());
+        const transcript = body.transcript
+          .filter((message) => message.content.length <= limits.maxMessageChars)
+          .map((message) => ({
+            senderType: message.role === 'user' ? ('customer' as const) : ('ai' as const),
+            senderId: message.role === 'user' ? (actor?.userId ?? null) : null,
+            senderName: message.role === 'user' ? (actor?.name ?? null) : 'AI assistant',
+            body: message.content,
+          }));
+        const firstUser = body.transcript.find((message) => message.role === 'user')?.content;
+        const reason = body.reason ? untrustedPlainText(body.reason, 1_000) : null;
+        const subjectText = untrustedPlainText(reason ?? firstUser ?? '', 90);
 
-      // The notice version shown is recorded before the model is asked anything: a turn that
-      // fails or is abandoned still happened, and what the person was told is on the record.
-      await store
-        .audit({
-          tenantId: tenant.id,
-          conversationId,
-          userId: actor?.userId ?? null,
-          action: 'chat_turn',
-          aiNoticeVersion: body.aiNoticeVersion,
-          metadata: {
-            signedIn: actor !== null,
-            locale: body.locale,
-            messages: messages.length,
-            sessionId: body.sessionId,
-          },
-        })
-        .catch((err: unknown) => log.general.error({ err }, 'Support could not audit a chat turn'));
-
-      const stream = sse(res);
-      stream.event('alia.conversation', { conversationId });
-      const id = `chatcmpl-${randomUUID()}`;
-      const created = Math.floor(Date.now() / 1000);
-      const chunk = (delta: Record<string, unknown>, finish: string | null) => ({
-        id,
-        object: 'chat.completion.chunk',
-        created,
-        model: 'support',
-        choices: [{ index: 0, delta, finish_reason: finish }],
-      });
-
-      try {
-        const result = await runSupportTurn(
+        const ticket = await store.createTicket(
           {
-            tenant,
-            actor,
-            account: actor ? (deps.account ?? oxyAccountPort)(req, actor.userId) : null,
-            locale: body.locale,
-            aiNoticeVersion: body.aiNoticeVersion,
-            clientContext: body.clientContext
-              ? untrustedPlainText(body.clientContext, 200) || null
-              : null,
+            tenantId: tenant.id,
+            conversationId: body.conversationId ?? null,
             sessionId: body.sessionId,
-            conversationId,
-            messages,
-            store,
-            admitHandoff: async () =>
-              (
-                await admitSupportRequest('handoff', subjectsOf(req, actor, body.sessionId), {
-                  perMinute: 5,
-                  perDay: limits.handoffsPerDay,
-                })
-              ).allowed,
-            ...(deps.fetcher ? { fetcher: deps.fetcher } : {}),
-            signal: controller.signal,
+            userId: actor?.userId ?? null,
+            requesterEmail: email,
+            requesterName: actor?.name ?? null,
+            category: 'general',
+            subject: subjectText === '' ? 'Help requested' : `Help requested: ${subjectText}`,
+            reason,
+            aiNoticeVersion: body.aiNoticeVersion,
+            locale: body.locale,
+            clientContext: body.clientContext ? untrustedPlainText(body.clientContext, 200) : null,
           },
-          deps.model,
-          { text: (delta) => stream.data(chunk({ content: delta }, null)) },
+          transcript,
+          {
+            conversationId: body.conversationId ?? null,
+            userId: actor?.userId ?? null,
+            action: 'handoff_created',
+            aiNoticeVersion: body.aiNoticeVersion,
+            metadata: { channel: 'widget', via: 'handoff_endpoint', messages: transcript.length },
+          },
         );
-        if (result.approval) {
-          stream.event('alia.approval', {
-            approvalId: result.approval.id,
-            conversationId,
-            ...result.approval,
-          });
-        }
-        for (const name of new Set(result.toolsCalled)) {
-          await store
-            .audit({
-              tenantId: tenant.id,
-              conversationId,
-              userId: actor?.userId ?? null,
-              action: 'tool_call',
-              toolName: name,
-              aiNoticeVersion: body.aiNoticeVersion,
-            })
-            .catch((err: unknown) => log.general.error({ err }, 'Support could not audit a tool'));
-        }
-        stream.data(chunk({}, 'stop'));
-        stream.data('[DONE]');
+        res.status(200).json({
+          ok: true,
+          ticketId: ticket.id,
+          status: 'open',
+          ...(body.conversationId ? { conversationId: body.conversationId } : {}),
+        });
       } catch (error) {
-        if (!controller.signal.aborted) {
-          log.general.error(
-            { err: error, tenant: tenant.id, conversationId },
-            'Support turn failed',
-          );
-          stream.event('alia.error', {
-            error: {
-              code: 'support_unavailable',
-              message: 'The assistant could not finish its answer.',
-            },
-          });
-        }
+        next(error);
       }
-      res.end();
-    } catch (error) {
-      if (res.headersSent) {
-        res.end();
-        return;
-      }
-      next(error);
-    }
-  });
-
-  router.post('/handoff', identify, async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      const parsed = handoffBodySchema.safeParse(req.body);
-      if (!parsed.success) {
-        return fail(res, 400, 'invalid_request', 'The request is not what support expects.');
-      }
-      const body = parsed.data;
-      const tenant = resolveTenant(req, res, body.tenantId);
-      if (!tenant) return;
-
-      const actor = actorOf(req);
-      const email = actor ? actor.email : (body.email ?? null);
-      if (!actor && !email) {
-        return fail(
-          res,
-          400,
-          'email_required',
-          'Leave an email address so the team can write back.',
-        );
-      }
-
-      const limits = actor ? tenant.signedIn : tenant.anonymous;
-      const admission = await admitSupportRequest(
-        'handoff',
-        subjectsOf(req, actor, body.sessionId),
-        { perMinute: 3, perDay: limits.handoffsPerDay },
-      );
-      if (!admission.allowed) return retryAfter(res, admission.retryAfterSeconds);
-
-      const transcript = body.transcript
-        .filter((message) => message.content.length <= limits.maxMessageChars)
-        .map((message) => ({
-          senderType: message.role === 'user' ? ('customer' as const) : ('ai' as const),
-          senderId: message.role === 'user' ? (actor?.userId ?? null) : null,
-          senderName: message.role === 'user' ? (actor?.name ?? null) : 'AI assistant',
-          body: message.content,
-        }));
-      const firstUser = body.transcript.find((message) => message.role === 'user')?.content;
-      const reason = body.reason ? untrustedPlainText(body.reason, 1_000) : null;
-      const subjectText = untrustedPlainText(reason ?? firstUser ?? '', 90);
-
-      const ticket = await store.createTicket(
-        {
-          tenantId: tenant.id,
-          conversationId: body.conversationId ?? null,
-          sessionId: body.sessionId,
-          userId: actor?.userId ?? null,
-          requesterEmail: email,
-          requesterName: actor?.name ?? null,
-          category: 'general',
-          subject: subjectText === '' ? 'Help requested' : `Help requested: ${subjectText}`,
-          reason,
-          aiNoticeVersion: body.aiNoticeVersion,
-          locale: body.locale,
-          clientContext: body.clientContext ? untrustedPlainText(body.clientContext, 200) : null,
-        },
-        transcript,
-        {
-          conversationId: body.conversationId ?? null,
-          userId: actor?.userId ?? null,
-          action: 'handoff_created',
-          aiNoticeVersion: body.aiNoticeVersion,
-          metadata: { channel: 'widget', via: 'handoff_endpoint', messages: transcript.length },
-        },
-      );
-      res.status(200).json({
-        ok: true,
-        ticketId: ticket.id,
-        status: 'open',
-        ...(body.conversationId ? { conversationId: body.conversationId } : {}),
-      });
-    } catch (error) {
-      next(error);
-    }
-  });
+    },
+  );
 
   return router;
 }
