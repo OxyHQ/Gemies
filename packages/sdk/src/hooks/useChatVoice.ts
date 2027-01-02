@@ -25,6 +25,8 @@ export interface UseChatVoiceOptions {
   agentId: string | undefined;
   /** Whether the screen holding the chat is the one on show. A live call ends when it is not. */
   isFocused: boolean;
+  /** The sheet owns its conversation without handing off a call through navigation. */
+  inSheet?: boolean;
   /** Makes the conversation a call lives in when none is open (after the gate). */
   ensureConversation: () => Promise<string | undefined>;
   messages: Message[];
@@ -49,6 +51,7 @@ export function useChatVoice({
   conversationId,
   agentId,
   isFocused,
+  inSheet,
   ensureConversation,
   messages,
   setMessages,
@@ -64,23 +67,26 @@ export function useChatVoice({
 
   const refreshConversation = useRefreshConversation();
 
-  const launcher = useVoiceLauncher({
-    apiUrl: runtime.apiUrl,
-    conversationId,
-    agentId,
-    accountId: user?.id ?? null,
-    locale: runtime.speech.language,
-    voice: runtime.speech.voice,
-    resolveConversation: ensureConversation,
-    onMessagesSaved: refreshConversation,
-    isFocused,
-    ...launcherOptions,
-    // The call's transcript is in the thread, whatever else the host refreshes.
-    onCallEnded: () => {
-      if (conversationId !== undefined) refreshConversation(conversationId);
-      onCallEnded?.();
+  const launcher = useVoiceLauncher(
+    {
+      apiUrl: runtime.apiUrl,
+      conversationId,
+      agentId,
+      accountId: user?.id ?? null,
+      locale: runtime.speech.language,
+      voice: runtime.speech.voice,
+      resolveConversation: ensureConversation,
+      onMessagesSaved: refreshConversation,
+      isFocused,
+      ...launcherOptions,
+      // The call's transcript is in the thread, whatever else the host refreshes.
+      onCallEnded: () => {
+        if (conversationId !== undefined) refreshConversation(conversationId);
+        onCallEnded?.();
+      },
     },
-  });
+    inSheet,
+  );
   const { isActive, state, start } = launcher;
   const agentState = state?.agentState;
 

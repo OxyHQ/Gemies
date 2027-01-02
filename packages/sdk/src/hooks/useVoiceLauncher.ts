@@ -12,9 +12,15 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useStore } from 'zustand';
 import { toast } from '@oxy.so/bloom/toast';
 import { useLabels, type VoiceBlockReason } from '../lib/labels';
-import { isRequestFor, useVoiceCallRequests } from '../lib/voice-call-request';
+import {
+  CALL_REQUEST_TTL_MS,
+  createVoiceCallRequests,
+  isRequestFor,
+  useVoiceCallRequests,
+} from '../lib/voice-call-request';
 import type { VoiceNotice, VoiceSessionProps, VoiceSessionState } from '../types';
 
 export interface UseVoiceLauncherOptions {
@@ -74,7 +80,10 @@ export function toastNotice({ kind, text }: VoiceNotice): void {
   else toast.info(text);
 }
 
-export function useVoiceLauncher(options: UseVoiceLauncherOptions = {}): VoiceLauncher {
+export function useVoiceLauncher(
+  options: UseVoiceLauncherOptions = {},
+  inSheet = false,
+): VoiceLauncher {
   const labels = useLabels();
   const {
     apiUrl,
@@ -92,6 +101,19 @@ export function useVoiceLauncher(options: UseVoiceLauncherOptions = {}): VoiceLa
     isFocused = true,
   } = options;
   const [isActive, setIsActive] = useState(false);
+  // A route may deliberately hand its request to a different screen. A sheet owns its
+  // conversation itself. Never leave a pending dial for another surface after a close.
+  const [requests] = useState(() => (inSheet ? createVoiceCallRequests() : useVoiceCallRequests));
+  const pending = useRef<{ accountId: string | null; at: number } | null>(null);
+  const live = useRef(false);
+  useEffect(() => {
+    if (!inSheet || !isFocused) return;
+    return () => {
+      if (pending.current?.accountId === accountId) pending.current = null;
+      const store = requests.getState();
+      if (store.request?.accountId === accountId) store.clear();
+    };
+  }, [inSheet, accountId, isFocused, requests]);
   const [state, setState] = useState<VoiceSessionState | null>(null);
   const latest = useRef({
     canStartVoice,
@@ -115,13 +137,17 @@ export function useVoiceLauncher(options: UseVoiceLauncherOptions = {}): VoiceLa
   }, []);
 
   const end = useCallback(() => {
+    pending.current = null;
+    if (inSheet) requests.getState().clear();
+    if (!live.current) return;
+    live.current = false;
     setIsActive(false);
     setState(null);
     latest.current.onCallEnded?.();
-  }, []);
+  }, [inSheet, requests]);
 
   const start = useCallback(async () => {
-    if (isActive || !isFocused) return;
+    if (live.current || isActive || !isFocused || pending.current) return;
     const reason = latest.current.canStartVoice?.() ?? null;
     if (reason !== null) {
       notify({
@@ -132,19 +158,34 @@ export function useVoiceLauncher(options: UseVoiceLauncherOptions = {}): VoiceLa
       return;
     }
     // The gate first: a call that may not open must not leave an empty conversation behind.
-    const home = conversationId ?? (await latest.current.resolveConversation?.());
-    if (home === undefined) return;
+    const dial = { accountId, at: Date.now() };
+    pending.current = dial;
+    let home: string | undefined;
+    try {
+      home = conversationId ?? (await latest.current.resolveConversation?.());
+      if (home === undefined || pending.current !== dial) return;
+      if (inSheet && Date.now() - dial.at > CALL_REQUEST_TTL_MS) return;
+    } finally {
+      if (pending.current === dial) pending.current = null;
+    }
     // The call opens where its conversation is shown (see `useVoiceCallRequests`): here, at once,
     // when it already is; wherever the host takes the new conversation, when it was just made.
-    useVoiceCallRequests.getState().ask(home, accountId);
-  }, [isActive, isFocused, conversationId, accountId, notify]);
+    requests.getState().ask(home, accountId);
+  }, [isActive, isFocused, conversationId, accountId, notify, requests, inSheet]);
 
-  const request = useVoiceCallRequests((store) => store.request);
+  const request = useStore(requests, (store) => store.request);
   useEffect(() => {
-    if (isActive || !isFocused || !isRequestFor(request, conversationId, accountId)) return;
-    useVoiceCallRequests.getState().clear();
+    if (
+      isActive ||
+      !isFocused ||
+      request !== requests.getState().request ||
+      !isRequestFor(request, conversationId, accountId)
+    )
+      return;
+    live.current = true;
+    requests.getState().clear();
     setIsActive(true);
-  }, [request, isActive, isFocused, conversationId, accountId]);
+  }, [request, isActive, isFocused, conversationId, accountId, requests]);
 
   // A call belongs to one account and one conversation, on the screen that shows it: it ends when
   // the screen goes out of focus, the account changes, or the screen moves to another conversation.

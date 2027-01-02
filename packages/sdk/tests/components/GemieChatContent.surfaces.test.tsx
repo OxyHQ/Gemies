@@ -1,5 +1,6 @@
 import { DataProvider, Store } from '@oxy.so/bloom-data';
 import React from 'react';
+import type { View } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -36,6 +37,12 @@ const world = vi.hoisted(() => ({
     | import('../../src/components/diff/diff-comments-context').DiffCommentsDraft,
   clearError: vi.fn(),
   signedIn: true,
+  reader: 'u1',
+  background: new Set<(value: string) => void>(),
+  detached: vi.fn(),
+  dialed: vi.fn(),
+  hungUp: vi.fn(),
+  creation: null as Promise<{ id: string }> | null,
   /** The mic button the composer was given while no call is open. */
   startVoice: null as null | (() => void),
   composer: { mounts: 0, unmounts: 0, props: null as null | Record<string, any> },
@@ -55,8 +62,51 @@ vi.mock('react-native', async () => ({
   ...(await import('../support/style-stubs')).reactNativeStyles,
   View: 'View',
   Text: 'Text',
+  useWindowDimensions: () => ({ width: 390, height: 780 }),
+  AppState: {
+    currentState: 'active',
+    addEventListener: (_: string, listener: (value: string) => void) => {
+      world.background.add(listener);
+      return { remove: () => world.background.delete(listener) };
+    },
+  },
 }));
-vi.mock('react-native-reanimated', () => ({}));
+vi.mock('react-native-reanimated', () => ({ useSharedValue: (value: number) => ({ value }) }));
+vi.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
+vi.mock('@oxy.so/bloom/theme', async () => ({
+  ...(await import('../support/style-stubs')).bloomTokenStyles,
+  useTheme: () => ({ isDark: false }),
+}));
+vi.mock('@oxy.so/bloom/styles', () => ({ BREAKPOINTS: { md: 768 } }));
+vi.mock('@oxy.so/bloom/icons/RiArrowDownSLine', () => ({ RiArrowDownSLine: () => null }));
+vi.mock('../../src/components/GemieChatHeader', () => ({
+  GemieChatHeader: ({ trailing }: { trailing?: React.ReactNode }) => trailing ?? null,
+}));
+vi.mock('../../src/components/GemieRecentConversations', () => ({
+  GemieRecentConversations: () => null,
+}));
+vi.mock('../../src/components/thought/ThoughtPanel', () => ({ ThoughtPanel: () => null }));
+vi.mock('../../src/hooks/useShareHandler', () => ({ useShareHandler: () => undefined }));
+// A closed Bloom sheet unmounts every descendant, including the visual thread and its input.
+vi.mock('@oxy.so/bloom/bottom-sheet', () => ({
+  BottomSheet: React.forwardRef(function Sheet(
+    props: { children: React.ReactNode; open?: boolean; onDismiss?: () => void },
+    ref,
+  ) {
+    const [open, set] = React.useState(!!props.open);
+    React.useImperativeHandle(ref, () => ({
+      present: () => set(true),
+      dismiss: () => {
+        if (!open) return;
+        set(false);
+        props.onDismiss?.();
+      },
+    }));
+    return open ? React.createElement('section', props) : null;
+  }),
+}));
 vi.mock('../../src/lib/flights', () => ({
   GemieFlightsProvider: ({ children }: { children: React.ReactNode }) => children,
   ANCHORS: {
@@ -75,6 +125,7 @@ vi.mock('../../src/runtime/agents', async (importOriginal) => ({
 }));
 vi.mock('../../src/runtime/oxy-files', () => ({ useDocumentUpload: () => async () => 'file-1' }));
 vi.mock('@oxy.so/bloom/agent-avatar', () => ({
+  AgentAvatarProvider: ({ children }: { children: React.ReactNode }) => children,
   AgentAvatar: () => null,
   avatarBodyHex: () => '#00c972',
   resolveAvatarCharacter: (character: unknown) => character,
@@ -83,8 +134,15 @@ vi.mock('@oxy.so/bloom/icons/RiFileTextLine', () => ({ RiFileTextLine: () => nul
 vi.mock('@oxy.so/services/ui/client', async () => ({
   ...(await import('../support/app-assertion-host')).hostWithoutAppAssertion,
   useOxy: () => ({
-    user: world.signedIn ? { id: 'u1' } : null,
+    currentLanguage: 'en',
+    user: world.signedIn ? { id: world.reader } : null,
     isAuthenticated: world.signedIn,
+  }),
+  useAuth: () => ({
+    canUsePrivateApi: world.signedIn,
+    user: world.signedIn ? { id: world.reader } : undefined,
+    isPrivateApiPending: false,
+    signIn: async () => undefined,
   }),
 }));
 vi.mock('@oxy.so/core', () => ({ getAccountDisplayName: () => 'Nate' }));
@@ -107,14 +165,18 @@ vi.mock('@oxy.so/bloom/button', () => ({
 }));
 vi.mock('@oxy.so/bloom/ai-chat', () => ({
   AiChatContainer: ({
+    header,
+    actions,
     composer,
     background,
     children,
   }: {
+    header?: React.ReactNode;
+    actions?: React.ReactNode;
     composer: React.ReactNode;
     background: React.ReactNode;
     children: React.ReactNode;
-  }) => React.createElement('Container', null, background, children, composer),
+  }) => React.createElement('Container', null, header, actions, background, children, composer),
 }));
 vi.mock('@oxy.so/bloom/avatar-flight', () => ({
   AvatarFlightLayer: () => null,
@@ -173,6 +235,12 @@ vi.mock('../../src/components/VoiceModeIcon', () => ({ VoiceModeIcon: () => null
 vi.mock('../../src/components/voice/GemieVoiceCall', () => ({
   GemieVoiceCall: (props: Record<string, unknown>) => {
     world.call = props;
+    React.useEffect(() => {
+      world.dialed();
+      return () => {
+        world.hungUp();
+      };
+    }, []);
     return React.createElement('VoiceCall', props);
   },
 }));
@@ -210,6 +278,7 @@ vi.mock('../../src/runtime/use-conversation-stream', () => ({
     clearError: world.clearError,
     setMessages: () => {},
     stop: world.stopped,
+    detach: world.detached,
     suggestedNewConversation: world.suggested,
     dismissSuggestedNewConversation: () => {},
     agentRun: null,
@@ -226,7 +295,7 @@ vi.mock('../../src/runtime/conversations', () => ({
   useCreateConversation: () => ({
     run: async (params: Record<string, unknown>) => {
       world.created.push(params);
-      return { id: 'made' };
+      return world.creation ?? { id: 'made' };
     },
   }),
   useDeleteConversation: () => ({ run: async () => {} }),
@@ -254,6 +323,8 @@ import {
   splitTurnText,
 } from '../../src/runtime/thread/diff-comments';
 import { GemieRuntimeProvider } from '../../src/runtime/config';
+import { GemieAskProvider, useAskGemie, useAskGemieLauncher } from '../../src/ask-lean';
+import type { VoiceSessionProps, VoiceSessionState } from '../../src/types';
 
 /** The chat as the root entry exports it: with the (mocked) call handed down. */
 const GemieChatContent = withVoiceCall(TextChatContent, 'GemieChatContent');
@@ -289,6 +360,11 @@ beforeEach(() => {
   world.outcome = 'sent';
   world.diffDraft = null;
   world.signedIn = true;
+  world.reader = 'u1';
+  world.dialed.mockClear();
+  world.hungUp.mockClear();
+  world.creation = null;
+  world.detached.mockClear();
   world.startVoice = null;
   world.composer = { mounts: 0, unmounts: 0, props: null };
   world.field = [];
@@ -305,6 +381,374 @@ beforeEach(() => {
 afterEach(() => {
   act(() => renderer?.unmount());
   renderer = undefined;
+});
+
+let commands: ReturnType<typeof useAskGemie>;
+let minimized: ReturnType<typeof useAskGemieLauncher>;
+function Launcher({ visible }: { visible: boolean }) {
+  commands = useAskGemie();
+  minimized = useAskGemieLauncher({ visible });
+  return null;
+}
+
+describe('the public Ask launcher with its real session and a simulated room', () => {
+  const data = new Store();
+  function app(visible = true, key = 'home', blocked = false) {
+    return (
+      <DataProvider store={data}>
+        <GemieAskProvider
+          preload={false}
+          voice={blocked ? { canStartVoice: () => 'plan-required' } : {}}
+        >
+          <Launcher key={key} visible={visible} />
+        </GemieAskProvider>
+      </DataProvider>
+    );
+  }
+  const open = async (visible = true, blocked = false) => {
+    await act(async () => {
+      renderer = TestRenderer.create(app(visible, 'home', blocked));
+      await import('../../src/components/GemieAskSheetLean');
+    });
+  };
+  const sheets = () => renderer?.root.findAllByType('section');
+  const buttons = () => renderer?.root.findAllByType('Button' as never) ?? [];
+  const room = () => world.call as unknown as VoiceSessionProps;
+
+  it('takes the current launcher ref on each press and preserves personal text', async () => {
+    const home = React.createRef<React.ComponentRef<typeof View>>();
+    const profile = React.createRef<React.ComponentRef<typeof View>>();
+    await open();
+    await act(async () => commands.openLauncher(home, 'An editable prompt'));
+    expect(sheets()?.[0].props.origin).toBe(home);
+    expect(composer().value).toBe('An editable prompt');
+    act(() => composer().onValueChange('My changes'));
+    act(() => commands.dismiss());
+    await act(async () => commands.openLauncher(profile, 'Another prompt'));
+    expect(sheets()?.[0].props.origin).toBe(profile);
+    expect(composer().value).toBe('My changes');
+    expect(world.appended).toEqual([]);
+    act(() => commands.dismiss());
+    await act(async () => commands.ask());
+    expect(sheets()?.[0].props.origin).toBeUndefined();
+  });
+
+  it('resumes a minimized call from the new launcher without applying its suggestion', async () => {
+    const profile = React.createRef<React.ComponentRef<typeof View>>();
+    await open();
+    await act(async () => commands.startVoice());
+    act(() => commands.minimize());
+    act(() => commands.openLauncher(profile, 'Ignored'));
+    expect(sheets()?.[0].props.origin).toBe(profile);
+    expect(minimized).toBeNull();
+    expect(world.dialed).toHaveBeenCalledTimes(1);
+    expect(useComposerDraftStore.getState().drafts).toEqual({});
+    act(() => commands.minimize());
+    act(() => commands.resumeSession());
+    expect(sheets()?.[0].props.origin).toBeUndefined();
+    expect(world.dialed).toHaveBeenCalledTimes(1);
+    expect(world.appended).toEqual([]);
+  });
+
+  it('keeps one room through minimization, follows the speaker, mutes and hangs up', async () => {
+    await open();
+    expect(sheets()).toHaveLength(0);
+    expect(world.dialed).not.toHaveBeenCalled();
+    await act(async () => commands.startVoice());
+    expect(sheets()).toHaveLength(1);
+    expect(world.dialed).toHaveBeenCalledTimes(1);
+    expect(room().conversationId).toBe('made');
+    expect(minimized).toBeNull();
+    const toggleMute = vi.fn();
+    const state: VoiceSessionState = {
+      isConnected: true,
+      agentState: 'listening',
+      callState: { kind: 'user-speaking' },
+      isMuted: false,
+      toggleMute,
+      waveAmplitude: { value: 0 } as VoiceSessionState['waveAmplitude'],
+      messages: [
+        { id: 'p', role: 'user', content: '  Hello there ', isStreaming: true, timestamp: 1 },
+      ],
+    };
+    act(() => room().onStateChange(state));
+    const button = buttons().find(
+      (item) => item.props.accessibilityLabel === 'Minimize and keep the call active',
+    );
+    expect(button).toBeDefined();
+    act(() => button?.props.onPress());
+    expect(sheets()).toHaveLength(0);
+    expect(world.hungUp).not.toHaveBeenCalled();
+    expect(commands.canSuggestDraft).toBe(false);
+    expect(minimized).toEqual({
+      mode: 'voice',
+      role: 'user',
+      speaker: 'user',
+      phraseId: 'user-p',
+      text: 'Hello there ',
+      isFinal: false,
+      isMuted: false,
+    });
+    act(() => commands.toggleMute());
+    expect(toggleMute).toHaveBeenCalledTimes(1);
+    act(() =>
+      room().onStateChange({
+        ...state,
+        isMuted: true,
+        callState: { kind: 'speaking' },
+        messages: [{ ...state.messages[0], isStreaming: false }],
+      }),
+    );
+    expect(minimized).toMatchObject({
+      text: 'Hello there',
+      role: 'user',
+      speaker: 'alia',
+      isFinal: true,
+      isMuted: true,
+    });
+    act(() => renderer?.update(app(true, 'resized')));
+    expect(world.hungUp).not.toHaveBeenCalled();
+    act(() => commands.resumeSession());
+    expect(minimized).toBeNull();
+    expect(sheets()).toHaveLength(1);
+    expect(world.dialed).toHaveBeenCalledTimes(1);
+    expect(world.created).toHaveLength(1);
+    act(() => commands.minimize());
+    act(() => commands.endVoice());
+    expect(world.hungUp).toHaveBeenCalledTimes(1);
+    expect(minimized).toBeNull();
+    expect(world.appended).toEqual([]);
+    expect(commands.canSuggestDraft).toBe(true);
+  });
+
+  it.each(['indicator', 'background', 'account', 'sign-out', 'dismiss'] as const)(
+    'releases the hidden room on %s',
+    async (reason) => {
+      await open();
+      await act(async () => commands.startVoice());
+      act(() => commands.minimize());
+      expect(minimized?.mode).toBe('voice');
+      act(() => {
+        if (reason === 'indicator') renderer?.update(app(false));
+        if (reason === 'background')
+          for (const listener of world.background) listener('background');
+        if (reason === 'account') {
+          world.reader = 'other';
+          renderer?.update(app());
+        }
+        if (reason === 'sign-out') {
+          world.signedIn = false;
+          renderer?.update(app());
+        }
+        if (reason === 'dismiss') commands.dismiss();
+      });
+      expect(world.hungUp).toHaveBeenCalledTimes(1);
+      expect(minimized).toBeNull();
+      act(() => commands.resumeSession());
+      expect(sheets()).toHaveLength(0);
+      expect(world.dialed).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('keeps the call in front without an indicator, and a regular dismissal hangs up', async () => {
+    await open(false);
+    await act(async () => commands.startVoice());
+    act(() => commands.minimize());
+    expect(sheets()).toHaveLength(1);
+    expect(minimized).toBeNull();
+    act(() => commands.dismiss());
+    expect(world.hungUp).toHaveBeenCalledTimes(1);
+    expect(sheets()).toHaveLength(0);
+  });
+
+  it('treats Back as a definitive close, even when there is a launcher', async () => {
+    await open();
+    await act(async () => commands.startVoice());
+    act(() => {
+      expect(sheets()?.[0].props.onDismissAttempt('back')).toBe(true);
+      sheets()?.[0].props.onDismiss();
+    });
+    expect(world.hungUp).toHaveBeenCalledTimes(1);
+    expect(minimized).toBeNull();
+    expect(sheets()).toHaveLength(0);
+  });
+
+  it('handles an immediate return and discards stale presses at the account boundary', async () => {
+    await open();
+    await act(async () => commands.startVoice());
+    const previous = commands;
+    act(() => {
+      commands.minimize();
+      commands.resumeSession();
+    });
+    expect(sheets()).toHaveLength(1);
+    expect(world.dialed).toHaveBeenCalledTimes(1);
+    expect(world.hungUp).not.toHaveBeenCalled();
+    act(() => {
+      commands.minimize();
+      world.reader = 'other';
+      renderer?.update(app());
+    });
+    expect(minimized).toBeNull();
+    expect(world.hungUp).toHaveBeenCalledTimes(1);
+    await act(async () => commands.startVoice());
+    act(() => {
+      previous.endVoice();
+      previous.dismiss();
+      previous.startVoice();
+      previous.minimize();
+    });
+    expect(world.dialed).toHaveBeenCalledTimes(2);
+    expect(world.hungUp).toHaveBeenCalledTimes(1);
+    expect(sheets()).toHaveLength(1);
+    expect(minimized).toBeNull();
+  });
+
+  it.each(['visibilitychange', 'pagehide'])(
+    'hangs up on web %s and never redials on return',
+    async (event) => {
+      const tab = Object.assign(new EventTarget(), { visibilityState: 'visible' });
+      const browser = new EventTarget();
+      vi.stubGlobal('document', tab);
+      vi.stubGlobal('window', browser);
+      try {
+        await open();
+        await act(async () => commands.startVoice());
+        act(() => commands.minimize());
+        expect(minimized?.mode).toBe('voice');
+        act(() => {
+          if (event === 'pagehide') browser.dispatchEvent(new Event(event));
+          else {
+            tab.visibilityState = 'hidden';
+            tab.dispatchEvent(new Event(event));
+          }
+        });
+        expect(world.hungUp).toHaveBeenCalledTimes(1);
+        expect(minimized).toBeNull();
+        act(() => {
+          tab.visibilityState = 'visible';
+          tab.dispatchEvent(new Event('visibilitychange'));
+          commands.resumeSession();
+        });
+        expect(world.dialed).toHaveBeenCalledTimes(1);
+        expect(sheets()).toHaveLength(0);
+      } finally {
+        act(() => renderer?.unmount());
+        renderer = undefined;
+        vi.unstubAllGlobals();
+      }
+    },
+  );
+
+  it('never replays the first turn when the visible thread remounts', async () => {
+    await open();
+    await act(async () => commands.ask(undefined, { text: 'Fixture turn' }));
+    expect(world.created).toHaveLength(1);
+    expect(world.appended).toHaveLength(1);
+    world.isLoading = true;
+    world.messages = [
+      { role: 'assistant', id: 'line', isStreaming: true, content: 'Fixture reply' },
+    ];
+    act(() => renderer?.update(app()));
+    act(() => commands.minimize());
+    expect(minimized?.text).toBe('Fixture reply');
+    await act(async () => commands.resumeSession());
+    expect(world.created).toHaveLength(1);
+    expect(world.appended).toHaveLength(1);
+    expect(sheets()).toHaveLength(2);
+  });
+
+  it('detaches the hidden reader on an account switch without invoking Stop', async () => {
+    await open();
+    world.isLoading = true;
+    world.messages = [
+      { role: 'assistant', id: 'line', isStreaming: true, content: 'Scoped reply' },
+    ];
+    await act(async () => commands.resume(undefined, 'fixture'));
+    act(() => commands.minimize());
+    expect(minimized?.text).toBe('Scoped reply');
+    act(() => {
+      world.reader = 'other';
+      renderer?.update(app());
+    });
+    expect(world.detached).toHaveBeenCalled();
+    expect(world.stopped).not.toHaveBeenCalled();
+    expect(minimized).toBeNull();
+    expect(sheets()).toHaveLength(0);
+  });
+
+  it('uses the ordinary plan gate before a call or conversation is created', async () => {
+    await open(true, true);
+    await act(async () => commands.startVoice());
+    expect(world.created).toEqual([]);
+    expect(world.dialed).not.toHaveBeenCalled();
+    expect(minimized).toBeNull();
+  });
+
+  it('cancels an opening even before the lazy module presents it', async () => {
+    await open();
+    await act(async () => {
+      commands.startVoice();
+      commands.endVoice();
+    });
+    expect(world.created).toEqual([]);
+    expect(sheets()).toHaveLength(0);
+    expect(world.dialed).not.toHaveBeenCalled();
+  });
+
+  it.each(['end', 'dismiss', 'background', 'account'] as const)(
+    'does not dial when %s wins a pending conversation',
+    async (action) => {
+      await open();
+      let complete: (value: { id: string }) => void = () => {};
+      world.creation = new Promise((resolve) => {
+        complete = resolve;
+      });
+      await act(async () => commands.startVoice());
+      expect(world.created).toHaveLength(1);
+      act(() => {
+        if (action === 'end') commands.endVoice();
+        if (action === 'dismiss') commands.dismiss();
+        if (action === 'background')
+          for (const listener of world.background) listener('background');
+        if (action === 'account') {
+          world.reader = 'next';
+          renderer?.update(app());
+        }
+      });
+      await act(async () => complete({ id: 'made' }));
+      expect(world.dialed).not.toHaveBeenCalled();
+      expect(useVoiceCallRequests.getState().request).toBeNull();
+      expect(minimized).toBeNull();
+    },
+  );
+
+  it('follows only the streaming reply and resumes the same thread without sending', async () => {
+    await open();
+    world.isLoading = true;
+    world.messages = [{ role: 'user', id: 'u', content: 'Private question' }];
+    await act(async () => commands.resume(undefined, 'existing'));
+    expect(sheets()).toHaveLength(2);
+    act(() => commands.minimize());
+    expect(sheets()).toHaveLength(0);
+    expect(minimized).toMatchObject({ mode: 'reply', text: '', phraseId: 'answering' });
+    world.messages = [
+      { role: 'assistant', id: 'm', content: `prefix${'🌼'.repeat(140)} `, isStreaming: true },
+    ];
+    act(() => renderer?.update(app()));
+    expect(minimized).toMatchObject({ mode: 'reply', text: '🌼'.repeat(140), phraseId: 'm' });
+    expect(world.detached).not.toHaveBeenCalled();
+    act(() => commands.ask());
+    expect(sheets()).toHaveLength(2);
+    expect(minimized).toBeNull();
+    expect(world.appended).toEqual([]);
+    act(() => commands.minimize());
+    world.isLoading = false;
+    act(() => renderer?.update(app()));
+    expect(minimized).toBeNull();
+    expect(sheets()).toHaveLength(0);
+    expect(world.stopped).not.toHaveBeenCalled();
+  });
 });
 
 describe('a call replaces dictation', () => {

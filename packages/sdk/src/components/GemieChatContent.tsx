@@ -50,6 +50,7 @@ import { useAtBottom } from '../hooks/useAtBottom';
 import { type GemieTurn, useChatComposer } from '../hooks/useChatComposer';
 import { useFindShortcut } from '../hooks/useFindShortcut';
 import { type GemieVoiceOptions, useChatVoice } from '../hooks/useChatVoice';
+import { type AskSession, useAskSession } from './ask-session';
 import { useAttachMenu } from '../hooks/useAttachMenu';
 import { usePendingQuestions } from '../hooks/usePendingQuestions';
 import { useThreadNavigation } from '../hooks/useThreadNavigation';
@@ -326,6 +327,8 @@ export interface GemieChatContentProps {
   onStopReady?: (stop: (() => void) | null) => void;
   /** Detach a closed view while its durable answer continues. Never invokes explicit Stop. */
   onDetachReady?: (detach: (() => void) | null) => void;
+  /** Internal. The sheet presents the view and may minimize a running session. */
+  sheetSession?: AskSession;
 }
 
 /** No live conversation while the thread looks at a moment of its past, as ONE array. */
@@ -348,14 +351,59 @@ type ConversationViewProps = Omit<
   | 'onFeatureLocked'
 > & { conversationId: string | undefined };
 
+/** The stream and the room outlive the visible sheet only during an explicit minimization. */
+function GemieConversationSession(props: ConversationViewProps) {
+  const { sheetSession, conversationId, agent, model, clientContext, hostTools, group } = props;
+  const agentId = agent?.id;
+  const thread = useConversationThread({
+    conversationId,
+    agentId,
+    model,
+    clientContext,
+    hostTools,
+    minimized: sheetSession && (sheetSession.minimized || !sheetSession.active),
+  });
+  const { onDetachReady } = props;
+  const detach = thread.detachGeneration;
+  useEffect(() => {
+    onDetachReady?.(detach);
+    return () => onDetachReady?.(null);
+  }, [onDetachReady, detach]);
+  const VoiceCall = useContext(VoiceCallContext);
+  const voice = useChatVoice({
+    options: VoiceCall === null || group !== undefined ? false : props.voice,
+    conversationId,
+    agentId,
+    isFocused: sheetSession?.active ?? props.isFocused ?? true,
+    inSheet: !!sheetSession,
+    ensureConversation: thread.ensureConversation,
+    messages: thread.messages,
+    setMessages: thread.setMessages,
+    storedMessages: thread.conversation?.messages,
+    isLoading: thread.isLoading,
+  });
+  useAskSession(sheetSession, voice, thread.messages, thread.isLoading);
+  const [controls, setControls] = useState<ReactNode>(null);
+  const view = (
+    <GemieConversationView {...props} thread={thread} call={voice} controls={controls} />
+  );
+  if (!sheetSession) return view;
+  return (
+    <>
+      {sheetSession.render(view)}
+      {VoiceCall && voice.enabled && voice.isActive ? (
+        <VoiceCall {...voice.launcher.sessionProps} onControlsChange={setControls} />
+      ) : null}
+    </>
+  );
+}
+
 function GemieConversationView({
-  clientContext,
   model,
   onModelChange,
   deviceModels,
   conversationId,
   agent,
-  hostTools,
   threadHandle,
   gemieThread,
   ephemeral = false,
@@ -379,14 +427,20 @@ function GemieConversationView({
   composerStatus,
   onSignInRequired,
   renderUsageLimit,
-  voice: voiceOptions,
+  thread,
+  call: voice,
+  controls,
+  sheetSession,
   onStart,
   flights: sharedFlights,
   initialTurn,
   presentedProgress,
   onStopReady,
-  onDetachReady,
-}: ConversationViewProps) {
+}: ConversationViewProps & {
+  thread: ReturnType<typeof useConversationThread>;
+  call: ReturnType<typeof useChatVoice>;
+  controls: ReactNode;
+}) {
   const styles = useStyles();
   const ownFlights = useAvatarFlights();
   const flights = sharedFlights ?? ownFlights;
@@ -414,23 +468,14 @@ function GemieConversationView({
   );
 
   // ── The conversation ──
-  const thread = useConversationThread({
-    conversationId,
-    agentId,
-    model,
-    clientContext,
-    hostTools,
-  });
   const {
     messages,
-    setMessages,
     isLoading,
     composerPhase,
     conversationLoading,
     error,
     clearError,
     stopGeneration: stop,
-    detachGeneration: detach,
     startOver,
     clearConversation,
     suggestedNewConversation,
@@ -479,10 +524,6 @@ function GemieConversationView({
     onStopReady?.(stop);
     return () => onStopReady?.(null);
   }, [onStopReady, stop]);
-  useEffect(() => {
-    onDetachReady?.(detach);
-    return () => onDetachReady?.(null);
-  }, [onDetachReady, detach]);
 
   // ── What the person does: write, send, rewrite, call ──
   // An agent's starters are its welcome suggestions, unless the host brought its own.
@@ -513,7 +554,7 @@ function GemieConversationView({
     suggestionMatches,
     onSuggestionQuery,
     onSuggestionPicked,
-    presentedProgress,
+    presentedProgress: isFocused ? presentedProgress : undefined,
   });
 
   /**
@@ -539,17 +580,6 @@ function GemieConversationView({
   // Without a call handed down (a text-only entry), the chat is text-only whatever `voice` says. A
   // group is too: a call has one gemie, and a group's turns are its members' (the server refuses it).
   const VoiceCall = useContext(VoiceCallContext);
-  const voice = useChatVoice({
-    options: VoiceCall === null || group !== undefined ? false : voiceOptions,
-    conversationId,
-    agentId,
-    isFocused,
-    ensureConversation: thread.ensureConversation,
-    messages,
-    setMessages,
-    storedMessages: thread.conversation?.messages,
-    isLoading,
-  });
   // The default menu offers what the lead takes: Alia every attachment; an agent what its feature
   // answer lists, nothing until it has answered.
   const offers = useMemo(() => {
@@ -832,7 +862,11 @@ function GemieConversationView({
   const composerNode = (
     <>
       {VoiceCall !== null && voice.enabled && voice.isActive ? (
-        <VoiceCall {...voice.launcher.sessionProps} />
+        sheetSession ? (
+          controls
+        ) : (
+          <VoiceCall {...voice.launcher.sessionProps} />
+        )
       ) : (
         <GemieComposer
           // A different account is a different composer: reads in flight for the last one are
@@ -1056,10 +1090,10 @@ export function GemieChatContent({
         <GemieToolRenderersProvider value={toolRenderers ?? NO_RENDERERS}>
           <GemieFileDiffRendererProvider value={fileDiffRenderer ?? null}>
             {chartCards === undefined ? (
-              <GemieConversationView {...props} conversationId={controlledId ?? ownId} />
+              <GemieConversationSession {...props} conversationId={controlledId ?? ownId} />
             ) : (
               <GemieChartCardsProvider value={chartCards}>
-                <GemieConversationView {...props} conversationId={controlledId ?? ownId} />
+                <GemieConversationSession {...props} conversationId={controlledId ?? ownId} />
               </GemieChartCardsProvider>
             )}
           </GemieFileDiffRendererProvider>

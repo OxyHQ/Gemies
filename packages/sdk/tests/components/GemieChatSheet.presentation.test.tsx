@@ -1,4 +1,5 @@
 import React, { act, createRef, useImperativeHandle, useState } from 'react';
+import type { View } from 'react-native';
 import { create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -13,6 +14,8 @@ vi.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 vi.mock('@oxy.so/bloom/styles', () => ({ BREAKPOINTS: { md: 768 } }));
+vi.mock('@oxy.so/bloom/button', () => ({ Button: 'button' }));
+vi.mock('@oxy.so/bloom/icons/RiArrowDownSLine', () => ({ RiArrowDownSLine: () => null }));
 vi.mock('@oxy.so/bloom/theme', async () => ({
   ...(await import('../support/style-stubs')).bloomTokenStyles,
   useTheme: () => ({ isDark: false }),
@@ -26,6 +29,7 @@ vi.mock('@oxy.so/bloom/avatar-flight', () => ({
 }));
 vi.mock('../../src/lib/labels', () => ({
   GemieChatLabelsProvider: ({ children }: { children: React.ReactNode }) => children,
+  useLabels: () => ({ t: (key: string) => key }),
 }));
 vi.mock('../../src/hooks/useShareHandler', () => ({ useShareHandler: () => undefined }));
 vi.mock('../../src/runtime/thought-store', () => ({
@@ -39,16 +43,18 @@ vi.mock('../../src/components/thought/ThoughtPanel', () => ({ ThoughtPanel: () =
 // Network/runtime content is outside the frame contract. Keep its props observable
 // so the test can exercise the real first-turn and resume transitions without inference.
 vi.mock('../../src/components/GemieChatContent', () => ({
-  GemieChatContent: (props: Record<string, unknown>) => React.createElement('article', props),
+  GemieChatContent: (
+    props: import('../../src/components/GemieChatContent').GemieChatContentProps,
+  ) => props.sheetSession?.render(React.createElement('article', props)),
 }));
 // Geometry is covered by Bloom's real layout/browser gates. This boundary records
 // presentation requests, without inventing layout measurements in a React renderer.
 vi.mock('@oxy.so/bloom/bottom-sheet', () => ({
   BottomSheet: React.forwardRef(function Sheet(
-    props: { children?: React.ReactNode; onDismiss?: () => void },
+    props: { children?: React.ReactNode; onDismiss?: () => void; open?: boolean },
     ref,
   ) {
-    const [open, setOpen] = useState(false);
+    const [open, setOpen] = useState(!!props.open);
     useImperativeHandle(ref, () => ({
       present: () => setOpen(true),
       dismiss: () => {
@@ -56,7 +62,7 @@ vi.mock('@oxy.so/bloom/bottom-sheet', () => ({
         props.onDismiss?.();
       },
     }));
-    return React.createElement('section', { ...props, open });
+    return React.createElement('section', { ...props, open }, open ? props.children : null);
   }),
 }));
 
@@ -86,6 +92,33 @@ const sheets = () => mounted().root.findAllByType('section');
 const chats = () => mounted().root.findAllByType('article');
 
 describe('Alia sheet content-sized presentation', () => {
+  it('keeps the launcher origin out of both stacked sheets and drops it on close', () => {
+    const ref = mount();
+    const origin = createRef<React.ComponentRef<typeof View>>();
+    act(() => ref.current?.present(undefined, origin));
+    act(() => chats()[0].props.onStart({ text: 'Fixture turn' }));
+    expect(sheets()).toHaveLength(3);
+    expect(sheets()[0].props.origin).toBe(origin);
+    expect(sheets()[1].props.origin).toBeUndefined();
+    expect(sheets()[2].props.origin).toBeUndefined();
+    act(() => ref.current?.dismiss());
+    expect(sheets()[0].props.origin).toBeUndefined();
+    act(() => ref.current?.resume('another'));
+    expect(sheets()[0].props.origin).toBeUndefined();
+  });
+  it('marks the launcher available only after the main sheet closes', () => {
+    const onDismiss = vi.fn();
+    const ref = createRef<GemieChatSheetRef>();
+    act(() => {
+      renderer = create(<GemieChatSheet ref={ref} voice={false} onDismiss={onDismiss} />);
+    });
+    act(() => ref.current?.resume('existing-conversation'));
+    act(() => sheets()[1].props.onDismiss());
+    expect(onDismiss).not.toHaveBeenCalled();
+    act(() => sheets()[0].props.onDismiss());
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+
   it('lets Bloom size the main Screen to its content and preserves it through resize', () => {
     const ref = mount();
     expect(sheets()[0].props).toMatchObject({ scrollable: false, open: false });

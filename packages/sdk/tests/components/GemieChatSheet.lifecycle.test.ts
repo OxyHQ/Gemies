@@ -19,7 +19,7 @@ describe('GemieChatSheet request lifecycle wiring', () => {
     expect(source).toMatch(/onDismissAttempt=\{onMainDismissAttempt\}/);
     expect(source).toMatch(/onDismissAttempt=\{onConversationDismissAttempt\}/);
     expect(source).toMatch(
-      /const onConversationDismissAttempt = useCallback\(\(\) => \{\s*conversationDetachRef\.current\?\.\(\);\s*return true;/,
+      /const onConversationDismissAttempt = useCallback\(\(\) => \{\s*conversationDetachRef\.current\?\.\(\);\s*conversationControls\.current\?\.endVoice\(\);\s*return true;/,
     );
   });
 
@@ -32,7 +32,8 @@ describe('GemieChatSheet request lifecycle wiring', () => {
 describe('GemieChatSheet stacking', () => {
   it('opens the conversation in a second sheet over the main one, a fresh chat each time', () => {
     expect(source).toMatch(/onStart=\{startConversation\}/);
-    expect(source).toMatch(/\{conversation \? \(\s*<BottomSheet\s+key=\{conversation\.key\}/);
+    expect(source).toMatch(/\{conversation \? \(\s*<GemieChatContent\s+key=\{conversation\.key\}/);
+    expect(source).toMatch(/const stacked = \(body: ReactNode\) => \(\s*<BottomSheet/);
     expect(source).toMatch(/initialTurn=\{conversation\.turn\}/);
   });
 
@@ -154,7 +155,8 @@ describe('the avatar provider', () => {
     const open = source.indexOf('<AgentAvatarProvider');
     const close = source.indexOf('</AgentAvatarProvider>');
     expect(open).toBeGreaterThan(-1);
-    expect(source.indexOf('<BottomSheet', open)).toBeGreaterThan(open);
+    expect(source.indexOf('render: main', open)).toBeGreaterThan(open);
+    expect(source.indexOf('render: stacked', open)).toBeGreaterThan(open);
     const flights = source.indexOf('<AvatarFlightLayer', open);
     expect(flights).toBeGreaterThan(open);
     expect(flights).toBeLessThan(close);
@@ -171,8 +173,9 @@ describe('the avatar provider', () => {
 describe('GemieChatSheet.present(turn)', () => {
   it('opens the main sheet and, given a turn, starts the conversation over it', () => {
     expect(source).toMatch(
-      /present: \(turn\) => \{\s*mainRef\.current\?\.present\(\);\s*if \(turn\) startConversation\(turn\);/,
+      /present: \(turn, source\) => \{\s*present\(source\);\s*if \(turn\) startConversation\(turn\);/,
     );
-    expect(source).toMatch(/present: \(turn\?: GemieTurn\) => void;/);
+    expect(source).toMatch(/mainRef\.current\?\.present\(\);/);
+    expect(source).toMatch(/present: \(turn\?: GemieTurn, origin\?: AskLauncherOrigin\) => void;/);
   });
 });

@@ -1,4 +1,5 @@
 import type { SharedValue } from 'react-native-reanimated';
+import type { ReactNode } from 'react';
 import type { VoiceErrorCode } from './lib/speech-messages';
 import type { VoiceCloseReason } from './lib/voice-protocol';
 
@@ -125,6 +126,10 @@ export interface VoiceSessionState {
   waveAmplitude: SharedValue<number>;
   /** Transcript so far; the shell adapts it into the chat message list. */
   messages: VoiceMessage[];
+  /** The room's real speaker and microphone control, once the call has reported them. */
+  callState?: VoiceCallState;
+  isMuted?: boolean;
+  toggleMute?: () => void;
 }
 
 export interface VoiceSessionProps {
@@ -150,6 +155,8 @@ export interface VoiceSessionProps {
   onNotice?: (notice: VoiceNotice) => void;
   /** Called on every room, agent, or transcript change. */
   onStateChange: (state: VoiceSessionState) => void;
+  /** A sheet can present the controls separately from the live call that owns them. */
+  onControlsChange?: (controls: ReactNode) => void;
   /** The call is over: hung up, failed, ended by the server or dropped. The person was told why. */
   onEnd: () => void;
 }

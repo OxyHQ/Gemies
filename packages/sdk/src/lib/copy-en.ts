@@ -216,6 +216,8 @@ export const COPY_EN: Readonly<Record<string, CopyEntry>> = {
   'chat.reaction': 'Reacted with {{emoji}}',
   'chat.reactionFailed': "Your reaction couldn't be saved.",
   'chat.replyToMessage': 'Reply to message',
+  'chat.minimizeCall': 'Minimize and keep the call active',
+  'chat.minimizeReply': 'Minimize and follow the reply',
   'chat.moreActions': 'More message actions',
   'chat.readAloud': 'Read Aloud',
   'chat.readAloudFailed': "Couldn't read this aloud",

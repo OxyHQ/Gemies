@@ -60,6 +60,38 @@ describe('VoiceSession', () => {
     expect(room.connect).toHaveBeenCalledOnce();
   });
 
+  it('projects controls into a separate sheet without dialing a second time', () => {
+    const onControlsChange = vi.fn();
+    const onStateChange = vi.fn();
+    const onEnd = vi.fn();
+    const toggleMute = vi.fn();
+    room.state = { roomState: 'connected', callState: { kind: 'listening' }, toggleMute };
+    const tree = () => (
+      <VoiceSession
+        onStateChange={onStateChange}
+        onEnd={onEnd}
+        onControlsChange={onControlsChange}
+      />
+    );
+    let renderer: TestRenderer.ReactTestRenderer | undefined;
+    act(() => {
+      renderer = TestRenderer.create(tree());
+    });
+    expect(onControlsChange.mock.lastCall?.[0].props).toMatchObject({
+      onEnd,
+      onToggleMute: toggleMute,
+      isMuted: false,
+    });
+    expect(onStateChange.mock.lastCall?.[0]).toMatchObject({ isMuted: false, toggleMute });
+    room.state = { ...room.state, isMuted: true };
+    act(() => renderer?.update(tree()));
+    expect(onStateChange.mock.lastCall?.[0].isMuted).toBe(true);
+    expect(onControlsChange.mock.lastCall?.[0].props.isMuted).toBe(true);
+    expect(room.connect).toHaveBeenCalledOnce();
+    act(() => renderer?.unmount());
+    expect(onControlsChange).toHaveBeenLastCalledWith(null);
+  });
+
   it.each(['plan-required', 'credits-exhausted', 'mic-denied', 'connection-lost'] as const)(
     'ends a call that failed (%s) and says why, once',
     (code) => {

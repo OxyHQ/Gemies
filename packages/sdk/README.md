@@ -209,10 +209,81 @@ resume('sindi', conversationId); // a stored conversation, where the person left
 dismiss(); // e.g. after a host tool changed the page under the sheet
 ```
 
-Mount it from `@gemies/sdk/ask`: that entry is the provider and its hook alone, and the sheet
-loads with the first `ask` (fetched in the background once the person is signed in), so the chat
-stays out of the app's entry bundle. The root entry exports the same two, with the whole chat
-(its provider imports the sheet statically).
+For a launcher suggestion, use `askDraft` from the same hook, including on
+`@gemies/sdk/ask/lean`. Keep the title bound to `ask()` and show the suggestion only while
+`canSuggestDraft` is true. Give the suggestion its own accessible label describing the action.
+
+```tsx
+const { ask, askDraft, canSuggestDraft } = useAskGemie();
+const onPress = canSuggestDraft && suggestion ? () => askDraft(suggestion.draft) : () => ask();
+```
+
+The suggestion opens Alia's normal focused composer for editing. The person chooses when to send.
+An existing draft, including attachments and tool selections, stays intact. A visitor goes to
+sign-in and can choose a suggestion again afterwards.
+
+The lazy Ask entries keep the chat out of the app's entry bundle. They fetch the sheet in
+the background once the person is signed in. Set `preload={false}` to wait until the first
+press. A cold launcher can offer a suggestion before the draft store loads. The sheet checks
+for existing work and active turns when it opens.
+
+Pass the pressed button's live React Native view ref to `openLauncher(buttonRef, draft?)` to
+animate the main sheet from that button on versions of Bloom supporting sheet origins. When a
+session is minimized, this resumes it from the pressed button and ignores the suggestion. Each
+press uses its own ref. The conversation and thought sheets keep their regular transitions.
+
+### Continuing a reply or call
+
+Use a visible launcher inside the app's single provider. Only the launcher needs to subscribe to
+the current line. Pass the screen's actual visibility, including navigation focus and whether
+the button is on screen. Provide a way to reopen the session and hang up without opening it.
+
+```tsx
+import { Button } from 'react-native';
+import { GemieAskProvider, useAskGemie, useAskGemieLauncher } from '@gemies/sdk/ask/lean';
+
+function Launcher({ visible }: { visible: boolean }) {
+  const line = useAskGemieLauncher({ visible });
+  const { ask, startVoice, resumeSession, toggleMute, endVoice } = useAskGemie();
+  if (!visible) return null;
+  if (!line) return (
+    <>
+      <Button title="Ask Alia" onPress={() => ask()} />
+      <Button title="Start voice" onPress={startVoice} />
+    </>
+  );
+  const title = line.mode === 'voice' ? 'Return to call' : 'Return to reply';
+  return (
+    <>
+      <Button title={title} onPress={resumeSession} />
+      {line.mode === 'voice' && <>
+        {line.isMuted !== undefined && (
+          <Button title={line.isMuted ? 'Unmute' : 'Mute'} onPress={toggleMute} />
+        )}
+        <Button title="End call" onPress={endVoice} />
+      </>}
+    </>
+  );
+}
+
+<GemieAskProvider preload={false}>
+  <Launcher visible={screenVisible} />
+</GemieAskProvider>
+```
+
+Start voice from a deliberate press. The usual eligibility and microphone checks apply. The
+sheet offers **Minimize** while a launcher is visible and a reply or call is active. A host
+can bind its own button to `minimize()`. Use `line.text` with `line.phraseId` for the current
+caption. A streaming phrase can change in place until `isFinal` becomes true. `role` names
+the author of those words and `speaker` follows the person speaking now. A text reply shows
+up to 140 characters of the current answer. Keep the control's accessible name stable.
+
+`dismiss()`, Back and a regular sheet close end the call. A minimized call ends when its last
+visible launcher disappears. Changing accounts or moving the app or tab into the background
+also ends it. `toggleMute()` stops or restores outgoing microphone audio. `endVoice()` releases
+the call. The text-only Ask entry never loads the voice engine.
+
+The root entry exports the same hooks with the whole chat (its provider imports the sheet statically).
 For hosts that need that exact eager behavior without the root barrel, import the provider and
 hook from `@gemies/sdk/ask/eager`. The character entry exports `readAgentCharacter`
 (a gemie's stored character painted in its account's `color`), `readAgentLook` (the stored

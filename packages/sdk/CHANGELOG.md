@@ -1,5 +1,18 @@
 # @gemies/sdk
 
+## 10.24.0
+
+- `useAskGemie()` offers `askDraft(text)` and `canSuggestDraft` on every Ask entry, including
+  `@gemies/sdk/ask/lean`. A suggestion fills the empty composer for review. Existing work stays
+  intact and the person still chooses when to send.
+- Lazy Ask providers accept `preload={false}` to fetch the sheet only when requested.
+- `openLauncher(origin, draft?)` opens from the pressed button on Bloom versions supporting
+  sheet origins. Pressing a second launcher resumes the same minimized session from that button.
+- `useAskGemieLauncher({ visible })` follows the current reader's minimized reply or voice call.
+  `useAskGemie()` adds `startVoice()`, `minimize()`, `resumeSession()`, `toggleMute()` and
+  `endVoice()`. A voice call can be minimized only to a visible control. Dismissal, losing that
+  control while minimized, switching accounts or leaving the foreground releases the call.
+
 ## 10.23.0
 
 - The connectors store is public. A visitor who is not signed in sees the catalogue, read-only: names,

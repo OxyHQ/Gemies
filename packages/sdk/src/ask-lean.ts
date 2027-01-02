@@ -9,3 +9,4 @@ export type {
   GemieAskProviderProps,
 } from './components/GemieAskProviderLean';
 export type { GemieChartCards } from './components/charts/chart-cards';
+export { useAskGemieLauncher, type GemieAskLauncherState } from './components/ask-launcher';
