@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   coreKnowledge,
   KNOWLEDGE_VERSION_CHECK_MS,
+  productCatalogue,
   resetKnowledgeCache,
   searchKnowledge,
 } from '../knowledge.js';
@@ -230,3 +231,102 @@ describe('how it stays in step with what is published', () => {
 function afterEachRestoreTimers() {
   beforeEach(() => vi.useRealTimers());
 }
+
+describe('the products the assistant knows are Oxy’s', () => {
+  const product = (id: string, name: string, over = {}) =>
+    base(`core:${id}`, 'core', name, `${name} — https://${id}.example/\n\nAbout ${name}.`, {
+      tags: ['product', name.toLowerCase()],
+      ...over,
+    });
+  const ECOSYSTEM = {
+    en: [
+      base('core:oxy', 'core', 'Oxy', 'Oxy makes Mention, Peable and Gemies.', { tags: ['oxy'] }),
+      base('core:products', 'core', 'All products', 'Mention — https://mention.example/', {
+        tags: ['products', 'apps'],
+      }),
+      product('mention', 'Mention'),
+      product('peable', 'Peable'),
+      product('gemies', 'Gemies'),
+      base('product:mention', 'product', 'Mention', 'Decentralized social media'),
+      base('product:dropsea', 'product', 'Dropsea', 'A catalogue-only product'),
+      base('help:billing/cancel', 'help', 'How to cancel', 'Open Settings.'),
+    ],
+  };
+
+  it('lists every product the feed lists, once, from the core and the catalogue', async () => {
+    const { fetcher } = feed(ECOSYSTEM);
+    expect(await productCatalogue(oxy, 'en', { fetcher })).toEqual([
+      'Dropsea',
+      'Gemies',
+      'Mention',
+      'Peable',
+    ]);
+  });
+
+  it('follows the feed: a product added is known, one retired is forgotten', async () => {
+    const { fetcher, state } = feed(ECOSYSTEM);
+    expect(await productCatalogue(oxy, 'en', { fetcher })).not.toContain('Syra');
+    state.docs = { en: [...ECOSYSTEM.en, product('syra', 'Syra')] };
+    state.version = 'v2';
+    vi.useFakeTimers();
+    try {
+      vi.advanceTimersByTime(KNOWLEDGE_VERSION_CHECK_MS + 1);
+      expect(await productCatalogue(oxy, 'en', { fetcher })).toContain('Syra');
+      state.docs = { en: ECOSYSTEM.en.filter((doc) => doc.id !== 'core:peable') };
+      state.version = 'v3';
+      vi.advanceTimersByTime(KNOWLEDGE_VERSION_CHECK_MS + 1);
+      expect(await productCatalogue(oxy, 'en', { fetcher })).not.toContain('Peable');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('is null, not empty, when the feed cannot be read', async () => {
+    const { fetcher, state } = feed(ECOSYSTEM);
+    state.down = true;
+    expect(await productCatalogue(oxy, 'en', { fetcher })).toBeNull();
+  });
+
+  it('keeps every core document in the prompt, the company and its products first', async () => {
+    const many = Array.from({ length: 30 }, (_, at) =>
+      product(`app${String(at).padStart(2, '0')}`, `App${at}`, {
+        id: `core:app${String(at).padStart(2, '0')}`,
+      }),
+    );
+    const docs = {
+      en: [
+        ...many.slice(0, 15),
+        base('core:oxy', 'core', 'Oxy', 'Oxy is the company. '.repeat(200), { tags: ['oxy'] }),
+        base('core:products', 'core', 'All products', 'The full product list.', {
+          tags: ['products'],
+        }),
+        ...many.slice(15),
+      ],
+    };
+    const { fetcher } = feed(docs);
+    const core = (await coreKnowledge(oxy, 'en', { fetcher })) ?? '';
+    // Every product has its entry, and the company and the list lead the products.
+    for (const doc of many) expect(core).toContain(`### ${doc.title} (`);
+    expect(core.indexOf('### Oxy (')).toBeLessThan(core.indexOf('### App0 ('));
+    expect(core.indexOf('### All products (')).toBeLessThan(core.indexOf('### App0 ('));
+  });
+
+  it('drops a whole document that does not fit, never half of one', async () => {
+    const docs = {
+      en: [
+        base('core:oxy', 'core', 'Oxy', 'Short company text.', { tags: ['oxy'] }),
+        ...Array.from({ length: 6 }, (_, at) =>
+          base(`core:big${at}`, 'core', `Big${at}`, `${at}`.repeat(4_000), {
+            tags: ['product'],
+          }),
+        ),
+      ],
+    };
+    const { fetcher } = feed(docs);
+    const core = (await coreKnowledge(oxy, 'en', { fetcher })) ?? '';
+    expect(core.length).toBeLessThanOrEqual(14_000);
+    expect(core).toContain('Short company text.');
+    const sections = core.split('### ').filter(Boolean);
+    for (const section of sections.slice(1)) expect(section.length).toBeGreaterThan(4_000);
+  });
+});

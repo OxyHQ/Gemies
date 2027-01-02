@@ -45,10 +45,33 @@ describe('the support gemie’s instructions', () => {
     expect(blind).toContain('do not improvise');
   });
 
-  it('never let her describe Oxy as open source or ad-free, or give a founding year', () => {
+  it('never let her describe Oxy or a product as open source or ad-free, in any language, or give a founding year', () => {
     const prompt = build();
-    expect(prompt).toMatch(/Never say or imply that Oxy is "open source" or "ad-free"/);
+    expect(prompt).toMatch(
+      /Never say or imply, about Oxy or any of its products and in any language/,
+    );
+    expect(prompt).toContain('"open source"');
+    expect(prompt).toContain('"ad-free"');
+    expect(prompt).toContain('"no ads"');
+    expect(prompt).toContain('every other language');
     expect(prompt).toMatch(/never give a founding year/);
+  });
+
+  it('tell her which products are Oxy’s, so a question that names one is in scope and about Oxy’s', () => {
+    const prompt = build({ products: ['Gemies', 'Mention', 'Peable'] });
+    expect(prompt).toContain("Oxy's products and apps are: Gemies, Mention, Peable.");
+    expect(prompt).toMatch(/a question about any of them, in any language, is in scope/);
+    expect(prompt).toMatch(
+      /Never name, describe or compare any other company, product, person or thing that shares a name/,
+    );
+    expect(prompt).toContain('what is <one of its products>?');
+    // No list, no claim: the core facts alone still describe them.
+    expect(build({ products: null })).not.toContain('products and apps are:');
+    expect(build()).not.toContain('products and apps are:');
+  });
+
+  it('keep the general-refusal rule for companies that are not Oxy', () => {
+    expect(build()).toContain('companies that are not Oxy) decline');
   });
 
   it('offer a person only when asked, when she cannot answer, or for the few things a model never decides', () => {

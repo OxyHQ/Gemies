@@ -81,7 +81,9 @@ Every turn of a support gemie passes `lib/support/guarded-entry.ts`, whoever is 
 4. **How much in total.** A daily token budget for the tenant, counted on every model request
    (`metered-model.ts`), including answers somebody stopped reading.
 5. **Scope.** A separate guard call (`topic-guard.ts`) reads the person's words as quoted data and refuses
-   off-topic requests in their language (`messages.ts`, 15 languages). Refusals are counted per address and
+   off-topic requests in their language (`messages.ts`, 15 languages). It is told the tenant's own product
+   names, read from the knowledge feed (below), so a message that names only a product ("¿Qué es Mention?")
+   is the company's and not "another brand"; no list of names lives in this code. Refusals are counted per address and
    session or account: from the third the log and `support_audit_logs` get a flag, and from the eighth no
    model is asked at all.
 
@@ -118,12 +120,24 @@ about and legal page, and a curated `core` about the company, in the visitor's l
 fallback per document. Published content only; nothing private is, or could be, in it. The `core`
 documents are put in the system prompt, so "what is Oxy?" is answered with no search; the
 `support_search_knowledge` tool searches everything else (rarity-weighted, accent-insensitive, core first).
+The prompt holds whole core documents, the company, the product list and the account first and one per
+product after them, up to 14,000 characters and never cut in the middle of one, plus the names of the
+tenant's products (`productCatalogue`: the feed's `product` documents and the `core` document of each
+product), which are also what the scope guard is told. A product the site adds is known within a version
+check, and a retired one is gone as fast.
 
 **Sync.** The feed's `GET …/version` changes when any document is published, edited, unpublished or
 deleted. A copy is trusted for 30 s, then the version is asked again and the feed re-read only when it
 moved, so a publication reaches her in about a minute and an unpublished page leaves just as fast, with
 no push channel and no secret. A failed refresh keeps the last good copy for an hour; with none, she
 says the knowledge is unavailable and offers a person.
+
+**Checking a deployed answer.** A visitor's turn needs a human's Turnstile token and there is no bypass, so
+the way to see what she says in production is `packages/api/src/scripts/support-eval.ts`
+(`dist/scripts/support-eval.js`): an ECS one-shot on the live image, like the production canaries, that runs her
+real scope guard, instructions, knowledge tool and the real model over a list of questions, in several
+languages, and exits 1 when a question was wrongly refused or answered, or an answer says "open source",
+"ad-free" or names another company called Mention. It needs no database and writes nothing.
 
 ## People, and when
 
