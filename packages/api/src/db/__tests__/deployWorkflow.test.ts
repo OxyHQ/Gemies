@@ -595,6 +595,10 @@ describe('runtime secrets live in SSM only; no workflow writes one', () => {
     expect(JSON.parse(declared)).toEqual({
       FIREBASE_SERVICE_ACCOUNT_BASE64:
         'arn:aws:ssm:us-west-2:237343248947:parameter/oxy/_shared/FIREBASE_SERVICE_ACCOUNT_BASE64',
+      // The Cloudflare Turnstile secret of the "Oxy support" widget (`POST /support/session`), by
+      // reference like the other: the workflow names it, never holds or writes it.
+      TURNSTILE_SECRET_KEY:
+        'arn:aws:ssm:us-west-2:237343248947:parameter/oxy/alia/TURNSTILE_SECRET_KEY',
     });
   });
 

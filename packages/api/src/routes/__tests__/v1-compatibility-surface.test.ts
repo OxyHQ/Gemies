@@ -67,6 +67,7 @@ import {
   optionalAuth,
 } from '../../middleware/auth.js';
 import { apiKeyRateLimit } from '../../middleware/api-key-rate-limit.js';
+import { visitorRateLimit } from '../../middleware/support-principal.js';
 import { handleChatCompletions } from '../v1/chat-completions.js';
 import { codeOfFile, snippet } from '../../__tests__/support/source-code.js';
 
@@ -118,6 +119,7 @@ const KNOWN_MIDDLEWARE: ReadonlyArray<readonly [unknown, string]> = [
   [authenticateToken, 'authenticateToken'],
   [authenticateTokenOrApiKey, 'authenticateTokenOrApiKey'],
   [apiKeyRateLimit, 'apiKeyRateLimit'],
+  [visitorRateLimit, 'visitorRateLimit'],
   [handleChatCompletions, 'handleChatCompletions'],
 ];
 
@@ -395,7 +397,11 @@ const PERSON: readonly string[] = ['authenticateToken', 'apiKeyRateLimit'];
  * these routes the gate admits is `support-principal.test.ts`'s subject: five of them, and it refuses
  * the rest before this chain runs.
  */
-const PERSON_OR_VISITOR: readonly string[] = ['?visitorOrElse', 'apiKeyRateLimit'];
+const PERSON_OR_VISITOR: readonly string[] = [
+  'visitorRateLimit',
+  '?visitorOrElse',
+  'apiKeyRateLimit',
+];
 
 const FROZEN_CHAINS: Readonly<Record<string, readonly string[]>> = {
   ...Object.fromEntries(APPROVAL_ROUTES.map((route) => [route, PERSON])),
