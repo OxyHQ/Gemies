@@ -84,7 +84,12 @@ import { resetLocalWindows } from '../../lib/sliding-window-limiter.js';
 import { resetKnowledgeCache } from '../../lib/support/knowledge.js';
 import { resetSupportRateLimits } from '../../lib/support/rate-limit.js';
 import { createSupportSession, resetSupportSessions } from '../../lib/support/session.js';
-import { findSupportTenant, SUPPORT_GEMIE_NAME } from '../../lib/support/tenants.js';
+import { avatarCharacterFor } from '@oxy.so/contracts';
+import {
+  findSupportTenant,
+  OXANA_GEMIE_ID,
+  SUPPORT_GEMIE_NAME,
+} from '../../lib/support/tenants.js';
 import { SUPPORT_MESSAGES } from '../../lib/support/messages.js';
 import {
   fakeAccount,
@@ -95,7 +100,7 @@ import {
   type ScriptedStep,
 } from '../../lib/support/__tests__/support-test-kit.js';
 import type { SupportStore } from '../../lib/support/tools.js';
-import { resetAvatars, resetEmbedScript, createSupportRouter } from '../support.js';
+import { resetEmbedScript, createSupportRouter } from '../support.js';
 import actionApprovalsRouter from '../action-approvals.js';
 
 const ORIGIN = 'https://oxy.so';
@@ -107,7 +112,6 @@ let base: string;
 let store: ReturnType<typeof fakeStore>;
 let scripted: ReturnType<typeof scriptedModel>;
 let embedDir: string;
-let avatarDir: string;
 let visitorToken: string;
 
 const doc = (over: Record<string, unknown>) => ({
@@ -159,8 +163,6 @@ function script(...steps: ScriptedStep[]) {
 beforeAll(async () => {
   embedDir = mkdtempSync(path.join(tmpdir(), 'support-embed-'));
   writeFileSync(path.join(embedDir, 'embed.global.js'), 'window.OxySupport={};');
-  avatarDir = `${mkdtempSync(path.join(tmpdir(), 'support-avatar-'))}/`;
-  writeFileSync(`${avatarDir}oxana.png`, 'PNG');
   const app = express();
   // Where `index.ts` has it: the internal allowlist answers first for everything but `/v1`, and must
   // leave `/support` to the tenants' own CORS.
@@ -182,7 +184,6 @@ beforeAll(async () => {
       embedCandidates: [path.join(embedDir, 'embed.global.js')],
       fetcher: ((url: string) => knowledgeFetcher(url)) as never,
       turnstileFetch: (async () => Response.json({ success: holder.turnstilePasses })) as never,
-      assetCandidates: [avatarDir],
     }),
   );
   app.use(
@@ -211,7 +212,6 @@ beforeEach(async () => {
   resetSupportRateLimits();
   resetKnowledgeCache();
   resetSupportSessions();
-  resetAvatars();
   holder.turnstilePasses = true;
   visitorToken = await createSupportSession({
     tenantId: 'oxy',
@@ -1067,23 +1067,25 @@ describe('the visitor session', () => {
   });
 });
 
-describe('GET /support/identity and the avatar', () => {
+describe('GET /support/identity', () => {
   const oxy = findSupportTenant('oxy') as object;
   afterEach(() => {
     Object.assign(oxy, { turnstileSiteKey: null });
     vi.unstubAllEnvs();
   });
 
-  it('names the gemie from the one configured name, with its avatar and no verification yet', async () => {
+  it('names the gemie from the one configured name, with the look every gemie gets, and no verification yet', async () => {
     const res = await fetch(`${base}/support/identity?tenantId=oxy`, { headers: headers() });
     expect(res.status).toBe(200);
     const body = (await res.json()) as {
-      gemie: { name: string; avatarUrl: string; accentColor: string };
+      gemie: { name: string; character: unknown; accentColor: string };
       verification: unknown;
     };
     expect(body.gemie.name).toBe(SUPPORT_GEMIE_NAME);
     expect(body.gemie.name).toBe('Oxana');
-    expect(body.gemie.avatarUrl).toMatch(/\/support\/avatar\/oxy\.png$/);
+    // Her look is `avatarCharacterFor` of her id, like any new gemie's; no image is served for her.
+    expect(body.gemie.character).toEqual(avatarCharacterFor(OXANA_GEMIE_ID));
+    expect(body.gemie).not.toHaveProperty('avatarUrl');
     expect(body.gemie.accentColor).toMatch(/^#[0-9a-f]{6}$/i);
     expect(body.verification).toBeNull();
   });
@@ -1108,15 +1110,6 @@ describe('GET /support/identity and the avatar', () => {
     expect(other.status).toBe(403);
     const unknown = await fetch(`${base}/support/identity?tenantId=nope`, { headers: {} });
     expect(unknown.status).toBe(400);
-  });
-
-  it('serves the avatar image, cached, and 404s an unknown tenant', async () => {
-    const res = await fetch(`${base}/support/avatar/oxy.png`);
-    expect(res.status).toBe(200);
-    expect(res.headers.get('content-type')).toBe('image/png');
-    expect(res.headers.get('cache-control')).toContain('max-age=');
-    expect(await res.text()).toBe('PNG');
-    expect((await fetch(`${base}/support/avatar/nope.png`)).status).toBe(404);
   });
 });
 

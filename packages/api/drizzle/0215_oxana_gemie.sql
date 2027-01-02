@@ -36,7 +36,9 @@ INSERT INTO "agents" (
   '01a2d51f-01f7-759f-9ca5-06c6d1582b0d',
   'pending-oxy-account:oxana',
   NULL,
-  '{"shape":"rounded_cube","eyes":"oval","eyewear":"none","accessory":"none"}'::jsonb,
+  -- What `avatarCharacterFor` gives her id (`@oxy.so/contracts`), the way every new gemie's look is picked;
+  -- her colour is her Oxy account's, which Oxy sets when it mints it.
+  '{"shape":"capsule","eyes":"oval","eyewear":"none","accessory":"none"}'::jsonb,
   'Oxy''s support assistant.',
   'Oxana answers questions about Oxy and its products from what Oxy publishes, and brings in a person from the team when she cannot help.',
   'pending-oxy-account:oxana',

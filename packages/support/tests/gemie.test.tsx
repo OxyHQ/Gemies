@@ -48,7 +48,6 @@ const open = async (config: SupportConfig) => {
 
 const OXANA = {
   name: 'Oxana',
-  avatarUrl: 'https://api.gemies.ai/support/avatar/oxana.png',
   accentColor: '#7c3aed',
 };
 const identityRoute =
@@ -115,11 +114,8 @@ describe('the gemie named by the server', () => {
     );
     expect($(widget(), '.msg').textContent).toContain("I'm Oxana, an AI assistant.");
 
-    const logo = $<HTMLImageElement>(widget(), '.logo');
-    expect(logo.hidden).toBe(false);
-    expect(logo.getAttribute('src')).toBe(OXANA.avatarUrl);
-    expect(logo.getAttribute('alt')).toBe('Oxana (AI)');
-    expect(logo.getAttribute('referrerpolicy')).toBe('no-referrer');
+    // No picture of her is drawn here: the Gemies SDK dialog draws her avatar; the server names none.
+    expect($<HTMLImageElement>(widget(), '.logo').hidden).toBe(true);
     expect($(widget(), '.root').style.getPropertyValue('--accent')).toBe('#7c3aed');
   });
 
@@ -168,9 +164,9 @@ describe('the gemie named by the server', () => {
       'You are talking to Oxy Help, an AI assistant, not a person.',
     );
 
-    // A host that sets only the name keeps the server's photo and colour.
+    // A host that sets only the name keeps the server's colour.
     await render({ tenantId: 'oxy', branding: { name: 'Oxy Help' } });
-    expect($(widget(), '.logo').getAttribute('src')).toBe(OXANA.avatarUrl);
+    expect($<HTMLImageElement>(widget(), '.logo').hidden).toBe(true);
     expect($(widget(), '.root').style.getPropertyValue('--accent')).toBe('#7c3aed');
   });
 

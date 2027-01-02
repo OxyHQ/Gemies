@@ -28,7 +28,7 @@ const identity =
   () =>
     json({
       tenantId: 'oxy',
-      gemie: { name: 'Oxana', avatarUrl: 'https://api.gemies.ai/support/avatar/oxana.png' },
+      gemie: { name: 'Oxana' },
       verification: { provider: 'turnstile', siteKey: '0x4AAAA-site-key' },
       ...over,
     });
@@ -71,21 +71,19 @@ describe('the identity of the gemie that answers', () => {
     expect(fetch.mock.calls[0]?.[1]).toMatchObject({ credentials: 'omit' });
     expect(controller.getState().identity).toEqual({
       name: 'Oxana',
-      avatarUrl: 'https://api.gemies.ai/support/avatar/oxana.png',
       siteKey: '0x4AAAA-site-key',
     });
     await controller.loadIdentity();
     expect(identityCalls(calls)).toHaveLength(1); // once, then kept in memory
   });
 
-  it('keeps only what it can trust: an https avatar, a hex colour, a name of bounded length', async () => {
+  it('keeps only what it can trust: a hex colour, a name of bounded length', async () => {
     const { controller } = setup(
       {},
       {
         'GET /support/identity': identity({
           gemie: {
             name: `  ${'N'.repeat(100)} `,
-            avatarUrl: 'javascript:alert(1)',
             accentColor: 'red',
           },
         }),
@@ -94,7 +92,6 @@ describe('the identity of the gemie that answers', () => {
     await controller.loadIdentity();
     const { identity: got } = controller.getState();
     expect(got?.name).toBe('N'.repeat(60));
-    expect(got?.avatarUrl).toBeUndefined();
     expect(got?.accentColor).toBeUndefined();
     const accent = setup(
       {},

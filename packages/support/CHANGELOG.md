@@ -27,8 +27,7 @@ The assistant has a name, and a signed-out visitor can be told apart from a bot.
   label), `teamName` (`defaultName` says who a nameless team reply is from).
 - `NormalizedBranding.accentColor` is optional (the host's own; the server's, then the default,
   applies without it).
-- The CSP of a host needs `script-src` and `frame-src` for `https://challenges.cloudflare.com`, and
-  `img-src` for the avatar's origin (see the README).
+- The CSP of a host needs `script-src` and `frame-src` for `https://challenges.cloudflare.com` (see the README).
 - Needs the Gemies API's `GET /support/identity` and `POST /support/session`.
 
 ## 0.2.0

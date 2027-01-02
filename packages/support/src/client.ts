@@ -1,4 +1,4 @@
-import { hexColor, type NormalizedSupportConfig, safeUrl } from './config';
+import { hexColor, type NormalizedSupportConfig } from './config';
 import { createSseReader } from './sse';
 
 export interface WireMessage {
@@ -235,13 +235,12 @@ export async function streamChat(
 /** The gemie that answers for a tenant, and whether a signed-out visitor must pass a human check first. */
 export interface SupportIdentity {
   name?: string;
-  avatarUrl?: string;
   accentColor?: string;
   /** The Turnstile site key, or `null`: the server takes no signed-out chat. */
   siteKey: string | null;
 }
 
-/** `GET /support/identity`: the name, photo and colour of the gemie, and the human check. */
+/** `GET /support/identity`: the name and colour of the gemie, and the human check. */
 export async function fetchIdentity(
   config: NormalizedSupportConfig,
   fetcher: SupportFetch,
@@ -257,10 +256,8 @@ export async function fetchIdentity(
   const check = isRecord(body) && isRecord(body.verification) ? body.verification : {};
   const name = typeof gemie.name === 'string' ? gemie.name.trim().slice(0, 60) : '';
   const accentColor = hexColor(gemie.accentColor);
-  const avatarUrl = typeof gemie.avatarUrl === 'string' ? safeUrl(gemie.avatarUrl) : undefined;
   return {
     ...(name ? { name } : {}),
-    ...(avatarUrl ? { avatarUrl } : {}),
     ...(accentColor ? { accentColor } : {}),
     siteKey:
       check.provider === 'turnstile' && typeof check.siteKey === 'string' ? check.siteKey : null,

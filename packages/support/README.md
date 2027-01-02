@@ -96,24 +96,23 @@ email is dropped and the default stands.
 
 ## Who answers: a named gemie
 
-The assistant is a gemie with its own name, photo and colour, and they come from the server, never
+The assistant is a gemie with its own name and colour, and they come from the server, never
 from this package. When the widget is drawn it asks, without blocking the launcher:
 
 ```
 GET {apiBaseUrl}/support/identity?tenantId=oxy     (no cookies; X-Support-Tenant: oxy; CORS per tenant)
 → 200 { "tenantId": "oxy",
-        "gemie": { "name": "Oxana", "avatarUrl": "https://…/oxana.png", "accentColor": "#7c3aed" },
+        "gemie": { "name": "Oxana", "character": { … }, "accentColor": "#7c3aed" },
         "verification": { "provider": "turnstile", "siteKey": "…" } | null }
 ```
 
-`avatarUrl` and `accentColor` may be absent; an `avatarUrl` that is not `https:` and a colour that is
-not hex are dropped. The answer is kept in memory. If the request fails, the widget works with the
-localized word for "Support" as its name and no photo, and asks once more the next time it is
+`accentColor` may be absent and is dropped when it is not hex. `character` is the look every gemie has
+(Bloom's avatar character); this plain-DOM widget does not draw it, the Gemies SDK dialog does. The answer is kept in memory. If the request fails, the widget works with the
+localized word for "Support" as its name, and asks once more the next time it is
 opened. Whatever the host sets in `branding` wins, field by field: `branding.name`,
 `branding.logoUrl` and `branding.accentColor` override the server's.
 
-The single name value is the speaker of the header (with the photo, whose `alt` is the name marked
-as an AI), the launcher's label and tooltip ("Chat with Oxana, our AI assistant"), the panel's
+The single name value is the speaker of the header, the launcher's label and tooltip ("Chat with Oxana, our AI assistant"), the panel's
 label, the opening message, the AI banner, the label of each assistant message ("Oxana (AI)") and
 the typing indicator ("Oxana is writing…"). Every message of the dictionaries can carry `{name}`;
 `translate(locale, key, { name })` fills it.
@@ -167,7 +166,6 @@ A host that sets a CSP needs, besides what it already allows for `apiBaseUrl` in
 ```
 script-src  https://challenges.cloudflare.com
 frame-src   https://challenges.cloudflare.com
-img-src     <the origin of the gemie's avatar, e.g. https://api.gemies.ai>
 ```
 
 The widget itself uses no inline script, and sets its colours through the CSSOM.
@@ -180,7 +178,7 @@ All requests go to `apiBaseUrl`, carry `X-Support-Tenant: <tenantId>`, send no c
 
 | Request | Body |
 | --- | --- |
-| `GET /support/identity?tenantId=` | none; who answers (name, photo, colour) and the human check. No credentials |
+| `GET /support/identity?tenantId=` | none; who answers (name, colour) and the human check. No credentials |
 | `POST /support/session` (signed out, when the identity announces a check) | `tenantId`, `sessionId`, `locale`, `turnstileToken` |
 | `POST /support/chat` (SSE: OpenAI-shaped `choices[0].delta.content`, `alia.conversation`, `[DONE]`) | `tenantId`, `locale`, `aiNoticeVersion`, `messages`, `clientContext`, `sessionId`, `conversationId` |
 | `POST /support/handoff` | `tenantId`, `locale`, `aiNoticeVersion`, `clientContext`, `sessionId`, `conversationId`, `email` (signed out), `reason`, `transcript` (last 30 messages) |

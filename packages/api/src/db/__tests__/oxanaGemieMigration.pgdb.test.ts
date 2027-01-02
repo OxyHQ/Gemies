@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { findAgentById } from '../agents/agentRepository';
+import { avatarCharacterFor } from '@oxy.so/contracts';
 import { OXANA_GEMIE_ID, SUPPORT_GEMIE_NAME } from '../../lib/support/tenants';
 import { closePostgres, connectPostgres, type ApiDatabase } from '../index';
 
@@ -39,6 +40,8 @@ describe('0215: Oxana is a gemie like every other', () => {
       capabilityGrants: [],
     });
     expect(oxana?.tagline).toContain('support');
+    // Her look is what every new gemie's is: picked by `avatarCharacterFor`, not drawn by hand.
+    expect(oxana?.character).toEqual(avatarCharacterFor(OXANA_GEMIE_ID));
     // Her name is one constant in code, not a column: the account she will get is named from it.
     expect(SUPPORT_GEMIE_NAME).toBe('Oxana');
   });

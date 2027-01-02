@@ -105,7 +105,7 @@ export function appearance(controller: SupportController) {
   const { identity } = controller.getState();
   return {
     name: branding.name ?? identity?.name ?? translate(locale, 'defaultName'),
-    avatarUrl: branding.logoUrl ?? identity?.avatarUrl,
+    avatarUrl: branding.logoUrl,
     accentColor: branding.accentColor ?? identity?.accentColor ?? DEFAULT_ACCENT_COLOR,
   };
 }

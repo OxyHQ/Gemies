@@ -9,6 +9,7 @@
  *
  * `powerLevel` is a Kaana power level, never a model id (`docs/model-abstraction.mdx`).
  */
+import { type AvatarCharacter, avatarCharacterFor } from '@oxy.so/contracts';
 import type { PowerLevel } from '../models/power-levels.js';
 
 /**
@@ -63,10 +64,14 @@ export interface SupportTenant {
   gemie: {
     /** Its `agents` row. */
     agentId: string;
-    /** A hex accent for the widget until the account's own colour is known. */
+    /**
+     * What she looks like, picked by the same mechanism as every gemie's (`avatarCharacterFor`, of
+     * her id) and stored on her row (migration 0215). The Gemies apps draw it with Bloom's
+     * `AgentAvatar`, painted in her account's colour.
+     */
+    character: AvatarCharacter;
+    /** Her colour (an account's `User.color`, as a hex) for a surface that cannot draw the character. */
     accentColor: string;
-    /** The committed avatar image, under `packages/api/assets/support/`. */
-    avatarFile: string;
   };
   /**
    * The tenant's Cloudflare Turnstile site key (public), or null while none exists. With no key,
@@ -97,8 +102,8 @@ const OXY: SupportTenant = {
   supportEmail: 'support@oxy.so',
   gemie: {
     agentId: OXANA_GEMIE_ID,
+    character: avatarCharacterFor(OXANA_GEMIE_ID),
     accentColor: '#7c3aed',
-    avatarFile: 'oxana.png',
   },
   turnstileSiteKey: null,
   accountTools: false,

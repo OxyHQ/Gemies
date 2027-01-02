@@ -164,35 +164,6 @@ function serveEmbed(candidates?: readonly string[]): RequestHandler {
 }
 
 /* -------------------------------------------------------------------------- */
-/*  The support gemie's avatar                                                 */
-/* -------------------------------------------------------------------------- */
-
-const ASSET_DIRECTORIES = [
-  // The bundle (`packages/api/dist/index.js`, and the Docker image's `/app/packages/api/dist`).
-  fileURLToPath(new URL('../assets/support/', import.meta.url)),
-  // The source tree (`packages/api/src/routes/support.ts`), under tests and `bun run dev`.
-  fileURLToPath(new URL('../../assets/support/', import.meta.url)),
-];
-
-const avatars = new Map<string, Buffer>();
-
-/** A tenant's avatar image, read once. `null` when this build does not ship it. */
-export function readAvatar(file: string, directories: readonly string[] = ASSET_DIRECTORIES) {
-  const cached = avatars.get(file);
-  if (cached) return cached;
-  const directory = directories.find((candidate) => existsSync(`${candidate}${file}`));
-  if (!directory) return null;
-  const body = readFileSync(`${directory}${file}`);
-  avatars.set(file, body);
-  return body;
-}
-
-/** Test seam. */
-export function resetAvatars(): void {
-  avatars.clear();
-}
-
-/* -------------------------------------------------------------------------- */
 /*  Requests                                                                   */
 /* -------------------------------------------------------------------------- */
 
@@ -255,8 +226,6 @@ export interface SupportRouterDeps {
   staff?: SupportStaffDeps;
   /** Cloudflare's `siteverify`, for a test. */
   turnstileFetch?: TurnstileFetch;
-  /** Where the tenants' avatar images are, for a test. */
-  assetCandidates?: readonly string[];
   /** Oxy's service-identity check for `/support/inbound-email`, for a test. */
   authenticateInbound?: RequestHandler;
 }
@@ -326,7 +295,7 @@ export function createSupportRouter(deps: SupportRouterDeps = defaultDeps()): Ro
       tenantId: tenant.id,
       gemie: {
         name: SUPPORT_GEMIE_NAME,
-        avatarUrl: `${req.protocol}://${req.get('host')}/support/avatar/${tenant.id}.png`,
+        character: tenant.gemie.character,
         accentColor: tenant.gemie.accentColor,
       },
       verification:
@@ -334,22 +303,6 @@ export function createSupportRouter(deps: SupportRouterDeps = defaultDeps()): Ro
           ? { provider: 'turnstile', siteKey: tenant.turnstileSiteKey }
           : null,
     });
-  });
-
-  // The avatar image: committed with the API (`packages/api/assets/support/`), shown by any page
-  // that embeds the widget.
-  router.get('/avatar/:tenantId.png', (req: Request, res: Response) => {
-    const tenant = findSupportTenant(req.params.tenantId);
-    const image = tenant ? readAvatar(tenant.gemie.avatarFile, deps.assetCandidates) : null;
-    if (!image) {
-      res.status(404).json({ error: 'avatar_unavailable' });
-      return;
-    }
-    res.setHeader('Content-Type', 'image/png');
-    res.setHeader('Cache-Control', 'public, max-age=86400');
-    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.status(200).send(image);
   });
 
   // A logged-out visitor proves they are a browser a person is using (Cloudflare Turnstile) and

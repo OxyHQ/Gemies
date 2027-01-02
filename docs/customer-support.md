@@ -15,9 +15,10 @@ her. Her **name is one constant**, `SUPPORT_GEMIE_NAME` in `tenants.ts`: the sys
 widget's header, greeting and labels (served by `GET /support/identity`), the inbox's sender label and
 the tests all read it, so a rename is that line (and her Oxy account's display name).
 
-Her avatar is `packages/api/assets/support/oxana.png`, made with the Oxy illustration system and served
-at `GET /support/avatar/<tenant>.png` (the Dockerfile copies `assets/`; `dockerfileShipsRuntimeData.test.ts`
-is the gate). The same file is what her Oxy account's avatar is set to.
+Her look is what every gemie's is: `agents.character`, picked by `avatarCharacterFor` (`@oxy.so/contracts`)
+from her id and stored by migration 0215, drawn by Bloom's `AgentAvatar` in her account's colour. No
+image is stored or served for her. The plain-DOM widget does not draw characters, so its header shows
+her name; her avatar appears where Bloom draws it (the Gemies apps and SDK).
 
 What she has: the engine's identity guard and remit rule (`lib/identity-guard.ts`, the same as every
 gemie's), the tenant's knowledge base and a human handoff, **nothing else**. What she does not have:
@@ -30,8 +31,7 @@ and nothing is shared between visitors.
 | Route | Who | What |
 | --- | --- | --- |
 | `GET /support/embed.js` | anyone | The built `packages/support/dist/embed.global.js`: `application/javascript`, `Cache-Control: public, max-age=300`, `Access-Control-Allow-Origin: *`. The API image builds it in its own stage (`packages/api/Dockerfile`, `support-embed`). |
-| `GET /support/identity?tenantId=` | a tenant's site | `{ gemie: { name, avatarUrl, accentColor }, verification }`: the one source of who the assistant is, and whether a visitor can be verified. Cached 5 minutes. |
-| `GET /support/avatar/<tenant>.png` | anyone | The avatar image. |
+| `GET /support/identity?tenantId=` | a tenant's site | `{ gemie: { name, character, accentColor }, verification }`: the one source of who the assistant is, and whether a visitor can be verified. Cached 5 minutes. |
 | `POST /support/session` | a visitor, from a tenant's page | Cloudflare Turnstile token in, a 30-minute support session out (below). |
 | `POST /support/chat` | a signed-in person, or a visitor holding a session | SSE in the shape the widget reads: `choices[0].delta.content` chunks, `alia.conversation`, `alia.handoff`, `alia.error`, `[DONE]`. |
 | `POST /support/handoff` | a person or a visitor | A ticket for a person: `{ ok, ticketId, status: 'open' }`. A visitor must leave a valid `email`; a signed-in person's is their account's. Needs no session: it is the way out when verification or the assistant is unavailable. |
