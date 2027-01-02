@@ -295,6 +295,12 @@ function SubscribeContent() {
             ) : null}
           </View>
 
+          {tiers.length > 0 && (
+            <View style={styles.oxyOneNotice}>
+              <Text>{t('subscribe.oxyOneNotice')}</Text>
+            </View>
+          )}
+
           {paymentReview && creditsSoldHere() && (
             <View style={styles.paymentReview}>
               <Text>{t('subscribe.paymentReview')}</Text>
@@ -362,5 +368,6 @@ const styles = StyleSheet.create({
   hero: { alignItems: 'center', paddingHorizontal: 24, paddingTop: 8, paddingBottom: 32 },
   paymentReview: { alignItems: 'center', gap: 8, paddingBottom: 24 },
   nativePlan: { alignItems: 'center', paddingBottom: 24 },
+  oxyOneNotice: { alignItems: 'center', paddingHorizontal: 24, paddingBottom: 24 },
   countryField: { alignItems: 'center', gap: 4, paddingTop: 16 },
 });
