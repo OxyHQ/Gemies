@@ -33,6 +33,12 @@ export interface GemieApiRequest {
   params?: Record<string, string | number | undefined>;
   body?: unknown;
   signal?: AbortSignal;
+  /**
+   * For a route that answers a visitor who is not signed in (`GET /mcp/registry`): the request goes
+   * out with the person's bearer when there is one and without it when there is none, instead of
+   * failing because nobody is signed in. Leave it out for a route that is the person's own.
+   */
+  publicRoute?: boolean;
 }
 
 /**
@@ -69,18 +75,24 @@ async function readBody(response: Response): Promise<unknown> {
   }
 }
 
+/** A request as the linked Oxy client sends it. */
+interface LinkedRequest {
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  url: string;
+  body?: string;
+  headers?: Record<string, string>;
+  signal?: AbortSignal;
+  fetch?: typeof fetch;
+}
+
 /** The structural slice of `OxyServices` the API layer needs. */
 export interface LinkableOxy {
   createLinkedClient(config: { baseURL: string; receiverSendsNoStore?: boolean }): {
     client: {
-      requestAuthenticatedResponse(config: {
-        method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
-        url: string;
-        body?: string;
-        headers?: Record<string, string>;
-        signal?: AbortSignal;
-        fetch?: typeof fetch;
-      }): Promise<Response>;
+      /** A request that needs the person's session. */
+      requestAuthenticatedResponse(config: LinkedRequest): Promise<Response>;
+      /** A request that carries the session when there is one and goes out without it otherwise. */
+      requestResponse(config: LinkedRequest): Promise<Response>;
     };
     dispose(): void;
   };
@@ -110,7 +122,10 @@ export function createGemieApi(
         ...assertion,
         ...(request.body === undefined ? {} : { 'Content-Type': 'application/json' }),
       };
-      const response = await linked.client.requestAuthenticatedResponse({
+      const sendRequest = request.publicRoute
+        ? linked.client.requestResponse.bind(linked.client)
+        : linked.client.requestAuthenticatedResponse.bind(linked.client);
+      const response = await sendRequest({
         method,
         url: withParams(path, request.params),
         ...(request.body === undefined ? {} : { body: JSON.stringify(request.body) }),

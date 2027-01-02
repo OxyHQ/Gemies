@@ -262,7 +262,7 @@
     },
     "packages/sdk": {
       "name": "@gemies/sdk",
-      "version": "10.22.2",
+      "version": "10.23.0",
       "dependencies": {
         "socket.io-client": "^4.8.3",
         "zustand": "^5.0.15",

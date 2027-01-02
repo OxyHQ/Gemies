@@ -48,6 +48,17 @@ describe('the same opener on every top-level page', () => {
   }
 
   /**
+   * The connectors store is public: a visitor who is not signed in browses it. The page never asks
+   * for a session on its own (a sign-in dialog over the catalogue is what this guards against); the
+   * store's own "Sign in to connect" actions are the only way it opens.
+   */
+  it('connectors.tsx never opens the sign-in by itself', () => {
+    const source = page('connectors');
+    expect(source).not.toMatch(/\bsignIn\b/);
+    expect(source).not.toContain('useAuth');
+  });
+
+  /**
    * The other half of the pages above: the layout really does give every
    * non-chat route the opener. `screenLayout` wraps it in `AiChatContainer`
    * with `ShellPageHeader` (Bloom's `PageHeader` carrying the phone's menu

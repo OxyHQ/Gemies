@@ -2650,8 +2650,7 @@
         "noResults": "Ningún conector coincide con «{{query}}».",
         "retry": "Reintentar",
         "search": "Buscar conectores",
-        "signIn": "Iniciar sesión",
-        "signedOut": "Inicia sesión para explorar y conectar conectores.",
+        "signInToConnect": "Inicia sesión para conectar",
         "title": "Conectores",
         "connectedCount": {
           "one": "Conectado",

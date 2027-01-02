@@ -1,5 +1,17 @@
 # @gemies/sdk
 
+## 10.23.0
+
+- The connectors store is public. A visitor who is not signed in sees the catalogue, read-only: names,
+  icons, descriptions and badges, with "Sign in to connect" on each action (the connectors catalogue,
+  `GET /mcp/registry`, now answers without a session, and the API must be deployed first).
+  `useConnectorStore` reads it with or without a session and no longer reports `isSignedOut`;
+  `useConnectorAccess()` says whether connecting is available (`signedIn`, `signedOut`, `pending`)
+  and opens the sign-in only when the person chooses an action. `GemieApiRequest.publicRoute` sends a
+  request through the linked client's session-optional lane.
+- Copy: `gemie.connectors.store.signInToConnect` replaces `gemie.connectors.store.signedOut` and
+  `gemie.connectors.store.signIn` (both added in 10.22.2, now unused).
+
 ## 10.22.2
 
 - The connectors store no longer says "No connector is available right now." to a signed-out

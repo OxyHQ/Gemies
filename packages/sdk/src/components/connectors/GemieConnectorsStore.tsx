@@ -28,7 +28,6 @@ import { TextFieldInput, TextFieldLabel } from '@oxy.so/bloom/text-field';
 import { toast } from '@oxy.so/bloom/toast';
 import { Text } from '@oxy.so/bloom/typography';
 import * as WebBrowser from 'expo-web-browser';
-import { useAuth } from '@oxy.so/services/ui/client';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { englishCopy, type Translate } from '../../lib/copy';
@@ -38,7 +37,9 @@ import {
   type ConnectorEntry,
   type ConnectorSort,
   type ConnectorTrust,
+  type ConnectorAccess,
   useConnections,
+  useConnectorAccess,
   useConnectorActions,
   useConnectorStore,
   connectorReturnTo,
@@ -117,7 +118,7 @@ export function GemieConnectorsStore({
     noSignIn: filters.has('noSignIn'),
     sort,
   });
-  const { signIn } = useAuth();
+  const { access, signIn } = useConnectorAccess();
   const connections = useConnections();
   const actions = useConnectorActions({ returnTo: connectorReturnTo(nativeScheme) });
   useWebSignInReturn((outcome) => {
@@ -171,26 +172,13 @@ export function GemieConnectorsStore({
       key={entry.id}
       entry={entry}
       accounts={accountsOf.get(entry.id) ?? 0}
+      access={access}
       pending={pending === entry.id}
       onConnect={connect}
+      onSignIn={signIn}
       t={t}
     />
   );
-
-  // The catalogue answers only a signed-in person: say so, and offer the sign-in, instead of
-  // drawing controls over an empty list.
-  if (store.isSignedOut) {
-    return (
-      <View style={styles.failure}>
-        <Text variant="body-2-regular" style={styles.muted}>
-          {t(`${K}.store.signedOut`)}
-        </Text>
-        <Button size="sm" onPress={() => void signIn().catch(() => undefined)}>
-          {t(`${K}.store.signIn`)}
-        </Button>
-      </View>
-    );
-  }
 
   return (
     <View style={styles.store}>
@@ -295,7 +283,8 @@ export function GemieConnectorsStore({
 
       <Pressable
         accessibilityRole="button"
-        onPress={() => setCustomOpen(true)}
+        onPress={() => (access === 'signedIn' ? setCustomOpen(true) : signIn())}
+        disabled={access === 'pending'}
         style={styles.customTile}
       >
         <View style={styles.customIcon}>
@@ -307,6 +296,9 @@ export function GemieConnectorsStore({
             {t(`${K}.custom.description`)}
           </Text>
         </View>
+        {access === 'signedOut' ? (
+          <Text variant="body-2-semibold">{t(`${K}.store.signInToConnect`)}</Text>
+        ) : null}
       </Pressable>
 
       <CustomServerDialog
@@ -371,14 +363,18 @@ function StoreGroup({ title, children }: { title?: string; children: React.React
 function StoreCard({
   entry,
   accounts,
+  access,
   pending,
   onConnect,
+  onSignIn,
   t,
 }: {
   entry: ConnectorEntry;
   accounts: number;
+  access: ConnectorAccess;
   pending: boolean;
   onConnect: (entry: ConnectorEntry) => void;
+  onSignIn: () => void;
   t: Translate;
 }) {
   const styles = useStyles();
@@ -424,9 +420,14 @@ function StoreCard({
           appearance={accounts > 0 ? 'outline' : 'solid'}
           tone={accounts > 0 ? 'neutral' : 'accent'}
           loading={pending}
-          onPress={() => onConnect(entry)}
+          disabled={access === 'pending'}
+          onPress={() => (access === 'signedOut' ? onSignIn() : onConnect(entry))}
         >
-          {accounts > 0 ? t(`${K}.store.connectAnother`) : t(`${K}.store.connect`)}
+          {access === 'signedOut'
+            ? t(`${K}.store.signInToConnect`)
+            : accounts > 0
+              ? t(`${K}.store.connectAnother`)
+              : t(`${K}.store.connect`)}
         </Button>
         {entry.docsUrl ? (
           <Button

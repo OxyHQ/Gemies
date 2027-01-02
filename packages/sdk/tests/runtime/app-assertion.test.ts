@@ -22,6 +22,10 @@ function recordingOxy() {
           sent.push({ method: config.method, url: config.url, headers: config.headers });
           return new Response('{}', { status: 200 });
         },
+        requestResponse: async (config) => {
+          sent.push({ method: config.method, url: config.url, headers: config.headers });
+          return new Response('{}', { status: 200 });
+        },
       },
       dispose: () => {},
     }),

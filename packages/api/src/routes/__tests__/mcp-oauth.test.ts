@@ -1,5 +1,11 @@
 // packages/api/src/routes/__tests__/mcp-oauth.test.ts
+import express from 'express';
+import type { AddressInfo } from 'node:net';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+// `fetch` is stubbed for the calls to integrations below; a request to the test's own server uses
+// the real one.
+const realFetch = globalThis.fetch;
 
 // INTEGRATIONS_URL is captured into a module-level const at import time, so it
 // must be present BEFORE mcp.ts is imported. vi.hoisted runs first.
@@ -121,6 +127,7 @@ import {
   type McpCatalogueRow,
 } from '../../db/integrations/mcpCatalogueRepository.js';
 import { invalidateCatalogue } from '../../lib/connector-catalogue/catalogue.js';
+import { authenticateToken } from '../../middleware/auth.js';
 import router from '../mcp.js';
 
 const mockFindServer = vi.mocked(findMcpServerForUser);
@@ -284,6 +291,66 @@ describe('the catalogue', () => {
       nextOffset: null,
       categories: [{ id: 'productivity', count: 1 }],
     });
+  });
+
+  it('answers a visitor who is not signed in, and keeps every account route private', async () => {
+    mockOffered.mockResolvedValue([syncedRow()]);
+    // A session check that refuses everyone: whatever it guards answers 401 below.
+    const refuse = (_req: unknown, res: express.Response) => {
+      res.status(401).json({ error: 'Authentication required' });
+    };
+    const passThrough = (_req: unknown, _res: unknown, next: () => void) => next();
+    vi.mocked(authenticateToken).mockImplementation(refuse as never);
+    const app = express();
+    app.use(express.json());
+    app.use('/mcp', router);
+    const server = app.listen(0);
+    try {
+      const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/mcp`;
+      // No Authorization header, no cookie: the public listing is served in full.
+      const listing = await realFetch(`${base}/registry`);
+      expect(listing.status).toBe(200);
+      const body = (await listing.json()) as { servers: Record<string, unknown>[]; total: number };
+      expect(body.servers.map((entry) => entry.id)).toEqual([
+        'notion',
+        'mcp_registry:com.weather/mcp',
+      ]);
+      // What a listing may say: the public fields of an entry, nothing of an account or a session.
+      for (const entry of body.servers) {
+        expect(Object.keys(entry).sort()).toEqual([
+          'category',
+          'description',
+          'docsUrl',
+          'featured',
+          'id',
+          'logoUrl',
+          'name',
+          'signIn',
+          'source',
+          'toolCount',
+          'trust',
+        ]);
+      }
+      expect(Object.keys(body).sort()).toEqual(['categories', 'nextOffset', 'servers', 'total']);
+      // The connections and the writes still need a person.
+      expect((await realFetch(`${base}/installed`)).status).toBe(401);
+      expect(
+        (
+          await realFetch(`${base}/connect`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              registryId: 'notion',
+              returnTo: 'https://gemies.ai/connectors',
+            }),
+          })
+        ).status,
+      ).toBe(401);
+      expect(mockFetch).not.toHaveBeenCalled();
+    } finally {
+      server.close();
+      vi.mocked(authenticateToken).mockImplementation(passThrough as never);
+    }
   });
 
   it('lists an entry once its provider client is configured', async () => {
