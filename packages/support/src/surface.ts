@@ -1,6 +1,6 @@
 import { readableOn } from './config';
 import type { SupportController } from './controller';
-import { h } from './dom';
+import { appearance, h } from './dom';
 import { isRtl } from './i18n';
 import { mountLauncher } from './launcher';
 import { STYLES } from './styles';
@@ -51,8 +51,9 @@ export function mountSurface(
     const { branding, locale } = controller.getConfig();
     root.dataset.position = branding.position;
     root.dataset.open = String(controller.getState().isOpen);
-    root.style.setProperty('--accent', branding.accentColor);
-    root.style.setProperty('--on-accent', readableOn(branding.accentColor));
+    const { accentColor } = appearance(controller);
+    root.style.setProperty('--accent', accentColor);
+    root.style.setProperty('--on-accent', readableOn(accentColor));
     root.dir = isRtl(locale) ? 'rtl' : 'ltr';
     root.lang = locale;
     ensurePanel();
@@ -60,6 +61,8 @@ export function mountSurface(
   };
   refresh();
   const unsubscribe = controller.subscribe(refresh);
+  // Who answers is asked once the widget is on the page; the launcher does not wait for it.
+  void controller.loadIdentity();
 
   return () => {
     cancelled = true;

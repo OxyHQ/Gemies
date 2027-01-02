@@ -23,7 +23,7 @@ export function mountLauncher(root: HTMLElement, controller: SupportController) 
       button.setAttribute('aria-label', label);
       button.setAttribute('aria-expanded', String(isOpen));
       badge.hidden = unread === 0 || isOpen;
-      setText(tooltip, t('launcherTooltip'));
+      setText(tooltip, t('launcherLabel'));
     },
     dispose(): void {
       button.remove();

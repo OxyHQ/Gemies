@@ -4,19 +4,22 @@ export { SUPPORT_LOCALES };
 export type { SupportLocale };
 
 export const DEFAULT_API_BASE_URL = 'https://api.gemies.ai';
-export const DEFAULT_AI_NOTICE_VERSION = '2027-01-v1';
+export const DEFAULT_AI_NOTICE_VERSION = '2027-01-v2';
 export const DEFAULT_ACCENT_COLOR = '#2563eb';
 
 export type SupportPosition = 'bottom-right' | 'bottom-left';
 
 export interface SupportBranding {
-  /** Shown in the panel header. Defaults to the localized word for "Support". */
+  /**
+   * Shown in the panel header. Overrides the name of the gemie the server answers with, which is
+   * the default; while that is unknown, the localized word for "Support".
+   */
   name?: string;
   /** The line under the name. Defaults to a localized "AI assistant · a person is one click away". */
   subtitle?: string;
-  /** A hex colour (`#rgb`, `#rrggbb`, `#rrggbbaa`). Anything else is ignored. */
+  /** A hex colour (`#rgb`, `#rrggbb`, `#rrggbbaa`). Anything else is ignored. Overrides the server's. */
   accentColor?: string;
-  /** An `https:` image for the header. */
+  /** An `https:` image for the header. Overrides the server's avatar. */
   logoUrl?: string;
   position?: SupportPosition;
   /** Where a person can be reached when the handoff cannot be sent. */
@@ -47,14 +50,15 @@ export interface SupportConfig {
   onRequestSignIn?: () => void;
   /** A person was asked for and the request was accepted. */
   onHandoff?: (info: SupportHandoffInfo) => void;
-  /** The wording of the AI disclosure the visitor saw. Defaults to `"2027-01-v1"`. */
+  /** The wording of the AI disclosure the visitor saw. Defaults to `"2027-01-v2"`. */
   aiNoticeVersion?: string;
 }
 
 export interface NormalizedBranding {
   name?: string;
   subtitle?: string;
-  accentColor: string;
+  /** What the host set; without it the server's colour, then `DEFAULT_ACCENT_COLOR`, applies. */
+  accentColor?: string;
   logoUrl?: string;
   position: SupportPosition;
   supportEmail?: string;
@@ -85,6 +89,10 @@ const EMAIL = /^[^\s@<>()[\]\\,;:"]+@[^\s@<>()[\]\\,;:"]+\.[^\s@<>()[\]\\,;:"]+$
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
 const NOTICE_VERSION = /^[\w.-]{1,40}$/;
 
+/** A hex colour the host or the server sent, or `undefined`. */
+export const hexColor = (value: unknown): string | undefined =>
+  typeof value === 'string' && HEX_COLOR.test(value.trim()) ? value.trim() : undefined;
+
 export function isValidEmail(value: string): boolean {
   return value.length <= 254 && EMAIL.test(value);
 }
@@ -94,6 +102,12 @@ const text = (value: unknown, max: number): string | undefined => {
   const trimmed = value.trim();
   return trimmed === '' ? undefined : trimmed.slice(0, max);
 };
+
+/** `value` as an `https:` URL (or `http:` on a loopback host), or `undefined`. */
+export function safeUrl(value: string): string | undefined {
+  const url = parseUrl(value);
+  return url !== undefined && isSecureOrLoopback(url) ? url.href : undefined;
+}
 
 function parseUrl(value: string): URL | undefined {
   try {
@@ -132,9 +146,9 @@ export function normalizeConfig(config: SupportConfig): NormalizedSupportConfig 
   }
 
   const branding = config.branding ?? {};
-  const accent = text(branding.accentColor, 9);
+  const accent = hexColor(text(branding.accentColor, 9));
   const logo = text(branding.logoUrl, 2048);
-  const logoUrl = logo !== undefined ? parseUrl(logo) : undefined;
+  const logoUrl = logo !== undefined ? safeUrl(logo) : undefined;
   const email = text(branding.supportEmail, 254);
   const name = text(branding.name, 60);
   const subtitle = text(branding.subtitle, 120);
@@ -146,8 +160,8 @@ export function normalizeConfig(config: SupportConfig): NormalizedSupportConfig 
     branding: {
       ...(name ? { name } : {}),
       ...(subtitle ? { subtitle } : {}),
-      accentColor: accent !== undefined && HEX_COLOR.test(accent) ? accent : DEFAULT_ACCENT_COLOR,
-      ...(logoUrl !== undefined && isSecureOrLoopback(logoUrl) ? { logoUrl: logoUrl.href } : {}),
+      ...(accent !== undefined ? { accentColor: accent } : {}),
+      ...(logoUrl ? { logoUrl } : {}),
       position: branding.position === 'bottom-left' ? 'bottom-left' : 'bottom-right',
       ...(email !== undefined && isValidEmail(email) ? { supportEmail: email } : {}),
     },

@@ -37,7 +37,7 @@ const answer =
 describe('signed-out support', () => {
   it('posts the chat with the tenant, locale, notice version, context and session', async () => {
     const { controller, calls } = setup(
-      { locale: 'es', clientContext: '/pricing', aiNoticeVersion: '2027-01-v1' },
+      { locale: 'es', clientContext: '/pricing', aiNoticeVersion: '2027-01-v2' },
       { 'POST /support/chat': answer('Hola, ', 'soy el asistente.') },
     );
     await controller.send('  How much is it?  ');
@@ -53,7 +53,7 @@ describe('signed-out support', () => {
     expect(call?.body).toEqual({
       tenantId: 'oxy',
       locale: 'es',
-      aiNoticeVersion: '2027-01-v1',
+      aiNoticeVersion: '2027-01-v2',
       messages: [{ role: 'user', content: 'How much is it?' }],
       clientContext: '/pricing',
       sessionId: controller.getState().sessionId,
@@ -443,7 +443,7 @@ describe('startConversation', () => {
       draft: 'I need help with billing',
       draftVersion: 1,
     });
-    expect(calls).toHaveLength(0);
+    expect(chatCalls(calls)).toHaveLength(0);
   });
 
   it('starts over when there is a conversation, and keeps an untouched one', async () => {
@@ -503,7 +503,7 @@ describe('asking for a person', () => {
     expect(call?.body).toEqual({
       tenantId: 'oxy',
       locale: 'de',
-      aiNoticeVersion: '2027-01-v1',
+      aiNoticeVersion: '2027-01-v2',
       clientContext: '/help',
       sessionId: controller.getState().sessionId,
       conversationId: 'conv-1',

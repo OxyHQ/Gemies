@@ -7,7 +7,7 @@ import {
   type OxySupportApi,
 } from '../src/embed';
 import { SupportConfigError } from '../src/config';
-import { MESSAGES, SUPPORT_LOCALES } from '../src/i18n';
+import { MESSAGES, SUPPORT_LOCALES, translate } from '../src/i18n';
 import {
   chatCalls,
   conversation,
@@ -123,7 +123,7 @@ describe('findEmbedScript and autoInit', () => {
     scriptTag({ 'data-tenant': 'oxy', 'data-locale': 'de' });
     expect(autoInit(support, document, window)).toBe(true);
     expect($(embed(), 'button.launcher').getAttribute('aria-label')).toBe(
-      MESSAGES.de.launcherLabel,
+      translate('de', 'launcherLabel', { name: MESSAGES.de.defaultName }),
     );
   });
 
@@ -157,7 +157,7 @@ describe('the standalone bundle', () => {
       'startConversation',
     ]);
     expect($(embed(), 'button.launcher').getAttribute('aria-label')).toBe(
-      MESSAGES.fr.launcherLabel,
+      translate('fr', 'launcherLabel', { name: MESSAGES.fr.defaultName }),
     );
     global?.destroy();
   });
@@ -185,7 +185,9 @@ describe('window.OxySupport', () => {
     const panel = $<HTMLElement>(embed(), '.panel');
     expect(panel.hidden).toBe(false);
     expect($(embed(), 'button.launcher').getAttribute('aria-expanded')).toBe('true');
-    expect($(embed(), '.notice').textContent).toBe(MESSAGES.it.aiNoticeBanner);
+    expect($(embed(), '.notice').textContent).toBe(
+      translate('it', 'aiNoticeBanner', { name: MESSAGES.it.defaultName }),
+    );
     support.close();
     expect(panel.hidden).toBe(true);
     $<HTMLButtonElement>(embed(), 'button.launcher').click();
@@ -198,7 +200,7 @@ describe('window.OxySupport', () => {
     await panelReady();
     expect($<HTMLTextAreaElement>(embed(), 'textarea').value).toBe('Where is my invoice?');
     await flush();
-    expect(api.calls).toHaveLength(0);
+    expect(chatCalls(api.calls)).toHaveLength(0);
   });
 
   it('chats as a signed-out visitor, with the tenant and the AI notice version', async () => {
@@ -206,7 +208,7 @@ describe('window.OxySupport', () => {
       tenantId: 'oxy',
       locale: 'es',
       clientContext: '/precios',
-      aiNoticeVersion: '2027-01-v1',
+      aiNoticeVersion: '2027-01-v2',
     });
     support.open();
     await panelReady();
@@ -219,7 +221,7 @@ describe('window.OxySupport', () => {
     expect(call?.body).toMatchObject({
       tenantId: 'oxy',
       locale: 'es',
-      aiNoticeVersion: '2027-01-v1',
+      aiNoticeVersion: '2027-01-v2',
       clientContext: '/precios',
       messages: [{ role: 'user', content: '¿Cuánto cuesta?' }],
     });
@@ -257,7 +259,7 @@ describe('window.OxySupport', () => {
     support.init({ tenantId: 'second', locale: 'ja' });
     expect(document.querySelectorAll('[data-oxy-support]')).toHaveLength(1);
     expect($(embed(), 'button.launcher').getAttribute('aria-label')).toBe(
-      MESSAGES.ja.launcherLabel,
+      translate('ja', 'launcherLabel', { name: MESSAGES.ja.defaultName }),
     );
     support.destroy();
     expect(document.querySelector('[data-oxy-support]')).toBeNull();
@@ -311,19 +313,22 @@ describe('all 15 locales, in the embed', () => {
     async (locale) => {
       support.init({ tenantId: 'oxy', locale, branding: { supportEmail: 'support@oxy.so' } });
       const messages = MESSAGES[locale];
+      // Until the server names a gemie, every `{name}` is the localized word for "Support".
+      const say = (key: keyof typeof messages) =>
+        translate(locale, key, { name: messages.defaultName });
       const launcher = $(embed(), 'button.launcher');
-      expect(launcher.getAttribute('aria-label')).toBe(messages.launcherLabel);
-      expect($(embed(), '[role=tooltip]').textContent).toBe(messages.launcherTooltip);
+      expect(launcher.getAttribute('aria-label')).toBe(say('launcherLabel'));
+      expect($(embed(), '[role=tooltip]').textContent).toBe(say('launcherLabel'));
 
       support.open();
       await panelReady();
       expect($(embed(), '.root').getAttribute('dir')).toBe(locale === 'ar' ? 'rtl' : 'ltr');
       expect($(embed(), '.root').getAttribute('lang')).toBe(locale);
-      expect($(embed(), '.panel').getAttribute('aria-label')).toBe(messages.panelLabel);
+      expect($(embed(), '.panel').getAttribute('aria-label')).toBe(say('launcherLabel'));
       expect($(embed(), '.name').textContent).toBe(messages.defaultName);
       expect($(embed(), '.subtitle').textContent).toBe(messages.defaultSubtitle);
-      expect($(embed(), '.notice').textContent).toBe(messages.aiNoticeBanner);
-      expect($(embed(), '.msg').textContent).toContain(messages.openingMessage);
+      expect($(embed(), '.notice').textContent).toBe(say('aiNoticeBanner'));
+      expect($(embed(), '.msg').textContent).toContain(say('openingMessage'));
       expect($(embed(), 'textarea').getAttribute('aria-label')).toBe(messages.composerLabel);
       expect($<HTMLTextAreaElement>(embed(), 'textarea').placeholder).toBe(
         messages.composerPlaceholder,

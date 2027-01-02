@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_AI_NOTICE_VERSION } from '../src/config';
 import {
   isRtl,
   type MessageKey,
@@ -81,30 +82,66 @@ describe('the 15 site locales', () => {
     }
   });
 
-  it('carry the email placeholder exactly where it belongs, and no other', () => {
+  it('carry the email and name placeholders exactly where they belong, and no other', () => {
+    // `{name}` is the gemie that answers; the views fill it into every message.
+    const named: MessageKey[] = [
+      'launcherLabel',
+      'aiNoticeBanner',
+      'openingMessage',
+      'assistantName',
+      'typing',
+    ];
     for (const locale of SUPPORT_LOCALES) {
       for (const key of KEYS) {
-        const placeholders = MESSAGES[locale][key].match(/\{\w+\}/g) ?? [];
+        const placeholders = [...(MESSAGES[locale][key].match(/\{\w+\}/g) ?? [])].sort();
         expect(placeholders, `${locale}.${key}`).toEqual(
-          key === 'handoffFallback' ? ['{email}'] : [],
+          key === 'handoffFallback' ? ['{email}'] : named.includes(key) ? ['{name}'] : [],
         );
       }
     }
   });
 });
 
+/** How each language writes "AI": every disclosure below must say it. */
+const AI: Record<string, string> = {
+  ar: 'اصطناعي',
+  bn: 'এআই',
+  ca: 'IA',
+  de: 'KI',
+  en: 'AI',
+  es: 'IA',
+  fr: 'IA',
+  hi: 'एआई',
+  id: 'AI',
+  it: 'IA',
+  ja: 'AI',
+  ko: 'AI',
+  pt: 'IA',
+  ru: 'ИИ',
+  zh: 'AI',
+};
+
 describe('the AI disclosure (EU AI Act, Article 50)', () => {
-  it('says in English that the visitor is talking to an AI assistant, in the banner and the greeting', () => {
-    expect(MESSAGES.en.aiNoticeBanner).toMatch(/You are talking to an AI assistant/);
-    expect(MESSAGES.en.openingMessage).toMatch(/You are talking to an AI assistant/);
+  it('says in English that the visitor is talking to a named AI assistant, in the banner and the greeting', () => {
+    expect(MESSAGES.en.aiNoticeBanner).toBe(
+      'You are talking to {name}, an AI assistant, not a person.',
+    );
+    expect(MESSAGES.en.openingMessage).toMatch(/I'm \{name\}, an AI assistant/);
   });
 
-  it('is present, and different, in the banner and the greeting of every locale', () => {
+  it('names the gemie and says it is an AI, in the banner, the greeting and the speaker label of every locale', () => {
     for (const locale of SUPPORT_LOCALES) {
-      const { aiNoticeBanner, openingMessage } = MESSAGES[locale];
-      expect(aiNoticeBanner.length, locale).toBeGreaterThan(10);
-      expect(openingMessage.length, locale).toBeGreaterThan(aiNoticeBanner.length);
+      const { aiNoticeBanner, openingMessage, assistantName } = MESSAGES[locale];
+      for (const text of [aiNoticeBanner, openingMessage, assistantName]) {
+        expect(text, locale).toContain('{name}');
+        expect(text, locale).toContain(AI[locale]);
+      }
+      expect(aiNoticeBanner, locale).not.toBe(openingMessage);
     }
+  });
+
+  it('is bound to a version of its wording', () => {
+    expect(DEFAULT_AI_NOTICE_VERSION).toBe('2027-01-v2');
   });
 });
 
@@ -131,6 +168,15 @@ describe('translate and isRtl', () => {
     );
     expect(translate('en', 'handoffFallback', {})).toContain('{email}');
     expect(translate('de', 'send')).toBe('Senden');
+  });
+
+  it('fills the gemie name into any message that carries it', () => {
+    expect(translate('en', 'typing', { name: 'Oxana' })).toBe('Oxana is writing…');
+    expect(translate('es', 'launcherLabel', { name: 'Oxana' })).toBe(
+      'Chatea con Oxana, nuestro asistente de IA',
+    );
+    expect(translate('fr', 'aiNoticeBanner', { name: 'Oxana' })).toContain('Oxana');
+    expect(translate('en', 'assistantName', { name: 'Oxana' })).toBe('Oxana (AI)');
   });
 
   it('knows Arabic is right to left and the others are not', () => {

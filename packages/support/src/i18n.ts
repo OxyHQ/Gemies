@@ -5,11 +5,12 @@
  * dictionaries ship with the entry instead of behind a second request. A locale is a
  * complete `Messages` object, so `tsc` refuses a locale that lacks a key, and
  * `tests/i18n.test.ts` refuses an empty value, an untranslated English copy, and a
- * `{email}` placeholder that went missing in translation.
+ * `{email}` or `{name}` placeholder that went missing in translation. `{name}` is the name of the
+ * gemie that answers (it comes from the server); `translator` fills it into every message.
  *
  * `aiNoticeBanner` and `openingMessage` are the disclosure that EU AI Act Article 50(1)
  * asks for: the person is told, before and while they write, that they are talking to an
- * AI system. They are shown in the header and as the first message, and the version of the
+ * AI system, and which one. They are shown in the header and as the first message, and the version of the
  * wording the visitor saw (`aiNoticeVersion`) travels with every request.
  */
 
@@ -37,21 +38,24 @@ export type SupportLocale = (typeof SUPPORT_LOCALES)[number];
 export const RTL_LOCALES: readonly SupportLocale[] = ['ar'];
 
 export interface Messages {
+  /** Carries `{name}`. The launcher's label and tooltip, and the panel's label. */
   launcherLabel: string;
-  launcherTooltip: string;
   launcherUnread: string;
-  panelLabel: string;
   closeLabel: string;
   defaultName: string;
   defaultSubtitle: string;
+  /** Carries `{name}`. */
   aiNoticeBanner: string;
+  /** Carries `{name}`. */
   openingMessage: string;
   messagesLabel: string;
   composerLabel: string;
   composerPlaceholder: string;
   send: string;
+  /** Carries `{name}`: who an assistant message is from, marked as an AI. */
   assistantName: string;
   youName: string;
+  /** Carries `{name}`. */
   typing: string;
   errorGeneric: string;
   errorNetwork: string;
@@ -79,33 +83,32 @@ export interface Messages {
   approvalDone: string;
   approvalFailed: string;
   newConversation: string;
-  /** Who a reply from the team is from, when the server names no one. */
-  teamName: string;
   /** Shown while a person has the request: the visitor is writing to them, not to the assistant. */
   ticketNotice: string;
   ticketClosed: string;
+  /** Shown while the human check runs, before a signed-out visitor's first message. */
+  verifying: string;
+  /** Chat is off (the human check could not run, or the assistant is out of budget): a person takes over. */
+  chatUnavailable: string;
 }
 
 export type MessageKey = keyof Messages;
 
 const en: Messages = {
-  launcherLabel: 'Open support chat',
-  launcherTooltip: 'Need help? Chat with our AI assistant',
+  launcherLabel: 'Chat with {name}, our AI assistant',
   launcherUnread: 'New message from support',
-  panelLabel: 'Support chat',
   closeLabel: 'Close support chat',
   defaultName: 'Support',
   defaultSubtitle: 'AI assistant · a person is one click away',
-  aiNoticeBanner: 'You are talking to an AI assistant, not a person.',
-  openingMessage:
-    'Hi! You are talking to an AI assistant. I can answer your questions, and you can ask to talk to a person at any time.',
+  aiNoticeBanner: 'You are talking to {name}, an AI assistant, not a person.',
+  openingMessage: "Hi! I'm {name}, an AI assistant. How can I help?",
   messagesLabel: 'Conversation',
   composerLabel: 'Your message',
   composerPlaceholder: 'Type your message…',
   send: 'Send',
-  assistantName: 'AI assistant',
+  assistantName: '{name} (AI)',
   youName: 'You',
-  typing: 'The assistant is writing…',
+  typing: '{name} is writing…',
   errorGeneric: 'Something went wrong. Please try again.',
   errorNetwork: "We can't reach support right now. Check your connection and try again.",
   retry: 'Try again',
@@ -133,30 +136,28 @@ const en: Messages = {
   approvalDone: 'Done',
   approvalFailed: 'Failed',
   newConversation: 'New conversation',
-  teamName: 'Support team',
   ticketNotice:
     'You are writing to our support team, not the AI assistant. Their replies appear here and arrive by email too.',
   ticketClosed: 'This request is closed. Start a new conversation to write to support again.',
+  verifying: 'Checking that you are human…',
+  chatUnavailable: 'Chat is unavailable right now.',
 };
 
 const ar: Messages = {
-  launcherLabel: 'فتح محادثة الدعم',
-  launcherTooltip: 'تحتاج مساعدة؟ تحدّث مع مساعدنا الذكي',
+  launcherLabel: 'تحدّث مع {name}، مساعدنا الذكي',
   launcherUnread: 'رسالة جديدة من الدعم',
-  panelLabel: 'محادثة الدعم',
   closeLabel: 'إغلاق محادثة الدعم',
   defaultName: 'الدعم',
   defaultSubtitle: 'مساعد ذكي · شخص حقيقي على بُعد نقرة واحدة',
-  aiNoticeBanner: 'أنت تتحدث مع مساعد ذكي اصطناعي، وليس مع شخص.',
-  openingMessage:
-    'مرحبًا! أنت تتحدث مع مساعد ذكي اصطناعي. يمكنني الإجابة عن أسئلتك، ويمكنك أن تطلب التحدث مع شخص في أي وقت.',
+  aiNoticeBanner: 'أنت تتحدث مع {name}، مساعد ذكي اصطناعي، وليس مع شخص.',
+  openingMessage: 'مرحبًا! أنا {name}، مساعد ذكي اصطناعي. كيف أساعدك؟',
   messagesLabel: 'المحادثة',
   composerLabel: 'رسالتك',
   composerPlaceholder: 'اكتب رسالتك…',
   send: 'إرسال',
-  assistantName: 'المساعد الذكي',
+  assistantName: '{name} (ذكاء اصطناعي)',
   youName: 'أنت',
-  typing: 'المساعد يكتب…',
+  typing: '{name} يكتب…',
   errorGeneric: 'حدث خطأ ما. يُرجى المحاولة مرة أخرى.',
   errorNetwork: 'لا يمكننا الوصول إلى الدعم الآن. تحقّق من اتصالك وحاول مرة أخرى.',
   retry: 'حاول مرة أخرى',
@@ -182,30 +183,28 @@ const ar: Messages = {
   approvalDone: 'تم التنفيذ',
   approvalFailed: 'فشل التنفيذ',
   newConversation: 'محادثة جديدة',
-  teamName: 'فريق الدعم',
   ticketNotice:
     'أنت تكتب الآن إلى فريق الدعم، وليس إلى المساعد الذكي. ستظهر ردودهم هنا وتصلك أيضًا عبر البريد الإلكتروني.',
   ticketClosed: 'تم إغلاق هذا الطلب. ابدأ محادثة جديدة لمراسلة الدعم من جديد.',
+  verifying: 'جارٍ التحقق من أنك إنسان…',
+  chatUnavailable: 'المحادثة غير متاحة الآن.',
 };
 
 const bn: Messages = {
-  launcherLabel: 'সাপোর্ট চ্যাট খুলুন',
-  launcherTooltip: 'সাহায্য দরকার? আমাদের এআই সহকারীর সঙ্গে কথা বলুন',
+  launcherLabel: 'আমাদের এআই সহকারী {name}-এর সঙ্গে চ্যাট করুন',
   launcherUnread: 'সাপোর্ট থেকে নতুন বার্তা',
-  panelLabel: 'সাপোর্ট চ্যাট',
   closeLabel: 'সাপোর্ট চ্যাট বন্ধ করুন',
   defaultName: 'সাপোর্ট',
   defaultSubtitle: 'এআই সহকারী · একটি ক্লিকেই একজন মানুষ',
-  aiNoticeBanner: 'আপনি একজন এআই সহকারীর সঙ্গে কথা বলছেন, কোনো মানুষের সঙ্গে নয়।',
-  openingMessage:
-    'হ্যালো! আপনি একজন এআই সহকারীর সঙ্গে কথা বলছেন। আমি আপনার প্রশ্নের উত্তর দিতে পারি, আর যেকোনো সময় আপনি একজন মানুষের সঙ্গে কথা বলতে চাইতে পারেন।',
+  aiNoticeBanner: 'আপনি এআই সহকারী {name}-এর সঙ্গে কথা বলছেন, কোনো মানুষের সঙ্গে নয়।',
+  openingMessage: 'হ্যালো! আমি {name}, একজন এআই সহকারী। কীভাবে সাহায্য করব?',
   messagesLabel: 'কথোপকথন',
   composerLabel: 'আপনার বার্তা',
   composerPlaceholder: 'আপনার বার্তা লিখুন…',
   send: 'পাঠান',
-  assistantName: 'এআই সহকারী',
+  assistantName: '{name} (এআই)',
   youName: 'আপনি',
-  typing: 'সহকারী লিখছে…',
+  typing: '{name} লিখছে…',
   errorGeneric: 'কিছু একটা ভুল হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।',
   errorNetwork: 'এই মুহূর্তে সাপোর্টের সঙ্গে সংযোগ করা যাচ্ছে না। আপনার সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।',
   retry: 'আবার চেষ্টা করুন',
@@ -232,30 +231,28 @@ const bn: Messages = {
   approvalDone: 'সম্পন্ন',
   approvalFailed: 'ব্যর্থ',
   newConversation: 'নতুন কথোপকথন',
-  teamName: 'সাপোর্ট টিম',
   ticketNotice:
     'আপনি এখন আমাদের সাপোর্ট টিমকে লিখছেন, এআই সহকারীকে নয়। তাদের উত্তর এখানে দেখা যাবে এবং ইমেইলেও পাঠানো হবে।',
   ticketClosed: 'এই অনুরোধটি বন্ধ হয়ে গেছে। আবার সাপোর্টে লিখতে নতুন কথোপকথন শুরু করুন।',
+  verifying: 'আপনি মানুষ কি না যাচাই করা হচ্ছে…',
+  chatUnavailable: 'এই মুহূর্তে চ্যাট পাওয়া যাচ্ছে না।',
 };
 
 const ca: Messages = {
-  launcherLabel: 'Obre el xat d’assistència',
-  launcherTooltip: 'Necessites ajuda? Xateja amb el nostre assistent d’IA',
+  launcherLabel: 'Xateja amb {name}, el nostre assistent d’IA',
   launcherUnread: 'Missatge nou de l’assistència',
-  panelLabel: 'Xat d’assistència',
   closeLabel: 'Tanca el xat d’assistència',
   defaultName: 'Assistència',
   defaultSubtitle: 'Assistent d’IA · una persona a un clic',
-  aiNoticeBanner: 'Estàs parlant amb un assistent d’IA, no amb una persona.',
-  openingMessage:
-    'Hola! Estàs parlant amb un assistent d’IA. Puc respondre les teves preguntes, i en qualsevol moment pots demanar parlar amb una persona.',
+  aiNoticeBanner: 'Estàs parlant amb {name}, un assistent d’IA, no amb una persona.',
+  openingMessage: 'Hola! Sóc {name}, un assistent d’IA. Com et puc ajudar?',
   messagesLabel: 'Conversa',
   composerLabel: 'El teu missatge',
   composerPlaceholder: 'Escriu el teu missatge…',
   send: 'Envia',
-  assistantName: 'Assistent d’IA',
+  assistantName: '{name} (IA)',
   youName: 'Tu',
-  typing: 'L’assistent està escrivint…',
+  typing: '{name} està escrivint…',
   errorGeneric: 'Alguna cosa ha anat malament. Torna-ho a provar.',
   errorNetwork:
     'Ara mateix no podem connectar amb l’assistència. Comprova la connexió i torna-ho a provar.',
@@ -284,31 +281,29 @@ const ca: Messages = {
   approvalDone: 'Fet',
   approvalFailed: 'Ha fallat',
   newConversation: 'Conversa nova',
-  teamName: 'Equip de suport',
   ticketNotice:
     'Ara escrius a l’equip de suport, no a l’assistent d’IA. Les seves respostes apareixeran aquí i també te les enviarem per correu electrònic.',
   ticketClosed:
     'Aquesta sol·licitud està tancada. Inicia una conversa nova per tornar a escriure al suport.',
+  verifying: 'Comprovant que ets una persona…',
+  chatUnavailable: 'El xat no està disponible ara mateix.',
 };
 
 const de: Messages = {
-  launcherLabel: 'Support-Chat öffnen',
-  launcherTooltip: 'Brauchen Sie Hilfe? Chatten Sie mit unserem KI-Assistenten',
+  launcherLabel: 'Mit {name}, unserem KI-Assistenten, chatten',
   launcherUnread: 'Neue Nachricht vom Support',
-  panelLabel: 'Support-Chat',
   closeLabel: 'Support-Chat schließen',
   defaultName: 'Kundenservice',
   defaultSubtitle: 'KI-Assistent · ein Mensch ist nur einen Klick entfernt',
-  aiNoticeBanner: 'Sie sprechen mit einem KI-Assistenten, nicht mit einem Menschen.',
-  openingMessage:
-    'Hallo! Sie sprechen mit einem KI-Assistenten. Ich kann Ihre Fragen beantworten, und Sie können jederzeit darum bitten, mit einem Menschen zu sprechen.',
+  aiNoticeBanner: 'Sie sprechen mit {name}, einem KI-Assistenten, nicht mit einem Menschen.',
+  openingMessage: 'Hallo! Ich bin {name}, ein KI-Assistent. Wie kann ich helfen?',
   messagesLabel: 'Unterhaltung',
   composerLabel: 'Ihre Nachricht',
   composerPlaceholder: 'Nachricht eingeben…',
   send: 'Senden',
-  assistantName: 'KI-Assistent',
+  assistantName: '{name} (KI)',
   youName: 'Sie',
-  typing: 'Der Assistent schreibt…',
+  typing: '{name} schreibt…',
   errorGeneric: 'Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut.',
   errorNetwork:
     'Wir erreichen den Support gerade nicht. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.',
@@ -337,31 +332,29 @@ const de: Messages = {
   approvalDone: 'Erledigt',
   approvalFailed: 'Fehlgeschlagen',
   newConversation: 'Neue Unterhaltung',
-  teamName: 'Support-Team',
   ticketNotice:
     'Sie schreiben jetzt an unser Support-Team, nicht an den KI-Assistenten. Die Antworten erscheinen hier und kommen auch per E-Mail.',
   ticketClosed:
     'Diese Anfrage ist geschlossen. Starten Sie eine neue Unterhaltung, um dem Support erneut zu schreiben.',
+  verifying: 'Wir prüfen, ob Sie ein Mensch sind…',
+  chatUnavailable: 'Der Chat ist gerade nicht verfügbar.',
 };
 
 const es: Messages = {
-  launcherLabel: 'Abrir el chat de soporte',
-  launcherTooltip: '¿Necesitas ayuda? Chatea con nuestro asistente de IA',
+  launcherLabel: 'Chatea con {name}, nuestro asistente de IA',
   launcherUnread: 'Mensaje nuevo de soporte',
-  panelLabel: 'Chat de soporte',
   closeLabel: 'Cerrar el chat de soporte',
   defaultName: 'Soporte',
   defaultSubtitle: 'Asistente de IA · una persona a un clic',
-  aiNoticeBanner: 'Estás hablando con un asistente de IA, no con una persona.',
-  openingMessage:
-    '¡Hola! Estás hablando con un asistente de IA. Puedo responder tus preguntas, y en cualquier momento puedes pedir hablar con una persona.',
+  aiNoticeBanner: 'Estás hablando con {name}, un asistente de IA, no con una persona.',
+  openingMessage: '¡Hola! Soy {name}, un asistente de IA. ¿En qué te ayudo?',
   messagesLabel: 'Conversación',
   composerLabel: 'Tu mensaje',
   composerPlaceholder: 'Escribe tu mensaje…',
   send: 'Enviar',
-  assistantName: 'Asistente de IA',
+  assistantName: '{name} (IA)',
   youName: 'Tú',
-  typing: 'El asistente está escribiendo…',
+  typing: '{name} está escribiendo…',
   errorGeneric: 'Algo salió mal. Inténtalo de nuevo.',
   errorNetwork:
     'Ahora mismo no podemos conectar con soporte. Revisa tu conexión e inténtalo de nuevo.',
@@ -389,31 +382,29 @@ const es: Messages = {
   approvalDone: 'Hecho',
   approvalFailed: 'Falló',
   newConversation: 'Conversación nueva',
-  teamName: 'Equipo de soporte',
   ticketNotice:
     'Ahora estás escribiendo al equipo de soporte, no al asistente de IA. Sus respuestas aparecerán aquí y también te llegarán por correo.',
   ticketClosed:
     'Esta solicitud está cerrada. Empieza una conversación nueva para volver a escribir a soporte.',
+  verifying: 'Comprobando que eres una persona…',
+  chatUnavailable: 'El chat no está disponible ahora mismo.',
 };
 
 const fr: Messages = {
-  launcherLabel: 'Ouvrir le chat d’assistance',
-  launcherTooltip: 'Besoin d’aide ? Discutez avec notre assistant IA',
+  launcherLabel: 'Discuter avec {name}, notre assistant IA',
   launcherUnread: 'Nouveau message de l’assistance',
-  panelLabel: 'Chat d’assistance',
   closeLabel: 'Fermer le chat d’assistance',
   defaultName: 'Assistance',
   defaultSubtitle: 'Assistant IA · une personne à un clic',
-  aiNoticeBanner: 'Vous parlez à un assistant IA, pas à une personne.',
-  openingMessage:
-    'Bonjour ! Vous parlez à un assistant IA. Je peux répondre à vos questions, et vous pouvez à tout moment demander à parler à une personne.',
+  aiNoticeBanner: 'Vous parlez à {name}, un assistant IA, pas à une personne.',
+  openingMessage: 'Bonjour ! Je suis {name}, un assistant IA. Comment puis-je aider ?',
   messagesLabel: 'Discussion',
   composerLabel: 'Votre message',
   composerPlaceholder: 'Écrivez votre message…',
   send: 'Envoyer',
-  assistantName: 'Assistant IA',
+  assistantName: '{name} (IA)',
   youName: 'Vous',
-  typing: 'L’assistant écrit…',
+  typing: '{name} écrit…',
   errorGeneric: 'Une erreur s’est produite. Veuillez réessayer.',
   errorNetwork:
     'Nous ne parvenons pas à joindre l’assistance pour le moment. Vérifiez votre connexion et réessayez.',
@@ -442,31 +433,29 @@ const fr: Messages = {
   approvalDone: 'Terminé',
   approvalFailed: 'Échec',
   newConversation: 'Nouvelle conversation',
-  teamName: 'Équipe d’assistance',
   ticketNotice:
     'Vous écrivez maintenant à l’équipe d’assistance, et non à l’assistant IA. Ses réponses s’affichent ici et vous parviennent aussi par e-mail.',
   ticketClosed:
     'Cette demande est clôturée. Démarrez une nouvelle conversation pour écrire de nouveau à l’assistance.',
+  verifying: 'Vérification que vous êtes bien une personne…',
+  chatUnavailable: 'Le chat est indisponible pour le moment.',
 };
 
 const hi: Messages = {
-  launcherLabel: 'सहायता चैट खोलें',
-  launcherTooltip: 'मदद चाहिए? हमारे एआई सहायक से बात करें',
+  launcherLabel: 'हमारे एआई सहायक {name} से चैट करें',
   launcherUnread: 'सहायता से नया संदेश',
-  panelLabel: 'सहायता चैट',
   closeLabel: 'सहायता चैट बंद करें',
   defaultName: 'सहायता',
   defaultSubtitle: 'एआई सहायक · एक क्लिक पर एक इंसान',
-  aiNoticeBanner: 'आप एक एआई सहायक से बात कर रहे हैं, किसी इंसान से नहीं।',
-  openingMessage:
-    'नमस्ते! आप एक एआई सहायक से बात कर रहे हैं। मैं आपके सवालों के जवाब दे सकता हूँ, और आप किसी भी समय किसी इंसान से बात करने के लिए कह सकते हैं।',
+  aiNoticeBanner: 'आप एआई सहायक {name} से बात कर रहे हैं, किसी इंसान से नहीं।',
+  openingMessage: 'नमस्ते! मैं {name} हूँ, एक एआई सहायक। मैं कैसे मदद करूँ?',
   messagesLabel: 'बातचीत',
   composerLabel: 'आपका संदेश',
   composerPlaceholder: 'अपना संदेश लिखें…',
   send: 'भेजें',
-  assistantName: 'एआई सहायक',
+  assistantName: '{name} (एआई)',
   youName: 'आप',
-  typing: 'सहायक लिख रहा है…',
+  typing: '{name} लिख रहे हैं…',
   errorGeneric: 'कुछ गड़बड़ हो गई। कृपया फिर से कोशिश करें।',
   errorNetwork: 'अभी हम सहायता से जुड़ नहीं पा रहे हैं। अपना कनेक्शन जाँचें और फिर से कोशिश करें।',
   retry: 'फिर से कोशिश करें',
@@ -492,30 +481,28 @@ const hi: Messages = {
   approvalDone: 'पूरा हुआ',
   approvalFailed: 'विफल',
   newConversation: 'नई बातचीत',
-  teamName: 'सहायता टीम',
   ticketNotice:
     'आप अब हमारी सहायता टीम को लिख रहे हैं, एआई सहायक को नहीं। उनके जवाब यहाँ दिखेंगे और ईमेल से भी आपको मिलेंगे।',
   ticketClosed: 'यह अनुरोध बंद हो चुका है। सहायता टीम को फिर से लिखने के लिए नई बातचीत शुरू करें।',
+  verifying: 'जाँच की जा रही है कि आप इंसान हैं…',
+  chatUnavailable: 'चैट अभी उपलब्ध नहीं है।',
 };
 
 const id: Messages = {
-  launcherLabel: 'Buka obrolan dukungan',
-  launcherTooltip: 'Butuh bantuan? Ngobrol dengan asisten AI kami',
+  launcherLabel: 'Ngobrol dengan {name}, asisten AI kami',
   launcherUnread: 'Pesan baru dari dukungan',
-  panelLabel: 'Obrolan dukungan',
   closeLabel: 'Tutup obrolan dukungan',
   defaultName: 'Dukungan',
   defaultSubtitle: 'Asisten AI · manusia hanya satu klik lagi',
-  aiNoticeBanner: 'Anda sedang berbicara dengan asisten AI, bukan manusia.',
-  openingMessage:
-    'Halo! Anda sedang berbicara dengan asisten AI. Saya bisa menjawab pertanyaan Anda, dan Anda dapat meminta untuk berbicara dengan manusia kapan saja.',
+  aiNoticeBanner: 'Anda sedang berbicara dengan {name}, asisten AI, bukan manusia.',
+  openingMessage: 'Halo! Saya {name}, asisten AI. Ada yang bisa dibantu?',
   messagesLabel: 'Percakapan',
   composerLabel: 'Pesan Anda',
   composerPlaceholder: 'Ketik pesan Anda…',
   send: 'Kirim',
-  assistantName: 'Asisten AI',
+  assistantName: '{name} (asisten AI)',
   youName: 'Anda',
-  typing: 'Asisten sedang menulis…',
+  typing: '{name} sedang menulis…',
   errorGeneric: 'Terjadi kesalahan. Silakan coba lagi.',
   errorNetwork:
     'Kami tidak dapat menghubungi dukungan saat ini. Periksa koneksi Anda lalu coba lagi.',
@@ -544,31 +531,29 @@ const id: Messages = {
   approvalDone: 'Selesai',
   approvalFailed: 'Gagal',
   newConversation: 'Percakapan baru',
-  teamName: 'Tim dukungan',
   ticketNotice:
     'Anda sedang menulis kepada tim dukungan kami, bukan asisten AI. Balasan mereka muncul di sini dan juga dikirim lewat e-mail.',
   ticketClosed:
     'Permintaan ini sudah ditutup. Mulai percakapan baru untuk menulis kembali ke dukungan.',
+  verifying: 'Memeriksa bahwa Anda manusia…',
+  chatUnavailable: 'Obrolan sedang tidak tersedia.',
 };
 
 const it: Messages = {
-  launcherLabel: 'Apri la chat di assistenza',
-  launcherTooltip: 'Ti serve aiuto? Scrivi al nostro assistente IA',
+  launcherLabel: 'Scrivi a {name}, il nostro assistente IA',
   launcherUnread: 'Nuovo messaggio dall’assistenza',
-  panelLabel: 'Chat di assistenza',
   closeLabel: 'Chiudi la chat di assistenza',
   defaultName: 'Assistenza',
   defaultSubtitle: 'Assistente IA · una persona a un clic',
-  aiNoticeBanner: 'Stai parlando con un assistente IA, non con una persona.',
-  openingMessage:
-    'Ciao! Stai parlando con un assistente IA. Posso rispondere alle tue domande e in qualsiasi momento puoi chiedere di parlare con una persona.',
+  aiNoticeBanner: 'Stai parlando con {name}, un assistente IA, non con una persona.',
+  openingMessage: 'Ciao! Sono {name}, un assistente IA. Come posso aiutarti?',
   messagesLabel: 'Conversazione',
   composerLabel: 'Il tuo messaggio',
   composerPlaceholder: 'Scrivi il tuo messaggio…',
   send: 'Invia',
-  assistantName: 'Assistente IA',
+  assistantName: '{name} (IA)',
   youName: 'Tu',
-  typing: 'L’assistente sta scrivendo…',
+  typing: '{name} sta scrivendo…',
   errorGeneric: 'Qualcosa è andato storto. Riprova.',
   errorNetwork:
     'Al momento non riusciamo a contattare l’assistenza. Controlla la connessione e riprova.',
@@ -597,31 +582,29 @@ const it: Messages = {
   approvalDone: 'Completato',
   approvalFailed: 'Non riuscito',
   newConversation: 'Nuova conversazione',
-  teamName: 'Team di supporto',
   ticketNotice:
     'Stai scrivendo al team di supporto, non all’assistente IA. Le sue risposte compaiono qui e ti arrivano anche via e-mail.',
   ticketClosed:
     'Questa richiesta è chiusa. Avvia una nuova conversazione per scrivere di nuovo al supporto.',
+  verifying: 'Verifichiamo che tu sia una persona…',
+  chatUnavailable: 'La chat non è disponibile al momento.',
 };
 
 const ja: Messages = {
-  launcherLabel: 'サポートチャットを開く',
-  launcherTooltip: 'お困りですか？AIアシスタントに質問できます',
+  launcherLabel: 'AIアシスタントの{name}とチャットする',
   launcherUnread: 'サポートから新しいメッセージ',
-  panelLabel: 'サポートチャット',
   closeLabel: 'サポートチャットを閉じる',
   defaultName: 'サポート',
   defaultSubtitle: 'AIアシスタント · ワンクリックで担当者につながります',
-  aiNoticeBanner: 'AIアシスタントと会話しています。人間ではありません。',
-  openingMessage:
-    'こんにちは！AIアシスタントと会話しています。ご質問にお答えします。担当者との会話をご希望の場合は、いつでもお申し付けください。',
+  aiNoticeBanner: 'AIアシスタントの{name}と会話しています。人間ではありません。',
+  openingMessage: 'こんにちは！AIアシスタントの{name}です。ご用件は？',
   messagesLabel: '会話',
   composerLabel: 'メッセージ',
   composerPlaceholder: 'メッセージを入力…',
   send: '送信',
-  assistantName: 'AIアシスタント',
+  assistantName: '{name}（AIアシスタント）',
   youName: 'あなた',
-  typing: 'アシスタントが入力中…',
+  typing: '{name}が入力中…',
   errorGeneric: '問題が発生しました。もう一度お試しください。',
   errorNetwork: '現在サポートに接続できません。接続を確認して、もう一度お試しください。',
   retry: '再試行',
@@ -648,31 +631,29 @@ const ja: Messages = {
   approvalDone: '完了',
   approvalFailed: '失敗',
   newConversation: '新しい会話',
-  teamName: 'サポートチーム',
   ticketNotice:
     '現在、AIアシスタントではなくサポートチームにメッセージを送っています。返信はここに表示され、メールでも届きます。',
   ticketClosed:
     'この依頼は終了しました。もう一度サポートに連絡するには、新しい会話を始めてください。',
+  verifying: '人間であることを確認しています…',
+  chatUnavailable: '現在チャットをご利用いただけません。',
 };
 
 const ko: Messages = {
-  launcherLabel: '지원 채팅 열기',
-  launcherTooltip: '도움이 필요하신가요? AI 어시스턴트와 대화해 보세요',
+  launcherLabel: 'AI 어시스턴트 {name} 채팅 열기',
   launcherUnread: '지원팀의 새 메시지',
-  panelLabel: '지원 채팅',
   closeLabel: '지원 채팅 닫기',
   defaultName: '고객 지원',
   defaultSubtitle: 'AI 어시스턴트 · 클릭 한 번으로 상담원 연결',
-  aiNoticeBanner: '지금 AI 어시스턴트와 대화하고 있으며, 사람이 아닙니다.',
-  openingMessage:
-    '안녕하세요! 지금 AI 어시스턴트와 대화하고 계십니다. 궁금한 점에 답해 드리고, 언제든 상담원과의 대화를 요청하실 수 있습니다.',
+  aiNoticeBanner: '지금 대화 상대는 사람이 아닌 AI 어시스턴트, {name}입니다.',
+  openingMessage: '안녕하세요! 저는 AI 어시스턴트 {name}입니다. 무엇을 도울까요?',
   messagesLabel: '대화',
   composerLabel: '내 메시지',
   composerPlaceholder: '메시지를 입력하세요…',
   send: '보내기',
-  assistantName: 'AI 어시스턴트',
+  assistantName: '{name} (AI 어시스턴트)',
   youName: '나',
-  typing: '어시스턴트가 작성 중…',
+  typing: '{name} 작성 중…',
   errorGeneric: '문제가 발생했습니다. 다시 시도해 주세요.',
   errorNetwork: '지금은 지원팀에 연결할 수 없습니다. 네트워크 연결을 확인하고 다시 시도해 주세요.',
   retry: '다시 시도',
@@ -700,30 +681,28 @@ const ko: Messages = {
   approvalDone: '완료됨',
   approvalFailed: '실패함',
   newConversation: '새 대화',
-  teamName: '지원 팀',
   ticketNotice:
     '지금은 AI 어시스턴트가 아니라 지원 팀에 메시지를 보내고 있습니다. 답변은 여기에 표시되고 이메일로도 전달됩니다.',
   ticketClosed: '이 요청은 종료되었습니다. 지원 팀에 다시 문의하려면 새 대화를 시작하세요.',
+  verifying: '사람인지 확인하는 중…',
+  chatUnavailable: '지금은 채팅을 이용할 수 없습니다.',
 };
 
 const pt: Messages = {
-  launcherLabel: 'Abrir o chat de suporte',
-  launcherTooltip: 'Precisa de ajuda? Converse com o nosso assistente de IA',
+  launcherLabel: 'Converse com {name}, nosso assistente de IA',
   launcherUnread: 'Nova mensagem do suporte',
-  panelLabel: 'Chat de suporte',
   closeLabel: 'Fechar o chat de suporte',
   defaultName: 'Suporte',
   defaultSubtitle: 'Assistente de IA · uma pessoa a um clique',
-  aiNoticeBanner: 'Você está falando com um assistente de IA, não com uma pessoa.',
-  openingMessage:
-    'Olá! Você está falando com um assistente de IA. Posso responder às suas perguntas, e você pode pedir para falar com uma pessoa a qualquer momento.',
+  aiNoticeBanner: 'Você está falando com {name}, um assistente de IA, não com uma pessoa.',
+  openingMessage: 'Olá! Eu sou {name}, um assistente de IA. Como posso ajudar?',
   messagesLabel: 'Conversa',
   composerLabel: 'Sua mensagem',
   composerPlaceholder: 'Digite sua mensagem…',
   send: 'Enviar',
-  assistantName: 'Assistente de IA',
+  assistantName: '{name} (IA)',
   youName: 'Você',
-  typing: 'O assistente está escrevendo…',
+  typing: '{name} está escrevendo…',
   errorGeneric: 'Algo deu errado. Tente novamente.',
   errorNetwork:
     'Não conseguimos falar com o suporte agora. Verifique sua conexão e tente novamente.',
@@ -751,31 +730,29 @@ const pt: Messages = {
   approvalDone: 'Concluído',
   approvalFailed: 'Falhou',
   newConversation: 'Nova conversa',
-  teamName: 'Equipe de suporte',
   ticketNotice:
     'Você está escrevendo para a equipe de suporte, não para o assistente de IA. As respostas aparecem aqui e também chegam por e-mail.',
   ticketClosed:
     'Este pedido foi encerrado. Inicie uma nova conversa para escrever ao suporte novamente.',
+  verifying: 'Verificando se você é uma pessoa…',
+  chatUnavailable: 'O chat não está disponível agora.',
 };
 
 const ru: Messages = {
-  launcherLabel: 'Открыть чат поддержки',
-  launcherTooltip: 'Нужна помощь? Напишите нашему ИИ-ассистенту',
+  launcherLabel: 'Чат с {name}, нашим ИИ-ассистентом',
   launcherUnread: 'Новое сообщение от поддержки',
-  panelLabel: 'Чат поддержки',
   closeLabel: 'Закрыть чат поддержки',
   defaultName: 'Поддержка',
   defaultSubtitle: 'ИИ-ассистент · человек в один клик',
-  aiNoticeBanner: 'Вы общаетесь с ИИ-ассистентом, а не с человеком.',
-  openingMessage:
-    'Здравствуйте! Вы общаетесь с ИИ-ассистентом. Я отвечу на ваши вопросы, а если захотите поговорить с человеком, просто попросите об этом в любой момент.',
+  aiNoticeBanner: 'Вы общаетесь с {name}, ИИ-ассистентом, а не с человеком.',
+  openingMessage: 'Здравствуйте! Я {name}, ИИ-ассистент. Чем помочь?',
   messagesLabel: 'Переписка',
   composerLabel: 'Ваше сообщение',
   composerPlaceholder: 'Введите сообщение…',
   send: 'Отправить',
-  assistantName: 'ИИ-ассистент',
+  assistantName: '{name} (ИИ)',
   youName: 'Вы',
-  typing: 'Ассистент печатает…',
+  typing: '{name} печатает…',
   errorGeneric: 'Что-то пошло не так. Попробуйте ещё раз.',
   errorNetwork:
     'Сейчас не удаётся связаться с поддержкой. Проверьте подключение и попробуйте ещё раз.',
@@ -804,29 +781,28 @@ const ru: Messages = {
   approvalDone: 'Выполнено',
   approvalFailed: 'Не удалось',
   newConversation: 'Новая переписка',
-  teamName: 'Команда поддержки',
   ticketNotice:
     'Вы пишете команде поддержки, а не ИИ-ассистенту. Ответы появятся здесь и придут вам по электронной почте.',
   ticketClosed: 'Этот запрос закрыт. Начните новый диалог, чтобы снова написать в поддержку.',
+  verifying: 'Проверяем, что вы человек…',
+  chatUnavailable: 'Чат сейчас недоступен.',
 };
 
 const zh: Messages = {
-  launcherLabel: '打开客服聊天',
-  launcherTooltip: '需要帮助？和我们的 AI 助手聊聊',
+  launcherLabel: '与我们的 AI 助手 {name} 聊天',
   launcherUnread: '来自客服的新消息',
-  panelLabel: '客服聊天',
   closeLabel: '关闭客服聊天',
   defaultName: '客服',
   defaultSubtitle: 'AI 助手 · 一键转接真人',
-  aiNoticeBanner: '您正在与 AI 助手对话，而不是真人。',
-  openingMessage: '您好！您正在与 AI 助手对话。我可以回答您的问题，您也可以随时要求转接真人。',
+  aiNoticeBanner: '您正在与 AI 助手 {name} 对话，而不是真人。',
+  openingMessage: '您好！我是 AI 助手 {name}。请问有什么可以帮您？',
   messagesLabel: '对话',
   composerLabel: '您的消息',
   composerPlaceholder: '输入您的消息…',
   send: '发送',
-  assistantName: 'AI 助手',
+  assistantName: '{name}（AI 助手）',
   youName: '您',
-  typing: '助手正在输入…',
+  typing: '{name} 正在输入…',
   errorGeneric: '出了点问题，请重试。',
   errorNetwork: '目前无法连接客服。请检查网络连接后重试。',
   retry: '重试',
@@ -852,10 +828,11 @@ const zh: Messages = {
   approvalDone: '已完成',
   approvalFailed: '已失败',
   newConversation: '新对话',
-  teamName: '支持团队',
   ticketNotice:
     '您现在是在给支持团队写信，而不是给 AI 助手。他们的回复会显示在这里，也会通过邮件发送给您。',
   ticketClosed: '此请求已关闭。请开始新的对话，再次联系支持团队。',
+  verifying: '正在确认您是真人…',
+  chatUnavailable: '聊天目前不可用。',
 };
 
 export const MESSAGES: Readonly<Record<SupportLocale, Readonly<Messages>>> = {

@@ -33,7 +33,7 @@ export const STYLES = `
 @media (max-width:480px){.root{bottom:12px}.root[data-position=bottom-right]{right:12px}.root[data-position=bottom-left]{left:12px}
   .panel{position:fixed;inset:0;width:auto;height:auto;border:0;border-radius:0}}
 .head{display:flex;align-items:center;gap:10px;padding:12px 12px 12px 16px;background:var(--accent);color:var(--on-accent)}
-.logo{width:32px;height:32px;border-radius:8px;object-fit:cover;background:rgba(255,255,255,.2)}
+.logo{width:32px;height:32px;border-radius:50%;object-fit:cover;background:rgba(255,255,255,.2)}
 .titles{flex:1;min-width:0}
 .name{font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .subtitle{font-size:12px;opacity:.9;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -57,6 +57,7 @@ export const STYLES = `
 .state{font-size:12.5px;font-weight:600}
 .bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 16px;border-top:1px solid var(--line);font-size:13px}
 .bar[data-kind=error]{color:var(--danger)}
+.challenge{display:flex;justify-content:center}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:6px 14px;border:1px solid var(--line);border-radius:10px;
   background:var(--bg);color:var(--fg);font:inherit;font-weight:600;cursor:pointer}
 .btn[data-primary=true]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}

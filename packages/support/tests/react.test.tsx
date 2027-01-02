@@ -11,7 +11,7 @@ import {
 import * as reactEntry from '../src/react';
 import { MESSAGES } from '../src/i18n';
 import { chatCalls, conversation, delta, DONE, fakeApi, json, sse } from './support/fake-api';
-import { $, shadowOf, typeAndSend, waitForText } from './support/dom';
+import { $, say, shadowOf, typeAndSend, waitForText } from './support/dom';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -91,12 +91,12 @@ describe('SupportLauncher', () => {
     await render({ tenantId: 'oxy', locale: 'es' });
     const shadow = launcher();
     const button = $<HTMLButtonElement>(shadow, 'button.launcher');
-    expect(button.getAttribute('aria-label')).toBe(MESSAGES.es.launcherLabel);
+    expect(button.getAttribute('aria-label')).toBe(say('es', 'launcherLabel'));
     expect(button.getAttribute('aria-expanded')).toBe('false');
     expect(button.getAttribute('aria-haspopup')).toBe('dialog');
     expect(button.type).toBe('button');
     const tooltip = $(shadow, '[role=tooltip]');
-    expect(tooltip.textContent).toBe(MESSAGES.es.launcherTooltip);
+    expect(tooltip.textContent).toBe(say('es', 'launcherLabel'));
     expect(button.getAttribute('aria-describedby')).toBe(tooltip.id);
     expect($(shadow, '.root').dataset.position).toBe('bottom-right');
   });
@@ -146,7 +146,7 @@ describe('SupportLauncher', () => {
     const button = $<HTMLButtonElement>(launcher(), 'button.launcher');
     expect($<HTMLElement>(launcher(), '.badge').hidden).toBe(false);
     expect(button.getAttribute('aria-label')).toBe(
-      `${MESSAGES.fr.launcherLabel}. ${MESSAGES.fr.launcherUnread}`,
+      `${say('fr', 'launcherLabel')}. ${MESSAGES.fr.launcherUnread}`,
     );
     await act(async () => button.click());
     expect($<HTMLElement>(launcher(), '.badge').hidden).toBe(true);
@@ -162,7 +162,7 @@ describe('SupportWidget', () => {
     await panelReady();
     const panel = $(widget(), '.panel');
     expect(panel.getAttribute('role')).toBe('dialog');
-    expect(panel.getAttribute('aria-label')).toBe(MESSAGES.en.panelLabel);
+    expect(panel.getAttribute('aria-label')).toBe(say('en', 'launcherLabel'));
     expect(panel.hidden).toBe(false);
   });
 
@@ -171,14 +171,14 @@ describe('SupportWidget', () => {
     await act(async () => hook?.open());
     await panelReady();
     const notice = $(widget(), '.notice');
-    expect(notice.textContent).toBe('You are talking to an AI assistant, not a person.');
+    expect(notice.textContent).toBe('You are talking to Support, an AI assistant, not a person.');
     expect(notice.getAttribute('role')).toBe('note');
     const first = $(widget(), '.msg');
-    expect(first.textContent).toContain('You are talking to an AI assistant.');
+    expect(first.textContent).toContain("I'm Support, an AI assistant.");
     // It stays once the conversation has begun.
     await act(async () => typeAndSend(widget(), 'hi'));
     await waitForText(widget(), 'I can help.');
-    expect($(widget(), '.notice').textContent).toBe(MESSAGES.en.aiNoticeBanner);
+    expect($(widget(), '.notice').textContent).toBe(say('en', 'aiNoticeBanner'));
   });
 
   it('sends the notice version with every request', async () => {
@@ -339,12 +339,12 @@ describe('SupportWidget', () => {
     await act(async () => typeAndSend(widget(), 'hi'));
     await waitForText(widget(), 'I can help.');
     await render({ tenantId: 'oxy', locale: 'ja' });
-    expect($(widget(), '.notice').textContent).toBe(MESSAGES.ja.aiNoticeBanner);
+    expect($(widget(), '.notice').textContent).toBe(say('ja', 'aiNoticeBanner'));
     expect($(launcher(), 'button.launcher').getAttribute('aria-label')).toBe(
-      MESSAGES.ja.launcherLabel,
+      say('ja', 'launcherLabel'),
     );
     expect(widget().textContent).toContain('I can help.'); // the conversation is not lost
-    expect(widget().textContent).toContain(MESSAGES.ja.openingMessage);
+    expect(widget().textContent).toContain(say('ja', 'openingMessage'));
   });
 
   it('is right to left in Arabic', async () => {

@@ -1,6 +1,6 @@
 {
   "name": "@oxyhq/support",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Customer support chat for Oxy products: a Gemies assistant, a floating widget for React, a one-line script embed for any site, and a person one click away",
   "license": "Apache-2.0",
   "repository": {

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildChatPayload, buildHandoffPayload, buildHeaders } from '../src/client';
 import {
-  DEFAULT_ACCENT_COLOR,
   DEFAULT_AI_NOTICE_VERSION,
   DEFAULT_API_BASE_URL,
   normalizeConfig,
@@ -16,11 +15,11 @@ describe('normalizeConfig', () => {
       tenantId: 'oxy',
       apiBaseUrl: 'https://api.gemies.ai',
       locale: 'en',
-      aiNoticeVersion: '2027-01-v1',
-      branding: { accentColor: DEFAULT_ACCENT_COLOR, position: 'bottom-right' },
+      aiNoticeVersion: '2027-01-v2',
+      branding: { position: 'bottom-right' },
     });
     expect(DEFAULT_API_BASE_URL).toBe('https://api.gemies.ai');
-    expect(DEFAULT_AI_NOTICE_VERSION).toBe('2027-01-v1');
+    expect(DEFAULT_AI_NOTICE_VERSION).toBe('2027-01-v2');
     expect(config.getAuthToken).toBeUndefined();
     expect(config.clientContext).toBeUndefined();
   });
@@ -107,7 +106,8 @@ describe('normalizeConfig', () => {
         supportEmail: 'not-an-email',
       },
     }).branding;
-    expect(bad).toEqual({ accentColor: DEFAULT_ACCENT_COLOR, position: 'bottom-right' });
+    // No colour of the host's own: the server's, then the default, applies.
+    expect(bad).toEqual({ position: 'bottom-right' });
     expect(
       normalizeConfig({ tenantId: 'oxy', branding: { logoUrl: 'http://cdn.example.com/x.png' } })
         .branding.logoUrl,

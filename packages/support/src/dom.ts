@@ -1,3 +1,4 @@
+import { DEFAULT_ACCENT_COLOR } from './config';
 import type { SupportController } from './controller';
 import { type MessageKey, translate } from './i18n';
 
@@ -95,6 +96,24 @@ export function setEmailSentence(el: HTMLElement, template: string, email: strin
   el.replaceChildren(before, h('a', { href: `mailto:${email}`, class: 'link' }, email), after);
 }
 
+/**
+ * How the widget presents itself: the host's `branding` wins over the gemie the server names, and
+ * while neither is known the name is the localized "Support" and the colour the default.
+ */
+export function appearance(controller: SupportController) {
+  const { branding, locale } = controller.getConfig();
+  const { identity } = controller.getState();
+  return {
+    name: branding.name ?? identity?.name ?? translate(locale, 'defaultName'),
+    avatarUrl: branding.logoUrl ?? identity?.avatarUrl,
+    accentColor: branding.accentColor ?? identity?.accentColor ?? DEFAULT_ACCENT_COLOR,
+  };
+}
+
+/** `t(key)` in the widget's language; every message can carry the gemie's `{name}`. */
 export const translator =
   (controller: SupportController) => (key: MessageKey, vars?: Record<string, string>) =>
-    translate(controller.getConfig().locale, key, vars);
+    translate(controller.getConfig().locale, key, {
+      name: appearance(controller).name,
+      ...vars,
+    });

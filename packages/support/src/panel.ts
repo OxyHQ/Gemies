@@ -1,5 +1,14 @@
 import type { SupportApproval, SupportController } from './controller';
-import { h, ICONS, launchers, setEmailSentence, setRichText, setText, translator } from './dom';
+import {
+  appearance,
+  h,
+  ICONS,
+  launchers,
+  setEmailSentence,
+  setRichText,
+  setText,
+  translator,
+} from './dom';
 import type { MessageKey } from './i18n';
 
 export function mountPanel(root: HTMLElement, controller: SupportController) {
@@ -35,6 +44,9 @@ export function mountPanel(root: HTMLElement, controller: SupportController) {
   const signIn = h('button', { type: 'button', class: 'link' });
   signInBar.append(signInText, signIn);
   bars.append(errorBar, signInBar);
+  // Where the human check draws itself, when Cloudflare needs the visitor to do something.
+  const challenge = h('div', { class: 'challenge' });
+  controller.setChallengeHost(challenge);
 
   // Composer.
   const input = h('textarea', { rows: '1', maxlength: '4000', autocomplete: 'off' });
@@ -77,6 +89,7 @@ export function mountPanel(root: HTMLElement, controller: SupportController) {
     notice,
     log,
     bars,
+    challenge,
     composer,
     handoff,
     foot,
@@ -137,7 +150,7 @@ export function mountPanel(root: HTMLElement, controller: SupportController) {
 
   const speaker = (message: { role: 'assistant' | 'user' | 'staff'; author?: string }) =>
     message.role === 'staff'
-      ? (message.author ?? t('teamName'))
+      ? (message.author ?? t('defaultName'))
       : t(message.role === 'assistant' ? 'assistantName' : 'youName');
 
   const renderApproval = (approval: SupportApproval): HTMLElement => {
@@ -188,13 +201,15 @@ export function mountPanel(root: HTMLElement, controller: SupportController) {
     const state = controller.getState();
     const config = controller.getConfig();
     const { branding } = config;
+    const look = appearance(controller);
 
     // Static, localized chrome.
-    panel.setAttribute('aria-label', t('panelLabel'));
-    setText(name, branding.name ?? t('defaultName'));
+    panel.setAttribute('aria-label', t('launcherLabel'));
+    setText(name, look.name);
     setText(subtitle, branding.subtitle ?? t('defaultSubtitle'));
-    if (branding.logoUrl !== undefined) {
-      if (logo.getAttribute('src') !== branding.logoUrl) logo.setAttribute('src', branding.logoUrl);
+    if (look.avatarUrl !== undefined) {
+      if (logo.getAttribute('src') !== look.avatarUrl) logo.setAttribute('src', look.avatarUrl);
+      logo.setAttribute('alt', t('assistantName'));
       logo.hidden = false;
     } else {
       logo.hidden = true;
@@ -245,7 +260,7 @@ export function mountPanel(root: HTMLElement, controller: SupportController) {
 
     const lastMessage = state.messages[state.messages.length - 1];
     typing.hidden = !(state.turn === 'streaming' && lastMessage?.content === '');
-    setText(typing, t('typing'));
+    setText(typing, t(state.checking ? 'verifying' : 'typing'));
 
     const key = JSON.stringify([config.locale, state.approvals]);
     if (key !== approvalsKey) {
@@ -258,10 +273,16 @@ export function mountPanel(root: HTMLElement, controller: SupportController) {
 
     // Error, sign-in, composer.
     errorBar.hidden = state.error === null;
+    const refused = state.error === 'unavailable';
     if (state.error !== null) {
-      setText(errorText, t(state.error === 'network' ? 'errorNetwork' : 'errorGeneric'));
+      setText(
+        errorText,
+        t(
+          refused ? 'chatUnavailable' : state.error === 'network' ? 'errorNetwork' : 'errorGeneric',
+        ),
+      );
     }
-    retry.hidden = state.error === 'ticket';
+    retry.hidden = state.error === 'ticket' || refused;
     setText(retry, t('retry'));
     signInBar.hidden = state.signedIn || config.onRequestSignIn === undefined;
     setText(signInText, t('signInPrompt'));
@@ -283,7 +304,8 @@ export function mountPanel(root: HTMLElement, controller: SupportController) {
     const asking = state.handoff.visible;
     const sent = state.handoff.status === 'sent';
     composer.hidden = asking;
-    bars.hidden = asking;
+    // When chat is off, the bar that says why stays above the form for a person.
+    bars.hidden = asking && !refused;
     handoff.hidden = !asking;
     foot.hidden = asking;
     setText(handoffIntro, t(state.signedIn ? 'handoffIntroSignedIn' : 'handoffIntro'));
@@ -314,7 +336,8 @@ export function mountPanel(root: HTMLElement, controller: SupportController) {
     }
     footFallback.hidden = branding.supportEmail === undefined;
     handoffFallback.hidden =
-      branding.supportEmail === undefined || !(sent || state.handoff.error === 'generic');
+      branding.supportEmail === undefined ||
+      !(sent || refused || state.handoff.error === 'generic');
 
     // Open and close.
     panel.hidden = !state.isOpen;
@@ -330,6 +353,7 @@ export function mountPanel(root: HTMLElement, controller: SupportController) {
   return {
     update,
     dispose(): void {
+      controller.setChallengeHost(null);
       panel.remove();
       rendered.clear();
     },

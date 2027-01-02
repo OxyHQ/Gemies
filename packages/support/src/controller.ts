@@ -1,18 +1,24 @@
 import {
   type ActionApproval,
+  createSession,
   decideApproval,
+  fetchIdentity,
   listApprovals,
   listOwnTickets,
   readTicket,
   requestHandoff,
   streamChat,
   type SupportFetch,
+  type SupportIdentity,
   SupportRequestError,
   type TicketStatus,
   type WireMessage,
   writeTicket,
 } from './client';
 import { isValidEmail, type NormalizedSupportConfig } from './config';
+import type { ChallengeRequest } from './turnstile';
+
+export type { SupportIdentity };
 
 export interface SupportMessage {
   id: string;
@@ -34,7 +40,15 @@ export interface SupportState {
   /** Whether the last request carried a session token. */
   signedIn: boolean;
   turn: 'idle' | 'streaming';
-  error: null | 'network' | 'generic' | 'ticket';
+  /**
+   * `unavailable`: chat is off (the human check could not run, or the assistant's budget is spent);
+   * the form for a person opens.
+   */
+  error: null | 'network' | 'generic' | 'ticket' | 'unavailable';
+  /** Who answers, and the human check, as the server says; `null` until it has (or when it cannot). */
+  identity: SupportIdentity | null;
+  /** The human check is running, before a signed-out visitor's first message. */
+  checking: boolean;
   messages: readonly SupportMessage[];
   /**
    * The request for a person this conversation became. While it is not closed, what the visitor
@@ -61,6 +75,13 @@ export interface SupportController {
   getState(): SupportState;
   subscribe(listener: () => void): () => void;
   getConfig(): NormalizedSupportConfig;
+  /**
+   * Asks the server who answers (`GET /support/identity`). The views call it when they mount; it is
+   * quiet, keeps the answer, and tries once more at the next `open()` if it failed.
+   */
+  loadIdentity(): Promise<void>;
+  /** Where the human check is drawn: an element of the panel, or `null` when the panel is gone. */
+  setChallengeHost(host: HTMLElement | null): void;
   /** Replaces the configuration (callbacks, locale, branding) without losing the conversation. */
   setConfig(config: NormalizedSupportConfig): void;
   open(): void;
@@ -84,7 +105,21 @@ export interface SupportController {
 export interface SupportControllerDeps {
   fetch?: SupportFetch;
   storage?: Pick<Storage, 'getItem' | 'setItem'> | null;
+  /** Passes the human check and returns its token. Defaults to Cloudflare Turnstile. */
+  verify?: (request: ChallengeRequest) => Promise<string>;
 }
+
+/** How long the identity may take before the widget goes on without it. */
+const IDENTITY_TIMEOUT_MS = 8000;
+
+const defaultVerify = (request: ChallengeRequest): Promise<string> =>
+  import('./turnstile').then(({ solveChallenge }) => solveChallenge(request));
+
+const unavailable = (): SupportRequestError =>
+  new SupportRequestError('http', 'Unavailable', undefined, 'unavailable');
+
+const codeOf = (error: unknown): string | undefined =>
+  error instanceof SupportRequestError ? error.code : undefined;
 
 let counter = 0;
 const nextId = (): string => {
@@ -141,6 +176,11 @@ export function createSupportController(
   let inflight: AbortController | undefined;
   let destroyed = false;
   let token: string | null = null;
+  let challengeHost: HTMLElement | null = null;
+  /** A signed-out visitor's session: the token and when to stop trusting it. */
+  let session: string | null = null;
+  let identityTries = 0;
+  let identityLoading: Promise<void> | undefined;
 
   let state: SupportState = {
     isOpen: false,
@@ -148,6 +188,8 @@ export function createSupportController(
     signedIn: false,
     turn: 'idle',
     error: null,
+    identity: null,
+    checking: false,
     messages: [opening()],
     draft: '',
     draftVersion: 0,
@@ -310,6 +352,86 @@ export function createSupportController(
     void syncTicket();
   };
 
+  const loadIdentity = (): Promise<void> => {
+    if (identityLoading !== undefined) return identityLoading;
+    if (state.identity !== null || identityTries >= 2 || destroyed) return Promise.resolve();
+    identityTries += 1;
+    identityLoading = fetchIdentity(config, fetcher, AbortSignal.timeout?.(IDENTITY_TIMEOUT_MS))
+      .then(
+        (identity) => set({ identity }),
+        () => {
+          // The widget works without it: a generic name, and the server decides about the human check.
+        },
+      )
+      .finally(() => {
+        identityLoading = undefined;
+      });
+    return identityLoading;
+  };
+
+  /** Passes the human check and trades it for a session (`POST /support/session`). */
+  const verify = async (signal: AbortSignal | undefined): Promise<string> => {
+    const siteKey = state.identity?.siteKey;
+    if (!siteKey) throw unavailable();
+    set({ checking: true });
+    try {
+      const turnstileToken = await (deps.verify ?? defaultVerify)({
+        siteKey,
+        host: challengeHost,
+        locale: config.locale,
+        ...(signal ? { signal } : {}),
+      }).catch(() => Promise.reject(unavailable()));
+      const created = await createSession(
+        config,
+        { sessionId: state.sessionId, turnstileToken },
+        fetcher,
+        signal,
+      ).catch((error: unknown) =>
+        Promise.reject(
+          ['verification_failed', 'verification_unavailable'].includes(codeOf(error) ?? '')
+            ? unavailable()
+            : error,
+        ),
+      );
+      session = created;
+      return created;
+    } finally {
+      set({ checking: false });
+    }
+  };
+
+  /**
+   * Runs a request for a signed-out visitor with their session. The server's answer decides whether
+   * one is needed: a session is asked for (the check runs) when the identity says so, and when the
+   * server answers 401 `session_required` (missing or expired) the check runs again and the request
+   * is retried once. While the identity is unknown the first request simply goes without.
+   * `checkFirst: false` (the form for a person) never starts a check on its own: it must work when
+   * the check cannot.
+   */
+  const withSession = async <T>(
+    current: string | null,
+    signal: AbortSignal | undefined,
+    checkFirst: boolean,
+    run: (session: string | null) => Promise<T>,
+  ): Promise<T> => {
+    if (current !== null) return run(null);
+    const sessionFor = async (force: boolean): Promise<string | null> => {
+      if (force) await loadIdentity();
+      const { identity } = state;
+      if (identity === null && force) throw unavailable();
+      if (identity === null || (!force && session !== null)) return session;
+      if (identity.siteKey === null) throw unavailable();
+      return verify(signal);
+    };
+    try {
+      return await run(checkFirst ? await sessionFor(false) : session);
+    } catch (error) {
+      if (codeOf(error) !== 'session_required' || signal?.aborted) throw error;
+      session = null;
+      return run(await sessionFor(true));
+    }
+  };
+
   const wire = (): WireMessage[] =>
     state.messages
       .filter((m): m is SupportMessage & { role: 'user' | 'assistant' } => m.role !== 'staff')
@@ -399,32 +521,44 @@ export function createSupportController(
     try {
       const current = await readToken();
       if (controller.signal.aborted) return;
-      await streamChat(
-        config,
-        current,
-        {
-          messages: wire(),
-          sessionId: state.sessionId,
-          ...(state.conversationId ? { conversationId: state.conversationId } : {}),
-          signal: controller.signal,
-          onText: append,
-          onConversation: (conversationId) => set({ conversationId }),
-          onTicket: ({ ticketId, ticketToken }) => adoptTicket(ticketId, ticketToken),
-        },
-        fetcher,
+      await withSession(current, controller.signal, true, (visitor) =>
+        streamChat(
+          config,
+          current,
+          {
+            messages: wire(),
+            sessionId: state.sessionId,
+            ...(state.conversationId ? { conversationId: state.conversationId } : {}),
+            session: visitor,
+            signal: controller.signal,
+            onText: append,
+            onConversation: (conversationId) => set({ conversationId }),
+            onTicket: ({ ticketId, ticketToken }) => adoptTicket(ticketId, ticketToken),
+          },
+          fetcher,
+        ),
       );
       if (controller.signal.aborted) return;
       set({ turn: 'idle', ...(state.isOpen ? {} : { unread: state.unread + 1 }) });
       await refreshApprovals();
     } catch (error) {
       if (controller.signal.aborted) return;
+      const code = codeOf(error);
       const kind =
-        error instanceof SupportRequestError && error.kind === 'network' ? 'network' : 'generic';
+        code === 'unavailable' || code === 'support_budget_exhausted' || code === 'support_busy'
+          ? 'unavailable'
+          : error instanceof SupportRequestError && error.kind === 'network'
+            ? 'network'
+            : 'generic';
       // An answer that produced nothing leaves no empty bubble behind; a partial one stays.
       set({
         turn: 'idle',
         error: kind,
         messages: state.messages.filter((m) => m.id !== assistantId || m.content !== ''),
+        // Chat cannot answer: the visitor's words, and a person, are one form away.
+        ...(kind === 'unavailable'
+          ? { handoff: { visible: true, status: 'idle' as const, error: null } }
+          : {}),
       });
     } finally {
       if (inflight === controller) inflight = undefined;
@@ -454,6 +588,10 @@ export function createSupportController(
       return () => listeners.delete(listener);
     },
     getConfig: () => config,
+    loadIdentity,
+    setChallengeHost(host) {
+      challengeHost = host;
+    },
     setConfig(next) {
       const shown = (c: NormalizedSupportConfig): string =>
         JSON.stringify([c.locale, c.branding, c.onRequestSignIn !== undefined]);
@@ -465,6 +603,7 @@ export function createSupportController(
     open() {
       if (state.isOpen) return;
       set({ isOpen: true, hasOpened: true, unread: 0 });
+      void loadIdentity();
       void readToken().then(async (current) => {
         await refreshApprovals();
         await findOwnTicket(current);
@@ -521,17 +660,20 @@ export function createSupportController(
       }
       set({ handoff: { visible: true, status: 'sending', error: null } });
       try {
-        const result = await requestHandoff(
-          config,
-          current,
-          {
-            sessionId: state.sessionId,
-            ...(state.conversationId ? { conversationId: state.conversationId } : {}),
-            ...(email ? { email } : {}),
-            ...(input.reason ? { reason: input.reason } : {}),
-            transcript: wire(),
-          },
-          fetcher,
+        const result = await withSession(current, undefined, false, (visitor) =>
+          requestHandoff(
+            config,
+            current,
+            {
+              sessionId: state.sessionId,
+              ...(state.conversationId ? { conversationId: state.conversationId } : {}),
+              ...(email ? { email } : {}),
+              ...(input.reason ? { reason: input.reason } : {}),
+              transcript: wire(),
+              session: visitor,
+            },
+            fetcher,
+          ),
         );
         const conversationId = result.conversationId ?? state.conversationId;
         set({

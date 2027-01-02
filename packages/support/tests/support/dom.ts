@@ -1,4 +1,9 @@
 import { expect, vi } from 'vitest';
+import { type MessageKey, MESSAGES, type SupportLocale, translate } from '../../src/i18n';
+
+/** A message as the widget shows it; `name` defaults to the localized "Support", the name until the server names a gemie. */
+export const say = (locale: SupportLocale, key: MessageKey, name = MESSAGES[locale].defaultName) =>
+  translate(locale, key, { name });
 
 /** The Shadow root of the host the widget drew into (`data-oxy-support="launcher|widget|embed"`). */
 export function shadowOf(container: ParentNode, kind: 'launcher' | 'widget' | 'embed'): ShadowRoot {

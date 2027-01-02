@@ -1,4 +1,4 @@
-import type { NormalizedSupportConfig } from './config';
+import { hexColor, type NormalizedSupportConfig, safeUrl } from './config';
 import { createSseReader } from './sse';
 
 export interface WireMessage {
@@ -8,16 +8,27 @@ export interface WireMessage {
 
 export type SupportFetch = (input: string, init?: RequestInit) => Promise<Response>;
 
-/** A request that did not complete: `network` (no answer), `http` (non-2xx) or `stream` (the answer broke off). */
+/**
+ * A request that did not complete: `network` (no answer), `http` (non-2xx) or `stream` (the answer
+ * broke off). `code` is the server's own word for why (`{ "error": "session_required" }`, or the
+ * `code` of an `alia.error` frame), when it gave one.
+ */
 export class SupportRequestError extends Error {
   readonly kind: 'network' | 'http' | 'stream';
   readonly status: number | undefined;
+  readonly code: string | undefined;
 
-  constructor(kind: 'network' | 'http' | 'stream', message: string, status?: number) {
+  constructor(
+    kind: 'network' | 'http' | 'stream',
+    message: string,
+    status?: number,
+    code?: string,
+  ) {
     super(message);
     this.name = 'SupportRequestError';
     this.kind = kind;
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -27,6 +38,8 @@ export interface ChatRequest {
   sessionId: string;
   conversationId?: string;
   signal?: AbortSignal;
+  /** A signed-out visitor's session (`X-Support-Session`). */
+  session?: string | null;
   onText(delta: string): void;
   onConversation(conversationId: string): void;
   /** The assistant opened a request for a person; a visitor's `ticketToken` is in this event and nowhere else. */
@@ -39,6 +52,7 @@ export interface HandoffRequest {
   email?: string;
   reason?: string;
   transcript: WireMessage[];
+  session?: string | null;
 }
 
 export interface ApprovalField {
@@ -65,6 +79,7 @@ export function buildHeaders(
   token: string | null,
   accept: string,
   ticketToken?: string | null,
+  session?: string | null,
 ): Record<string, string> {
   return {
     'Content-Type': 'application/json',
@@ -72,6 +87,7 @@ export function buildHeaders(
     'X-Support-Tenant': config.tenantId,
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...(ticketToken ? { 'X-Support-Ticket-Token': ticketToken } : {}),
+    ...(session ? { 'X-Support-Session': session } : {}),
   };
 }
 
@@ -103,6 +119,9 @@ export function buildHandoffPayload(config: NormalizedSupportConfig, request: Ha
   };
 }
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null;
+
 async function send(fetcher: SupportFetch, url: string, init: RequestInit): Promise<Response> {
   let response: Response;
   try {
@@ -112,13 +131,17 @@ async function send(fetcher: SupportFetch, url: string, init: RequestInit): Prom
     throw new SupportRequestError('network', 'The support service could not be reached');
   }
   if (!response.ok) {
-    throw new SupportRequestError('http', `Support answered ${response.status}`, response.status);
+    const body: unknown = await response.json().catch(() => null);
+    const code = isRecord(body) && typeof body.error === 'string' ? body.error : undefined;
+    throw new SupportRequestError(
+      'http',
+      `Support answered ${response.status}`,
+      response.status,
+      code,
+    );
   }
   return response;
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null;
 
 /** Streams one assistant turn. Resolves when the answer is complete; rejects with a typed error. */
 export async function streamChat(
@@ -129,7 +152,7 @@ export async function streamChat(
 ): Promise<void> {
   const response = await send(fetcher, `${config.apiBaseUrl}/support/chat`, {
     method: 'POST',
-    headers: buildHeaders(config, token, 'text/event-stream'),
+    headers: buildHeaders(config, token, 'text/event-stream', null, request.session),
     body: JSON.stringify(buildChatPayload(config, request)),
     ...(request.signal ? { signal: request.signal } : {}),
   });
@@ -153,7 +176,13 @@ export async function streamChat(
     }
     if (!isRecord(parsed)) return;
     if (event === 'alia.error' || isRecord(parsed.error)) {
-      throw new SupportRequestError('stream', 'The assistant could not finish its answer');
+      const code = (isRecord(parsed.error) ? parsed.error : parsed).code;
+      throw new SupportRequestError(
+        'stream',
+        'The assistant could not finish its answer',
+        undefined,
+        typeof code === 'string' ? code : undefined,
+      );
     }
     if (event === 'alia.conversation') {
       const id = parsed.conversationId ?? parsed.id;
@@ -203,6 +232,67 @@ export async function streamChat(
   if (!done) throw new SupportRequestError('stream', 'The answer broke off');
 }
 
+/** The gemie that answers for a tenant, and whether a signed-out visitor must pass a human check first. */
+export interface SupportIdentity {
+  name?: string;
+  avatarUrl?: string;
+  accentColor?: string;
+  /** The Turnstile site key, or `null`: the server takes no signed-out chat. */
+  siteKey: string | null;
+}
+
+/** `GET /support/identity`: the name, photo and colour of the gemie, and the human check. */
+export async function fetchIdentity(
+  config: NormalizedSupportConfig,
+  fetcher: SupportFetch,
+  signal?: AbortSignal,
+): Promise<SupportIdentity> {
+  const response = await send(
+    fetcher,
+    `${config.apiBaseUrl}/support/identity?tenantId=${encodeURIComponent(config.tenantId)}`,
+    { method: 'GET', headers: buildHeaders(config, null, 'application/json'), signal },
+  );
+  const body: unknown = await response.json().catch(() => null);
+  const gemie = isRecord(body) && isRecord(body.gemie) ? body.gemie : {};
+  const check = isRecord(body) && isRecord(body.verification) ? body.verification : {};
+  const name = typeof gemie.name === 'string' ? gemie.name.trim().slice(0, 60) : '';
+  const accentColor = hexColor(gemie.accentColor);
+  const avatarUrl = typeof gemie.avatarUrl === 'string' ? safeUrl(gemie.avatarUrl) : undefined;
+  return {
+    ...(name ? { name } : {}),
+    ...(avatarUrl ? { avatarUrl } : {}),
+    ...(accentColor ? { accentColor } : {}),
+    siteKey:
+      check.provider === 'turnstile' && typeof check.siteKey === 'string' ? check.siteKey : null,
+  };
+}
+
+/** `POST /support/session`: trades a solved human check for a session (`X-Support-Session`). */
+export async function createSession(
+  config: NormalizedSupportConfig,
+  request: { sessionId: string; turnstileToken: string },
+  fetcher: SupportFetch,
+  signal?: AbortSignal,
+): Promise<string> {
+  const response = await send(fetcher, `${config.apiBaseUrl}/support/session`, {
+    method: 'POST',
+    headers: buildHeaders(config, null, 'application/json'),
+    body: JSON.stringify({
+      tenantId: config.tenantId,
+      sessionId: request.sessionId,
+      locale: config.locale,
+      turnstileToken: request.turnstileToken,
+    }),
+    signal,
+  });
+  const body: unknown = await response.json().catch(() => null);
+  const token = isRecord(body) ? body.token : undefined;
+  if (typeof token !== 'string' || token === '') {
+    throw new SupportRequestError('http', 'Support answered nonsense');
+  }
+  return token;
+}
+
 export interface HandoffResult {
   conversationId?: string;
   /** The request for a person, and (for a visitor) the secret that gets them back into it. */
@@ -219,7 +309,7 @@ export async function requestHandoff(
 ): Promise<HandoffResult> {
   const response = await send(fetcher, `${config.apiBaseUrl}/support/handoff`, {
     method: 'POST',
-    headers: buildHeaders(config, token, 'application/json'),
+    headers: buildHeaders(config, token, 'application/json', null, request.session),
     body: JSON.stringify(buildHandoffPayload(config, request)),
   });
   const body: unknown = await response.json().catch(() => null);
