@@ -1011,86 +1011,106 @@ function GemieConversationView({
     </>
   );
 
+  // A sheet's conversation bar is laid out above the thread's container, not over it. The container
+  // scrolls its thread under whatever header it owns (Bloom's chrome floats over one continuous
+  // canvas), and this bar has no scrim: a reply only a little taller than the sheet, which a window
+  // resized narrower makes by re-wrapping it, was left scrolled to its end with the first message
+  // under the bar's buttons. In flow the bar's height is layout's, so there is no offset to keep
+  // right, and the thread's viewport begins at the bar's foot however the window, the bar or the
+  // reply resize.
+  const ownsHeader = layout === 'sheet' && frame.header !== undefined;
+
+  const container = (
+    <AiChatContainer
+      header={ownsHeader ? NO_HEADER : frame.header}
+      title={frame.title}
+      project={frame.project}
+      actions={frame.actions}
+      composer={composerNode}
+      // The folded proposals can sit just above the editor in a short viewport.
+      composerScrimExtent={renderWelcomeCards && !hasMessages ? 'edge' : undefined}
+      // The thread scrolls behind the header and the composer, which fade in over it. The wave
+      // is the container's background layer, between its surface and the turns.
+      floatingChrome
+      // The wave is a translucent layer over the frame's own fill, so the container paints no surface
+      // of its own: the frame's fill shows through, and the composer's fade lands on that same fill
+      // rather than on a band of its own (Bloom: `surface={false}` beside a translucent `background`).
+      surface={false}
+      background={background}
+    >
+      <BubblesProvider value={bubbles || group !== undefined}>
+        <GemieConversationOpenerProvider value={support ? null : setBetweenGemies}>
+          <DiffCommentsProvider value={diffCommentsDraft}>
+            <GemieThread
+              // Nothing live under a window: it is a view of the past, and the conversation being
+              // streamed into is not below it in the thread.
+              messages={showsPast ? NO_MESSAGES : messages}
+              conversationId={conversationId}
+              isLoading={isLoading}
+              conversationLoading={conversationLoading || loading}
+              history={view.history}
+              focusCursor={view.focusCursor}
+              jumpTo={navigation.jump}
+              highlightedId={navigation.highlightedId}
+              failedTurn={failedTurn}
+              onRetryTurn={retryFailedTurn}
+              leadName={lead.name}
+              readOnly={Boolean(support)}
+              onRegenerate={support ? undefined : composer.regenerate}
+              onStartEdit={support ? undefined : edit.start}
+              newConversationOffer={newConversationOffer}
+              approvals={approvals}
+              actionApprovals={showsPast ? undefined : actionApprovals}
+              agentActivity={agentRun === null ? null : agentActivity}
+              call={voice.isActive ? { agentState: voice.agentState } : undefined}
+              empty={welcome}
+              emptyOwnsViewport={!!renderWelcomeCards}
+              threadRef={threadRef}
+              onScroll={onScroll}
+              onReply={quoteIntoComposer}
+              onReactionChange={thread.applyReaction}
+            />
+          </DiffCommentsProvider>
+        </GemieConversationOpenerProvider>
+      </BubblesProvider>
+      {!showsPast ? null : (
+        <View style={styles.backToLatest} pointerEvents="box-none">
+          <Button appearance="outline" tone="neutral" size="sm" onPress={view.backToLatest}>
+            {t('chat.backToLatest')}
+          </Button>
+        </View>
+      )}
+      {!view.searchOpen || threadAddress === undefined ? null : (
+        <ThreadSearch thread={threadAddress} onJump={view.jump} onClose={view.closeSearch} />
+      )}
+      {navigation.panel === 'find' ? (
+        <ThreadFindBar find={navigation} partial={view.history?.loadMore !== undefined} />
+      ) : null}
+      {navigation.panel === 'turns' ? (
+        <ThreadTurnList
+          turns={navigation.turns}
+          onJump={navigation.jumpToTurn}
+          onLoadEarlier={view.history?.loadMore}
+          onClose={navigation.close}
+        />
+      ) : null}
+      {navigation.panel === null && !view.searchOpen && turnCount >= LONG_THREAD_TURNS ? (
+        <ThreadTurnsButton onPress={listTurns} />
+      ) : null}
+    </AiChatContainer>
+  );
+
   return (
     <GemieFlightsProvider value={flights}>
       <InertWhen inert={betweenGemies !== null}>
-        <AiChatContainer
-          header={frame.header}
-          title={frame.title}
-          project={frame.project}
-          actions={frame.actions}
-          composer={composerNode}
-          // The folded proposals can sit just above the editor in a short viewport.
-          composerScrimExtent={renderWelcomeCards && !hasMessages ? 'edge' : undefined}
-          // The thread scrolls behind the header and the composer, which fade in over it. The wave
-          // is the container's background layer, between its surface and the turns.
-          floatingChrome
-          // The wave is a translucent layer over the frame's own fill, so the container paints no surface
-          // of its own: the frame's fill shows through, and the composer's fade lands on that same fill
-          // rather than on a band of its own (Bloom: `surface={false}` beside a translucent `background`).
-          surface={false}
-          background={background}
-        >
-          <BubblesProvider value={bubbles || group !== undefined}>
-            <GemieConversationOpenerProvider value={support ? null : setBetweenGemies}>
-              <DiffCommentsProvider value={diffCommentsDraft}>
-                <GemieThread
-                  // Nothing live under a window: it is a view of the past, and the conversation being
-                  // streamed into is not below it in the thread.
-                  messages={showsPast ? NO_MESSAGES : messages}
-                  conversationId={conversationId}
-                  isLoading={isLoading}
-                  conversationLoading={conversationLoading || loading}
-                  history={view.history}
-                  focusCursor={view.focusCursor}
-                  jumpTo={navigation.jump}
-                  highlightedId={navigation.highlightedId}
-                  failedTurn={failedTurn}
-                  onRetryTurn={retryFailedTurn}
-                  leadName={lead.name}
-                  readOnly={Boolean(support)}
-                  onRegenerate={support ? undefined : composer.regenerate}
-                  onStartEdit={support ? undefined : edit.start}
-                  newConversationOffer={newConversationOffer}
-                  approvals={approvals}
-                  actionApprovals={showsPast ? undefined : actionApprovals}
-                  agentActivity={agentRun === null ? null : agentActivity}
-                  call={voice.isActive ? { agentState: voice.agentState } : undefined}
-                  empty={welcome}
-                  emptyOwnsViewport={!!renderWelcomeCards}
-                  threadRef={threadRef}
-                  onScroll={onScroll}
-                  onReply={quoteIntoComposer}
-                  onReactionChange={thread.applyReaction}
-                />
-              </DiffCommentsProvider>
-            </GemieConversationOpenerProvider>
-          </BubblesProvider>
-          {!showsPast ? null : (
-            <View style={styles.backToLatest} pointerEvents="box-none">
-              <Button appearance="outline" tone="neutral" size="sm" onPress={view.backToLatest}>
-                {t('chat.backToLatest')}
-              </Button>
-            </View>
-          )}
-          {!view.searchOpen || threadAddress === undefined ? null : (
-            <ThreadSearch thread={threadAddress} onJump={view.jump} onClose={view.closeSearch} />
-          )}
-          {navigation.panel === 'find' ? (
-            <ThreadFindBar find={navigation} partial={view.history?.loadMore !== undefined} />
-          ) : null}
-          {navigation.panel === 'turns' ? (
-            <ThreadTurnList
-              turns={navigation.turns}
-              onJump={navigation.jumpToTurn}
-              onLoadEarlier={view.history?.loadMore}
-              onClose={navigation.close}
-            />
-          ) : null}
-          {navigation.panel === null && !view.searchOpen && turnCount >= LONG_THREAD_TURNS ? (
-            <ThreadTurnsButton onPress={listTurns} />
-          ) : null}
-        </AiChatContainer>
+        {ownsHeader ? (
+          <View style={styles.sheetColumn}>
+            {frame.header}
+            {container}
+          </View>
+        ) : (
+          container
+        )}
       </InertWhen>
       {betweenGemies === null ? null : (
         <View style={styles.betweenGemies}>
@@ -1178,7 +1198,11 @@ export function GemieChatContent({
   );
 }
 
+/** No header for the container: the conversation bar above it is the sheet's (`ownsHeader`). */
+const NO_HEADER = <View />;
+
 const useStyles = createTokenStyles((t) => ({
+  sheetColumn: { flex: 1, minHeight: 0 },
   welcome: { alignItems: 'center', gap: 32 },
   editingBar: {
     marginHorizontal: 28,

@@ -1,5 +1,13 @@
 # @gemies/sdk
 
+## 10.27.1
+
+- The chat dialog's conversation bar (back, the gemie, the menu) sits above the thread instead of
+  floating over it. A reply only a little taller than the sheet, which a window resized narrower
+  makes by re-wrapping it, was left scrolled to its end with the first message under the bar's
+  buttons until the person scrolled up. The thread now starts at the bar's foot at any width, and
+  keeps its place at the bottom while the window, the bar or the reply resize.
+
 ## 10.27.0
 
 - Partial host translations can return a missing key unchanged to use the chat’s active locale.
