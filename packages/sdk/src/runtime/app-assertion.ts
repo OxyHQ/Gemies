@@ -1,5 +1,6 @@
 import { useAppAssertion } from '@oxy.so/services/ui/client';
 import { useMemo } from 'react';
+import { useInjectedSession } from './session';
 
 /**
  * Which Oxy app this conversation is in, for Alia (Alia ADR 0021, Oxy ADR 0045).
@@ -20,9 +21,30 @@ export type AppAssertionHeaders = () => Promise<Record<string, string>>;
 /** No app assertion: what a caller outside a React tree, or a test, passes. */
 export const NO_APP_ASSERTION: AppAssertionHeaders = async () => ({});
 
+type HostAssertion = Pick<
+  ReturnType<typeof useAppAssertion>,
+  'getAppAssertion' | 'getAppAssertionHeaders'
+>;
+
+const NO_ASSERTION: HostAssertion = {
+  getAppAssertion: async () => null,
+  getAppAssertionHeaders: async () => ({}),
+};
+const useNoAppAssertion = (): HostAssertion => NO_ASSERTION;
+
+/**
+ * The host's assertion. A visitor's session has none (it is an account's, and its page may have no
+ * `OxyProvider` to ask); which of the two runs is fixed while mounted, as in `useGemieSession`.
+ */
+function useHostAssertion(): HostAssertion {
+  const useAssertion: () => HostAssertion =
+    useInjectedSession() === null ? useAppAssertion : useNoAppAssertion;
+  return useAssertion();
+}
+
 /** The host's app assertion as request headers, `{}` when it has none or cannot get one. */
 export function useAppAssertionHeaders(): AppAssertionHeaders {
-  const { getAppAssertionHeaders } = useAppAssertion();
+  const { getAppAssertionHeaders } = useHostAssertion();
   return useMemo(
     () => async () => {
       try {
@@ -37,7 +59,7 @@ export function useAppAssertionHeaders(): AppAssertionHeaders {
 
 /** The host's app assertion itself, for the voice socket, which cannot carry a header. */
 export function useAppAssertionToken(): () => Promise<string | null> {
-  const { getAppAssertion } = useAppAssertion();
+  const { getAppAssertion } = useHostAssertion();
   return useMemo(
     () => async () => {
       try {

@@ -18,7 +18,6 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
-import { useOxy } from '@oxy.so/services/ui/client';
 import {
   dictationFailureCode,
   MAX_DICTATION_MS,
@@ -29,6 +28,7 @@ import { DictationRecorderError, useDictationRecorder } from '../lib/dictation-r
 import { defaultSpeechLanguage } from '../lib/speech-language';
 import { VOICE_ERROR_MESSAGES, type VoiceErrorCode } from '../lib/speech-messages';
 import { GEMIES_API_URL } from '../lib/origins';
+import { useGemieSession } from '../runtime/session';
 import { bindAudioSession } from '../lib/audio-session-binding';
 
 /** The remaining time is shown from here on. */
@@ -67,7 +67,7 @@ export const useDictationStore = create<DictationStoreState>((set) => ({
 }));
 
 export function useDictation(options: UseDictationOptions = {}) {
-  const { oxyServices } = useOxy();
+  const { oxyServices } = useGemieSession();
   const recorder = useDictationRecorder();
   const [state, setStateValue] = useState<DictationState>('idle');
   const [errorCode, setErrorCode] = useState<VoiceErrorCode | null>(null);

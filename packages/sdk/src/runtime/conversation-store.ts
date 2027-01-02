@@ -16,6 +16,8 @@ export interface PendingInitialMessage {
   mcpServerId: string | null;
   /** The skills chosen for that message, carried across the screen hand-off. */
   skillNames: string[];
+  /** Already moved once from a conversation whose support session ended; never moved twice. */
+  moved?: boolean;
 }
 
 interface ConversationStoreState {

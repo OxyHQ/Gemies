@@ -1,5 +1,27 @@
 # @gemies/sdk
 
+## 10.25.0
+
+### The chat dialog as a support desk: one gemie, for a visitor too
+
+- `GemieChatSheet` (and `GemieRuntimeProvider`, around any other chat of this package) takes
+  `support: { agentId, name, credential?, footer?, onRequestHuman?, onHandoff? }`. The chat is locked
+  to that gemie and has nothing but the conversation: no realtime socket, voice, dictation,
+  attachments, models, reactions, votes, sharing, approvals or other gemies. It is the option that
+  restricts the chat, never the gemie's id.
+- With `credential: { getAccessToken, extraHeaders?, onSessionExpired? }` every request carries the
+  host's token and headers, never cookies, and the page needs no `OxyProvider` and no Oxy session. A
+  401 `support_session_required` calls `onSessionExpired` once. A new token is a new visitor, so a
+  message refused in the old conversation is sent in a new one. Without `credential`, the same dialog
+  uses the signed-in person's Oxy session.
+- A line under the composer always says the gemie is an AI, with "Talk to a person", in 15
+  languages. It does not wait for a request. `onRequestHuman` gets the conversation for the host's own
+  form; the `footer` stands out when a limit answers (`alia.support`), and `onHandoff` hears of a ticket
+  the gemie opened (`alia.handoff`).
+- It needs an API with support sessions on `/v1` (Gemies ADR 0054). Nothing changes without `support`.
+- A failed turn names the gemie that could not answer, where it always said "Alia": the copy of
+  `chat.turnFailed` and `chat.turnInterrupted` takes `{{agent}}`.
+
 ## 10.24.1
 
 - `@gemies/sdk/ask`, `/ask/lean` and `/ask/text` now show the sheet as soon as its module

@@ -20,6 +20,8 @@ const FAILED_TURN_TOAST_MS = 10_000;
 export function useFailedTurnToast(
   failedTurn: FailedTurn | null | undefined,
   onRetry?: () => void,
+  /** Who did not answer: the chat's lead. */
+  agent = 'Alia',
 ) {
   const { t } = useLabels();
   // The latest retry, without making a new toast of every render.
@@ -28,7 +30,7 @@ export function useFailedTurnToast(
 
   useEffect(() => {
     if (!failedTurn) return;
-    const line = failedTurn.partial ? t('chat.turnInterrupted') : t('chat.turnFailed');
+    const line = t(failedTurn.partial ? 'chat.turnInterrupted' : 'chat.turnFailed', { agent });
     const canRetry = failedTurn.retryable && retry.current !== undefined;
     toast.error(canRetry ? `${line} ${t('chat.turnFailedRetryHint')}` : line, {
       id: FAILED_TURN_TOAST_ID,
@@ -39,5 +41,5 @@ export function useFailedTurnToast(
     return () => {
       toast.dismiss(FAILED_TURN_TOAST_ID);
     };
-  }, [failedTurn, t]);
+  }, [failedTurn, t, agent]);
 }

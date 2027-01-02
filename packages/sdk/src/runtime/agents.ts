@@ -1,9 +1,10 @@
 import { type RecordView, skip } from '@oxy.so/bloom-data';
-import { useOxy } from '@oxy.so/services/ui/client';
 import { type GemieApi, useGemieApi } from './api';
 import { answerSource, useAnswer } from './data/answer';
 import { gemieRead } from './data/read';
+import { errorStatus } from './error-utils';
 import { API_ROUTES } from './routes';
+import { useGemieSession } from './session';
 
 /**
  * The agent a chat is opened on, as `GET /v1/agents/:id/profile` answers it
@@ -111,7 +112,8 @@ export const agentProfile = answerSource('gemies.agent-profile', {
   persist: true,
   key: (_api: GemieApi, agentId: string) => agentId,
   stale: 5 * 60_000,
-  retry: 1,
+  // A 401 is the session's to resolve, not a read to repeat.
+  retry: (failureCount, error) => failureCount <= 1 && errorStatus(error) !== 401,
   load: async ({ signal }, api, agentId) =>
     readAgentProfile((await api.get<unknown>(API_ROUTES.agents.profile(agentId), { signal })).data),
 });
@@ -132,7 +134,7 @@ export const agentFeatures = answerSource('gemies.agent-features', {
 
 /** The profile of the agent `agentId`, or nothing for Alia (no id) and while it loads. */
 export function useAgentProfile(agentId: string | undefined): RecordView<GemieAgentProfile | null> {
-  const { canUsePrivateApi } = useOxy();
+  const { canUsePrivateApi } = useGemieSession();
   const api = useGemieApi();
   return useAnswer(
     agentProfile,
@@ -145,7 +147,7 @@ export function useAgentProfile(agentId: string | undefined): RecordView<GemieAg
  * nothing, so she has no answer to wait for; see `featureOffer` for what the chat makes of it.
  */
 export function useAgentFeatures(agentId: string | undefined): RecordView<GemieAgentFeature[]> {
-  const { canUsePrivateApi } = useOxy();
+  const { canUsePrivateApi } = useGemieSession();
   const api = useGemieApi();
   return useAnswer(
     agentFeatures,

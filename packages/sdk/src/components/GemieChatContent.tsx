@@ -22,7 +22,6 @@ import { ApprovalBar } from './ApprovalBar';
  */
 
 import { getAccountDisplayName } from '@oxy.so/core';
-import { useOxy } from '@oxy.so/services/ui/client';
 import { AiChatContainer, type AiChatThreadHandle } from '@oxy.so/bloom/ai-chat';
 import {
   AvatarFlightLayer,
@@ -65,6 +64,7 @@ import {
   type GemieParticipant,
   groupParticipants,
   leadOf,
+  unreadLead,
 } from '../lib/participants';
 import { type GemieToolRenderers, GemieToolRenderersProvider } from '../lib/tool-renderers';
 import { type GemieChartCards, GemieChartCardsProvider } from './charts/chart-cards';
@@ -74,12 +74,18 @@ import { KeyboardSafeAreaFloor } from '../lib/keyboard';
 import { type GemieChatLabels, GemieChatLabelsProvider, useLabels } from '../lib/labels';
 import { type DeviceModel, buildPowerLevelOptions } from '../lib/power-level-options';
 import { GEMIE_FEATURES, featureOffer, useAgentFeatures, useAgentProfile } from '../runtime/agents';
-import { type GemieRuntimeHost, GemieRuntimeProvider, useGemieRuntime } from '../runtime/config';
+import {
+  type GemieRuntimeHost,
+  GemieRuntimeProvider,
+  useGemieRuntime,
+  useLeadId,
+} from '../runtime/config';
 import { type GemieHostTools, APP_SLUG } from '../runtime/host-tools';
 import { useConversationStore } from '../runtime/conversation-store';
 import { useCreateConversation } from '../runtime/conversations';
 import { useRefreshGemieThread } from '../runtime/use-gemie-thread';
 import type { GemieThreadAddress } from '../runtime/routes';
+import { useGemieSession } from '../runtime/session';
 import type { Message } from '../runtime/types';
 import { useAgentActivity } from '../runtime/use-agent-activity';
 import { useConversationThread } from '../runtime/use-conversation-thread';
@@ -91,6 +97,7 @@ import { GemieGroupWelcome } from './GemieGroupWelcome';
 import { GemieWelcomeMessage } from './GemieWelcomeMessage';
 import { AmbientField } from './AmbientField';
 import { InertWhen } from './InertWhen';
+import { SupportNotice } from './SupportNotice';
 import { GemieBetweenGemies } from './GemieBetweenGemies';
 import { FollowUpStatus } from './thread/FollowUpStatus';
 import { GemieThread } from './thread/GemieThread';
@@ -354,7 +361,8 @@ type ConversationViewProps = Omit<
 /** The stream and the room outlive the visible sheet only during an explicit minimization. */
 function GemieConversationSession(props: ConversationViewProps) {
   const { sheetSession, conversationId, agent, model, clientContext, hostTools, group } = props;
-  const agentId = agent?.id;
+  const { support } = useGemieRuntime();
+  const agentId = useLeadId(agent?.id);
   const thread = useConversationThread({
     conversationId,
     agentId,
@@ -371,7 +379,7 @@ function GemieConversationSession(props: ConversationViewProps) {
   }, [onDetachReady, detach]);
   const VoiceCall = useContext(VoiceCallContext);
   const voice = useChatVoice({
-    options: VoiceCall === null || group !== undefined ? false : props.voice,
+    options: VoiceCall === null || group !== undefined || support ? false : props.voice,
     conversationId,
     agentId,
     isFocused: sheetSession?.active ?? props.isFocused ?? true,
@@ -404,8 +412,8 @@ function GemieConversationView({
   deviceModels,
   conversationId,
   agent,
-  threadHandle,
-  gemieThread,
+  threadHandle: namedThread,
+  gemieThread: openedThread,
   ephemeral = false,
   onError,
   welcomeGreeting,
@@ -417,7 +425,7 @@ function GemieConversationView({
   onSuggestionPicked,
   chrome,
   bubbles = false,
-  group,
+  group: members,
   loading = false,
   isDarkMode,
   layout = 'screen',
@@ -433,7 +441,7 @@ function GemieConversationView({
   sheetSession,
   onStart,
   flights: sharedFlights,
-  initialTurn,
+  initialTurn: openingTurn,
   presentedProgress,
   onStopReady,
 }: ConversationViewProps & {
@@ -447,16 +455,31 @@ function GemieConversationView({
   const labels = useLabels();
   const { t } = labels;
   const runtime = useGemieRuntime();
-  const { user, isAuthenticated } = useOxy();
-  const agentId = agent?.id;
+  const { user, isAuthenticated } = useGemieSession();
+  // A support chat is its one gemie and the conversation with it: whatever else the host passes (a
+  // group, a thread, a menu, a model, voice) is not offered (`GemieSupport`).
+  const { support } = runtime;
+  const agentId = useLeadId(agent?.id);
+  const group = support ? undefined : members;
+  const threadHandle = support ? undefined : namedThread;
+  const gemieThread = support ? undefined : openedThread;
+  const initialTurn = useMemo(
+    () => (support && openingTurn ? { text: openingTurn.text } : openingTurn),
+    [support, openingTurn],
+  );
 
   // ── Who leads: the agent the chat was opened on, or Alia ──
   const { value: profile, isLoading: profileLoading } = useAgentProfile(agentId);
   const lead = useMemo(
-    () => (group === undefined ? leadOf(profile) : groupParticipants(group).lead),
-    [group, profile],
+    () =>
+      group !== undefined
+        ? groupParticipants(group).lead
+        : support && !profile
+          ? unreadLead(support)
+          : leadOf(profile),
+    [group, support, profile],
   );
-  const { value: features } = useAgentFeatures(agentId);
+  const { value: features } = useAgentFeatures(support ? undefined : agentId);
 
   // A failure reaches the host's handler when it has one, and Bloom's toast otherwise.
   const reportError = useCallback(
@@ -510,7 +533,10 @@ function GemieConversationView({
   // chat (which stays mounted under it, so its scroll and the draft are as they were on the way back).
   const [betweenGemies, setBetweenGemies] = useState<string | null>(null);
   const closeBetweenGemies = useCallback(() => setBetweenGemies(null), []);
-  const agentActivity = useAgentActivity(agentRun?.turnId ?? null, agentRun?.agentId);
+  const agentActivity = useAgentActivity(
+    support ? null : (agentRun?.turnId ?? null),
+    agentRun?.agentId,
+  );
 
   // The turn was refused for the usage limit: the composer is closed until the host's dialog is
   // dismissed. Name as well as class — Hermes can break `instanceof` for Error subclasses.
@@ -590,10 +616,10 @@ function GemieConversationView({
     };
   }, [agentId, features]);
   const attachMenu = useAttachMenu(composer.address, offers, runtime.host.onFeatureLocked);
-  const menu = addMenu ?? attachMenu;
+  const menu = (support ? undefined : addMenu) ?? attachMenu;
   const modes = useMemo(
-    () => (onModelChange ? buildPowerLevelOptions(t, deviceModels ?? []) : undefined),
-    [onModelChange, t, deviceModels],
+    () => (onModelChange && !support ? buildPowerLevelOptions(t, deviceModels ?? []) : undefined),
+    [onModelChange, support, t, deviceModels],
   );
 
   // ── The way back to the newest turn ──
@@ -604,7 +630,7 @@ function GemieConversationView({
   // ── The ambient wave — one persistent overlay across idle, voice, read-aloud and dictation ──
   const tts = useTTS({ apiUrl: runtime.apiUrl, ...runtime.speech });
   const actionApprovals = useConversationActionApprovals(
-    isAuthenticated ? user?.id : undefined,
+    isAuthenticated && !support ? user?.id : undefined,
     conversationId,
     isLoading,
   );
@@ -873,6 +899,7 @@ function GemieConversationView({
           // aborted rather than landing here.
           key={composer.address.account ?? ''}
           apiUrl={runtime.apiUrl}
+          dictation={!support}
           speechLanguage={runtime.speech.language}
           inputRef={composer.inputRef}
           disableKeyboardAvoidance
@@ -932,12 +959,21 @@ function GemieConversationView({
           diffComments={diffComments}
           onRemoveDiffComment={removeDiffComment}
           attachments={composer.photos}
-          onAddAttachment={composer.addAttachment}
+          onAddAttachment={support ? undefined : composer.addAttachment}
           onRemoveAttachment={composer.removeAttachment}
           attachmentKinds={addMenu === undefined ? attachMenu.kinds : undefined}
           onError={onError}
         />
       )}
+      {support ? (
+        <SupportNotice
+          name={lead.name}
+          support={support}
+          limited={thread.supportLimited}
+          conversationId={conversationId}
+          messages={messages}
+        />
+      ) : null}
       {bottomInset > 0 ? <KeyboardSafeAreaFloor inset={bottomInset} /> : null}
     </>
   );
@@ -961,7 +997,7 @@ function GemieConversationView({
           background={background}
         >
           <BubblesProvider value={bubbles || group !== undefined}>
-            <GemieConversationOpenerProvider value={setBetweenGemies}>
+            <GemieConversationOpenerProvider value={support ? null : setBetweenGemies}>
               <DiffCommentsProvider value={diffCommentsDraft}>
                 <GemieThread
                   // Nothing live under a window: it is a view of the past, and the conversation being
@@ -976,8 +1012,10 @@ function GemieConversationView({
                   highlightedId={navigation.highlightedId}
                   failedTurn={failedTurn}
                   onRetryTurn={retryFailedTurn}
-                  onRegenerate={composer.regenerate}
-                  onStartEdit={edit.start}
+                  leadName={lead.name}
+                  readOnly={Boolean(support)}
+                  onRegenerate={support ? undefined : composer.regenerate}
+                  onStartEdit={support ? undefined : edit.start}
                   newConversationOffer={newConversationOffer}
                   approvals={approvals}
                   actionApprovals={showsPast ? undefined : actionApprovals}

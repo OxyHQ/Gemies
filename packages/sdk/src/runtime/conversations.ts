@@ -19,13 +19,12 @@ import {
   withStore,
 } from '@oxy.so/bloom-data';
 import { toast } from '@oxy.so/bloom/toast';
-import { useOxy } from '@oxy.so/services/ui/client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLabels } from '../lib/labels';
 import { useGemieRealtime, useRealtimeEvent } from '../realtime/react';
 import type { RealtimeData } from '../realtime/contract';
 import { useGemieApi } from './api';
-import { useGemieRuntime } from './config';
+import { useGemieRuntime, useLeadId } from './config';
 import {
   type ConversationsClient,
   type ConversationsFilter,
@@ -46,7 +45,9 @@ import {
   renameConversation,
   saveConversation,
 } from './data/conversations';
-import { errorMessage } from './error-utils';
+import { errorMessage, errorResponseData } from './error-utils';
+import { useGemieSession } from './session';
+import { isSessionRequiredBody } from './support-client';
 import type { Conversation } from './types';
 import { useBoundAction } from './use-bound-action';
 
@@ -84,11 +85,13 @@ export interface ConversationsView extends ListView<unknown> {
  * runtime has one; it is a display fallback, never a server answer.
  */
 export function useConversations(filter: ConversationsFilter = {}): ConversationsView {
-  const { user, isAuthenticated, canUsePrivateApi } = useOxy();
+  const { user, isAuthenticated, canUsePrivateApi } = useGemieSession();
   const client = useConversationsClient();
   const { offline: offlineStore } = useGemieRuntime();
-  const { agentId, app, kind } = filter;
-  const key = conversationsKey(filter);
+  const { app, kind } = filter;
+  // A support chat lists its own gemie's, whatever is asked.
+  const agentId = useLeadId(filter.agentId);
+  const key = conversationsKey({ agentId, app, kind });
   // biome-ignore lint/correctness/useExhaustiveDependencies: the key identifies the filter
   const stableFilter = useMemo(() => ({ agentId, app, kind }), [key]);
   const view = useList(conversationList, ...(canUsePrivateApi ? [client, stableFilter] : [skip]));
@@ -135,7 +138,7 @@ export function useConversation(
   id: string | undefined,
   { onReload }: { onReload?: (fresh: Conversation) => void } = {},
 ): RecordView<Conversation> {
-  const { canUsePrivateApi } = useOxy();
+  const { canUsePrivateApi } = useGemieSession();
   const client = useConversationsClient();
   const store = useStore();
   const view = useRecord(conversation, ...(canUsePrivateApi && id ? [client, id] : [skip]));
@@ -207,7 +210,14 @@ export function useRefreshConversation(): (id: string) => void {
 
 /** Tells the person a write failed, with the server's words when it sent some. */
 function useFailureToast(fallback: string): (error: unknown) => void {
-  return useCallback((error) => toast.error(errorMessage(error, fallback)), [fallback]);
+  return useCallback(
+    (error) =>
+      toast.error(
+        // A visitor's ended session is a code, not words.
+        isSessionRequiredBody(errorResponseData(error)) ? fallback : errorMessage(error, fallback),
+      ),
+    [fallback],
+  );
 }
 
 /** Save a conversation's messages (and title). */

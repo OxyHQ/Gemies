@@ -1,4 +1,3 @@
-import { useOxy } from '@oxy.so/services/ui/client';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import type { GemieAvatarState } from '../components/GemieAvatar';
 import { callThread } from '../lib/call-thread';
@@ -7,6 +6,7 @@ import { useGemieRuntime } from '../runtime/config';
 import { useRefreshConversation } from '../runtime/conversations';
 import type { Message } from '../runtime/types';
 import { type SoundSources, useVoiceSoundEffects } from './useSoundEffects';
+import { useGemieSession } from '../runtime/session';
 import { type UseVoiceLauncherOptions, useVoiceLauncher } from './useVoiceLauncher';
 
 /** What a host tells the chat about its voice call (see {@link UseVoiceLauncherOptions}). */
@@ -59,7 +59,7 @@ export function useChatVoice({
   isLoading,
 }: UseChatVoiceOptions) {
   const runtime = useGemieRuntime();
-  const { user } = useOxy();
+  const { user } = useGemieSession();
   const enabled = options !== false;
   const { sounds, ...launcherOptions }: GemieVoiceOptions =
     options === false || options === undefined ? {} : options;

@@ -74,6 +74,17 @@ export function leadOf(profile: GemieAgentProfile | null | undefined): GemieLead
   };
 }
 
+/** A support chat's gemie before its profile is read: its name, and its look's default, never Alia. */
+export function unreadLead({ agentId, name }: { agentId: string; name: string }): GemieLead {
+  return {
+    id: agentId,
+    name,
+    character: readAgentCharacter(undefined, undefined),
+    isAlia: false,
+    starters: [],
+  };
+}
+
 /**
  * The character a gemie is drawn as, from what a message carries of it. Alia's gemie carries no
  * character of its own (her look is the app's, `ALIA_AVATAR`), so she is drawn as herself rather

@@ -5,7 +5,7 @@ import type { GemieAttachment } from '../types';
 import { buildMessageContent, type DroppedAttachment } from './attachment-utils';
 import { useDocumentUpload } from './oxy-files';
 import { useComposerDraftStore, type DraftTarget } from './composer-draft-store';
-import { useGemieRuntime } from './config';
+import { useGemieRuntime, useLeadId, useNewChatDraftTarget } from './config';
 import { useConversationStore } from './conversation-store';
 import { useCreateConversation } from './conversations';
 import { splitTurnText } from './thread/diff-comments';
@@ -46,10 +46,12 @@ export interface StartConversationOptions {
   options?: SendOptions;
   /**
    * The composer whose draft the message came from, to hand it back if the conversation cannot
-   * be made. A new-chat screen is `null` (the default); a screen that asks outside a chat names
+   * be made. The default is the new-chat screen's own; a screen that asks outside a chat names
    * its own (`surface:automations`).
    */
   draft?: DraftTarget;
+  /** The words come from a conversation whose support session ended (`PendingInitialMessage.moved`). */
+  moved?: boolean;
 }
 
 /**
@@ -61,8 +63,10 @@ export interface StartConversationOptions {
  * draft back. This is the one path for a new-chat screen, the sheet's first turn and a screen
  * that starts a chat from elsewhere (a scheduled task described in words).
  */
-export function useStartConversation({ agentId }: { agentId?: string } = {}) {
+export function useStartConversation({ agentId: asked }: { agentId?: string } = {}) {
   const labels = useLabels();
+  const agentId = useLeadId(asked);
+  const newChat = useNewChatDraftTarget();
   const { host } = useGemieRuntime();
   const { run: createConversation } = useCreateConversation();
   const upload = useDocumentUpload();
@@ -70,7 +74,7 @@ export function useStartConversation({ agentId }: { agentId?: string } = {}) {
   return useCallback(
     async (
       text: string,
-      { attachments = [], options, draft: target = null }: StartConversationOptions = {},
+      { attachments = [], options, draft: target = newChat, moved }: StartConversationOptions = {},
     ): Promise<boolean> => {
       if (!text.trim() && attachments.length === 0) return false;
       const draft = useComposerDraftStore.getState().address(target);
@@ -98,10 +102,11 @@ export function useStartConversation({ agentId }: { agentId?: string } = {}) {
         attachments,
         mcpServerId: options?.mcpServerId ?? null,
         skillNames: options?.skillNames ?? [],
+        ...(moved ? { moved } : {}),
       });
       host.openConversation?.(conversation.id);
       return true;
     },
-    [labels, host, createConversation, agentId, upload],
+    [labels, host, createConversation, agentId, upload, newChat],
   );
 }

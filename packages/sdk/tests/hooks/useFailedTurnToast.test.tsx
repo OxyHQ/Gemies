@@ -7,10 +7,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  * server's words go under the line, and that the toast leaves with the turn.
  */
 
+/** Who the last line was about. */
+const said = vi.hoisted(() => ({ agent: '' }));
 const toastMock = vi.hoisted(() => ({ error: vi.fn(), dismiss: vi.fn() }));
 vi.mock('@oxy.so/bloom/toast', () => ({ toast: toastMock }));
 vi.mock('../../src/lib/labels', () => ({
-  useLabels: () => ({ t: (key: string) => key }),
+  useLabels: () => ({
+    t: (key: string, params?: { agent?: string }) => {
+      said.agent = params?.agent ?? said.agent;
+      return key;
+    },
+  }),
 }));
 
 import { FAILED_TURN_TOAST_ID, useFailedTurnToast } from '../../src/hooks/useFailedTurnToast';
@@ -23,8 +30,16 @@ const turn = (patch: Partial<FailedTurn> = {}): FailedTurn =>
 
 let renderer: ReactTestRenderer | null = null;
 
-function Probe({ failed, onRetry }: { failed: FailedTurn | null; onRetry?: () => void }) {
-  useFailedTurnToast(failed, onRetry);
+function Probe({
+  failed,
+  onRetry,
+  agent,
+}: {
+  failed: FailedTurn | null;
+  onRetry?: () => void;
+  agent?: string;
+}) {
+  useFailedTurnToast(failed, onRetry, agent);
   return null;
 }
 
@@ -54,6 +69,16 @@ describe('useFailedTurnToast', () => {
     expect(options).toMatchObject({ id: FAILED_TURN_TOAST_ID, action: { label: 'chat.retry' } });
     options.action.onClick();
     expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('names who did not answer: the gemie the chat is with, or Alia', () => {
+    mount(turn());
+    expect(said.agent).toBe('Alia');
+    act(() => renderer?.unmount());
+    act(() => {
+      renderer = create(<Probe failed={turn()} agent="Oxana" />);
+    });
+    expect(said.agent).toBe('Oxana');
   });
 
   it('says the answer was interrupted when real output came first', () => {

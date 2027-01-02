@@ -1,9 +1,11 @@
-import { createContext, type ReactNode, useContext, useMemo } from 'react';
+import { createContext, type ReactNode, useContext, useMemo, useRef } from 'react';
 import { GEMIES_API_URL } from '../lib/origins';
 import type { ApprovalDecision, ApprovalDetails, ApprovalGrant } from './approvals';
 import type { TurnCheckpointList, TurnRevertAnswer } from './thread/checkpoints';
 import type { AgentRun } from './types';
 import { GemieRealtimeProvider } from '../realtime/react';
+import { InjectedSessionProvider } from './session';
+import type { GemieSupport, GemieSupportProfile } from './support';
 
 /**
  * Where a signed-out session keeps its conversations, per account. The host
@@ -194,10 +196,19 @@ export interface GemieRuntimeConfig {
    * app assertion, not by this.
    */
   app: string | undefined;
+  /** Set where the chat is a support desk: one gemie and its conversation, nothing else. */
+  support: GemieSupportProfile | null;
 }
 
-export interface GemieRuntimeProviderProps extends Partial<Omit<GemieRuntimeConfig, 'host'>> {
+export interface GemieRuntimeProviderProps
+  extends Partial<Omit<GemieRuntimeConfig, 'host' | 'support'>> {
   host?: GemieRuntimeHost;
+  /**
+   * Makes every chat below a support chat (see {@link GemieSupport}): locked to one gemie, with the
+   * host's injected session when it carries a `credential`. It starts clean: the host callbacks and
+   * the offline copy of an outer provider belong to the app's own chat and are not inherited.
+   */
+  support?: GemieSupport;
   children: ReactNode;
 }
 
@@ -208,7 +219,10 @@ const DEFAULT_CONFIG: GemieRuntimeConfig = {
   speech: {},
   host: {},
   app: undefined,
+  support: null,
 };
+
+const NO_HOST: GemieRuntimeHost = {};
 
 const GemieRuntimeContext = createContext<GemieRuntimeConfig>(DEFAULT_CONFIG);
 
@@ -226,29 +240,99 @@ export function GemieRuntimeProvider({
   speech,
   host,
   app,
+  support,
   children,
 }: GemieRuntimeProviderProps) {
-  const parent = useContext(GemieRuntimeContext);
-  const value = useMemo<GemieRuntimeConfig>(() => {
-    const nextApiUrl = apiUrl ?? parent.apiUrl;
-    return {
-      apiUrl: nextApiUrl,
-      offline: offline === undefined ? parent.offline : offline,
-      streamFetch: streamFetch ?? parent.streamFetch,
-      speech: speech ?? parent.speech,
-      host: host === undefined ? parent.host : { ...parent.host, ...host },
-      app: app ?? parent.app,
-    };
-  }, [apiUrl, offline, streamFetch, speech, host, app, parent]);
-  return (
+  const outer = useContext(GemieRuntimeContext);
+  const opensSupport = support !== undefined;
+  const inheritedHost = opensSupport ? NO_HOST : outer.host;
+  const inheritedOffline = opensSupport ? null : outer.offline;
+  // By its fields, so a host that writes the option inline does not re-render the chat with it.
+  const { agentId, name, footer } = support ?? {};
+  const asksHuman = support?.onRequestHuman !== undefined;
+  const latestSupport = useRef(support);
+  latestSupport.current = support;
+  const profile = useMemo<GemieSupportProfile | null>(
+    () =>
+      agentId === undefined || name === undefined
+        ? outer.support
+        : {
+            agentId,
+            name,
+            footer,
+            onHandoff: (handoff) => latestSupport.current?.onHandoff?.(handoff),
+            ...(asksHuman
+              ? { onRequestHuman: (request) => latestSupport.current?.onRequestHuman?.(request) }
+              : {}),
+          },
+    [agentId, name, footer, asksHuman, outer.support],
+  );
+  const restricted = profile !== null;
+  const mergedHost = useMemo<GemieRuntimeHost>(() => {
+    const merged = host === undefined ? inheritedHost : { ...inheritedHost, ...host };
+    return restricted ? supportHost(merged) : merged;
+  }, [host, inheritedHost, restricted]);
+  const value = useMemo<GemieRuntimeConfig>(
+    () => ({
+      apiUrl: apiUrl ?? outer.apiUrl,
+      offline: offline === undefined ? inheritedOffline : offline,
+      streamFetch: streamFetch ?? outer.streamFetch,
+      speech: speech ?? outer.speech,
+      host: mergedHost,
+      app: app ?? outer.app,
+      support: profile,
+    }),
+    [apiUrl, offline, inheritedOffline, streamFetch, speech, mergedHost, app, profile, outer],
+  );
+  const runtime = (
     <GemieRuntimeContext.Provider value={value}>
       {/* The account's one realtime connection, for everything below (`docs/realtime.mdx`). */}
-      <GemieRealtimeProvider apiUrl={value.apiUrl}>{children}</GemieRealtimeProvider>
+      <GemieRealtimeProvider apiUrl={value.apiUrl} enabled={!restricted}>
+        {children}
+      </GemieRealtimeProvider>
     </GemieRuntimeContext.Provider>
   );
+  return support?.credential === undefined ? (
+    runtime
+  ) : (
+    // Another gemie is another desk: nothing of the last one's conversation carries over.
+    <InjectedSessionProvider key={support.agentId} credential={support.credential}>
+      {runtime}
+    </InjectedSessionProvider>
+  );
+}
+
+/** What a turn of a support chat may not carry or ask for, whatever the host brings. */
+function supportHost({
+  deviceInfo: _deviceInfo,
+  turnRequest: _turnRequest,
+  onApprovalDecision: _onApprovalDecision,
+  listApprovalGrants: _listApprovalGrants,
+  revokeApprovalGrant: _revokeApprovalGrant,
+  listTurnCheckpoints: _listTurnCheckpoints,
+  revertTurnCheckpoint: _revertTurnCheckpoint,
+  openAutomation: _openAutomation,
+  ...host
+}: GemieRuntimeHost): GemieRuntimeHost {
+  return host;
 }
 
 /** The runtime's configuration: the nearest provider's, or the defaults. */
 export function useGemieRuntime(): GemieRuntimeConfig {
   return useContext(GemieRuntimeContext);
+}
+
+/** The gemie a chat talks to: the support desk's own, which nothing overrides, or the one asked for. */
+export function useLeadId<T extends string | null | undefined>(agentId: T): string | T {
+  const { support } = useGemieRuntime();
+  return support?.agentId ?? agentId;
+}
+
+/**
+ * The draft an empty chat writes in. A support desk's is its own, so words typed to it never show in
+ * the app's new chat, nor the other way round.
+ */
+export function useNewChatDraftTarget(): string | null {
+  const { support } = useGemieRuntime();
+  return support ? `surface:support:${support.agentId}` : null;
 }

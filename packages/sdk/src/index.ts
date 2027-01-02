@@ -58,6 +58,12 @@ export type { GemieAddMenu } from './lib/add-menu';
 export type { GemieVoiceOptions } from './hooks/useChatVoice';
 export { GemieChatSheet } from './components/GemieChatWithVoice';
 export type { GemieChatSheetProps, GemieChatSheetRef } from './components/GemieChatSheet';
+export type {
+  GemieSupport,
+  GemieSupportCredential,
+  GemieSupportHandoff,
+  GemieSupportHumanRequest,
+} from './runtime/support';
 export { GemieRecentConversations } from './components/GemieRecentConversations';
 export type { GemieTurn } from './hooks/useChatComposer';
 export { GemieChatScreen } from './components/GemieChatWithVoice';

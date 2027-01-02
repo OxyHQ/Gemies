@@ -1,13 +1,12 @@
 import type { ComposerLoaderPhase } from '@oxy.so/bloom/composer-loader';
 import { ASK_USER_QUESTION_TOOL } from '../tools';
-import { useOxy } from '@oxy.so/services/ui/client';
 import { useStore, withStore } from '@oxy.so/bloom-data';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { canvasResultOf } from '../lib/canvas-result';
 import { useLabels } from '../lib/labels';
 import { useGemieApi } from './api';
 import { useAppAssertionHeaders } from './app-assertion';
-import { type GemieArtifact, useGemieRuntime } from './config';
+import { type GemieArtifact, useGemieRuntime, useLeadId } from './config';
 import {
   errorCode,
   errorMessage as getErrorMessage,
@@ -15,6 +14,9 @@ import {
   errorStatus,
   readErrorResponseBody,
 } from './error-utils';
+import { useGemieSession } from './session';
+import { AI_NOTICE_VERSION } from '../lib/support-notice';
+import { isConversationEndedBody, isSessionRequiredBody } from './support-client';
 import { memberDraftId, buildOutboundMessages, isMemberDraftOf } from './message-history';
 import { Conversations } from './data/conversations';
 import {
@@ -69,8 +71,10 @@ export type { FailedTurn };
  *    would be the wrong offer next to "upgrade" or "wait". A limit the server
  *    will answer after by itself (`autoResume`) is `sent` instead.
  *  - `aborted`: the person stopped it; partial output is theirs to keep.
+ *  - `ended`: rolled back unsent, because the support visitor the conversation belonged to is gone
+ *    (`isConversationEndedBody`): the caller sends the words in a new conversation.
  */
-export type SendOutcome = 'sent' | 'errored' | 'failed' | 'aborted';
+export type SendOutcome = 'sent' | 'errored' | 'failed' | 'aborted' | 'ended';
 
 /** Shape of an error body thrown by the streaming fetch (rate-limit / credit info). */
 interface ThrownErrorBody {
@@ -203,13 +207,18 @@ function messageWords(message: Message): string {
 
 export function useConversationStream({
   conversationId,
-  model,
-  agentId,
+  model: askedModel,
+  agentId: askedAgent,
   clientContext,
-  hostTools,
+  hostTools: declaredTools,
   room,
 }: UseConversationStreamOptions = {}) {
-  const { apiUrl, streamFetch, host, app } = useGemieRuntime();
+  const { apiUrl, streamFetch, host, app, support } = useGemieRuntime();
+  // A support chat's turn is its words to its one gemie: no chosen model and no host actions.
+  const restricted = Boolean(support);
+  const agentId = useLeadId(askedAgent);
+  const model = restricted ? undefined : askedModel;
+  const hostTools = restricted ? undefined : declaredTools;
   // Whether a member still speaking after the request can be followed live (`room` frames).
   const realtime = useGemieRealtime();
   const realtimeRef = useRef(realtime);
@@ -267,6 +276,8 @@ export function useConversationStream({
    * (nothing) that makes a plain re-send safe.
    */
   const [failedTurn, setFailedTurn] = useState<FailedTurn | null>(null);
+  /** A limit answered a support chat's last turn instead of its gemie: the way to a human stands out. */
+  const [supportLimited, setSupportLimited] = useState(false);
   /** What a retry re-sends: the same content and attachments, the same options. */
   const retryRef = useRef<{
     message: Omit<Message, 'id'>;
@@ -280,7 +291,7 @@ export function useConversationStream({
    * known for turns sent while this screen was open.
    */
   const turnOptionsRef = useRef(new Map<string, Pick<SendOptions, 'mcpServerId' | 'skillNames'>>());
-  const { oxyServices, user } = useOxy();
+  const { oxyServices, user } = useGemieSession();
   const appAssertionHeaders = useAppAssertionHeaders();
   const store = useStore();
   const abortControllerRef = useRef<AbortController | null>(null);
@@ -390,6 +401,7 @@ export function useConversationStream({
   const conversationRef = useRef(conversationId);
   useEffect(() => {
     setFailedTurn(null);
+    setSupportLimited(false);
     setApprovals([]);
     retryRef.current = null;
     turnOptionsRef.current.clear();
@@ -455,6 +467,7 @@ export function useConversationStream({
       // A new send answers the old failure, whether it is the retry or a fresh
       // message: either way the card comes down.
       setFailedTurn(null);
+      setSupportLimited(false);
       // The last turn's questions are history: it is over, and none of them is waiting on anyone.
       setApprovals([]);
       retryRef.current = null;
@@ -584,10 +597,12 @@ export function useConversationStream({
       // row and assistant placeholder may reach messagesRef while device info is
       // collected; reading the ref afterwards used to send both plus userMessage
       // again, persisting user -> empty assistant -> duplicate user.
-      const history = buildOutboundMessages(snapshot, userMessage);
-      const messagesToSend = clientContext
-        ? [{ id: 'client-context', role: 'system', content: clientContext }, ...history]
-        : history;
+      // (Support reads what was said before from its own record, and the page's context as a field.)
+      const history = buildOutboundMessages(restricted ? [] : snapshot, userMessage);
+      const messagesToSend =
+        clientContext && !restricted
+          ? [{ id: 'client-context', role: 'system', content: clientContext }, ...history]
+          : history;
       setMessages((prev) => [...prev, userMessage]);
       // The sidebar's row for this agent, immediately — this is the half that
       // makes sending feel like a chat list rather than a form.
@@ -826,7 +841,9 @@ export function useConversationStream({
 
         // The host's tools, and the outcomes of the actions it performed since the last request.
         const outcomes = hostOutcomesRef.current.pending();
-        const hostMember = hostRequest(appRef.current, hostToolsRef.current, outcomes);
+        const hostMember = restricted
+          ? undefined
+          : hostRequest(appRef.current, hostToolsRef.current, outcomes);
 
         // Authentication, the preflight refresh and the single 401 replay belong
         // to the linked Oxy client; this layer never reads or writes a bearer.
@@ -857,12 +874,22 @@ export function useConversationStream({
             // The power level (or a device model). Oxy picks the model of that
             // level; the client never names a hosted model.
             ...(model && { model }),
-            ...(options?.skillNames?.length ? { skillIds: options.skillNames } : {}),
+            ...(options?.skillNames?.length && !restricted ? { skillIds: options.skillNames } : {}),
             ...(agentId && { agentId }),
             ...(deepResearchMode && { deepResearch: true }),
-            ...(options?.mcpServerId === undefined ? {} : { mcpServerId: options.mcpServerId }),
+            ...(options?.mcpServerId === undefined || restricted
+              ? {}
+              : { mcpServerId: options.mcpServerId }),
             ...(options?.truncateFrom === undefined ? {} : { truncateFrom: options.truncateFrom }),
             ...(hostMember === undefined ? {} : { host: hostMember }),
+            // What the guarded entry of a support gemie reads beside the words (ADR 0054).
+            ...(restricted
+              ? {
+                  locale: labels.locale,
+                  aiNoticeVersion: AI_NOTICE_VERSION,
+                  ...(clientContext && { clientContext }),
+                }
+              : {}),
           }),
           signal: controller.signal,
           ...(streamFetch ? { fetch: streamFetch } : {}),
@@ -892,11 +919,18 @@ export function useConversationStream({
           const errObj =
             errorData?.error && typeof errorData.error === 'object' ? errorData.error : null;
           const providerLimit = errObj?.details?.limitType === PROVIDER_USAGE_LIMIT_TYPE;
+          if (isConversationEndedBody(errorData)) {
+            rollback();
+            return 'ended';
+          }
+          // A support chat has no plan to offer: its limits are told like any failed turn.
+          if (restricted && response.status === 429) setSupportLimited(true);
           if (
-            providerLimit ||
-            response.status === 429 ||
-            response.status === 402 ||
-            response.status === 403
+            !restricted &&
+            (providerLimit ||
+              response.status === 429 ||
+              response.status === 402 ||
+              response.status === 403)
           ) {
             const isModelAccess = response.status === 403 && errObj?.code === 'MODEL_NOT_IN_PLAN';
             const isCredits = response.status === 402 || errObj?.code === 'INSUFFICIENT_CREDITS';
@@ -934,6 +968,11 @@ export function useConversationStream({
           // Session expired or signed out mid-request: friendly sign-in prompt
           // instead of the raw server error string.
           if (response.status === 401) {
+            // A visitor has nowhere to sign in: the turn waits for a new session, with Retry.
+            if (isSessionRequiredBody(errorData)) {
+              setError(new Error(labels.sendFailed));
+              return keepFailedTurn(true);
+            }
             throw new Error(labels.signInRequired);
           }
 
@@ -1178,7 +1217,7 @@ export function useConversationStream({
                     // Performed here, by the client that declared it, once; its outcome rides
                     // the next request. The stream does not wait for it.
                     const action = parseHostAction(parsed);
-                    if (action === null) continue;
+                    if (action === null || restricted) continue;
                     if (action.awaitsResult && action.turnId !== undefined) {
                       // The turn waits for this one: its answer goes back at once, through the
                       // same authenticated API (and app assertion) the turn's account uses.
@@ -1200,6 +1239,24 @@ export function useConversationStream({
                       hostToolsRef.current,
                       appRef.current,
                     );
+                    continue;
+                  }
+                  case 'alia.support': {
+                    // Its words come as the answer's own text. A limit, unlike an off-topic
+                    // question, is not something to ask again: the way to a human stands out.
+                    if (parsed.kind === 'busy' || parsed.kind === 'turnLimit') {
+                      setSupportLimited(true);
+                    }
+                    continue;
+                  }
+                  case 'alia.handoff': {
+                    if (typeof parsed.ticketId !== 'string') continue;
+                    support?.onHandoff?.({
+                      ticketId: parsed.ticketId,
+                      ticketToken:
+                        typeof parsed.ticketToken === 'string' ? parsed.ticketToken : null,
+                      conversationId,
+                    });
                     continue;
                   }
                   case 'alia.title': {
@@ -1602,7 +1659,8 @@ export function useConversationStream({
 
         // UsageLimitError thrown from the 429/402 handler above
         // Check both instanceof AND name — Hermes can break instanceof for Error subclasses
-        if (e instanceof UsageLimitError || errorName(e) === 'UsageLimitError') {
+        // (A support chat tells it like any other failed turn, below.)
+        if (!restricted && (e instanceof UsageLimitError || errorName(e) === 'UsageLimitError')) {
           setError(e instanceof Error ? e : new Error(getErrorMessage(e)));
           setComposerPhase('error');
           return settleUsageLimit(e);
@@ -1610,7 +1668,7 @@ export function useConversationStream({
 
         // A streaming fetch may throw a non-Error object (e.g. the response body)
         // Try to detect rate limit / credit errors from the thrown object
-        if (e && typeof e === 'object' && !(e instanceof Error)) {
+        if (!restricted && e && typeof e === 'object' && !(e instanceof Error)) {
           const thrown = e as {
             status?: number;
             error?: ThrownErrorBody;
@@ -1708,6 +1766,8 @@ export function useConversationStream({
       conversationId,
       model,
       agentId,
+      restricted,
+      support,
       clientContext,
       scheduleFlush,
       flushPendingUpdates,
@@ -1825,6 +1885,7 @@ export function useConversationStream({
     approvals,
     settleApproval,
     failedTurn,
+    supportLimited,
     retryFailedTurn,
     clearFailedTurn,
     turnOptionsOf,

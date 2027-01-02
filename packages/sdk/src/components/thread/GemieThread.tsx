@@ -118,8 +118,13 @@ export interface GemieThreadProps {
   onReply?: (text: string) => void;
   /** A saved reaction updates the live message as well as the account's store. */
   onReactionChange?: (update: MessageReactionSnapshot) => void;
-  /** A conversation read by somebody it was shared with: no votes, no read-aloud, no regenerate. */
+  /**
+   * Words to copy and nothing else to press: no votes, reactions, read-aloud or regenerate. A
+   * conversation read by somebody it was shared with, and a support chat's.
+   */
   readOnly?: boolean;
+  /** Who answers here, for the toast of a turn that got no answer. Default Alia. */
+  leadName?: string;
 }
 
 /** True for a reply with no word and no tool call yet: the thinking indicator's moment. */
@@ -166,13 +171,14 @@ export const GemieThread = memo(function GemieThread({
   onReply,
   onReactionChange,
   readOnly = false,
+  leadName,
 }: GemieThreadProps) {
   const { t } = useLabels();
   const callActive = call !== undefined;
   const voiceThinking = call?.agentState === 'thinking';
   const { messages: pastMessages, loading: loadingHistory = false, loadMore } = historyProps ?? {};
 
-  useFailedTurnToast(failedTurn, onRetryTurn);
+  useFailedTurnToast(failedTurn, onRetryTurn, leadName);
   useAgentRunFailureToast(agentActivity, failedTurn);
 
   const { rows, live, history, ids, arrived, dayLabels, seamIds, lastReplyIndex, timingOf } =

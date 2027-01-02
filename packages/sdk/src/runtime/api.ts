@@ -1,4 +1,3 @@
-import { useOxy } from '@oxy.so/services/ui/client';
 import { useMemo } from 'react';
 import {
   type AppAssertionHeaders,
@@ -6,6 +5,7 @@ import {
   useAppAssertionHeaders,
 } from './app-assertion';
 import { useGemieRuntime } from './config';
+import { useGemieSession } from './session';
 
 /**
  * A refusal or failure from the Gemies API, shaped so the helpers in
@@ -76,7 +76,7 @@ async function readBody(response: Response): Promise<unknown> {
 }
 
 /** A request as the linked Oxy client sends it. */
-interface LinkedRequest {
+export interface LinkedRequest {
   method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   url: string;
   body?: string;
@@ -149,9 +149,9 @@ export function createGemieApi(
   };
 }
 
-/** Alia's REST API for the nearest runtime's `apiUrl`, as the signed-in person. */
+/** Alia's REST API for the nearest runtime's `apiUrl`, as whoever the session is (`useGemieSession`). */
 export function useGemieApi(): GemieApi {
-  const { oxyServices } = useOxy();
+  const { oxyServices } = useGemieSession();
   const { apiUrl } = useGemieRuntime();
   const appAssertionHeaders = useAppAssertionHeaders();
   return useMemo(
