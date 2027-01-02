@@ -1,5 +1,5 @@
 import React, { act, createRef, useEffect, useImperativeHandle, useState } from 'react';
-import { create, type ReactTestRenderer } from 'react-test-renderer';
+import { create, type ReactTestRenderer, type ReactTestRendererJSON } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
@@ -177,7 +177,13 @@ vi.mock('@oxy.so/bloom/ai-chat', async (importOriginal) => ({
     composer,
     children,
   }: Record<'header' | 'composer' | 'children', React.ReactNode>) =>
-    React.createElement('Chat', null, header, children, composer),
+    React.createElement(
+      'Chat',
+      null,
+      header ? React.createElement('ContainerHeader', null, header) : null,
+      children,
+      composer,
+    ),
   AiChatThread: ({ children }: { children?: React.ReactNode }) =>
     React.createElement('Scroll', null, children),
 }));
@@ -804,6 +810,51 @@ describe('what a support chat shows', () => {
         one.findAll((node) => node.children.includes('support@oxy.so')).length,
       ).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('the conversation bar over the thread', () => {
+  // The container scrolls its thread UNDER any header it owns, and the bar has no scrim: a reply a
+  // little taller than the sheet (a window resized to 360px re-wraps it into exactly that) was left
+  // scrolled to its end with the first message under the bar's buttons. The bar is in flow above
+  // the container instead, so the thread's viewport starts at its foot at any width.
+  const isBack = (node: { props?: Record<string, unknown> }) =>
+    node.props?.accessibilityLabel === 'Back';
+  const sheetsJson = (nodes: ReactTestRendererJSON[]): ReactTestRendererJSON[] =>
+    nodes.flatMap((node) =>
+      node.type === 'Sheet'
+        ? [node]
+        : sheetsJson(
+            (node.children ?? []).filter((c): c is ReactTestRendererJSON => typeof c !== 'string'),
+          ),
+    );
+
+  it('is laid out above the thread’s container, never inside the one that scrolls under it', async () => {
+    await open({ support: visitor() });
+    await write('¿Qué es Oxy?');
+    const sheets = renderer?.root.findAllByType('Sheet' as never) ?? [];
+    expect(sheets).toHaveLength(2);
+    const conversation = sheets[1];
+    expect(conversation.findAll(isBack).length).toBeGreaterThan(0);
+
+    // Not in the container, whose own header slot is an empty element...
+    const chat = conversation.findByType('Chat' as never);
+    expect(chat.findAll(isBack)).toEqual([]);
+    expect(chat.findByType('ContainerHeader' as never).props.children.props).toEqual({});
+
+    // ...but before it in the same column.
+    const column = JSON.stringify(
+      sheetsJson([renderer?.toJSON()].flat() as ReactTestRendererJSON[])[1],
+    );
+    expect(column.indexOf('"Back"')).toBeGreaterThan(-1);
+    expect(column.indexOf('"Back"')).toBeLessThan(column.indexOf('"type":"Chat"'));
+  });
+
+  it('is not drawn over the welcome, which has no thread to scroll under it', async () => {
+    await open({ support: visitor() });
+    const sheets = renderer?.root.findAllByType('Sheet' as never) ?? [];
+    expect(sheets).toHaveLength(1);
+    expect(sheets[0].findAll(isBack)).toEqual([]);
   });
 });
 
