@@ -364,6 +364,12 @@ describe('a visitor with an injected credential', () => {
     }
   });
 
+  it('keeps the host’s Ask cards out of a support dialog', async () => {
+    const renderWelcomeCards = vi.fn(() => null);
+    await open({ support: visitor(), renderWelcomeCards });
+    expect(renderWelcomeCards).not.toHaveBeenCalled();
+  });
+
   it('is locked to the gemie, whatever else the host passes', async () => {
     await open({
       support: visitor(),

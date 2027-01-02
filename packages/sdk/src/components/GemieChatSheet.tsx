@@ -150,7 +150,14 @@ export const GemieChatSheet = forwardRef<GemieChatSheetRef, GemieChatSheetProps>
       <LabelsProvider labels={props.labels}>
         <GemieChatSheetBody
           {...props}
-          {...(support ? { onShare: undefined, voice: false, launcher: undefined } : {})}
+          {...(support
+            ? {
+                onShare: undefined,
+                voice: false,
+                launcher: undefined,
+                renderWelcomeCards: undefined,
+              }
+            : {})}
           ref={ref}
         />
       </LabelsProvider>
