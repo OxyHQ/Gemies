@@ -382,8 +382,12 @@ jobs:
           # `project_id` is the project (`lib/fcm-push.ts`). It sends the Bloom app's Android pushes
           # (`push_tokens.service = 'fcm'`). Nothing here writes it; without it no push reaches an FCM
           # token and the API says so in its log.
+          # TURNSTILE_SECRET_KEY: the Cloudflare Turnstile secret of the "Oxy support" widget, which
+          # `POST /support/session` asks Cloudflare to check before a logged-out visitor may talk to
+          # Oxana (`lib/support/session.ts`). Written to SSM by the owner (`/oxy/alia/`), declared for the
+          # service in oxy-infra; without it the route answers 503 and visitors are offered the human inbox.
           TASK_SECRET_OVERRIDES_JSON: >-
-            {"FIREBASE_SERVICE_ACCOUNT_BASE64":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/_shared/FIREBASE_SERVICE_ACCOUNT_BASE64"}
+            {"FIREBASE_SERVICE_ACCOUNT_BASE64":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/_shared/FIREBASE_SERVICE_ACCOUNT_BASE64","TURNSTILE_SECRET_KEY":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/alia/TURNSTILE_SECRET_KEY"}
           TASK_SECRET_REMOVALS_JSON: '["SERVICE_SECRET","INTEGRATIONS_SECRET","DISCORD_BOT_SECRET","SLACK_BOT_SECRET","WHATSAPP_BOT_SECRET","WHATSAPP_GATEWAY_SECRET","SIGNAL_BOT_SECRET","AWS_ACCESS_KEY_ID","AWS_SECRET_ACCESS_KEY","KAANA_EDGE_SIGNING_PRIVATE_KEY","ALIA_RELAY_CREDENTIAL_KEY","ALIA_RELAY_CREDENTIAL_SECRET","ALIA_KAANA_CREDENTIAL_KEY","ALIA_KAANA_CREDENTIAL_SECRET","OXY_SERVICE_API_KEY","OXY_SERVICE_API_SECRET","LIVEKIT_API_KEY","LIVEKIT_API_SECRET"]'
           # Remove every legacy plain Relay/direct-Kaana binding inherited from
           # the live task definition, and the Syra settings of the retired

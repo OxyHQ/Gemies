@@ -18,6 +18,8 @@ describe('the tenant registry', () => {
       supportEmail: 'support@oxy.so',
       accountTools: false,
       gemie: { agentId: OXANA_GEMIE_ID },
+      // Public, and the same key oxy.so renders the challenge with: changing one means changing both.
+      turnstileSiteKey: '0x4AAAAAAHNoXLBk8FAdaJQz',
     });
     expect(SUPPORT_GEMIE_NAME).toBe('Oxana');
     expect(oxy?.allowedOrigins).toEqual([

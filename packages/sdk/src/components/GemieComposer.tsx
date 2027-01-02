@@ -374,7 +374,7 @@ function GemieComposerBody<T extends GemieSuggestion>({
           busy={busy}
           onStop={onStop}
           disabled={disabled || intake.isBusy || !hasContent}
-          placeholder={placeholder ?? labels.placeholder('Alia')}
+          placeholder={placeholder ?? labels.placeholder('Gemies')}
           addMenu={addMenu ?? EMPTY_ADD_MENU}
           onAddMenuSelect={onAddMenuSelect}
           permissions={modes ?? NO_MODES}

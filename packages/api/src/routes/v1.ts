@@ -13,7 +13,7 @@ import { cancelChatTurn } from '../lib/chat/turn-control.js';
 import { resumeChatTurn } from '../lib/chat/turn-replay/resume.js';
 import { submitHostResult } from '../lib/chat/host-results.js';
 import { authenticateToken, authenticateTokenOrApiKey } from '../middleware/auth.js';
-import { visitorOr } from '../middleware/support-principal.js';
+import { visitorOr, visitorRateLimit } from '../middleware/support-principal.js';
 import { oxy } from '../lib/oxy.js';
 import { apiKeyRateLimit } from '../middleware/api-key-rate-limit.js';
 import { getRefreshedUserCredits } from '../lib/user-credits-helpers.js';
@@ -53,7 +53,13 @@ router.use('/models', modelsRouter);
  * One exception, decided before this router and by route (ADR 0054): a support visitor, whose own
  * conversations with the support gemie are keyed by its principal and not by any account.
  */
-router.use('/conversations', visitorOr(authenticateToken), apiKeyRateLimit, conversationsRouter);
+router.use(
+  '/conversations',
+  visitorRateLimit,
+  visitorOr(authenticateToken),
+  apiKeyRateLimit,
+  conversationsRouter,
+);
 router.use('/action-approvals', authenticateToken, apiKeyRateLimit, actionApprovalsRouter);
 
 // A shared conversation is read by whoever holds its link: no auth, by design
@@ -61,7 +67,13 @@ router.use('/action-approvals', authenticateToken, apiKeyRateLimit, actionApprov
 router.use('/shared', sharedRouter);
 
 // What an embedding app reads about an agent before opening it: the person's own session.
-router.use('/agents', visitorOr(authenticateToken), apiKeyRateLimit, agentsV1Router);
+router.use(
+  '/agents',
+  visitorRateLimit,
+  visitorOr(authenticateToken),
+  apiKeyRateLimit,
+  agentsV1Router,
+);
 
 // Apply authentication to all other v1 routes (supports both JWT and API keys)
 router.use(authenticateTokenOrApiKey);

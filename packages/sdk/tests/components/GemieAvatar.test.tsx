@@ -34,7 +34,7 @@ describe('GemieAvatar', () => {
     // The flower is `blue_beret` with the hat off and the paint changed; Bloom fills in the rest.
     expect(last().character).toEqual({ preset: 'blue_beret', accessory: 'none', color: 'orchid' });
     expect(last()).not.toHaveProperty('config');
-    expect(last()).toMatchObject({ size: 40, label: 'Alia', interactive: false });
+    expect(last()).toMatchObject({ size: 40, label: 'Gemies', interactive: false });
   });
 
   it('plays one working turn each time Alia starts thinking or working', () => {

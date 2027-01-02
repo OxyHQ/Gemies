@@ -7,13 +7,15 @@
  * than by an id. (`canvas_sessions`, keyed the same way, never had a writer
  * and was dropped.)
  *
- * None declared a TTL index, so none appears in `db/expiryTargets.ts`. This is
- * user content: a conversation is deleted when its owner deletes it
- * (`DELETE /conversations/:id`) and never on a timer.
+ * This is user content: a conversation is deleted when its owner deletes it
+ * (`DELETE /conversations/:id`) and never on a timer. The one exception is a support visitor's
+ * (ADR 0054), who has no account to come back with: `purge_at` is set on those rows, and on no
+ * other, and `db/expiryTargets.ts` sweeps them by it.
  */
 
 import type { AvatarCharacter } from '@oxy.so/contracts';
 import {
+  type AnyPgColumn,
   boolean,
   check,
   index,
@@ -33,7 +35,18 @@ import {
   MESSAGE_ROLES,
   MESSAGE_VOTES,
 } from '../../domain/conversation.js';
+import { SUPPORT_PRINCIPAL_PREFIX } from '../../domain/support.js';
 import { checkOneOf } from './columns';
+
+/**
+ * A row has a deletion date if and only if a support visitor owns it. Both halves matter: the sweep can
+ * never reach an account's conversation, and a writer that forgets the date for a visitor fails.
+ */
+const purgedOnlyForVisitors = (name: string, purgeAt: AnyPgColumn, oxyUserId: AnyPgColumn) =>
+  check(
+    name,
+    sql`(${purgeAt} is not null) = (${oxyUserId} like ${sql.raw(`'${SUPPORT_PRINCIPAL_PREFIX}%'`)})`,
+  );
 
 /**
  * A chat thread.
@@ -112,6 +125,8 @@ export const conversations = pgTable(
      * reply the person watched stream in is never counted.
      */
     unreadCount: integer().notNull().default(0),
+    /** When the expiry sweep deletes it (`visitorPurgeAt`). NULL, never, unless a support visitor owns it. */
+    purgeAt: timestamptz(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -136,6 +151,8 @@ export const conversations = pgTable(
       t.originApp,
       t.updatedAt.desc(),
     ),
+    index('conversations_purge_idx').on(t.purgeAt).where(sql`${t.purgeAt} is not null`),
+    purgedOnlyForVisitors('conversations_purge_check', t.purgeAt, t.oxyUserId),
     checkOneOf('conversations_source_check', t.source, CONVERSATION_SOURCES),
     // `ORIGIN_APP_PATTERN`, spelled for Postgres.
     check(
@@ -251,6 +268,8 @@ export const messages = pgTable(
      * message that was not an interrupted spoken answer.
      */
     interruptedAfterMs: integer(),
+    /** As `conversations.purge_at`: its own, because no foreign key deletes a message with its thread. */
+    purgeAt: timestamptz(),
     createdAt: createdAt(),
   },
   (t) => [
@@ -285,6 +304,8 @@ export const messages = pgTable(
       t.conversationId,
       t.clientMessageId,
     ),
+    index('messages_purge_idx').on(t.purgeAt).where(sql`${t.purgeAt} is not null`),
+    purgedOnlyForVisitors('messages_purge_check', t.purgeAt, t.oxyUserId),
     checkOneOf('messages_role_check', t.role, MESSAGE_ROLES),
     checkOneOf('messages_vote_check', t.vote, MESSAGE_VOTES),
     /**

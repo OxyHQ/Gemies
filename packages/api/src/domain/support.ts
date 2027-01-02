@@ -49,6 +49,17 @@ export function isSupportPrincipalId(ownerId: string): boolean {
 }
 
 /**
+ * How long a visitor's conversation is kept after the last thing said in it. Nobody can read it by then:
+ * the session that owns it lasts 30 minutes, and verifying again makes a new visitor.
+ */
+export const VISITOR_CONVERSATION_RETENTION_MS = 24 * 60 * 60 * 1000;
+
+/** When a row `ownerId` writes now is to be deleted: `null`, never, for everybody but a visitor. */
+export function visitorPurgeAt(ownerId: string, now = Date.now()): Date | null {
+  return isSupportPrincipalId(ownerId) ? new Date(now + VISITOR_CONVERSATION_RETENTION_MS) : null;
+}
+
+/**
  * Oxy's operator key for the Gemies application (ADR 0056 of oxy: declared in its first-party
  * registry, held by the owning organization's owners and admins). It must stay the registry's key.
  */

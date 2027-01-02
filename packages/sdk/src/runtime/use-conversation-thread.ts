@@ -176,6 +176,7 @@ export function useConversationThread({
     approvals,
     settleApproval,
     failedTurn,
+    usageLimitedRef,
     retryFailedTurn: retry,
     supportLimited,
     clearFailedTurn,
@@ -348,6 +349,21 @@ export function useConversationThread({
         return;
       }
 
+      // A usage limit is not a broken send: the limit card explains it and offers the way out, so
+      // the conversation stays open under it and the person's words wait in ITS composer. Closing
+      // it would take the card down with it and leave only "couldn't be sent" behind a toast.
+      if (usageLimitedRef.current) {
+        useComposerDraftStore
+          .getState()
+          .restore(useComposerDraftStore.getState().address(conversationId), {
+            ...splitTurnText(pending.text),
+            attachments: pending.attachments,
+            mcpServerId: pending.mcpServerId,
+            skillNames: pending.skillNames,
+          });
+        return;
+      }
+
       // The conversation was created by POST /conversations/new before the model
       // was ever reached, and this guard ran on messages.length === 0, so the row
       // is provably empty. Undo it rather than leave a blank chat in the sidebar.
@@ -438,7 +454,7 @@ export function useConversationThread({
           mcpServerId: options?.mcpServerId ?? null,
           skillNames: options?.skillNames ?? [],
         });
-        toast.error(labels.sendFailed);
+        if (!usageLimitedRef.current) toast.error(labels.sendFailed);
         return false;
       }
       // A retry re-sends the built content, whose bytes are inline.
@@ -571,7 +587,7 @@ export function useConversationThread({
           mcpServerId: options?.mcpServerId ?? null,
           skillNames: options?.skillNames ?? [],
         });
-        toast.error(labels.sendFailed);
+        if (!usageLimitedRef.current) toast.error(labels.sendFailed);
         return false;
       }
       releaseAttachments(attachments ?? []);

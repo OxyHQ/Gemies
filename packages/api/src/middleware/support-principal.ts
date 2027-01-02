@@ -138,6 +138,25 @@ const addressCeiling = rateLimit({
   },
 });
 
+/**
+ * The same ceiling, named where a route hands a request to `visitorOr`: a route that lets a visitor
+ * in carries its own pacing in its chain, beside the authorization it performs, so no reader of the
+ * route (or scanner of it) has to know the gate ran first. It only counts visitors; an account's
+ * request passes untouched and keeps the plan's own limit (`apiKeyRateLimit`).
+ */
+export const visitorRateLimit = rateLimit({
+  windowMs: 60_000,
+  limit: 120,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  skip: (req) => req.supportPrincipal === undefined,
+  keyGenerator: (req) => ipKeyGenerator(req.ip ?? ''),
+  handler: (_req, res) => {
+    res.setHeader('Retry-After', '60');
+    refuse(res, 429, 'rate_limited', 'Too many requests. Try again later.');
+  },
+});
+
 async function admit(req: Request, res: Response, next: NextFunction): Promise<void> {
   const token = (req.headers.authorization ?? '').replace(/^Bearer\s+/i, '');
   // Whatever is decided below, the token stops here.

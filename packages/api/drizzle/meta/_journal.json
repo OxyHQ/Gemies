@@ -1510,8 +1510,29 @@
     {
       "idx": 215,
       "version": "7",
+      "when": 1798877220446,
+      "tag": "0215_gemies_plan_feature_wording",
+      "breakpoints": true
+    },
+    {
+      "idx": 216,
+      "version": "7",
       "when": 1798900000000,
-      "tag": "0215_oxana_gemie",
+      "tag": "0216_oxana_gemie",
+      "breakpoints": true
+    },
+    {
+      "idx": 217,
+      "version": "7",
+      "when": 1798900100000,
+      "tag": "0217_visitor_retention",
+      "breakpoints": true
+    },
+    {
+      "idx": 218,
+      "version": "7",
+      "when": 1798900200000,
+      "tag": "0218_visitor_retention_indexes",
       "breakpoints": true
     }
   ]

@@ -28,7 +28,7 @@ export const GemieAvatarIcon: BloomIconComponent = ({ width, height }) => {
         character={ALIA_AVATAR}
         size={width ?? height ?? DEFAULT_SIZE}
         activity={gemieIsBusy(state) ? 'working' : 'idle'}
-        alt="Alia"
+        alt="Gemies"
       />
     </AgentAvatarProvider>
   );

@@ -19,7 +19,7 @@ import type { PowerLevel } from '../models/power-levels.js';
 export const SUPPORT_GEMIE_NAME = 'Oxana';
 
 /**
- * Oxana's `agents` row (migration 0215): an ordinary gemie, seeded the way Alia's was (0135) until
+ * Oxana's `agents` row (migration 0216): an ordinary gemie, seeded the way Alia's was (0135) until
  * Oxy mints her account (`seed.ts`). What makes her a support gemie is her `support:oxy` grant, never
  * this id: it only says which gemie a visitor's session is for.
  */
@@ -64,7 +64,8 @@ export interface SupportTenant {
     agentId: string;
   };
   /**
-   * The tenant's Cloudflare Turnstile site key (public), or null while none exists. With no key,
+   * The tenant's Cloudflare Turnstile site key, or null while none exists. Public: the tenant's page
+   * renders the challenge with this same key. With no key,
    * or without the server's secret, a visitor cannot start an anonymous chat: there is no bypass,
    * and the page offers the human inbox instead (`lib/support/session.ts`).
    */
@@ -91,7 +92,7 @@ const OXY: SupportTenant = {
   knowledgeApiUrl: 'https://website-api.oxy.so/api/support/knowledge',
   supportEmail: 'support@oxy.so',
   gemie: { agentId: OXANA_GEMIE_ID },
-  turnstileSiteKey: null,
+  turnstileSiteKey: '0x4AAAAAAHNoXLBk8FAdaJQz',
   accountTools: false,
   dailyTokenBudget: 5_000_000,
   offTopic: { flagAt: 3, blockAt: 8 },

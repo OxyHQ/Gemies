@@ -22,7 +22,9 @@ So the ordinary chat path has to answer somebody with no account. Done carelessl
 
 1. **One engine.** Her conversations go through `handleChatCompletions`, `conversations`, `ToolPipeline`
    and the identity guard. The support loop, `POST /support/chat`, `GET /support/identity`,
-   `GET /support/embed.js` and the `@oxyhq/support` widget are deleted.
+   `GET /support/embed.js` and the `@oxyhq/support` widget are deleted. (The widget,
+   its script and `POST /support/chat` stay until oxy.so runs the SDK's dialog:
+   [the old widget lane](../customer-support.md#the-old-widget-lane-temporary).)
 2. **An anonymous support principal.** `POST /support/session` mints it after a Cloudflare Turnstile
    check, and refuses while Turnstile is not configured. The token is opaque, lives 30 minutes, is stored
    as a hash and is bound to the tenant, the browser origin and the page's session id. It names
@@ -51,8 +53,8 @@ So the ordinary chat path has to answer somebody with no account. Done carelessl
 - `/v1` is no longer reachable by accounts and applications only. What keeps that narrow is tested, not
   promised: `support-principal.test.ts` walks every route the API mounts and proves the gate refuses all
   but nine.
-- A visitor who verifies again is a new principal and starts a new conversation. Visitors' conversations
-  are kept like any other until a retention rule is decided.
+- A visitor who verifies again is a new principal and starts a new conversation. A visitor's
+  conversation is deleted 24 hours after its last message: by then nobody can read it.
 - A new support gemie for another product is a tenant in `tenants.ts` and a migration that writes the grant.
 - Turns of a support gemie have no durable execution thread and no analytics hooks; `support_audit_logs`
   is their record.

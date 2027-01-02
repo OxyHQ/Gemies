@@ -48,6 +48,7 @@ import {
   GROUP_REPLY_MESSAGE_ID_PREFIX,
   isAgentWrittenMessageId,
 } from '../../domain/conversation.js';
+import { visitorPurgeAt } from '../../domain/support.js';
 
 /** A stored message, as this repository reads it. */
 export interface MessageRow {
@@ -189,6 +190,7 @@ function toInsert(message: NewMessage): typeof messages.$inferInsert {
     reactionRevision: message.reactionRevision ?? 0,
     seq: message.seq ?? null,
     interruptedAfterMs: message.interruptedAfterMs ?? null,
+    purgeAt: visitorPurgeAt(message.oxyUserId),
     ...(message.createdAt === undefined ? {} : { createdAt: message.createdAt }),
   };
 }

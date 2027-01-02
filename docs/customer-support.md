@@ -11,7 +11,7 @@ all in code.
 
 ## Oxana
 
-She is an ordinary `agents` row (`OXANA_GEMIE_ID`, migration 0215) with one grant, `support:oxy`. That
+She is an ordinary `agents` row (`OXANA_GEMIE_ID`, migration 0216) with one grant, `support:oxy`. That
 **operator grant** is what makes a gemie a support gemie. Only a migration can write it
 (`domain/capability-grants.ts`), and nothing decides by her id. It gives her two tools and no others:
 
@@ -34,9 +34,10 @@ may stay empty, as Alia's is; the step asks again on each deploy until it knows.
 - **A signed-in person**, with their Oxy session, like any gemie.
 - **A visitor**, with a support session. `POST /support/session` takes a Cloudflare Turnstile token and
   returns an opaque token, valid for 30 minutes and bound to the tenant, the browser origin and the page's
-  session id. There is **no bypass**: without the tenant's `turnstileSiteKey` (public, in `tenants.ts`) and
-  the server's `TURNSTILE_SECRET_KEY` it answers 503, and the page offers the human inbox and
-  `support@oxy.so`.
+  session id. There is **no bypass**: without the tenant's `turnstileSiteKey` and the server's
+  `TURNSTILE_SECRET_KEY` it answers 503, and the page offers the human inbox and `support@oxy.so`.
+  The site key is public and lives in `tenants.ts`; the tenant's page renders the challenge with the same
+  key. The secret is SSM `/oxy/alia/TURNSTILE_SECRET_KEY`, bound in the API task definition.
 
 The visitor sends `Authorization: Bearer <token>` and `X-Support-Tenant: oxy`, from a page of the tenant
 (the `Origin` header is required). `middleware/support-principal.ts` is the only code that reads the
@@ -58,6 +59,13 @@ What the gate leaves on the request is `req.supportPrincipal`, never `req.user`.
 `support-visitor:<random>`, owns the visitor's conversations, so nobody else can read them and a visitor
 reads nobody else's. Verifying again makes a new principal. No socket takes the token: a visitor's page has
 no realtime.
+
+**How long it is kept.** A visitor's conversation is deleted 24 hours after its last message. By then
+nobody can read it: the session lasted 30 minutes. `purge_at` on `conversations` and `messages`
+(migrations 0217 and 0218) is the date, a CHECK allows it on a visitor's rows and no other, and the expiry
+sweep (`db/expiryTargets.ts`, every 5 minutes) deletes by it. A signed-in person's conversation with Oxana
+is an ordinary one, kept until they delete it. A ticket is a separate record for the team, with its own
+copy of the conversation, and has no retention rule.
 
 ## The guarded entry
 
@@ -101,6 +109,22 @@ the person is on.
 | `POST /support/session` | a visitor, from a tenant's page | Turnstile token in, support session out. |
 | `POST /support/handoff` | a person or a visitor | A ticket for a person: `{ ok, ticketId, status: 'open' }`. A visitor leaves a valid `email`; a signed-in person's is their account's. It needs no session, and must be called **without** the visitor's token. |
 | `/support/tickets`, `/support/staff`, `/support/inbound-email` | below | The ticket's two sides, and its mail. |
+
+## The old widget lane (temporary)
+
+Until oxy.so runs the Gemies SDK's dialog it still loads `GET /support/embed.js` (`packages/support`) and
+posts to `POST /support/chat`. The website switches after this API is deployed, so both keep answering as
+they did before Oxana was an ordinary gemie: the old engine and help-centre tools (`lib/support-legacy/`,
+`routes/support-legacy.ts`) with the old bounds.
+
+**A visitor on this lane passes no Turnstile check.** It is paced per address and per session (6 requests a
+minute and 60 a day, plus 120 a minute per address) on the cheapest level, as before. It counts against
+neither the daily token budget nor the scope guard, so the protections above hold for support as a whole
+only once it is gone. Build nothing on it.
+
+It came in as one commit, `chore(support): temporary transition: keep the old widget lane until oxy.so
+switches`. Once oxy.so runs the dialog, revert that commit: the revert is the whole removal, this section
+included.
 
 ## What she knows
 

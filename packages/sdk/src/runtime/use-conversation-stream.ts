@@ -279,6 +279,7 @@ export function useConversationStream({
   /** A limit answered a support chat's last turn instead of its gemie: the way to a human stands out. */
   const [supportLimited, setSupportLimited] = useState(false);
   /** What a retry re-sends: the same content and attachments, the same options. */
+  const usageLimitedRef = useRef(false);
   const retryRef = useRef<{
     message: Omit<Message, 'id'>;
     options?: SendOptions;
@@ -461,6 +462,7 @@ export function useConversationStream({
   const append = useCallback(
     async (message: Omit<Message, 'id'>, options?: SendOptions): Promise<SendOutcome> => {
       const turnGeneration = ++turnGenerationRef.current;
+      usageLimitedRef.current = false;
       setIsLoading(true);
       setComposerPhase('submitting');
       setError(null);
@@ -512,6 +514,8 @@ export function useConversationStream({
        * the person's turn stays in the thread; handing it back to the composer would send it twice.
        */
       const settleUsageLimit = (error: unknown): SendOutcome => {
+        // The caller tells a refused turn (the limit card explains it) from a broken one (a toast).
+        usageLimitedRef.current = true;
         const autoResume = (error as Partial<UsageLimitError>).details?.autoResume === true;
         if (!autoResume || hasUsableStreamOutput(outputEvidence)) return settleError();
         dropPendingUpdates();
@@ -1873,6 +1877,8 @@ export function useConversationStream({
     isLoading,
     composerPhase,
     error,
+    /** Whether the last `append` ended on a usage limit: read it right after the call settles. */
+    usageLimitedRef,
     append,
     stop,
     detach,

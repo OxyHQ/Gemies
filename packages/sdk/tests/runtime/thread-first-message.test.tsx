@@ -16,6 +16,7 @@ const world = vi.hoisted(() => ({
   outcome: 'sent' as 'sent' | 'failed',
   deleted: [] as string[],
   detailError: null as Error | null,
+  usageLimited: { current: false },
 }));
 
 vi.mock('../../src/runtime/use-conversation-stream', () => ({
@@ -33,6 +34,7 @@ vi.mock('../../src/runtime/use-conversation-stream', () => ({
     suggestedNewConversation: null,
     dismissSuggestedNewConversation: () => {},
     failedTurn: null,
+    usageLimitedRef: world.usageLimited,
     retryFailedTurn: async () => 'sent',
     clearFailedTurn: () => {},
     turnOptionsOf: () => undefined,
@@ -116,6 +118,7 @@ beforeEach(() => {
   world.outcome = 'sent';
   world.deleted = [];
   world.detailError = null;
+  world.usageLimited.current = false;
   host.closeConversation.mockReset();
   toast.error.mockReset();
   useConversationStore.setState({ pendingInitialMessage: null });
@@ -161,6 +164,24 @@ describe('the first message of a new conversation', () => {
       skillNames: ['s'],
     });
     expect(toast.error).toHaveBeenCalledWith(DEFAULT_LABELS.sendFailed);
+  });
+
+  it('keeps the conversation open, with the words in its own composer, when a usage limit refuses it', async () => {
+    world.outcome = 'failed';
+    world.usageLimited.current = true;
+    queue('c1');
+    await mount('c1');
+
+    // The limit card is drawn by the open conversation: closing it would take the card down and
+    // leave only a toast that says nothing about what to do.
+    expect(world.deleted).toEqual([]);
+    expect(host.closeConversation).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(useComposerDraftStore.getState().drafts.c1).toMatchObject({
+      text: 'first words',
+      mcpServerId: 'm1',
+      skillNames: ['s'],
+    });
   });
 });
 

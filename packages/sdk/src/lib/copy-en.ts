@@ -587,6 +587,19 @@ export const COPY_EN: Readonly<Record<string, CopyEntry>> = {
   'thought.workingFor': 'Working for {{elapsed}}…',
   'thought.writing': 'Writing',
   'usageLimit.inputDisabledPlaceholder': 'Usage limit reached',
+  'usageLimit.addCredits': 'Add credits',
+  'usageLimit.creditsDescription':
+    'Add credits or upgrade your plan to keep chatting. Your message is still in the box, ready to send again.',
+  'usageLimit.creditsTitle': "You've run out of credits",
+  'usageLimit.dismiss': 'Not now',
+  'usageLimit.modelDescription':
+    'Upgrade your plan to use this model, or send your message again with another one.',
+  'usageLimit.modelTitle': 'This model is not in your plan',
+  'usageLimit.upgrade': 'Upgrade plan',
+  'usageLimit.waitDescription':
+    'You can send your message again in {{time}}. It is still in the box.',
+  'usageLimit.waitGeneric': 'You can send your message again in a moment. It is still in the box.',
+  'usageLimit.waitTitle': 'Slow down a little',
   'weather.condition.clear': 'Clear',
   'weather.condition.cloudy': 'Cloudy',
   'weather.condition.drizzle': 'Drizzle',

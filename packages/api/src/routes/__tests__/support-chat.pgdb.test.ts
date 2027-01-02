@@ -72,6 +72,7 @@ vi.mock('../../lib/chat-core.js', async (importOriginal) => ({
 
 import { closePostgres, connectPostgres, type ApiDatabase } from '../../db/index.js';
 import { createAgent } from '../../db/agents/agentRepository.js';
+import { runExpirySweep } from '../../db/expirySweeper.js';
 import { conversations, messages } from '../../db/schema/chat.js';
 import { supportAuditLogs, supportMessages, supportTickets } from '../../db/schema/support.js';
 import { utilityOutputTokens } from '../../lib/chat-core.js';
@@ -454,6 +455,99 @@ describe('what a visitor says stays with that visitor', () => {
   });
 });
 
+describe('a visitor’s conversation is not kept', () => {
+  const HOUR = 60 * 60 * 1000;
+  const rowsOf = async (id: string) => ({
+    conversation: (
+      await db.select().from(conversations).where(eq(conversations.conversationId, id))
+    )[0],
+    messages: await db.select().from(messages).where(eq(messages.conversationId, id)),
+  });
+  /** Moves every deadline of the thread, and of whatever else the turn left, `hours` into the past. */
+  async function hoursLater(id: string, hours: number) {
+    const earlier = sql.raw(`interval '${hours} hours'`);
+    for (const [table, column] of [
+      ['conversations', 'purge_at'],
+      ['messages', 'purge_at'],
+      ['chat_turn_controls', 'expires_at'],
+      ['command_receipts', 'expires_at'],
+    ]) {
+      const scope = table === 'command_receipts' ? sql`true` : sql`conversation_id = ${id}`;
+      await db.execute(
+        sql`update ${sql.identifier(table as string)} set ${sql.identifier(column as string)} = ${sql.identifier(column as string)} - ${earlier} where ${scope}`,
+      );
+    }
+  }
+
+  it('goes 24 hours after the last thing said in it, with its messages and turns, and leaves no orphan', async () => {
+    const ada = await visitor();
+    await settle();
+    const before = await footprint();
+    const id = await open(ada);
+    await say(ada, id, 'How do I cancel?', { turnId: randomUUID(), assistantMessageId: 'a-1' });
+    script({ text: 'You are welcome.' });
+    await say(ada, id, 'Thanks', { turnId: randomUUID(), assistantMessageId: 'a-2' });
+    await settle();
+
+    const kept = await rowsOf(id);
+    expect(kept.messages).toHaveLength(4);
+    const said = Number(kept.conversation?.updatedAt);
+    expect(Number(kept.conversation?.purgeAt) - said).toBeGreaterThan(24 * HOUR - 5_000);
+    expect(Number(kept.conversation?.purgeAt) - said).toBeLessThan(24 * HOUR + 5_000);
+    for (const message of kept.messages) expect(message.purgeAt).not.toBeNull();
+
+    await hoursLater(id, 23);
+    await runExpirySweep();
+    expect((await rowsOf(id)).messages).toHaveLength(4);
+    expect((await rowsOf(id)).conversation).toBeDefined();
+
+    await hoursLater(id, 2);
+    await runExpirySweep();
+    expect(await rowsOf(id)).toEqual({ conversation: undefined, messages: [] });
+    // The audit trail holds no words, and is all that is left anywhere.
+    expect(grown(before, await footprint())).toEqual(['support_audit_logs']);
+  });
+
+  it('counts from the last message, and covers a conversation nobody spoke in', async () => {
+    const ada = await visitor();
+    const silent = await open(ada);
+    const id = await open(ada);
+    expect((await rowsOf(silent)).conversation?.purgeAt).not.toBeNull();
+    await say(ada, id, 'How do I cancel?');
+    await settle();
+    await hoursLater(id, 20);
+    const first = (await rowsOf(id)).conversation?.purgeAt;
+    script({ text: 'You are welcome.' });
+    await say(ada, id, 'Thanks');
+    await settle();
+    expect(Number((await rowsOf(id)).conversation?.purgeAt) - Number(first)).toBeGreaterThan(
+      19 * HOUR,
+    );
+  });
+
+  it('never applies to an account’s conversation, with her or with anybody', async () => {
+    const ada = person();
+    const id = await open(ada);
+    await say(ada, id, 'How do I cancel?');
+    await settle();
+    const stored = await rowsOf(id);
+    expect(stored.conversation?.purgeAt).toBeNull();
+    expect(stored.messages.map((message) => message.purgeAt)).toEqual([null, null]);
+    // Not even by mistake: the database refuses a date on it, and a visitor's row without one.
+    const dated = { purgeAt: new Date() };
+    const mine = eq(conversations.conversationId, id);
+    await expect(db.update(conversations).set(dated).where(mine)).rejects.toThrow();
+    await expect(
+      db.update(messages).set(dated).where(eq(messages.conversationId, id)),
+    ).rejects.toThrow();
+    await expect(
+      db.update(conversations).set({ oxyUserId: 'support-visitor:x' }).where(mine),
+    ).rejects.toThrow();
+    await runExpirySweep();
+    expect((await rowsOf(id)).messages).toHaveLength(2);
+  });
+});
+
 describe('a signed-in person talks to her', () => {
   it('for free, with no memory of theirs read or written', async () => {
     const id = `p${randomUUID().slice(0, 8)}`;
@@ -583,6 +677,7 @@ describe('the limits', () => {
         role: 'user' as const,
         content: `Question ${seq}`,
         seq,
+        purgeAt: row?.purgeAt,
       })),
     );
     const { sse } = await say(ada, id, 'And another about Oxy', { locale: 'es' });

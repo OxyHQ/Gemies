@@ -5,7 +5,7 @@ import { OXANA_GEMIE_ID, SUPPORT_GEMIE_NAME } from '../../lib/support/tenants';
 import { closePostgres, connectPostgres, type ApiDatabase } from '../index';
 
 /**
- * 0215: Oxana, Oxy's support gemie, is an ordinary `agents` row seeded by id, with one grant (the Oxy
+ * 0216: Oxana, Oxy's support gemie, is an ordinary `agents` row seeded by id, with one grant (the Oxy
  * tenant's support), no mailbox and no tasks, public but not yet listed (her Oxy account is minted by
  * Oxy's registry, as Alia's was, and `lib/support/seed.ts` writes it).
  */
@@ -22,7 +22,7 @@ afterAll(async () => {
   await closePostgres();
 });
 
-describe('0215: Oxana is a gemie like every other', () => {
+describe('0216: Oxana is a gemie like every other', () => {
   it('is seeded by the id the support lane names her by', async () => {
     const oxana = await findAgentById(db, OXANA_GEMIE_ID);
     expect(oxana).not.toBeNull();
