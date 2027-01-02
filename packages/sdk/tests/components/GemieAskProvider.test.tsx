@@ -59,7 +59,7 @@ import { GemieAskProvider as TextAskProvider } from '../../src/components/GemieA
 import { GemieAskProvider as LeanAskProvider, useAskGemie as useLeanAsk } from '../../src/ask-lean';
 import { useComposerDraftStore } from '../../src/runtime/composer-draft-store';
 import { useGemieActivityStore } from '../../src/lib/activity-store';
-import { createAskProvider } from '../../src/components/GemieAskCore';
+import { createLazyAskProvider } from '../../src/components/createLazyAskProvider';
 import { GemieAskSheet } from '../../src/components/GemieAskSheetBase';
 import {
   GemieAskProvider as EagerEntryProvider,
@@ -354,36 +354,116 @@ describe.each([
   });
 });
 
-describe('GemieAskProvider of the ask/lean entry', () => {
-  it('keeps the lazy module cold on request and still protects a draft found at first open', async () => {
+describe('loading an Ask sheet on demand', () => {
+  let renderer: ReactTestRenderer | undefined;
+
+  beforeEach(() => {
     world.canUsePrivateApi = true;
+    world.account = 'reader';
+    world.pending = false;
     world.sheets = [];
     world.presented = [];
+    world.resumed = [];
     useComposerDraftStore.setState({ account: world.account, drafts: {} });
+    useGemieActivityStore.setState({ local: {} });
+  });
+  afterEach(async () => {
+    await act(async () => renderer?.unmount());
+    renderer = undefined;
+    useComposerDraftStore.setState({ account: null, drafts: {} });
+  });
+
+  function mount(load: () => Promise<{ GemieAskSheet: typeof GemieAskSheet }>, preload = false) {
+    const Provider = createLazyAskProvider(load);
+    const tree = () => (
+      <Provider preload={preload} agents={{ sindi: { id: 'agent-sindi' } }}>
+        <Button />
+      </Provider>
+    );
+    act(() => {
+      renderer = create(tree());
+    });
+    return () => renderer?.update(tree());
+  }
+
+  it('keeps the module cold and still protects a draft found at first open', async () => {
     const store = useComposerDraftStore.getState();
     store.setText(store.address(null), 'Already here');
-    const preload = vi.fn(async () => undefined);
-    const Provider = createAskProvider(GemieAskSheet, preload);
-    let renderer: ReactTestRenderer | undefined;
-    await settle(() => {
-      renderer = create(
-        <Provider preload={false}>
-          <Button />
-        </Provider>,
-      );
-    });
-    expect(preload).not.toHaveBeenCalled();
+    const load = vi.fn(async () => ({ GemieAskSheet }));
+    mount(load);
+    expect(load).not.toHaveBeenCalled();
     expect(world.sheets).toEqual([]);
     expect(ask.canSuggestDraft).toBe(true);
     await settle(() => ask.askDraft('Replace nothing'));
+    expect(load).toHaveBeenCalledTimes(1);
     expect(world.presented).toEqual([{ agent: undefined, turn: undefined }]);
     expect(useComposerDraftStore.getState().drafts['']?.text).toBe('Already here');
     await settle(() => ask.dismiss());
     expect(ask.canSuggestDraft).toBe(false);
-    await settle(() => renderer?.unmount());
-    useComposerDraftStore.setState({ account: null, drafts: {} });
   });
 
+  it('shares a warm fetch with a press and opens the latest agent as soon as it resolves', async () => {
+    const sheet = Promise.withResolvers<{ GemieAskSheet: typeof GemieAskSheet }>();
+    const load = vi.fn(() => sheet.promise);
+    mount(load, true);
+    expect(load).toHaveBeenCalledTimes(1);
+    act(() => ask.ask());
+    act(() => ask.resume('sindi', 'saved'));
+    expect(world.sheets).toEqual([]);
+    await act(async () => sheet.resolve({ GemieAskSheet }));
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(world.resumed).toEqual([{ agent: { id: 'agent-sindi' }, conversationId: 'saved' }]);
+    expect(world.presented).toEqual([]);
+    // A warm sheet can open synchronously on a different agent, with no new lazy boundary.
+    act(() => ask.ask());
+    expect(world.presented).toEqual([{ agent: undefined, turn: undefined }]);
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['dismiss', 'switch reader'])(
+    'drops an opening during a slow import on %s',
+    async (action) => {
+      const sheet = Promise.withResolvers<{ GemieAskSheet: typeof GemieAskSheet }>();
+      const load = vi.fn(() => sheet.promise);
+      const refresh = mount(load);
+      act(() => ask.askDraft('Private suggestion'));
+      expect(load).toHaveBeenCalledTimes(1);
+      act(() => {
+        if (action === 'dismiss') ask.dismiss();
+        else {
+          world.account = 'other';
+          refresh();
+        }
+      });
+      await act(async () => sheet.resolve({ GemieAskSheet }));
+      expect(world.sheets).toEqual([]);
+      expect(useComposerDraftStore.getState().drafts).toEqual({});
+      act(() => ask.ask());
+      expect(world.presented).toEqual([{ agent: undefined, turn: undefined }]);
+      expect(useComposerDraftStore.getState().drafts).toEqual({});
+      expect(load).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('retries a failed speculative load on demand', async () => {
+    const load = vi.fn(async () => ({ GemieAskSheet })).mockRejectedValueOnce(new Error('offline'));
+    mount(load, true);
+    await settle();
+    expect(load).toHaveBeenCalledTimes(1);
+    await settle(() => ask.ask());
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(world.presented).toEqual([{ agent: undefined, turn: undefined }]);
+  });
+
+  it('propagates an actual opening failure through React', async () => {
+    const failure = new Error('Could not load the sheet');
+    mount(() => Promise.reject(failure));
+    await expect(settle(() => ask.ask())).rejects.toBe(failure);
+    expect(world.sheets).toEqual([]);
+  });
+});
+
+describe('GemieAskProvider of the ask/lean entry', () => {
   it('hands the sheet the host’s chart cards', async () => {
     world.canUsePrivateApi = true;
     world.sheets = [];

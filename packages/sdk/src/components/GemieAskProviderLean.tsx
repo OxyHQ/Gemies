@@ -8,19 +8,9 @@
  * Its `import()` is the one async boundary of this entry, as in `GemieAskProviderLazy`.
  */
 
-import { lazy, Suspense } from 'react';
-import { type AskSheetComponent, createAskProvider } from './GemieAskCore';
-
-const loadSheet = () => import('./GemieAskSheetLean');
-const LazyAskSheet = lazy(() => loadSheet().then((module) => ({ default: module.GemieAskSheet })));
-
-const SuspendedAskSheet: AskSheetComponent = (props) => (
-  <Suspense fallback={null}>
-    <LazyAskSheet {...props} />
-  </Suspense>
-);
+import { createLazyAskProvider } from './createLazyAskProvider';
 
 export type { GemieAsk, GemieAskAgents, GemieAskProviderProps } from './GemieAskCore';
 export { useAskGemie } from './GemieAskCore';
 
-export const GemieAskProvider = createAskProvider(SuspendedAskSheet, loadSheet);
+export const GemieAskProvider = createLazyAskProvider(() => import('./GemieAskSheetLean'));
