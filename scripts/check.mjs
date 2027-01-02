@@ -69,6 +69,8 @@ const STEPS = [
   ['SDK entry isolation', 'bun', 'run', '--filter', '@gemies/sdk', 'check:entries'],
   ['SDK entry types', 'bun', 'run', '--filter', '@gemies/sdk', 'check:entry-types'],
   ['Server SDK entry points', 'bun', 'run', '--filter', '@gemies/server', 'check:entrypoints'],
+  ['Support package build', 'bun', 'run', '--filter', '@oxyhq/support', 'build'],
+  ['Support package entry points', 'bun', 'run', '--filter', '@oxyhq/support', 'check:package'],
   // Typecheck
   ['Single-segment routes', 'node', 'scripts/check-single-segment-routes.mjs'],
   ['Static assets', 'node', 'scripts/check-static-assets.mjs'],
