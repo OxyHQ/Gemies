@@ -13,6 +13,16 @@ export interface GemieSuggestion {
   template?: boolean;
 }
 
+/** A localized proposal for Alia's empty Ask sheet. Selecting it only fills the draft. */
+export interface GemieWelcomeCard {
+  id: string;
+  icon: string;
+  title: string;
+  body: string;
+  actionLabel: string;
+  prompt: string;
+}
+
 // ── Composer Types ──
 
 /** A file in the composer's draft, on its way into a turn. */

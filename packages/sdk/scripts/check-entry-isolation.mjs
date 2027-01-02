@@ -360,6 +360,7 @@ for (const heavy of [
  * `ask`, through ONE lazy `import()`, so nothing of the chat is loaded WITH the entry.
  */
 const ASK_SHEET = path.join(SRC, 'components', 'GemieAskSheetBase.tsx');
+const WELCOME_STACK = '@oxy.so/bloom/suggestion-stack';
 const eagerAsk = walk('ask-eager.ts', RETIRED_MODULES[0], { staticOnly: true });
 for (const file of ['GemieAskProvider.tsx', 'GemieAskSheetWithVoice.tsx']) {
   if (!eagerAsk.visited.has(path.join(SRC, 'components', file))) {
@@ -401,6 +402,9 @@ const ASK_ENTRIES = [
   },
 ];
 for (const { entry } of ASK_ENTRIES) {
+  if (walk(entry, WELCOME_STACK, { staticOnly: true }).hits.length) {
+    failures.push(`src/${entry} must load the welcome stack only with its Ask sheet.`);
+  }
   const askStatic = walk(entry, RETIRED_MODULES[0], { staticOnly: true });
   if (askStatic.visited.size < 2) {
     failures.push(
@@ -564,9 +568,16 @@ const exportedEntries = Object.values(
 if (!exportedEntries.includes('ask-lean.ts')) {
   failures.push('package.json no longer exports src/ask-lean.ts (`@gemies/sdk/ask/lean`).');
 }
+const withAsk = new Set(['index.ts', 'ask-eager.ts', ...ASK_ENTRIES.map(({ entry }) => entry)]);
 for (const entry of exportedEntries) {
   for (const platform of ['web', undefined]) {
     const where = platform === 'web' ? ' on web' : '';
+    const hasStack = walk(entry, WELCOME_STACK, { platform }).hits.length > 0;
+    if (hasStack !== withAsk.has(entry)) {
+      failures.push(
+        `Only Ask providers should bring ${WELCOME_STACK}. Check src/${entry}${where}.`,
+      );
+    }
     const graph = walk(entry, CHART_CARDS, { platform });
     const strays = graph.hits.filter((file) => file !== DEFAULT_CHART_CARDS);
     if (strays.length > 0) {

@@ -45,6 +45,8 @@ const world = vi.hoisted(() => ({
   creation: null as Promise<{ id: string }> | null,
   /** The mic button the composer was given while no call is open. */
   startVoice: null as null | (() => void),
+  onPresented: null as null | (() => void),
+  focusComposer: vi.fn(),
   composer: { mounts: 0, unmounts: 0, props: null as null | Record<string, any> },
   field: [] as Record<string, unknown>[],
   call: null as null | Record<string, unknown>,
@@ -85,7 +87,12 @@ vi.mock('../../src/components/GemieChatHeader', () => ({
   GemieChatHeader: ({ trailing }: { trailing?: React.ReactNode }) => trailing ?? null,
 }));
 vi.mock('../../src/components/GemieRecentConversations', () => ({
-  GemieRecentConversations: () => null,
+  GemieRecentConversations: (props: Record<string, unknown>) =>
+    React.createElement('Recent', props),
+}));
+vi.mock('@oxy.so/bloom/suggestion-stack', () => ({
+  SuggestionStack: (props: import('@oxy.so/bloom/suggestion-stack').SuggestionStackProps) =>
+    React.createElement('Deck', props, props.footer),
 }));
 vi.mock('../../src/components/thought/ThoughtPanel', () => ({ ThoughtPanel: () => null }));
 vi.mock('../../src/hooks/useShareHandler', () => ({ useShareHandler: () => undefined }));
@@ -168,15 +175,26 @@ vi.mock('@oxy.so/bloom/ai-chat', () => ({
     header,
     actions,
     composer,
+    composerScrimExtent,
     background,
     children,
   }: {
     header?: React.ReactNode;
     actions?: React.ReactNode;
     composer: React.ReactNode;
+    composerScrimExtent?: string;
     background: React.ReactNode;
     children: React.ReactNode;
-  }) => React.createElement('Container', null, header, actions, background, children, composer),
+  }) =>
+    React.createElement(
+      'Container',
+      { composerScrimExtent },
+      header,
+      actions,
+      background,
+      children,
+      composer,
+    ),
 }));
 vi.mock('@oxy.so/bloom/avatar-flight', () => ({
   AvatarFlightLayer: () => null,
@@ -203,7 +221,11 @@ vi.mock('../../src/components/thread/GemieThread', async () => {
   return {
     GemieThread: (props: Record<string, unknown>) => {
       world.diffDraft = useDiffCommentsDraft();
-      return React.createElement('Thread', props);
+      return React.createElement(
+        'Thread',
+        props,
+        props.emptyOwnsViewport ? (props.empty as React.ReactNode) : null,
+      );
     },
   };
 });
@@ -220,6 +242,7 @@ vi.mock('../../src/components/thread/FollowUpStatus', () => ({ FollowUpStatus: (
 vi.mock('../../src/components/GemieWelcomeMessage', () => ({ GemieWelcomeMessage: () => null }));
 vi.mock('../../src/components/GemieComposer', () => ({
   GemieComposer: (props: Record<string, any>) => {
+    React.useImperativeHandle(props.inputRef, () => ({ focus: world.focusComposer }));
     React.useEffect(() => {
       world.composer.mounts += 1;
       return () => {
@@ -255,15 +278,15 @@ vi.mock('../../src/hooks/useTTS', () => ({
 vi.mock('../../src/hooks/useAmbientWave', () => ({
   useAmbientWave: () => ({ waveAmplitude: 0, agentState: 'idle', intensity: 0.4 }),
 }));
-vi.mock('../../src/hooks/useFocusWhenPresented', () => ({ useFocusWhenPresented: () => {} }));
+vi.mock('../../src/hooks/useFocusWhenPresented', () => ({
+  useFocusWhenPresented: (progress: unknown, focus: () => void) => {
+    world.onPresented = progress ? focus : null;
+  },
+}));
 vi.mock('../../src/hooks/useImagePicker', () => ({
   useImagePicker: () => ({ pickImage: async () => [] }),
 }));
 vi.mock('../../src/hooks/useSoundEffects', () => ({ useVoiceSoundEffects: () => {} }));
-vi.mock('../../src/hooks/useComposerSuggestions', () => ({
-  useComposerSuggestions: () => ({ completions: [], selected: -1, onKeyPress: () => {} }),
-  useSuggestionQuery: () => '',
-}));
 vi.mock('../../src/lib/image-data-url', () => ({ imageUriToDataUrl: async (u: string) => u }));
 vi.mock('../../src/runtime/use-agent-activity', () => ({ useAgentActivity: () => ({}) }));
 vi.mock('../../src/runtime/use-conversation-stream', () => ({
@@ -314,6 +337,7 @@ import {
 } from '../../src/components/GemieChatContent';
 import { withVoiceCall } from '../../src/components/voice/withVoiceCall';
 import { useComposerDraftStore } from '../../src/runtime/composer-draft-store';
+import { useGemieActivityStore } from '../../src/lib/activity-store';
 import { UsageLimitError } from '../../src/runtime/usage-limit-error';
 import { useVoiceCallRequests } from '../../src/lib/voice-call-request';
 import { useConversationStore } from '../../src/runtime/conversation-store';
@@ -323,7 +347,12 @@ import {
   splitTurnText,
 } from '../../src/runtime/thread/diff-comments';
 import { GemieRuntimeProvider } from '../../src/runtime/config';
-import { GemieAskProvider, useAskGemie, useAskGemieLauncher } from '../../src/ask-lean';
+import {
+  GemieAskProvider,
+  type GemieWelcomeCard,
+  useAskGemie,
+  useAskGemieLauncher,
+} from '../../src/ask-lean';
 import type { VoiceSessionProps, VoiceSessionState } from '../../src/types';
 
 /** The chat as the root entry exports it: with the (mocked) call handed down. */
@@ -366,6 +395,8 @@ beforeEach(() => {
   world.creation = null;
   world.detached.mockClear();
   world.startVoice = null;
+  world.onPresented = null;
+  world.focusComposer.mockClear();
   world.composer = { mounts: 0, unmounts: 0, props: null };
   world.field = [];
   world.call = null;
@@ -377,6 +408,7 @@ beforeEach(() => {
   world.clearError.mockClear();
   useVoiceCallRequests.getState().clear();
   useComposerDraftStore.setState({ account: 'u1', drafts: {} });
+  useGemieActivityStore.setState({ local: {} });
 });
 afterEach(() => {
   act(() => renderer?.unmount());
@@ -390,6 +422,185 @@ function Launcher({ visible }: { visible: boolean }) {
   minimized = useAskGemieLauncher({ visible });
   return null;
 }
+
+describe('the Ask welcome and its real draft', () => {
+  const data = new Store();
+  const cards: readonly GemieWelcomeCard[] = [
+    {
+      id: 'idea',
+      icon: '💡',
+      title: 'An idea',
+      body: 'Help me develop one',
+      actionLabel: 'Use',
+      prompt: 'My idea is ',
+    },
+    {
+      id: 'start',
+      icon: '🧭',
+      title: 'A start',
+      body: 'Make a plan',
+      actionLabel: 'Use',
+      prompt: 'I would like to start ',
+    },
+  ];
+  const view = (items = cards, recent = true) => (
+    <DataProvider store={data}>
+      <GemieAskProvider
+        preload={false}
+        welcomeCards={items}
+        recentConversations={recent}
+        labels={{ greetingNamed: () => 'Hello, what’s next?' }}
+        welcomeSuggestions={[{ id: 'idea', text: 'An idea' }]}
+      >
+        <Launcher visible />
+      </GemieAskProvider>
+    </DataProvider>
+  );
+  const mountCards = async (items = cards, recent = true) => {
+    await act(async () => {
+      renderer = TestRenderer.create(view(items, recent));
+      await import('../../src/components/GemieAskSheetLean');
+    });
+    await act(async () => commands.ask());
+  };
+  const decks = () => renderer?.root.findAllByType('Deck' as never) ?? [];
+  const deck = () => decks()[0];
+  const recents = () => renderer?.root.findAllByType('Recent' as never) ?? [];
+  const fade = () => renderer?.root.findByType('Container' as never).props.composerScrimExtent;
+  const sheets = () => renderer?.root.findAllByType('section') ?? [];
+
+  it('offers one scrollable stack with the split greeting, recent chats and no duplicate lines or keyboard', async () => {
+    await mountCards();
+    act(() => world.onPresented?.());
+    expect(world.focusComposer).not.toHaveBeenCalled();
+    expect(sheets()[0].props).toMatchObject({ sizing: 'fill', scrollable: false });
+    expect(fade()).toBe('edge');
+    expect(decks()).toHaveLength(1);
+    expect(deck().props).toMatchObject({
+      greeting: 'Hello,',
+      subtitle: 'what’s next?',
+      items: cards,
+      actionDisabled: false,
+    });
+    expect(recents()).toHaveLength(1);
+    expect(composer().suggestions.completions).toEqual([]);
+    expect(composer().value).toBe('');
+    expect(world.appended).toEqual([]);
+    expect(world.created).toEqual([]);
+  });
+
+  it('edits a selected prompt in place, stops repeat presses and enables proposals again after clearing', async () => {
+    await mountCards(cards, false);
+    expect(recents()).toEqual([]);
+    const stack = deck();
+    const select = stack.props.onSelect;
+    act(() => select('unknown'));
+    expect(world.focusComposer).not.toHaveBeenCalled();
+    act(() => {
+      select('start');
+      select('idea');
+    });
+    expect(world.focusComposer).toHaveBeenCalledTimes(1);
+    expect(composer().value).toBe(cards[1].prompt);
+    expect(stack).toBe(deck());
+    expect(stack.props.actionDisabled).toBe(true);
+    act(() => composer().onValueChange('My own draft'));
+    act(() => select('idea'));
+    expect(composer().value).toBe('My own draft');
+    expect(world.composer.mounts).toBe(1);
+    act(() => composer().onValueChange(''));
+    expect(stack.props.actionDisabled).toBe(false);
+    expect(world.appended).toEqual([]);
+    expect(world.created).toEqual([]);
+  });
+
+  it('keeps a launcher draft editable and visible when the sheet finishes presenting', async () => {
+    await mountCards();
+    act(() => commands.dismiss());
+    await act(async () => commands.askDraft('Already offered'));
+    act(() => world.onPresented?.());
+    expect(world.focusComposer).toHaveBeenCalledTimes(1);
+    expect(deck().props.actionDisabled).toBe(true);
+    act(() => deck().props.onSelect('idea'));
+    expect(composer().value).toBe('Already offered');
+    expect(world.appended).toEqual([]);
+  });
+
+  it('checks the current activity and attachments even before React repaints', async () => {
+    await mountCards();
+    const select = deck().props.onSelect;
+    const activity = useGemieActivityStore.getState();
+    act(() => {
+      activity.setLocal('other', 'thinking');
+      select('idea');
+    });
+    expect(deck().props.actionDisabled).toBe(true);
+    act(() => activity.setLocal('other', 'idle'));
+    const store = useComposerDraftStore.getState();
+    act(() => {
+      store.addAttachment(store.address(null), {
+        id: 'a',
+        uri: 'file:///fixture',
+        name: 'Attachment',
+        size: 1,
+        type: 'image',
+        mimeType: 'image/png',
+      });
+      select('idea');
+    });
+    expect(deck().props.actionDisabled).toBe(true);
+    expect(composer().value).toBe('');
+    expect(composer().attachments).toHaveLength(1);
+    expect(world.focusComposer).not.toHaveBeenCalled();
+  });
+
+  it('keeps a covered stack inert, preserves recents and drops late selections after an account change', async () => {
+    await mountCards();
+    const select = deck().props.onSelect;
+    act(() => recents()[0].props.onOpen('stored'));
+    expect(sheets()).toHaveLength(2);
+    expect(sheets()[1].props.sizing).toBeUndefined();
+    expect(decks()).toHaveLength(1);
+    expect(deck().props.actionDisabled).toBe(true);
+    act(() => select('idea'));
+    expect(useComposerDraftStore.getState().drafts).toEqual({});
+    act(() => sheets()[1].props.onDismiss());
+    expect(deck().props.actionDisabled).toBe(false);
+    world.reader = 'u2';
+    await act(async () => renderer?.update(view()));
+    await act(async () => commands.ask());
+    act(() => select('idea'));
+    expect(useComposerDraftStore.getState()).toMatchObject({ account: 'u2', drafts: {} });
+    expect(world.focusComposer).not.toHaveBeenCalled();
+  });
+
+  it('drops a card press during voice and resumes the same room without touching the draft', async () => {
+    await mountCards();
+    const select = deck().props.onSelect;
+    await act(async () => commands.startVoice());
+    expect(world.dialed).toHaveBeenCalledTimes(1);
+    expect(decks()).toEqual([]);
+    act(() => commands.minimize());
+    expect(minimized?.mode).toBe('voice');
+    act(() => select('start'));
+    act(() => commands.resumeSession());
+    expect(world.dialed).toHaveBeenCalledTimes(1);
+    expect(world.focusComposer).not.toHaveBeenCalled();
+    expect(useComposerDraftStore.getState().drafts).toEqual({});
+    act(() => commands.endVoice());
+    expect(world.hungUp).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the ordinary welcome suggestions, content sizing and focus for an empty card list', async () => {
+    await mountCards([]);
+    expect(decks()).toEqual([]);
+    expect(sheets()[0].props.sizing).toBeUndefined();
+    expect(fade()).toBeUndefined();
+    expect(composer().suggestions.completions[0].suggestion.text).toBe('An idea');
+    act(() => world.onPresented?.());
+    expect(world.focusComposer).toHaveBeenCalledTimes(1);
+  });
+});
 
 describe('the public Ask launcher with its real session and a simulated room', () => {
   const data = new Store();

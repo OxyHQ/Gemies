@@ -1,5 +1,13 @@
 # @gemies/sdk
 
+## 10.25.0
+
+- Ask providers accept localized `welcomeCards` for Alia. Opening the stack leaves the
+  keyboard closed. Choosing a card folds it and puts its prompt in the editable composer.
+  Cards stay readable while a draft is in progress, with insertion disabled.
+- Recent conversations share the stack's scroll area. Other agents keep their own welcome.
+  The stack loads with the Ask sheet and stays out of entries without an Ask provider.
+
 ## 10.24.1
 
 - `@gemies/sdk/ask`, `/ask/lean` and `/ask/text` now show the sheet as soon as its module

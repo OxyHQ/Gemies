@@ -526,6 +526,10 @@ function GemieConversationView({
   }, [onStopReady, stop]);
 
   // ── What the person does: write, send, rewrite, call ──
+  const renderWelcomeCards =
+    agent || group || conversationId !== undefined || voice.isActive
+      ? undefined
+      : sheetSession?.renderWelcomeCards;
   // An agent's starters are its welcome suggestions, unless the host brought its own.
   const starters = useMemo<GemieSuggestion[] | undefined>(
     () =>
@@ -550,11 +554,12 @@ function GemieConversationView({
     initialTurn,
     onSignInRequired,
     reportError,
-    welcomeSuggestions: welcomeSuggestions ?? starters,
+    welcomeSuggestions: renderWelcomeCards ? undefined : (welcomeSuggestions ?? starters),
     suggestionMatches,
     onSuggestionQuery,
     onSuggestionPicked,
     presentedProgress: isFocused ? presentedProgress : undefined,
+    focusDraftOnly: !!renderWelcomeCards,
   });
 
   /**
@@ -647,21 +652,43 @@ function GemieConversationView({
     (isAuthenticated && user
       ? labels.greetingNamed(getAccountDisplayName(user, labels.locale))
       : labels.greeting);
+  const { inputRef } = composer;
+  const focusDraft = useCallback(() => inputRef.current?.focus(), [inputRef]);
+  const cardsDisabled = !isFocused || closed || loading || isLoading;
   // An agent's chat greets as the agent: nothing, rather than Alia, until its profile is read.
-  const welcome = useMemo(
-    () =>
-      profileLoading ? null : (
-        <View style={styles.welcome}>
-          {group === undefined ? (
-            <GemieWelcomeMessage greeting={greeting} subtitle={welcomeSubtitle} lead={lead} />
-          ) : (
-            <GemieGroupWelcome members={group} />
-          )}
-          {welcomeAccessory}
-        </View>
-      ),
-    [profileLoading, greeting, welcomeSubtitle, lead, group, welcomeAccessory, styles],
-  );
+  const welcome = useMemo(() => {
+    if (profileLoading) return null;
+    if (renderWelcomeCards) {
+      return renderWelcomeCards({
+        greeting,
+        subtitle: welcomeSubtitle,
+        footer: welcomeAccessory,
+        disabled: cardsDisabled,
+        focusDraft,
+      });
+    }
+    return (
+      <View style={styles.welcome}>
+        {group === undefined ? (
+          <GemieWelcomeMessage greeting={greeting} subtitle={welcomeSubtitle} lead={lead} />
+        ) : (
+          <GemieGroupWelcome members={group} />
+        )}
+        {welcomeAccessory}
+      </View>
+    );
+  }, [
+    profileLoading,
+    greeting,
+    welcomeSubtitle,
+    lead,
+    group,
+    welcomeAccessory,
+    styles,
+    renderWelcomeCards,
+    cardsDisabled,
+    focusDraft,
+  ]);
 
   // ── The agent's offer to start the next stretch fresh ──
   const { run: createConversation } = useCreateConversation();
@@ -951,6 +978,8 @@ function GemieConversationView({
           project={frame.project}
           actions={frame.actions}
           composer={composerNode}
+          // The folded proposals can sit just above the editor in a short viewport.
+          composerScrimExtent={renderWelcomeCards && !hasMessages ? 'edge' : undefined}
           // The thread scrolls behind the header and the composer, which fade in over it. The wave
           // is the container's background layer, between its surface and the turns.
           floatingChrome
@@ -984,6 +1013,7 @@ function GemieConversationView({
                   agentActivity={agentRun === null ? null : agentActivity}
                   call={voice.isActive ? { agentState: voice.agentState } : undefined}
                   empty={welcome}
+                  emptyOwnsViewport={!!renderWelcomeCards}
                   threadRef={threadRef}
                   onScroll={onScroll}
                   onReply={quoteIntoComposer}

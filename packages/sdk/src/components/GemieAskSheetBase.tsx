@@ -9,12 +9,14 @@
  * It brings no chart cards: `GemieAskSheet` adds Bloom's, and `@gemies/sdk/ask/lean`'s host its own.
  */
 
-import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef } from 'react';
 import type { GemieTurn } from '../hooks/useChatComposer';
 import { selectGemieActivity, useGemieActivityStore } from '../lib/activity-store';
 import { CALL_REQUEST_TTL_MS } from '../lib/voice-call-request';
 import { isNewChatDraftEmpty, useComposerDraftStore } from '../runtime/composer-draft-store';
+import type { GemieWelcomeCard } from '../types';
 import type { AskLauncherOrigin } from './ask-launcher';
+import { GemieAskWelcomeCards } from './GemieAskWelcomeCards';
 import { GemieChatSheet, type GemieChatSheetProps, type GemieChatSheetRef } from './GemieChatSheet';
 
 /** An opening can prefill an editable draft, send a turn or resume a stored conversation. */
@@ -30,6 +32,7 @@ export interface GemieAskOpening {
 
 export interface GemieAskSheetProps extends GemieChatSheetProps {
   account: string | undefined;
+  welcomeCards?: readonly GemieWelcomeCard[];
   /** Only mount the chat after the first request. */
   asked: boolean;
   /** Hand the launcher just the account eligible for a suggestion, never the draft. */
@@ -41,7 +44,10 @@ export interface GemieAskSheetProps extends GemieChatSheetProps {
 }
 
 export const GemieAskSheet = forwardRef<GemieChatSheetRef, GemieAskSheetProps>(
-  function GemieAskSheet({ account, asked, onDraftReady, opening, onOpened, ...sheet }, ref) {
+  function GemieAskSheet(
+    { account, asked, onDraftReady, opening, onOpened, welcomeCards, ...sheet },
+    ref,
+  ) {
     const sheetRef = useRef<GemieChatSheetRef>(null);
     // These two selectors stay in the sheet's chunk and never follow individual keystrokes.
     const empty = useComposerDraftStore(isNewChatDraftEmpty);
@@ -52,6 +58,37 @@ export const GemieAskSheet = forwardRef<GemieChatSheetRef, GemieAskSheetProps>(
     useEffect(() => {
       onDraftReady(account && empty && idle ? account : null);
     }, [account, empty, idle, onDraftReady]);
+
+    // The launcher and the cards make the same offer. Recheck at the moment of the write, even
+    // if an attachment, another turn or a change of account has not made it to the view yet.
+    const insertDraft = useCallback(
+      (prompt: string) => {
+        const store = useComposerDraftStore.getState();
+        if (
+          !account ||
+          !prompt.trim() ||
+          store.account !== account ||
+          !isNewChatDraftEmpty(store) ||
+          selectGemieActivity(useGemieActivityStore.getState()) !== 'idle'
+        )
+          return false;
+        store.setText(store.address(null), prompt);
+        return true;
+      },
+      [account],
+    );
+    const renderWelcomeCards = useMemo<GemieChatSheetProps['renderWelcomeCards']>(() => {
+      if (!account || sheet.agent || !welcomeCards?.length) return undefined;
+      return (props) => (
+        <GemieAskWelcomeCards
+          key={account}
+          {...props}
+          cards={welcomeCards}
+          disabled={props.disabled || !empty || !idle}
+          insertDraft={insertDraft}
+        />
+      );
+    }, [account, sheet.agent, welcomeCards, empty, idle, insertDraft]);
     useImperativeHandle(
       ref,
       () => ({
@@ -68,18 +105,7 @@ export const GemieAskSheet = forwardRef<GemieChatSheetRef, GemieAskSheetProps>(
 
     useEffect(() => {
       if (opening === null) return;
-      // Check again at presentation. While the sheet loaded the person could have typed,
-      // attached a file, or started a turn on another surface.
-      if (opening.draft && account) {
-        const store = useComposerDraftStore.getState();
-        if (
-          store.account === account &&
-          isNewChatDraftEmpty(store) &&
-          selectGemieActivity(useGemieActivityStore.getState()) === 'idle'
-        ) {
-          store.setText(store.address(null), opening.draft);
-        }
-      }
+      if (opening.draft) insertDraft(opening.draft);
       if (
         opening.voiceRequestedAt !== undefined &&
         account &&
@@ -90,8 +116,10 @@ export const GemieAskSheet = forwardRef<GemieChatSheetRef, GemieAskSheetProps>(
         sheetRef.current?.resume(opening.conversationId);
       else sheetRef.current?.present(opening.turn, opening.origin);
       onOpened();
-    }, [account, opening, onOpened]);
+    }, [account, opening, onOpened, insertDraft]);
 
-    return asked ? <GemieChatSheet ref={sheetRef} {...sheet} /> : null;
+    return asked ? (
+      <GemieChatSheet ref={sheetRef} {...sheet} renderWelcomeCards={renderWelcomeCards} />
+    ) : null;
   },
 );

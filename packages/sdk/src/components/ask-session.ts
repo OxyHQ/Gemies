@@ -14,8 +14,18 @@ export interface AskSessionControls {
   toggleMute: () => void;
 }
 
+/** Supplied by Ask only. Other chat entries never need the suggestion stack. */
+export interface AskWelcomeProps {
+  greeting: string;
+  subtitle?: string;
+  footer?: ReactNode;
+  disabled: boolean;
+  focusDraft: () => void;
+}
+
 export interface AskSession {
   render: (body: ReactNode) => ReactNode;
+  renderWelcomeCards?: (props: AskWelcomeProps) => ReactNode;
   controls: Ref<AskSessionControls>;
   active: boolean;
   minimized: boolean;

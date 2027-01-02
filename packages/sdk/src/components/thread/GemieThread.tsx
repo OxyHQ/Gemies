@@ -108,6 +108,8 @@ export interface GemieThreadProps {
   call?: { agentState: AgentState | undefined };
   /** Shown, centred above the composer, while there is nothing to read and nothing on its way. */
   empty?: ReactNode;
+  /** The empty surface supplies its own alignment and scroll in the shared Screen. */
+  emptyOwnsViewport?: boolean;
   /**
    * Bloom's thread handle, for a jump to a cursor and for a restore: `scrollToEnd`,
    * `scrollToOffset`, and `getScrollView()` for the one thing neither covers.
@@ -161,6 +163,7 @@ export const GemieThread = memo(function GemieThread({
   agentActivity,
   call,
   empty,
+  emptyOwnsViewport,
   threadRef,
   onScroll,
   onReply,
@@ -304,6 +307,7 @@ export const GemieThread = memo(function GemieThread({
   const nothingToShow =
     rows.length === 0 && !conversationLoading && !isLoading && !loadingHistory && !voiceThinking;
   if (nothingToShow) {
+    if (emptyOwnsViewport) return empty;
     return (
       // Screen reserves the composer; the empty state only owns its alignment.
       <View style={styles.empty}>

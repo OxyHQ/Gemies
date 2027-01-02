@@ -222,6 +222,31 @@ The suggestion opens Alia's normal focused composer for editing. The person choo
 An existing draft, including attachments and tool selections, stays intact. A visitor goes to
 sign-in and can choose a suggestion again afterwards.
 
+To offer the same proposals inside Alia's empty sheet, pass `welcomeCards` to the provider.
+Use stable unique IDs and localize the titles, descriptions, action labels and prompts in the host.
+
+```tsx
+import { GemieAskProvider, type GemieWelcomeCard } from '@gemies/sdk/ask/lean';
+
+const welcomeCards: readonly GemieWelcomeCard[] = proposals.map((proposal) => ({
+  id: proposal.id,
+  icon: proposal.icon,
+  title: proposal.text,
+  body: proposal.draft,
+  actionLabel: t('alia.launcher.useSuggestion'),
+  prompt: proposal.draft,
+}));
+
+<GemieAskProvider app={app} welcomeCards={welcomeCards} preload={false}>
+  {children}
+</GemieAskProvider>;
+```
+
+Reading a card leaves the composer alone. Its action fills an empty draft and focuses the
+field for editing. It never sends a turn. Recent conversations follow the cards unless
+`recentConversations={false}`. A nonempty list replaces the usual `welcomeSuggestions`
+on Alia's main sheet. An empty list, other agents and open conversations keep their usual UI.
+
 The lazy Ask entries keep the chat out of the app's entry bundle. They fetch the sheet in
 the background once the person is signed in. Set `preload={false}` to wait until the first
 press. A cold launcher can offer a suggestion before the draft store loads. The sheet checks

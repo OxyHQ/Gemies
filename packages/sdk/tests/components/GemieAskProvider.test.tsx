@@ -33,6 +33,7 @@ vi.mock('@oxy.so/services/ui/client', () => ({
 }));
 // The default sheet's Bloom chart cards; the sheet itself is stubbed below.
 vi.mock('../../src/components/charts/default-chart-cards', () => ({}));
+vi.mock('@oxy.so/bloom/suggestion-stack', () => ({ SuggestionStack: () => null }));
 vi.mock('../../src/components/GemieChatSheet', () => ({
   GemieChatSheet: forwardRef(function Sheet(props: Record<string, unknown>, ref) {
     world.sheets.push(props);
@@ -115,6 +116,16 @@ describe.each([
           clientContext="Homiio — viewing listing 7"
           onFeatureLocked={onFeatureLocked}
           welcomeSuggestions={[{ id: 's', text: 'Find a flat' }]}
+          welcomeCards={[
+            {
+              id: 'plan',
+              icon: '💡',
+              title: 'Plan',
+              body: 'Details',
+              actionLabel: 'Use',
+              prompt: 'My plan',
+            },
+          ]}
         >
           <Button />
         </GemieAskProvider>,
@@ -269,6 +280,7 @@ describe.each([
       });
       // An agent greets with its own starters, not the app's suggestions for Alia.
       expect(sheet?.welcomeSuggestions).toBeUndefined();
+      expect(sheet?.renderWelcomeCards).toBeUndefined();
     });
 
     it('opens on Alia for an entry without an id, or no key at all', async () => {
@@ -279,6 +291,7 @@ describe.each([
 
       expect(world.presented.map((p) => p.agent)).toEqual([undefined, undefined]);
       expect(world.sheets.at(-1)?.welcomeSuggestions).toEqual([{ id: 's', text: 'Find a flat' }]);
+      expect(world.sheets.at(-1)?.renderWelcomeCards).toEqual(expect.any(Function));
     });
 
     it('signed in, mounts nothing until the first ask, so the chat arrives with it', async () => {
