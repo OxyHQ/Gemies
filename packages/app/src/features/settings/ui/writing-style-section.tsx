@@ -75,7 +75,7 @@ function splitList(value: string): string[] {
 }
 
 export function WritingStyleSection() {
-  const { isAuthenticated, oxyServices } = useOxy();
+  const { isAuthenticated, oxyServices, canUsePrivateApi } = useOxy();
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [refreshing, setRefreshing] = useState(false);
@@ -99,7 +99,7 @@ export function WritingStyleSection() {
   // A query, so a second visit draws the last profile while it refreshes.
   const profileQuery = useQuery({
     queryKey: queryKeys.writingStyle,
-    enabled: isAuthenticated,
+    enabled: canUsePrivateApi,
     queryFn: async () => {
       const res = await fetch(generateAPIUrl('/writing-style'), { headers: getHeaders() });
       if (!res.ok) throw new Error(`writing-style ${res.status}`);

@@ -9,7 +9,7 @@ export function useAuthQuery<T, P extends Record<string, unknown> = Record<strin
   params?: P,
   options?: Partial<UseQueryOptions<T>>,
 ) {
-  const { isAuthenticated } = useOxy();
+  const { isAuthenticated, canUsePrivateApi } = useOxy();
   return useQuery<T>({
     queryKey,
     queryFn: async () => {
@@ -18,7 +18,7 @@ export function useAuthQuery<T, P extends Record<string, unknown> = Record<strin
     },
     staleTime: 1000 * 60 * 5,
     retry: 2,
-    enabled: isAuthenticated,
+    enabled: canUsePrivateApi,
     ...options,
   });
 }

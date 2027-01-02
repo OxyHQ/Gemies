@@ -47,12 +47,12 @@ export function useAppActive(): boolean {
 }
 
 export function useAgentComputer(agentId: string, live: boolean) {
-  const { isAuthenticated } = useOxy();
+  const { isAuthenticated, canUsePrivateApi } = useOxy();
   return useQuery({
     queryKey: agentComputerKey(agentId),
     queryFn: async () =>
       (await apiClient.get<AgentComputer>(API_ROUTES.agents.computer(agentId))).data,
-    enabled: isAuthenticated && Boolean(agentId),
+    enabled: canUsePrivateApi && Boolean(agentId),
     refetchInterval: live ? STATUS_POLL_MS : false,
     retry: false,
   });
@@ -73,12 +73,12 @@ export function useBrowserScreenshot(agentId: string, live: boolean) {
 }
 
 export function useComputerReceipts(agentId: string, live: boolean) {
-  const { isAuthenticated } = useOxy();
+  const { isAuthenticated, canUsePrivateApi } = useOxy();
   return useQuery({
     queryKey: [...agentComputerKey(agentId), 'receipts'],
     queryFn: async () =>
       (await apiClient.get<ComputerReceipts>(API_ROUTES.agents.computerReceipts(agentId))).data,
-    enabled: isAuthenticated && Boolean(agentId),
+    enabled: canUsePrivateApi && Boolean(agentId),
     refetchInterval: live ? 10_000 : false,
     retry: false,
   });

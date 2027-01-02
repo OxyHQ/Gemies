@@ -3,6 +3,10 @@ const state = vi.hoisted(() => ({
   user: { id: 'account-a' },
   activeSessionId: 'session-a',
   isAuthenticated: true,
+  // Private requests wait for a token, which this suite's account has exactly when it is signed in.
+  get canUsePrivateApi() {
+    return this.isAuthenticated;
+  },
 }));
 const query = vi.hoisted(() => vi.fn());
 const get = vi.hoisted(() => vi.fn());

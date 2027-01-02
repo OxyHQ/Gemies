@@ -55,7 +55,7 @@ export type AgentMemoryEdit = Partial<
 
 /** `null` when the agent is not one the caller may address (404). */
 export function useAgentMemories(agentId: string) {
-  const { isAuthenticated } = useOxy();
+  const { isAuthenticated, canUsePrivateApi } = useOxy();
   return useQuery({
     queryKey: queryKeys.agents.memory(agentId),
     queryFn: async (): Promise<AgentMemory[] | null> => {
@@ -69,7 +69,7 @@ export function useAgentMemories(agentId: string) {
         throw error;
       }
     },
-    enabled: isAuthenticated && agentId !== '',
+    enabled: canUsePrivateApi && agentId !== '',
     retry: false,
   });
 }

@@ -120,10 +120,10 @@ export function useSkillCataloguePages(
 }
 
 export function useInstalledSkills() {
-  const { isAuthenticated } = useOxy();
+  const { isAuthenticated, canUsePrivateApi } = useOxy();
   return useQuery({
     queryKey: queryKeys.skills.installed,
-    enabled: isAuthenticated,
+    enabled: canUsePrivateApi,
     queryFn: async (): Promise<InstalledSkill[]> => {
       const response = await apiClient.get(API_ROUTES.skills.installed);
       return response.data.skills ?? [];

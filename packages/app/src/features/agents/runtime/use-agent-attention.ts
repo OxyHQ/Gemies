@@ -58,7 +58,7 @@ export interface AgentInbox {
 }
 
 export function useAgentSubscriptions(agentId: string) {
-  const { isAuthenticated } = useOxy();
+  const { isAuthenticated, canUsePrivateApi } = useOxy();
   return useQuery({
     queryKey: queryKeys.agents.subscriptions(agentId),
     queryFn: async (): Promise<AgentSubscription[]> => {
@@ -67,14 +67,14 @@ export function useAgentSubscriptions(agentId: string) {
       );
       return response.data.subscriptions ?? [];
     },
-    enabled: isAuthenticated && agentId !== '',
+    enabled: canUsePrivateApi && agentId !== '',
     retry: false,
   });
 }
 
 /** The pending items, newest first (the route's order; nothing here re-sorts it), and the heartbeat. */
 export function useAgentInbox(agentId: string) {
-  const { isAuthenticated } = useOxy();
+  const { isAuthenticated, canUsePrivateApi } = useOxy();
   return useQuery({
     queryKey: queryKeys.agents.inbox(agentId),
     queryFn: async (): Promise<AgentInbox> => {
@@ -95,7 +95,7 @@ export function useAgentInbox(agentId: string) {
         },
       };
     },
-    enabled: isAuthenticated && agentId !== '',
+    enabled: canUsePrivateApi && agentId !== '',
     retry: false,
   });
 }

@@ -23,10 +23,10 @@ export const creditsSoldHere = (): boolean => Platform.OS === 'web';
  * account's realtime `credits` event.
  */
 export function useCreditPacks() {
-  const { user, activeSessionId, isAuthenticated } = useOxy();
+  const { user, activeSessionId, isAuthenticated, canUsePrivateApi } = useOxy();
   return useQuery({
     queryKey: [...queryKeys.billing.creditPacks, user?.id, activeSessionId],
-    enabled: isAuthenticated && !!user?.id && !!activeSessionId,
+    enabled: canUsePrivateApi && !!user?.id && !!activeSessionId,
     staleTime: 0,
     queryFn: async () => {
       const { data } = await apiClient.get<{

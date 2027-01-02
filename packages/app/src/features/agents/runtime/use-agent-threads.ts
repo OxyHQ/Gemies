@@ -11,7 +11,7 @@ export interface AgentThreadSummary {
 }
 
 export function useAgentThreads(agentId: string | undefined) {
-  const { isAuthenticated } = useOxy();
+  const { isAuthenticated, canUsePrivateApi } = useOxy();
   return useQuery({
     queryKey: ['agents', agentId, 'threads'],
     queryFn: async () => {
@@ -20,6 +20,6 @@ export function useAgentThreads(agentId: string | undefined) {
       );
       return response.data.threads;
     },
-    enabled: isAuthenticated && Boolean(agentId),
+    enabled: canUsePrivateApi && Boolean(agentId),
   });
 }

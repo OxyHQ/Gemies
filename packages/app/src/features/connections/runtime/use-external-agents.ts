@@ -100,7 +100,7 @@ function useInvite() {
 }
 
 export function useExternalAgents(locale: string) {
-  const { isAuthenticated } = useOxy();
+  const { isAuthenticated, canUsePrivateApi } = useOxy();
   const queryClient = useQueryClient();
   const store = useStore();
   const [invite, inviteExpired, setInvite] = useInvite();
@@ -113,7 +113,7 @@ export function useExternalAgents(locale: string) {
    */
   const query = useQuery({
     queryKey: queryKeys.agents.external,
-    enabled: isAuthenticated,
+    enabled: canUsePrivateApi,
     refetchOnWindowFocus: false,
     queryFn: async (): Promise<ExternalAgentsList> => {
       const { data } = await apiClient.get<Partial<ExternalAgentsList>>(

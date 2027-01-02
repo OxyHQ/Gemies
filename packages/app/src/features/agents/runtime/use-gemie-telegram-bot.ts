@@ -58,7 +58,7 @@ export interface GemieTelegramBotAnswer {
 }
 
 export function useGemieTelegramBot(gemieId: string) {
-  const { isAuthenticated } = useOxy();
+  const { isAuthenticated, canUsePrivateApi } = useOxy();
   return useQuery({
     queryKey: queryKeys.agents.telegramBot(gemieId),
     queryFn: async (): Promise<GemieTelegramBotAnswer> => {
@@ -67,7 +67,7 @@ export function useGemieTelegramBot(gemieId: string) {
       );
       return data;
     },
-    enabled: isAuthenticated && gemieId !== '',
+    enabled: canUsePrivateApi && gemieId !== '',
   });
 }
 

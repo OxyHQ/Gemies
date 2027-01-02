@@ -31,14 +31,14 @@ export interface CreditsInfo {
 }
 
 export function useCredits() {
-  const { user, activeSessionId, isAuthenticated } = useOxy();
+  const { user, activeSessionId, isAuthenticated, canUsePrivateApi } = useOxy();
   const subject = user?.id;
   const query = useAuthQuery<CreditsInfo>(
     [...queryKeys.credits.info, subject, activeSessionId],
     '/credits',
     undefined,
     {
-      enabled: isAuthenticated && !!subject && !!activeSessionId,
+      enabled: canUsePrivateApi && !!subject && !!activeSessionId,
       // No timer: the balance is the server's `credits` event on the account's realtime connection
       // (`useAppRealtime`), on every device, when a turn settles, a purchase lands or a referral
       // pays; a client too far behind to catch up reads it again once. This session's last

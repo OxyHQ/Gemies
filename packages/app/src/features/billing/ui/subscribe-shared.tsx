@@ -467,22 +467,22 @@ export function InfoBanners({ t }: { t: Translate }) {
   );
 }
 
-export function PageFooter({ t }: { t: Translate }) {
-  const router = useRouter();
-
+/**
+ * The help line, and a way to the person's billing only when there is one to manage: a Gemies plan is
+ * an Oxy One subscription, so its payment method and invoices are Oxy's (`accounts.oxy.so/payments`),
+ * and with no subscription there is nothing to edit.
+ */
+export function PageFooter({ t, onManageBilling }: { t: Translate; onManageBilling?: () => void }) {
   return (
     <View style={styles.footer}>
       <Muted>
         {t('subscribe.helpText')} {t('subscribe.helpCenter')}.
       </Muted>
-      <Button
-        appearance="plain"
-        tone="neutral"
-        size="sm"
-        onPress={() => router.push('/(app)/settings/usage')}
-      >
-        {`${t('subscribe.editBilling')} ›`}
-      </Button>
+      {onManageBilling ? (
+        <Button appearance="plain" tone="neutral" size="sm" onPress={onManageBilling}>
+          {`${t('subscribe.editBilling')} ›`}
+        </Button>
+      ) : null}
     </View>
   );
 }

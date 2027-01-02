@@ -23,7 +23,7 @@ interface NotificationsResponse {
 }
 
 export function useNotifications(limit = 30) {
-  const { isAuthenticated } = useOxy();
+  const { isAuthenticated, canUsePrivateApi } = useOxy();
 
   return useQuery<NotificationsResponse>({
     queryKey: ['notifications', limit],
@@ -36,12 +36,12 @@ export function useNotifications(limit = 30) {
     staleTime: Number.POSITIVE_INFINITY,
     refetchOnWindowFocus: false,
     retry: 2,
-    enabled: isAuthenticated,
+    enabled: canUsePrivateApi,
   });
 }
 
 export function useUnreadCount() {
-  const { isAuthenticated } = useOxy();
+  const { isAuthenticated, canUsePrivateApi } = useOxy();
 
   return useQuery<{ count: number }>({
     queryKey: ['notifications', 'unread-count'],
@@ -52,7 +52,7 @@ export function useUnreadCount() {
     staleTime: Number.POSITIVE_INFINITY, // the `notification` event re-reads it
     refetchInterval: false, // rely on socket-driven invalidation
     retry: 1,
-    enabled: isAuthenticated,
+    enabled: canUsePrivateApi,
   });
 }
 

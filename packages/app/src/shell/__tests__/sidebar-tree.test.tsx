@@ -98,7 +98,12 @@ vi.mock('@tanstack/react-query', () => ({
 vi.mock('@oxy.so/services/ui/client', () => ({
   ProfileButton: () => null,
   useAuth: () => ({ signIn: vi.fn() }),
-  useOxy: () => ({ isAuthenticated: true, user: { id: 'user-a' }, showBottomSheet: vi.fn() }),
+  useOxy: () => ({
+    isAuthenticated: true,
+    canUsePrivateApi: true,
+    user: { id: 'user-a' },
+    showBottomSheet: vi.fn(),
+  }),
 }));
 
 // The header's mark is an image (expo-image), which this renderer does not load.

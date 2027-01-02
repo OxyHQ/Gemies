@@ -13,7 +13,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
  */
 
 const getRequest = vi.hoisted(() => vi.fn(async () => ({ data: {} })));
-const auth = vi.hoisted(() => ({ isAuthenticated: false }));
+const auth = vi.hoisted(() => ({
+  isAuthenticated: false,
+  // Private requests wait for a token, which this suite has exactly when it is signed in.
+  get canUsePrivateApi() {
+    return this.isAuthenticated;
+  },
+}));
 
 vi.mock('@/shared/api/client', () => ({
   default: { get: getRequest, post: vi.fn(), patch: vi.fn(), delete: vi.fn() },

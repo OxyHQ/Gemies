@@ -91,14 +91,14 @@ async function fetchPlans(product?: 'alia' | 'codea'): Promise<SubscriptionPlan[
 }
 
 export function useSubscriptionPlans(product?: 'alia' | 'codea') {
-  const { isAuthenticated } = useOxy();
+  const { isAuthenticated, canUsePrivateApi } = useOxy();
 
   return useQuery({
     queryKey: queryKeys.billing.plans(product),
     queryFn: () => fetchPlans(product),
     staleTime: 1000 * 60 * 5, // 5 minutes
     retry: 2,
-    enabled: isAuthenticated,
+    enabled: canUsePrivateApi,
   });
 }
 
@@ -113,7 +113,7 @@ async function fetchSubscription(product?: 'alia' | 'codea'): Promise<Subscripti
 }
 
 export function useSubscription(product?: 'alia' | 'codea') {
-  const { isAuthenticated, user, activeSessionId } = useOxy();
+  const { isAuthenticated, user, activeSessionId, canUsePrivateApi } = useOxy();
 
   return useQuery({
     queryKey: [...queryKeys.billing.subscription(product), user?.id, activeSessionId],
@@ -122,7 +122,7 @@ export function useSubscription(product?: 'alia' | 'codea') {
     // answer of this session is drawn meanwhile instead of a skeleton.
     staleTime: 0,
     retry: 2,
-    enabled: isAuthenticated && !!user?.id && !!activeSessionId,
+    enabled: canUsePrivateApi && !!user?.id && !!activeSessionId,
   });
 }
 
@@ -139,12 +139,12 @@ export function useSubscriptionPolling(
   options?: { enabled?: boolean; intervalMs?: number; maxAttempts?: number },
 ) {
   const { enabled = false, intervalMs = 2000, maxAttempts = 15 } = options || {};
-  const { user, activeSessionId, isAuthenticated } = useOxy();
+  const { user, activeSessionId, isAuthenticated, canUsePrivateApi } = useOxy();
 
   return useQuery({
     queryKey: [...queryKeys.billing.subscriptionPoll(product), user?.id, activeSessionId],
     queryFn: () => fetchSubscription(product),
-    enabled: enabled && isAuthenticated && !!user?.id && !!activeSessionId,
+    enabled: enabled && canUsePrivateApi && !!user?.id && !!activeSessionId,
     gcTime: 0,
     refetchInterval: (query) => {
       const data = query.state.data;
@@ -222,10 +222,10 @@ export function bundleCheckoutBindings(catalogue: PersonalPlanCatalogue) {
 }
 
 export function useProductCheckoutOptions() {
-  const { oxyServices, isAuthenticated, user, activeSessionId } = useOxy();
+  const { oxyServices, isAuthenticated, user, activeSessionId, canUsePrivateApi } = useOxy();
   return useQuery({
     queryKey: ['billing', 'product-checkout', user?.id, activeSessionId],
-    enabled: isAuthenticated && !!user?.id,
+    enabled: canUsePrivateApi && !!user?.id,
     // Refetched on every mount; this session's last answer is drawn meanwhile (memory only).
     staleTime: 0,
     queryFn: async () => {
@@ -297,7 +297,7 @@ export function useProductCheckoutOptions() {
 
 export function useCreateSubscriptionCheckout() {
   const captureScope = useBillingActionScope();
-  const { oxyServices, user, activeSessionId } = useOxy();
+  const { oxyServices, user, activeSessionId, canUsePrivateApi } = useOxy();
   const { currency } = useDisplayCurrency();
   return useMutation({
     mutationFn: async ({
@@ -432,13 +432,13 @@ const FREE_ENTITLEMENTS: Entitlements = {
 };
 
 export function useEntitlements() {
-  const { user, activeSessionId, isAuthenticated } = useOxy();
+  const { user, activeSessionId, isAuthenticated, canUsePrivateApi } = useOxy();
   return useAuthQuery<Entitlements>(
     [...queryKeys.billing.entitlements, user?.id, activeSessionId],
     '/billing/entitlements',
     undefined,
     {
-      enabled: isAuthenticated && !!user?.id && !!activeSessionId,
+      enabled: canUsePrivateApi && !!user?.id && !!activeSessionId,
       // Refetched on every mount; this session's last answer gates the composer meanwhile, so a
       // paid plan is not shown as free for a moment on every chat (memory only, never persisted).
       staleTime: 0,
