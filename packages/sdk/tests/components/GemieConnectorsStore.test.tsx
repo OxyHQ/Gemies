@@ -11,6 +11,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() }));
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+const auth = vi.hoisted(() => ({
+  canUsePrivateApi: true,
+  isPrivateApiPending: false,
+  signIn: vi.fn(async () => ({})),
+}));
 
 vi.mock('react-native', async () => {
   const ReactModule = await import('react');
@@ -69,7 +74,11 @@ for (const icon of [
 }
 vi.mock('@oxy.so/bloom/toast', () => ({ toast }));
 vi.mock('@oxy.so/services/ui/client', () => ({
-  useOxy: () => ({ isAuthenticated: true, canUsePrivateApi: true }),
+  useOxy: () => ({
+    isAuthenticated: auth.canUsePrivateApi,
+    canUsePrivateApi: auth.canUsePrivateApi,
+  }),
+  useAuth: () => auth,
 }));
 vi.mock('../../src/runtime/api', () => ({ useGemieApi: () => api }));
 vi.mock('../../src/components/connectors/ConnectorLogo', () => ({ ConnectorLogo: () => null }));
@@ -110,6 +119,8 @@ const entry = (id: string, over: Record<string, unknown> = {}) => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  auth.canUsePrivateApi = true;
+  auth.isPrivateApiPending = false;
   api.get.mockImplementation(
     async (path: string, request?: { params?: Record<string, unknown> }) => {
       if (path === '/mcp/installed') return { data: { servers: [] } };
@@ -179,6 +190,30 @@ const storeCalls = () =>
     .map(([, request]) => request?.params);
 
 describe('the connectors store', () => {
+  it('asks a signed-out visitor to sign in instead of saying no connector exists', async () => {
+    auth.canUsePrivateApi = false;
+    const tree = await render();
+    // The catalogue answers only a signed-in person, so it is not even asked.
+    expect(storeCalls()).toEqual([]);
+    const text = all(tree, 'Text').map(childText);
+    expect(text).toContain('Sign in to browse and connect connectors.');
+    expect(text).not.toContain('No connector is available right now.');
+    expect(all(tree, 'Search')).toEqual([]);
+    const button = all(tree, 'Button').find((node) => childText(node) === 'Sign in');
+    await act(async () => button?.props.onPress());
+    expect(auth.signIn).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the skeleton, not the sign-in or the empty message, while the session is restored', async () => {
+    auth.canUsePrivateApi = false;
+    auth.isPrivateApiPending = true;
+    const tree = await render();
+    const text = all(tree, 'Text').map(childText);
+    expect(text).not.toContain('Sign in to browse and connect connectors.');
+    expect(text).not.toContain('No connector is available right now.');
+    expect(all(tree, 'Box').length).toBeGreaterThan(0);
+  });
+
   it('draws each entry with its badge, and says which connect without a sign-in', async () => {
     const tree = await render();
     const badges = all(tree, 'Badge').map((node) => node.props.content);

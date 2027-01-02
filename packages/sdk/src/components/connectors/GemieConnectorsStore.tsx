@@ -28,6 +28,7 @@ import { TextFieldInput, TextFieldLabel } from '@oxy.so/bloom/text-field';
 import { toast } from '@oxy.so/bloom/toast';
 import { Text } from '@oxy.so/bloom/typography';
 import * as WebBrowser from 'expo-web-browser';
+import { useAuth } from '@oxy.so/services/ui/client';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { englishCopy, type Translate } from '../../lib/copy';
@@ -116,6 +117,7 @@ export function GemieConnectorsStore({
     noSignIn: filters.has('noSignIn'),
     sort,
   });
+  const { signIn } = useAuth();
   const connections = useConnections();
   const actions = useConnectorActions({ returnTo: connectorReturnTo(nativeScheme) });
   useWebSignInReturn((outcome) => {
@@ -174,6 +176,21 @@ export function GemieConnectorsStore({
       t={t}
     />
   );
+
+  // The catalogue answers only a signed-in person: say so, and offer the sign-in, instead of
+  // drawing controls over an empty list.
+  if (store.isSignedOut) {
+    return (
+      <View style={styles.failure}>
+        <Text variant="body-2-regular" style={styles.muted}>
+          {t(`${K}.store.signedOut`)}
+        </Text>
+        <Button size="sm" onPress={() => void signIn().catch(() => undefined)}>
+          {t(`${K}.store.signIn`)}
+        </Button>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.store}>

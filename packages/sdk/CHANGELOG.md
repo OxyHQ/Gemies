@@ -1,5 +1,13 @@
 # @gemies/sdk
 
+## 10.22.2
+
+- The connectors store no longer says "No connector is available right now." to a signed-out
+  visitor. The catalogue (`GET /mcp/registry`) answers only a signed-in person, so it was never asked
+  and the list stayed empty. The store now shows a sign-in prompt (`useConnectorStore` reports
+  `isSignedOut`) and the loading skeleton while the session is still being restored. New copy keys:
+  `gemie.connectors.store.signedOut` and `gemie.connectors.store.signIn`.
+
 ## 10.22.1
 
 - Accept `@oxy.so/services` 18.x alongside the existing React releases. The SDK still imports

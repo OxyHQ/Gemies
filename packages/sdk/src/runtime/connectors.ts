@@ -12,7 +12,7 @@ import {
   useStore,
   withStore,
 } from '@oxy.so/bloom-data';
-import { useOxy } from '@oxy.so/services/ui/client';
+import { useAuth, useOxy } from '@oxy.so/services/ui/client';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform } from 'react-native';
@@ -202,6 +202,11 @@ export interface ConnectorStoreView {
   readonly categories: ConnectorStorePage['categories'];
   /** Nothing to show yet: no answer for this search, and none for an earlier one. */
   readonly isLoading: boolean;
+  /**
+   * Nobody is signed in, so the store was not read: the catalogue (`GET /mcp/registry`) answers only
+   * a signed-in person. It is `false` while the session is still being restored.
+   */
+  readonly isSignedOut: boolean;
   readonly isError: boolean;
   readonly hasMore: boolean;
   readonly isLoadingMore: boolean;
@@ -215,7 +220,7 @@ export interface ConnectorStoreView {
  */
 export function useConnectorStore(query: ConnectorStoreQuery): ConnectorStoreView {
   const api = useGemieApi();
-  const { canUsePrivateApi } = useOxy();
+  const { canUsePrivateApi, isPrivateApiPending } = useAuth();
   const view = useList(connectorStore, ...(canUsePrivateApi ? [api, query] : [skip]));
   // The last search that answered, shown while a new one has no answer yet.
   const [shown, setShown] = useState<string | null>(null);
@@ -232,7 +237,8 @@ export function useConnectorStore(query: ConnectorStoreQuery): ConnectorStoreVie
     ),
     total: held?.extra?.total ?? 0,
     categories: held?.extra?.categories ?? [],
-    isLoading: held === undefined && view.isLoading,
+    isLoading: held === undefined && (view.isLoading || isPrivateApiPending),
+    isSignedOut: !canUsePrivateApi && !isPrivateApiPending,
     isError: view.status === 'error',
     hasMore: view.hasMore,
     isLoadingMore: view.isFetching && view.list !== undefined,
