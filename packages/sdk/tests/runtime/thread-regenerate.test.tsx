@@ -42,6 +42,7 @@ const chat = vi.hoisted(() => ({
 
 vi.mock('../../src/runtime/use-conversation-stream', () => ({
   useConversationStream: () => ({
+    usageLimitedRef: { current: false },
     messages: chat.messages,
     append: vi.fn(async (m: { role: string; content: unknown }, options?: unknown) => {
       chat.appended.push(m);

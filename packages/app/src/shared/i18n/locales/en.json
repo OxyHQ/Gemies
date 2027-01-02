@@ -1209,6 +1209,16 @@
     "addCredits": "Add credits"
   },
   "usageLimit": {
+    "addCredits": "Add credits",
+    "creditsDescription": "Add credits or upgrade your plan to keep chatting. Your message is still in the box, ready to send again.",
+    "creditsTitle": "You've run out of credits",
+    "dismiss": "Not now",
+    "modelDescription": "Upgrade your plan to use this model, or send your message again with another one.",
+    "modelTitle": "This model is not in your plan",
+    "upgrade": "Upgrade plan",
+    "waitDescription": "You can send your message again in {{time}}. It is still in the box.",
+    "waitGeneric": "You can send your message again in a moment. It is still in the box.",
+    "waitTitle": "Slow down a little",
     "outOfCreditsTitle": "Out of credits",
     "outOfCreditsDescription": "Add more credits or upgrade your plan to continue chatting with your Gemies.",
     "limitReachedTitle": "Limit reached",

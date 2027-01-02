@@ -29,6 +29,7 @@ import { getDb, type Executor } from '../db/index.js';
 import {
   addCredits as addCreditsToBalance,
   findUserCredits,
+  refreshFreeCreditsIfDue,
   spendCreditsFreeFirst,
   zeroCredits,
   type UserCreditsRow,
@@ -172,6 +173,27 @@ function reservationTransaction<T>(
 }
 
 /**
+ * Spend from the balance with today's free allowance applied first.
+ *
+ * The allowance used to be topped up only when a balance was DISPLAYED
+ * (`getRefreshedUserCredits`, `GET /credits`), so an account that chatted
+ * without opening a balance screen (Ask Gemies inside Mention, a scheduled
+ * task, a channel) spent its first allowance and was then refused with
+ * INSUFFICIENT_CREDITS every day until somebody happened to look at the
+ * balance. Reserving is the moment the balance matters, so it renews here too.
+ * `refreshFreeCreditsIfDue` is one compare-and-set against the server's clock, so
+ * a concurrent display and reservation grant the day's allowance exactly once.
+ */
+async function spendAfterDailyRefresh(
+  db: Executor,
+  userId: string,
+  amount: number,
+): Promise<Awaited<ReturnType<typeof spendCreditsFreeFirst>>> {
+  await refreshFreeCreditsIfDue(db, userId);
+  return spendCreditsFreeFirst(db, userId, amount);
+}
+
+/**
  * Reserve initial credits for a request
  * Returns null if insufficient credits
  */
@@ -207,7 +229,7 @@ export async function reserveCredits(
     let shared = false;
     const reserveResult =
       admission === undefined
-        ? await spendCreditsFreeFirst(getDb(), userId, amount)
+        ? await spendAfterDailyRefresh(getDb(), userId, amount)
         : await reservationTransaction(admission.executor, async (tx) => {
             const sharedOperationId = sharedOneCreditsEnabled() ? randomUUID() : undefined;
             shared =
@@ -215,7 +237,7 @@ export async function reserveCredits(
               (await reserveSharedOneCredits(userId, sharedOperationId, amount)) === 'reserved';
             let balance = shared
               ? await findUserCredits(tx, userId)
-              : await spendCreditsFreeFirst(tx, userId, amount);
+              : await spendAfterDailyRefresh(tx, userId, amount);
             if (shared && !balance) throw new Error('Shared credit account is unavailable');
             if (balance === null && admission.productCreditSnapshot) {
               const allocation = await reserveProductCreditAllocation(

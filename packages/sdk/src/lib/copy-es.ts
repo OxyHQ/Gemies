@@ -597,6 +597,19 @@ export const COPY_ES: Readonly<Record<string, CopyEntry>> = {
   'thought.workingFor': 'Trabajando desde hace {{elapsed}}…',
   'thought.writing': 'Escribiendo',
   'usageLimit.inputDisabledPlaceholder': 'Límite de uso alcanzado',
+  'usageLimit.addCredits': 'Añadir créditos',
+  'usageLimit.creditsDescription':
+    'Añade créditos o mejora tu plan para seguir chateando. Tu mensaje sigue en el cuadro, listo para enviarse de nuevo.',
+  'usageLimit.creditsTitle': 'Te has quedado sin créditos',
+  'usageLimit.dismiss': 'Ahora no',
+  'usageLimit.modelDescription':
+    'Mejora tu plan para usar este modelo, o vuelve a enviar tu mensaje con otro.',
+  'usageLimit.modelTitle': 'Este modelo no está en tu plan',
+  'usageLimit.upgrade': 'Mejorar plan',
+  'usageLimit.waitDescription':
+    'Podrás volver a enviar tu mensaje en {{time}}. Sigue en el cuadro.',
+  'usageLimit.waitGeneric': 'Podrás volver a enviar tu mensaje en un momento. Sigue en el cuadro.',
+  'usageLimit.waitTitle': 'Vas demasiado rápido',
   'weather.condition.clear': 'Despejado',
   'weather.condition.cloudy': 'Nublado',
   'weather.condition.drizzle': 'Llovizna',

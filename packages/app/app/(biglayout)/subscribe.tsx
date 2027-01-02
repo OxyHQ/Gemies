@@ -273,22 +273,25 @@ function SubscribeContent() {
           <View style={styles.hero}>
             <BillingToggle value={billingPeriod} onChange={setBillingPeriod} t={t} />
             {creditsSoldHere() ? (
-              <Select value={country} onValueChange={setCountry} disabled={!!loadingPlanId}>
-                <SelectTrigger label={t('creditPacks.country')}>
-                  <SelectValue placeholder={t('creditPacks.country')} />
-                  <SelectIcon />
-                </SelectTrigger>
-                <SelectContent
-                  label={t('creditPacks.country')}
-                  items={countries.map((item) => ({ ...item, id: item.value }))}
-                  valueExtractor={(item) => item.id}
-                  renderItem={(item) => (
-                    <SelectItem value={item.id} label={item.label}>
-                      <SelectItemText>{item.label}</SelectItemText>
-                    </SelectItem>
-                  )}
-                />
-              </Select>
+              <View style={styles.countryField}>
+                <Text>{t('creditPacks.country')}</Text>
+                <Select value={country} onValueChange={setCountry} disabled={!!loadingPlanId}>
+                  <SelectTrigger label={t('creditPacks.country')}>
+                    <SelectValue placeholder={t('creditPacks.country')} />
+                    <SelectIcon />
+                  </SelectTrigger>
+                  <SelectContent
+                    label={t('creditPacks.country')}
+                    items={countries.map((item) => ({ ...item, id: item.value }))}
+                    valueExtractor={(item) => item.id}
+                    renderItem={(item) => (
+                      <SelectItem value={item.id} label={item.label}>
+                        <SelectItemText>{item.label}</SelectItemText>
+                      </SelectItem>
+                    )}
+                  />
+                </Select>
+              </View>
             ) : null}
           </View>
 
@@ -319,7 +322,9 @@ function SubscribeContent() {
                 // only known for an account.
                 !isAuthenticated ||
                 Boolean(
-                  country &&
+                  // A declared Gemies offer needs the payer's country up front; an Oxy One
+                  // bundle collects the address in Peable's own checkout, so none is required.
+                  (country || checkoutOptions.data?.productId === null) &&
                     creditsSoldHere() &&
                     checkoutOptions.data?.available === true &&
                     checkoutOptions.data.plans.some(
@@ -357,4 +362,5 @@ const styles = StyleSheet.create({
   hero: { alignItems: 'center', paddingHorizontal: 24, paddingTop: 8, paddingBottom: 32 },
   paymentReview: { alignItems: 'center', gap: 8, paddingBottom: 24 },
   nativePlan: { alignItems: 'center', paddingBottom: 24 },
+  countryField: { alignItems: 'center', gap: 4, paddingTop: 16 },
 });
