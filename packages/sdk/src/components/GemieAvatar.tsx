@@ -47,7 +47,7 @@ export const GemieAvatar = memo(function GemieAvatar({
     <AgentAvatar
       character={ALIA_AVATAR}
       size={size}
-      label="Alia"
+      label="Gemies"
       workingKey={workingKey}
       interactive={interactive}
       reactionKey={reactionKey}

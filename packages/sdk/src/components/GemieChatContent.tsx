@@ -84,6 +84,7 @@ import type { Message } from '../runtime/types';
 import { useAgentActivity } from '../runtime/use-agent-activity';
 import { useConversationThread } from '../runtime/use-conversation-thread';
 import { UsageLimitError } from '../runtime/usage-limit-error';
+import { UsageLimitNotice } from './thread/UsageLimitNotice';
 import type { GemieSuggestion } from '../types';
 import type { GemieAvatarState } from './GemieAvatar';
 import { GemieComposer } from './GemieComposer';
@@ -923,7 +924,11 @@ function GemieConversationView({
             )
           }
           approval={
-            approvals.pending === undefined ? undefined : (
+            // A host that draws its own limit dialog keeps it; every other host gets the notice,
+            // so a refused turn is never left with only a toast.
+            usageLimit !== null && renderUsageLimit === undefined ? (
+              <UsageLimitNotice error={usageLimit} onDismiss={clearError} />
+            ) : approvals.pending === undefined ? undefined : (
               <ApprovalBar approvals={approvals} isFocused={isFocused} />
             )
           }

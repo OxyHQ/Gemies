@@ -132,6 +132,37 @@ describe('reserveCredits', () => {
     expect(await balanceOf(id)).toEqual({ free: 9, paid: 10 });
   });
 
+  /**
+   * The allowance is renewed by the reservation itself. It used to renew only when a balance was
+   * displayed, so an account that chatted without ever opening a balance screen (Ask Gemies inside
+   * another Oxy app) stayed at zero and was refused with INSUFFICIENT_CREDITS day after day.
+   */
+  it('renews the daily free allowance when the reservation finds it due', async () => {
+    const id = await account('cm-reserve-renews', 0, 0);
+    const db = getDb();
+    const { userCredits } = await import('../../db/schema/billing');
+    const { eq } = await import('drizzle-orm');
+    await db
+      .update(userCredits)
+      .set({
+        creditsFreeLimit: 300,
+        creditsLastRefresh: new Date(Date.now() - 25 * 60 * 60 * 1000),
+      })
+      .where(eq(userCredits.id, id));
+
+    const result = await reserveCredits(id, 1);
+
+    expect(result?.grantKind).toBe('free_allowance');
+    expect(await balanceOf(id)).toEqual({ free: 299, paid: 0 });
+  });
+
+  it('does not renew the allowance before a day has passed', async () => {
+    const id = await account('cm-reserve-not-due', 0, 0);
+
+    expect(await reserveCredits(id, 1)).toBeNull();
+    expect(await balanceOf(id)).toEqual({ free: 0, paid: 0 });
+  });
+
   it('spills into PAID only for the part free cannot cover', async () => {
     const id = await account('cm-reserve-spill', 3, 10);
 
@@ -366,7 +397,15 @@ describe('refundReservation', () => {
    */
   it('survives the daily free-allowance refresh, which a refund to free does not', async () => {
     const id = await account('cm-refund-refresh', 0, 100);
-    // The refresh is due: 25 hours since the last one, and an allowance of 300.
+
+    // Reserved while the allowance is spent and not yet due, so the whole
+    // reservation comes out of `paid` (a due refresh would fund it from `free`).
+    const reservation = await reserveCredits(id, 50);
+    if (!reservation) throw new Error('the balance covers 50; reserveCredits must not refuse');
+    expect(reservation.grantKind).toBe('paid_balance');
+
+    // The refresh falls due before the refund lands: 25 hours since the last one, and an
+    // allowance of 300.
     const db = getDb();
     const { userCredits } = await import('../../db/schema/billing');
     const { eq } = await import('drizzle-orm');
@@ -377,9 +416,6 @@ describe('refundReservation', () => {
         creditsLastRefresh: new Date(Date.now() - 25 * 60 * 60 * 1000),
       })
       .where(eq(userCredits.id, id));
-
-    const reservation = await reserveCredits(id, 50);
-    if (!reservation) throw new Error('the balance covers 50; reserveCredits must not refuse');
     await refundReservation(reservation);
 
     const refreshed = await refreshFreeCreditsIfDue(db, id);

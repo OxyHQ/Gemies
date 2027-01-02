@@ -238,6 +238,7 @@ vi.mock('../../src/components/thread/ThreadTurns', () => ({
   ThreadTurnList: (props: Record<string, unknown>) => React.createElement('TurnList', props),
   ThreadTurnsButton: (props: Record<string, unknown>) => React.createElement('TurnsButton', props),
 }));
+vi.mock('../../src/components/thread/UsageLimitNotice', () => ({ UsageLimitNotice: () => null }));
 vi.mock('../../src/components/thread/FollowUpStatus', () => ({ FollowUpStatus: () => null }));
 vi.mock('../../src/components/GemieWelcomeMessage', () => ({ GemieWelcomeMessage: () => null }));
 vi.mock('../../src/components/GemieComposer', () => ({
@@ -308,6 +309,7 @@ vi.mock('../../src/runtime/use-conversation-stream', () => ({
     approvals: world.approvals,
     settleApproval: world.settleApproval,
     failedTurn: null,
+    usageLimitedRef: { current: false },
     retryFailedTurn: async () => 'sent',
     clearFailedTurn: () => {},
     turnOptionsOf: () => undefined,
@@ -339,6 +341,7 @@ import { withVoiceCall } from '../../src/components/voice/withVoiceCall';
 import { useComposerDraftStore } from '../../src/runtime/composer-draft-store';
 import { useGemieActivityStore } from '../../src/lib/activity-store';
 import { UsageLimitError } from '../../src/runtime/usage-limit-error';
+import { UsageLimitNotice } from '../../src/components/thread/UsageLimitNotice';
 import { useVoiceCallRequests } from '../../src/lib/voice-call-request';
 import { useConversationStore } from '../../src/runtime/conversation-store';
 import {
@@ -1132,6 +1135,27 @@ describe('a turn refused for the usage limit', () => {
     ];
     expect(error).toBe(limit);
     dismiss();
+    expect(world.clearError).toHaveBeenCalledTimes(1);
+  });
+
+  it('draws its own notice, with the way to dismiss it, when the host brings none', () => {
+    world.error = new UsageLimitError({
+      type: 'credits',
+      code: 'INSUFFICIENT_CREDITS',
+      message: "You've run out of credits.",
+      retryable: false,
+      suggestedAction: 'upgrade',
+    });
+    mount();
+
+    expect(composer().disabled).toBe(true);
+    const notice = composer().approval as React.ReactElement<{
+      error: UsageLimitError;
+      onDismiss: () => void;
+    }>;
+    expect(notice.type).toBe(UsageLimitNotice);
+    expect(notice.props.error).toBe(world.error);
+    notice.props.onDismiss();
     expect(world.clearError).toHaveBeenCalledTimes(1);
   });
 

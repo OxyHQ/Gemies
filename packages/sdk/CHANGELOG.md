@@ -1,12 +1,27 @@
 # @gemies/sdk
 
-## 10.25.0
+## 10.26.0
 
 - Ask providers accept localized `welcomeCards` for Alia. Opening the stack leaves the
   keyboard closed. Choosing a card folds it and puts its prompt in the editable composer.
   Cards stay readable while a draft is in progress, with insertion disabled.
 - Recent conversations share the stack's scroll area. Other agents keep their own welcome.
   The stack loads with the Ask sheet and stays out of entries without an Ask provider.
+
+## 10.25.0
+
+- A turn refused for a usage limit (out of credits, a model outside the plan, a rate limit) is no
+  longer left with only a "Your message couldn't be sent" toast. `GemieChatContent` draws a notice
+  over the composer when the host passes no `renderUsageLimit`: it says what happened, with an
+  "Add credits" or "Upgrade plan" action (the Gemies web app) and "Not now", which only opens the
+  composer again. The person's words are back in it, so sending again is the retry and never
+  duplicates the message. Hosts keep `renderUsageLimit` to draw their own.
+- A new conversation whose first message is refused for a usage limit stays open under that
+  notice (with the words in its composer) instead of being deleted and closed.
+- The notice's words are `usageLimit.*` keys of `labels.t`, so a host translates them like the rest
+  of the chat's copy (English and Spanish ship in the SDK).
+- The default assistant's avatar label and alt text, the composer's placeholder and a conversation
+  export's default heading say Gemies, not Alia. A gemie the server names keeps its own name.
 
 ## 10.24.1
 

@@ -47,7 +47,7 @@ describe('buildConversationMarkdown', () => {
         '_Exported 2026-09-10_',
         '## You',
         'Prepare my meeting with Sarah',
-        '## Alia',
+        '## Gemies',
         'Here is a plan.',
       ].join('\n\n') + '\n',
     );
@@ -77,7 +77,7 @@ describe('buildConversationMarkdown', () => {
 
     // Verbatim, blank lines inside the fence included: a document that
     // reflowed the answer would break the one thing worth exporting.
-    expect(markdown).toContain(`## Alia\n\n${answer}\n`);
+    expect(markdown).toContain(`## Gemies\n\n${answer}\n`);
   });
 
   it('writes a multi-part question as its text followed by image links', () => {
@@ -130,7 +130,7 @@ describe('buildConversationMarkdown', () => {
 
     expect(markdown).toContain(
       [
-        '## Alia',
+        '## Gemies',
         'This happened.',
         '### Sources\n- [First report](https://news.example/one)\n- [Second report](https://news.example/two)',
       ].join('\n\n'),
@@ -179,7 +179,7 @@ describe('buildConversationMarkdown', () => {
       messages: [user('hi'), alia('')],
     });
 
-    expect(markdown).not.toContain('## Alia');
+    expect(markdown).not.toContain('## Gemies');
   });
 });
 

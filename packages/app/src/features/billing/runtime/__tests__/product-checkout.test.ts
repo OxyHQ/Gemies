@@ -17,6 +17,8 @@ const state = vi.hoisted(() => ({
   start: vi.fn(),
   plans: vi.fn(),
   sources: vi.fn(),
+  personal: vi.fn(),
+  startPersonal: vi.fn(),
 }));
 vi.mock('@react-native-async-storage/async-storage', () => ({
   default: {
@@ -47,6 +49,8 @@ const oxy = vi.hoisted(() => ({
         startProductPlanCheckout: state.start,
         productPlans: state.plans,
         productSubscriptions: state.sources,
+        personalPlans: state.personal,
+        startPersonalPlanCheckout: state.startPersonal,
       },
     },
   }),
@@ -222,4 +226,68 @@ it('omits country when undefined', async () => {
   });
   await checkout().mutationFn({ planId: 'pro', billingPeriod: 'annual' });
   expect(state.start.mock.calls[0][0]).not.toHaveProperty('country');
+});
+
+/** What Oxy publishes for Oxy One: each tier is a bundle offer whose capability names the tier. */
+const bundleOffer = (tier: string, interval: 'month' | 'year', extra: object = {}) => ({
+  offerId: `oxy_one_personal_${tier}_${interval === 'year' ? 'annual' : 'monthly'}`,
+  offerVersion: 2,
+  displayName: `Oxy One ${tier}`,
+  audience: 'personal',
+  kind: 'oxy_one',
+  price: { currency: 'USD', amountMinorUnits: interval === 'year' ? 28790 : 2999, interval },
+  benefits: [
+    { displayName: tier, benefit: { kind: 'capability', productId: 'oxy_one', key: tier } },
+  ],
+  ...extra,
+});
+
+it('sells a Gemies tier as the Oxy One bundle of the same name when Oxy declares no per-product offer', async () => {
+  // Gemies credits are Oxy One's shared credits: `/billing/product-checkout` declares nothing.
+  state.get.mockResolvedValue({ data: { productId: null, plans: [] } });
+  state.personal.mockResolvedValue({
+    purchase: 'available',
+    plans: [
+      bundleOffer('pro', 'month'),
+      bundleOffer('pro', 'year'),
+      bundleOffer('max', 'month', { purchasable: false }),
+      { ...bundleOffer('free', 'month'), price: undefined },
+    ],
+  });
+  state.startPersonal.mockResolvedValue({
+    state: 'pending',
+    intentId: 'i1',
+    checkoutUrl: 'https://checkout.peable.to/c/1',
+  });
+
+  const listed = await options().queryFn();
+  expect(listed.available).toBe(true);
+  // Only what can be bought: the unpurchasable tier and the free one are not offered.
+  expect(listed.plans.map((plan) => plan)).toMatchObject([
+    { planId: 'pro', billingPeriod: 'monthly', price: { amountMinorUnits: 2999 } },
+    { planId: 'pro', billingPeriod: 'annual', price: { amountMinorUnits: 28790 } },
+  ]);
+
+  const result = await checkout().mutationFn({ planId: 'pro', billingPeriod: 'annual' });
+
+  expect(state.startPersonal).toHaveBeenCalledWith(
+    expect.objectContaining({
+      offerId: 'oxy_one_personal_pro_annual',
+      offerVersion: 2,
+      expectedSubjectAccountId: state.account,
+    }),
+  );
+  expect(state.start).not.toHaveBeenCalled();
+  expect(result.url).toContain('https://checkout.peable.to/c/1');
+});
+
+it('refuses a tier Oxy One does not sell, without opening any checkout', async () => {
+  state.get.mockResolvedValue({ data: { productId: null, plans: [] } });
+  state.personal.mockResolvedValue({ purchase: 'available', plans: [bundleOffer('pro', 'month')] });
+
+  await expect(
+    checkout().mutationFn({ planId: 'ultra', billingPeriod: 'monthly' }),
+  ).rejects.toThrow('This subscription is unavailable');
+  expect(state.startPersonal).not.toHaveBeenCalled();
+  expect(state.start).not.toHaveBeenCalled();
 });

@@ -36,6 +36,8 @@ import { getOrCreateUserCredits } from '../lib/user-credits-helpers.js';
 import { invalidateEntitlementsCache } from '../lib/plan-access.js';
 import { isCompedSubscriptionId } from '../lib/seed-comped-accounts.js';
 import { z } from 'zod';
+import { readOxyOneTiers } from '../lib/oxy-one-plans.js';
+import { sharedOneCreditsEnabled } from '../lib/product-credit-contract.js';
 import { log } from '../lib/logger.js';
 import { getSafeErrorMessage } from '../lib/errors/sanitize.js';
 import { publishCreditsChanged } from '../lib/realtime/account.js';
@@ -209,8 +211,19 @@ router.get('/plans', async (req: Request, res: Response) => {
       pfMap[pf.planId][pf.featureId] = pf;
     }
 
-    const plans = dbPlans.map((p) => {
+    // Gemies sells the Oxy One tiers (see `lib/oxy-one-plans.ts`): the price, the credits and the
+    // benefits shown are the ones checkout charges and Oxy grants. Read once for the whole list; a
+    // catalogue Oxy cannot answer is an outage, never a stale price.
+    const oxyOne =
+      sharedOneCreditsEnabled() && (product === undefined || product === 'alia')
+        ? await readOxyOneTiers()
+        : null;
+
+    const plans = dbPlans.flatMap((p) => {
       const planId = p.planId;
+      const sold = oxyOne?.get(planId);
+      // A paid tier Oxy does not publish cannot be bought, so it is not offered.
+      if (oxyOne && !p.isFree && sold === undefined) return [];
       const planMappings = pfMap[planId] || {};
 
       // Build feature groups from Feature + PlanFeature collections
@@ -241,21 +254,36 @@ router.get('/plans', async (req: Request, res: Response) => {
         }
       }
 
-      return {
-        id: planId,
-        name: p.name,
-        product: p.product,
-        creditsPerMonth: p.creditsPerMonth,
-        monthlyPrice: p.monthlyPrice,
-        annualPrice: p.annualPrice,
-        currency: p.currency,
-        features,
-        subtitle: p.subtitle,
-        creditsLabel: p.creditsLabel,
-        isFeatured: p.isFeatured,
-        isFree: p.isFree,
-        sortOrder: p.sortOrder,
-      };
+      return [
+        {
+          id: planId,
+          name: sold?.name ?? p.name,
+          product: p.product,
+          creditsPerMonth: sold?.creditsPerMonth ?? p.creditsPerMonth,
+          monthlyPrice: sold?.monthlyPrice ?? p.monthlyPrice,
+          annualPrice: sold?.annualPrice ?? p.annualPrice,
+          currency: sold?.currency ?? p.currency,
+          features: sold
+            ? [
+                {
+                  category: 'Oxy One',
+                  items: sold.benefits.map((label) => ({
+                    // Oxy's catalogue still names the product "Alia"; the person buys Gemies.
+                    label: label.replace(/^Alia\b/, 'Gemies'),
+                  })),
+                },
+                ...features,
+              ]
+            : features,
+          subtitle: p.subtitle,
+          creditsLabel: sold
+            ? `${sold.creditsPerMonth.toLocaleString('en-US')} credits / mo`
+            : p.creditsLabel,
+          isFeatured: p.isFeatured,
+          isFree: p.isFree,
+          sortOrder: p.sortOrder,
+        },
+      ];
     });
     res.json({ plans });
   } catch (error: unknown) {

@@ -1,5 +1,5 @@
 import { useBillingActionScope } from './use-billing-action-scope';
-import type { ProductPlanCatalogue } from '@oxy.so/contracts';
+import type { PersonalPlanCatalogue, ProductPlanCatalogue } from '@oxy.so/contracts';
 import { oxyAccountIdCheck, parseContract } from '@oxy.so/contracts/client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useOxy, useDisplayCurrency } from '@oxy.so/services/ui/client';
@@ -188,6 +188,39 @@ interface ProductCheckoutConfig {
   }>;
 }
 
+/** The Gemies tiers, which Oxy One sells as the bundle tier of the same name. */
+const BUNDLE_TIERS: ReadonlySet<string> = new Set(['go', 'pro', 'max', 'ultra']);
+
+/**
+ * The bundle offers Gemies can sell, as the checkout bindings the screen reads.
+ *
+ * Gemies credits are Oxy One's shared credits (`sharedOneCredits`), so Oxy has no per-product Gemies
+ * offer and `/billing/product-checkout` declares none. A Gemies tier IS the Oxy One bundle tier
+ * that carries its name, in the cadence the price says: read from the public catalogue, never
+ * from an offer id's spelling, so a renamed offer keeps working and an unpublished one disappears.
+ */
+export function bundleCheckoutBindings(catalogue: PersonalPlanCatalogue) {
+  return catalogue.plans.flatMap((offer) => {
+    if (offer.purchasable === false || offer.price === undefined) return [];
+    const tier = offer.benefits.find(
+      ({ benefit }) =>
+        benefit.kind === 'capability' &&
+        benefit.productId === 'oxy_one' &&
+        BUNDLE_TIERS.has(benefit.key),
+    )?.benefit.key;
+    if (tier === undefined) return [];
+    return [
+      {
+        planId: tier,
+        billingPeriod: offer.price.interval === 'year' ? ('annual' as const) : ('monthly' as const),
+        offerId: offer.offerId,
+        offerVersion: offer.offerVersion,
+        price: offer.price,
+      },
+    ];
+  });
+}
+
 export function useProductCheckoutOptions() {
   const { oxyServices, isAuthenticated, user, activeSessionId } = useOxy();
   return useQuery({
@@ -197,17 +230,35 @@ export function useProductCheckoutOptions() {
     staleTime: 0,
     queryFn: async () => {
       const { data } = await apiClient.get<ProductCheckoutConfig>('/billing/product-checkout');
-      if (!data.productId)
+      if (!data.productId) {
+        const bundles = await oxyServices.billing.personalPlans();
+        if (!user?.id || !activeSessionId) throw new Error('Sign in to continue');
+        const subscriptions = await authenticatedApiCall(oxyServices, activeSessionId, () =>
+          oxyServices.billing.productSubscriptions(user.id),
+        );
+        const bindings = bundleCheckoutBindings(bundles);
+        const held = subscriptions
+          .filter((source) =>
+            ['active', 'past_due', 'unpaid', 'incomplete'].includes(source.status),
+          )
+          .flatMap((source) =>
+            source.offers.flatMap((offer) => {
+              const binding = bindings.find(
+                (item) =>
+                  offer.origin === 'bundle' &&
+                  offer.offerId === item.offerId &&
+                  offer.offerVersion === item.offerVersion,
+              );
+              return binding ? [{ planId: binding.planId, sourceId: source.sourceId }] : [];
+            }),
+          );
         return {
-          available: false,
-          plans: [] as Array<
-            ProductCheckoutConfig['plans'][number] & {
-              price: ProductPlanCatalogue['plans'][number]['price'];
-            }
-          >,
+          available: bundles.purchase === 'available',
+          plans: bindings,
           productId: null,
-          currentPlan: null as { planId: string; sourceId: string } | null,
+          currentPlan: held[0] ?? null,
         };
+      }
       const catalogue = await oxyServices.billing.productPlans(data.productId);
       if (!user?.id || !activeSessionId) throw new Error('Sign in to continue');
       const subscriptions = await authenticatedApiCall(oxyServices, activeSessionId, () =>
@@ -266,11 +317,18 @@ export function useCreateSubscriptionCheckout() {
       if (!user?.id || !activeSessionId) throw new Error('Sign in to continue');
       const { data } = await apiClient.get<ProductCheckoutConfig>('/billing/product-checkout');
       assertCurrent();
-      const binding = data.plans.find(
-        (item) => item.planId === planId && item.billingPeriod === billingPeriod,
-      );
-      if (!data.productId || !binding) throw new Error('This subscription is unavailable');
-      const productId = data.productId;
+      // No per-product offer declared: the tier is sold as the Oxy One bundle of the same name.
+      const bundle = data.productId
+        ? undefined
+        : bundleCheckoutBindings(await oxyServices.billing.personalPlans()).find(
+            (item) => item.planId === planId && item.billingPeriod === billingPeriod,
+          );
+      assertCurrent();
+      const binding =
+        bundle ??
+        data.plans.find((item) => item.planId === planId && item.billingPeriod === billingPeriod);
+      if (!binding) throw new Error('This subscription is unavailable');
+      const productId = data.productId ?? 'oxy_one';
       const key = productCheckoutStorageKey(
         user.id,
         productId,
@@ -279,16 +337,18 @@ export function useCreateSubscriptionCheckout() {
       );
       const idempotencyKey = await getProductCheckoutKey(key);
       assertCurrent();
+      const request = {
+        expectedSubjectAccountId: parseContract(oxyAccountIdCheck, user.id),
+        offerId: binding.offerId,
+        offerVersion: binding.offerVersion,
+        idempotencyKey,
+        ...(country ? { country } : {}),
+      };
       const result = await authenticatedApiCall(oxyServices, activeSessionId, () => {
         assertCurrent();
-        return oxyServices.billing.startProductPlanCheckout({
-          expectedSubjectAccountId: parseContract(oxyAccountIdCheck, user.id),
-          productId,
-          offerId: binding.offerId,
-          offerVersion: binding.offerVersion,
-          idempotencyKey,
-          ...(country ? { country } : {}),
-        });
+        return bundle
+          ? oxyServices.billing.startPersonalPlanCheckout(request)
+          : oxyServices.billing.startProductPlanCheckout({ ...request, productId });
       });
       assertCurrent();
       if (result.state === 'closed' || result.state === 'fulfilled')

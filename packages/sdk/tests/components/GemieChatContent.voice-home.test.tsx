@@ -109,6 +109,7 @@ vi.mock('../../src/components/thread/ThreadTurns', () => ({
   ThreadTurnList: () => null,
   ThreadTurnsButton: () => null,
 }));
+vi.mock('../../src/components/thread/UsageLimitNotice', () => ({ UsageLimitNotice: () => null }));
 vi.mock('../../src/components/thread/FollowUpStatus', () => ({ FollowUpStatus: () => null }));
 vi.mock('../../src/runtime/use-agent-activity', () => ({ useAgentActivity: () => ({}) }));
 vi.mock('../../src/hooks/useThreadView', () => ({
