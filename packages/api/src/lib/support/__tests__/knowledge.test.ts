@@ -263,6 +263,22 @@ describe('the products the assistant knows are Oxy’s', () => {
     ]);
   });
 
+  it('knows a product by the name the site’s own address gives it, as well as its brand', async () => {
+    const { fetcher } = feed({
+      en: [
+        product('inbosh', 'Inbosh by Oxy'),
+        base('product:inbox', 'product', 'Inbosh by Oxy', 'Calmer email'),
+        product('mention', 'Mention'),
+        base('product:faircoin-wallet', 'product', 'FAIRWallet', 'Manage FairCoin'),
+      ],
+    });
+    expect(await productCatalogue(oxy, 'en', { fetcher })).toEqual([
+      'FAIRWallet (also: faircoin wallet)',
+      'Inbosh by Oxy (also: inbox)',
+      'Mention',
+    ]);
+  });
+
   it('follows the feed: a product added is known, one retired is forgotten', async () => {
     const { fetcher, state } = feed(ECOSYSTEM);
     expect(await productCatalogue(oxy, 'en', { fetcher })).not.toContain('Syra');

@@ -49,7 +49,7 @@ function catalogueSection(tenantName: string, products: readonly string[] | null
   }
   return [
     `${tenantName}'s own products and apps, from what it publishes (data): ${names.join(', ')}.`,
-    `They are ${tenantName}'s, so a message that names or asks about any of them, in any language and however it is spelled, is ON, even when the name is also an ordinary word, a person, a place or a company or product somewhere else. A name that is not in this list and is not ${tenantName} is not one of its products.`,
+    `They are ${tenantName}'s, so a message that names or asks about any of them, in any language and however it is spelled, is ON, even when the name is also an ordinary word, a person, a place or a company or product somewhere else. Spellings, translations and short forms of these names are the same product. A name that is none of them and is not ${tenantName} is not one of its products.`,
   ];
 }
 

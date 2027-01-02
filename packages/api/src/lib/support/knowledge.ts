@@ -341,14 +341,33 @@ export async function productCatalogue(
 ): Promise<string[] | null> {
   const index = await indexFor(tenant, languageOf(locale), options.fetcher ?? defaultFetch);
   if (index === null) return null;
-  const names = new Map<string, string>();
+  // A product is known by its title and, where the feed's own address for it says it another way (the
+  // site calls Inbosh "Inbox" in `product:inbox` and `/inbox/`), by that too: a visitor writes what the
+  // site's address says as often as its brand.
+  const products = new Map<string, { name: string; aliases: Map<string, string> }>();
   for (const { doc } of index.docs) {
     if (!isProductDoc(doc)) continue;
     const name = doc.title.replace(/\s+/g, ' ').trim();
+    if (name === '') continue;
     const key = fold(name);
-    if (name !== '' && !names.has(key)) names.set(key, name);
+    const entry = products.get(key) ?? { name, aliases: new Map<string, string>() };
+    products.set(key, entry);
+    const slug = doc.id
+      .slice(doc.id.indexOf(':') + 1)
+      .replace(/[-_/]+/g, ' ')
+      .trim();
+    if (slug !== '' && !key.includes(fold(slug))) entry.aliases.set(fold(slug), slug);
   }
-  return [...names.values()].sort((a, b) => a.localeCompare(b)).slice(0, MAX_CATALOGUE_PRODUCTS);
+  return [...products.values()]
+    .map(({ name, aliases }) => {
+      // An alias another product is called is not this one's.
+      const own = [...aliases.entries()]
+        .filter(([alias]) => !products.has(alias))
+        .map(([, a]) => a);
+      return own.length === 0 ? name : `${name} (also: ${own.sort().join(', ')})`;
+    })
+    .sort((a, b) => a.localeCompare(b))
+    .slice(0, MAX_CATALOGUE_PRODUCTS);
 }
 
 /**
