@@ -11,7 +11,9 @@
 - A new conversation whose first message is refused for a usage limit stays open under that
   notice (with the words in its composer) instead of being deleted and closed.
 - The notice's words are `usageLimit.*` keys of `labels.t`, so a host translates them like the rest
-  of the chat's copy (English and Spanish ship in the SDK).
+  of the chat's copy (English and Spanish ship in the SDK).- The default assistant's avatar label and alt text, the composer's placeholder and a conversation
+  export's default heading say Gemies, not Alia. A gemie the server names keeps its own name.
+
 ## 10.24.1
 
 - `@gemies/sdk/ask`, `/ask/lean` and `/ask/text` now show the sheet as soon as its module

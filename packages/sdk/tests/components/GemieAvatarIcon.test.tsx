@@ -42,7 +42,7 @@ describe('GemieAvatarIcon', () => {
       character: ALIA_AVATAR,
       size: 24,
       activity: 'idle',
-      alt: 'Alia',
+      alt: 'Gemies',
     });
     // Nothing hosted to point at, and no still to carry: Bloom draws her as SVG.
     expect(seen.provider.at(-1)).not.toHaveProperty('runtimeUrl');
