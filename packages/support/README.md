@@ -131,8 +131,11 @@ approval routes are the Gemies API's own (ADR 0044).
 
 ## Build
 
+The package is `private`: it is never published to npm. It stays for `GET /support/embed.js`, which the
+API image builds (`build:embed`), until oxy.so runs the Gemies SDK's dialog.
+
 ```sh
 bun run --filter @oxyhq/support build          # dist/: ES modules, types, embed.global.js
-bun run --filter @oxyhq/support check:package  # what would be published, and its size budget
+bun run --filter @oxyhq/support check:package  # the shape of dist/, and its size budget
 bun run --filter @oxyhq/support test
 ```
