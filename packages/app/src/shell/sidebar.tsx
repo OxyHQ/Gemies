@@ -271,8 +271,8 @@ function useSidebarProps() {
     refresh: retryAgents,
   } = useMyAgents();
   const agentsError = agentsStatus === 'error';
-  const { isAuthenticated, user } = useOxy();
-  const spacesUi = useSidebarSpaces({ enabled: isAuthenticated, agents: myAgents });
+  const { isAuthenticated, user, canUsePrivateApi } = useOxy();
+  const spacesUi = useSidebarSpaces({ enabled: canUsePrivateApi, agents: myAgents });
   const gemieHandlers = useGemieRowHandlers(spacesUi.move);
   const { signIn } = useAuth();
   // Folders, projects, pins and favourites: the account's, the same on every device.

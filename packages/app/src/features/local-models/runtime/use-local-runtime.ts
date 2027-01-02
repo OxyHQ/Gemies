@@ -134,7 +134,7 @@ const PROBE_BACKOFF_MS = 300_000;
  * serving hook below share one probe rather than racing two.
  */
 export function useLocalRuntimeProbe() {
-  const { isAuthenticated } = useOxy();
+  const { isAuthenticated, canUsePrivateApi } = useOxy();
   const consent = useLocalRuntimeStore((state) => state.consent);
   const endpoint = useLocalRuntimeStore((state) => state.endpoint);
 
@@ -143,7 +143,7 @@ export function useLocalRuntimeProbe() {
     queryFn: ({ signal }) => probeLocalRuntime(endpoint, signal),
     // `granted` and nothing else: `unasked` must not reach localhost, which is
     // the whole point of asking first.
-    enabled: consent === 'granted' && isAuthenticated,
+    enabled: consent === 'granted' && canUsePrivateApi,
     refetchInterval: (query) => (query.state.error === null ? PROBE_INTERVAL_MS : PROBE_BACKOFF_MS),
     retry: false,
     staleTime: PROBE_INTERVAL_MS,

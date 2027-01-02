@@ -1,4 +1,4 @@
-import { type VoiceErrorCode } from '@gemies/sdk';
+import type { VoiceErrorCode } from '@gemies/sdk';
 import type { VoiceCloseReason } from '@gemies/sdk/voice';
 
 /**

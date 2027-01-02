@@ -16,14 +16,14 @@ interface ApprovalSetting {
 
 export function AgentApprovalSettings({ agentId }: { agentId: string }) {
   const { t } = useTranslation();
-  const { isAuthenticated, user } = useOxy();
+  const { isAuthenticated, user, canUsePrivateApi } = useOxy();
   const queries = useQueryClient();
   const queryKey = queryKeys.agents.actionApprovals(agentId, user?.id);
   const route = API_ROUTES.agents.actionApprovals(agentId);
   const setting = useQuery({
     queryKey,
     queryFn: async () => (await apiClient.get<ApprovalSetting>(route)).data,
-    enabled: isAuthenticated && Boolean(agentId),
+    enabled: canUsePrivateApi && Boolean(agentId),
     retry: false,
   });
   const update = useMutation({

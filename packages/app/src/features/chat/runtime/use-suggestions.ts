@@ -1,5 +1,5 @@
 import { useQuery, useMutation } from '@tanstack/react-query';
-import { useAuth } from '@oxy.so/services/ui/client';
+import { useOxy } from '@oxy.so/services/ui/client';
 import apiClient from '@/shared/api/client';
 import { API_ROUTES } from '@/shared/api/routes';
 import { queryKeys } from '@/shared/api/query-keys';
@@ -29,7 +29,7 @@ export interface Suggestion {
  * Backend returns random/personalized suggestions from the pool.
  */
 export function useWelcomeSuggestions(agentId?: string) {
-  const { isAuthenticated } = useAuth();
+  const { canUsePrivateApi } = useOxy();
   return useQuery<Suggestion[]>({
     // An agent's suggestions are its own (`docs/agent-embedding.md` §7).
     queryKey:
@@ -44,7 +44,7 @@ export function useWelcomeSuggestions(agentId?: string) {
       return res.data.suggestions;
     },
     // Suggestions are personalized — an unauthenticated request is a wasted 401.
-    enabled: isAuthenticated,
+    enabled: canUsePrivateApi,
     staleTime: 1000 * 60 * 15, // 15 minutes
     placeholderData: (prev: Suggestion[] | undefined) => prev,
     retry: 1,

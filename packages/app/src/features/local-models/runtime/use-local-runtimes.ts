@@ -24,7 +24,7 @@ interface LocalRuntime {
 }
 
 function useLocalRuntimes() {
-  const { isAuthenticated } = useOxy();
+  const { isAuthenticated, canUsePrivateApi } = useOxy();
 
   return useQuery({
     queryKey: ['local-runtimes'],
@@ -32,7 +32,7 @@ function useLocalRuntimes() {
       const response = await apiClient.get<{ runtimes: LocalRuntime[] }>('/local-runtimes');
       return response.data.runtimes ?? [];
     },
-    enabled: isAuthenticated,
+    enabled: canUsePrivateApi,
     // Kept by the account's realtime connection: a device offering or withdrawing its models is a
     // `runtimes` signal that re-reads this once, and so is a reconnect (`useAppRealtime`). No timer.
     staleTime: Number.POSITIVE_INFINITY,

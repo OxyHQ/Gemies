@@ -43,13 +43,13 @@ const EMPTY: string[] = [];
  * so its id is the server's; the folder is registered for it before the first message.
  */
 export function useExternalSessions(agentId: string) {
-  const { isAuthenticated } = useOxy();
+  const { isAuthenticated, canUsePrivateApi } = useOxy();
   const queryClient = useQueryClient();
   const createConversation = useCreateConversation();
 
   const folders = useQuery({
     queryKey: queryKeys.agents.externalFolders(agentId),
-    enabled: isAuthenticated,
+    enabled: canUsePrivateApi,
     refetchOnWindowFocus: false,
     queryFn: async () =>
       (await apiClient.get<{ folders: string[] }>(API_ROUTES.agents.external.folders(agentId))).data
@@ -60,7 +60,7 @@ export function useExternalSessions(agentId: string) {
   // that does not say, leaves the list empty and the dialog judges nothing.
   const computer = useQuery({
     queryKey: queryKeys.agents.externalComputer(agentId),
-    enabled: isAuthenticated,
+    enabled: canUsePrivateApi,
     refetchOnWindowFocus: false,
     retry: false,
     queryFn: async () =>

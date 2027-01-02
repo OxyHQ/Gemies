@@ -27,7 +27,7 @@ interface Binding {
 
 export function AgentChannelBindingsSection({ agentId }: { agentId: string }) {
   const { t } = useTranslation();
-  const { isAuthenticated, user } = useOxy();
+  const { isAuthenticated, user, canUsePrivateApi } = useOxy();
   const owned = useMyAgents();
   const client = useQueryClient();
   const defaultsPath = API_ROUTES.agents.sharedBotDefault;
@@ -35,7 +35,7 @@ export function AgentChannelBindingsSection({ agentId }: { agentId: string }) {
   const defaults = useQuery({
     queryKey: defaultKey,
     queryFn: async () => (await apiClient.get<{ agentIds: (string | null)[] }>(defaultsPath)).data,
-    enabled: isAuthenticated && !!user,
+    enabled: canUsePrivateApi && !!user,
   });
   const saveDefault = useMutation({
     mutationFn: async (id: string) =>
@@ -62,7 +62,7 @@ export function AgentChannelBindingsSection({ agentId }: { agentId: string }) {
       const { data } = await apiClient.get<{ bindings: Binding[] }>(path);
       return data.bindings;
     },
-    enabled: isAuthenticated,
+    enabled: canUsePrivateApi,
     retry: (count, err) => errorStatus(err) !== 404 && count < 2,
   });
   const generate = useMutation({
