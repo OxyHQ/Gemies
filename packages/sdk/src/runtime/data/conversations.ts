@@ -234,6 +234,15 @@ export function forgetConversation(id: string): void {
 /** The person's conversations, newest first, one list per filter (`conversationsKey`). */
 export const ConversationList = list('gemies.conversations', { of: Conversations, persist: true });
 
+/** Takes every conversation out of the lists; the one on screen keeps its record. */
+export function emptyConversationLists(): void {
+  currentStore().batch(() => {
+    for (const key of ConversationList.keys()) {
+      ConversationList.remove(key, [...(ConversationList.get(key)?.ids ?? [])]);
+    }
+  });
+}
+
 /**
  * The list of `filter`, a page at a time. A 401 is the session's to resolve, not a read to repeat.
  */

@@ -41,7 +41,7 @@ describe('GemieChatSheet stacking', () => {
     expect(source).toMatch(/conversationId=\{conversation\.conversationId\}/);
     expect(source).toMatch(/onConversationChange=\{followConversation\}/);
     expect(source).toMatch(
-      /<GemieRecentConversations agentId=\{agent\?\.id\} onOpen=\{resumeConversation\} \/>/,
+      /<GemieRecentConversations agentId=\{leadId\} onOpen=\{resumeConversation\} \/>/,
     );
     expect(content).toMatch(/\{welcomeAccessory\}/);
   });

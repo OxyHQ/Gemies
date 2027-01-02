@@ -1,5 +1,36 @@
 # @gemies/sdk
 
+## 10.26.0
+
+### The chat dialog as a support desk: one gemie, for a visitor too
+
+- `GemieChatSheet` (and `GemieRuntimeProvider`, around any other chat of this package) takes
+  `support: { agentId, name, credential?, footer?, draft?, onRequestHuman?, onHandoff? }`. The chat is locked
+  to that gemie and has nothing but the conversation: no realtime socket, voice, dictation,
+  attachments, models, reactions, votes, sharing, approvals or other gemies. It is the option that
+  restricts the chat, never the gemie's id.
+- With `credential: { getAccessToken, extraHeaders?, onSessionExpired? }` every request carries the
+  host's token and headers, never cookies, and the page needs no `OxyProvider` and no Oxy session. A
+  401 `support_session_required` calls `onSessionExpired` once. A new token is a new visitor, so a
+  message refused in the old conversation is sent in a new one. Without `credential`, the same dialog
+  uses the signed-in person's Oxy session.
+- A line under the composer always says the gemie is an AI, with "Talk to a person", in 15
+  languages. It does not wait for a request. `onRequestHuman` gets the conversation for the host's own
+  form; the `footer` stands out when a limit answers (`alia.support`), and `onHandoff` hears of a ticket
+  the gemie opened (`alia.handoff`).
+- The whole dialog speaks 15 languages (ar, bn, ca, de, en, es, fr, hi, id, it, ja, ko, pt, ru, zh):
+  the one of `labels.locale`, which the host passes from its page, else `BloomProvider`'s. What a host
+  puts in `labels` still wins. An ordinary chat keeps English and Spanish.
+- A support turn that fails says so in that language, never in the server's or the browser's words: too
+  many messages, a message that is too long (with no Retry: the same words would be refused again), or
+  the reference the team can trace it by.
+- The support tools have names in the work log ("Searching the help centre").
+- `support.draft` opens the dialog with words in the composer, unsent: what the person wrote in the
+  host's own box. Only into an empty composer, once per opening.
+- It needs an API with support sessions on `/v1` (Gemies ADR 0054). Nothing changes without `support`.
+- A failed turn names the gemie that could not answer, where it always said "Alia": the copy of
+  `chat.turnFailed` and `chat.turnInterrupted` takes `{{agent}}`.
+
 ## 10.25.0
 
 - A turn refused for a usage limit (out of credits, a model outside the plan, a rate limit) is no

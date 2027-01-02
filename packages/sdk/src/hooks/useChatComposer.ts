@@ -1,5 +1,4 @@
 import type { AvatarFlights } from '@oxy.so/bloom/avatar-flight';
-import { useOxy } from '@oxy.so/services/ui/client';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import type { TextInputKeyPressEvent } from 'react-native';
 import type { SharedValue } from 'react-native-reanimated';
@@ -13,6 +12,8 @@ import {
   useComposerDraftStore,
   useDraftAddress,
 } from '../runtime/composer-draft-store';
+import { useGemieRuntime, useNewChatDraftTarget } from '../runtime/config';
+import { useGemieSession } from '../runtime/session';
 import { composeTurnText, type DiffComment } from '../runtime/thread/diff-comments';
 import type { SendOptions } from '../runtime/types';
 import type { ConversationThread } from '../runtime/use-conversation-thread';
@@ -103,7 +104,7 @@ export function useChatComposer({
   onSuggestionPicked,
   presentedProgress,
 }: UseChatComposerOptions) {
-  const { isAuthenticated } = useOxy();
+  const { isAuthenticated } = useGemieSession();
   const {
     messages,
     isLoading,
@@ -115,7 +116,8 @@ export function useChatComposer({
   } = thread;
 
   // ── The draft ──
-  const target = conversationId ?? null;
+  const newChat = useNewChatDraftTarget();
+  const target = conversationId ?? newChat;
   const draft = useComposerDraft(target);
   const address = useDraftAddress(target);
   const photos = draft.attachments;
@@ -146,6 +148,15 @@ export function useChatComposer({
     (id: string) => useComposerDraftStore.getState().removeDiffComment(address, id),
     [address],
   );
+  // The host's words for a support chat (`GemieSupport.draft`), once per opening. A chat opened to
+  // send a turn is not an empty one: its words have just left this same draft.
+  const { support } = useGemieRuntime();
+  const offered = useRef(initialTurn === undefined ? support?.draft : undefined);
+  useEffect(() => {
+    const words = offered.current;
+    offered.current = undefined;
+    if (words && conversationId === undefined && draft.text === '') setText(words);
+  }, [conversationId, draft.text, setText]);
   const edit = useTurnEdit({ target, messages, turnOptionsOf, onEditMessage: editMessage });
   const { editing } = edit;
 

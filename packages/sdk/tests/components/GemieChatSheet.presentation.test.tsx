@@ -31,6 +31,11 @@ vi.mock('../../src/lib/labels', () => ({
   GemieChatLabelsProvider: ({ children }: { children: React.ReactNode }) => children,
   useLabels: () => ({ t: (key: string) => key }),
 }));
+vi.mock('../../src/runtime/config', () => ({
+  GemieRuntimeProvider: (props: { children: React.ReactNode }) =>
+    React.createElement('aside', props),
+  useLeadId: (agentId: string | undefined) => agentId,
+}));
 vi.mock('../../src/hooks/useShareHandler', () => ({ useShareHandler: () => undefined }));
 vi.mock('../../src/runtime/thought-store', () => ({
   useThoughtStore: { getState: () => ({ close: vi.fn() }) },

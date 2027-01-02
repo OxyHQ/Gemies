@@ -82,6 +82,7 @@ export function reactNativeModule(platform: { OS: string }) {
     },
     I18nManager: { isRTL: false },
     Keyboard: { addListener: () => subscription, dismiss: () => {} },
+    AppState: { currentState: 'active', addEventListener: () => subscription },
     BackHandler: { addEventListener: () => subscription },
     Animated: {
       createAnimatedComponent: <T,>(component: T) => component,
@@ -92,11 +93,13 @@ export function reactNativeModule(platform: { OS: string }) {
           this.value = value;
         }
         setValue() {}
+        stopAnimation() {}
         interpolate() {
           return 0;
         }
       },
-      timing: () => ({ start: (done?: () => void) => done?.() }),
+      timing: () => ({ start: (done?: () => void) => done?.(), stop: () => {} }),
+      spring: () => ({ start: (done?: () => void) => done?.(), stop: () => {} }),
     },
     Easing: new Proxy({}, { get: () => (x: unknown) => x }),
   };
@@ -146,6 +149,8 @@ export function reanimatedModule() {
     Extrapolation: { CLAMP: 'clamp', EXTEND: 'extend', IDENTITY: 'identity' },
     ReduceMotion: { System: 'system', Always: 'always', Never: 'never' },
     FadeIn: builder,
+    FadeInUp: builder,
+    FadeInDown: builder,
     FadeOut: builder,
     SlideInLeft: builder,
     SlideInRight: builder,
@@ -188,8 +193,11 @@ export function gestureHandlerModule() {
 
 export const screensModule = () => ({ FullWindowOverlay: through, enableScreens: () => {} });
 
+const noInsets = { top: 0, bottom: 0, left: 0, right: 0 };
+
 export const safeAreaModule = () => ({
-  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+  SafeAreaInsetsContext: React.createContext(noInsets),
+  useSafeAreaInsets: () => noInsets,
   SafeAreaView: through,
   SafeAreaProvider: through,
 });

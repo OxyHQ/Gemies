@@ -1,3 +1,5 @@
+import type { Translate } from '../lib/copy';
+
 /**
  * A turn that did not get its answer, and what the thread shows for it.
  *
@@ -122,4 +124,34 @@ export function failureDetail(failure: {
     .filter((value): value is string => typeof value === 'string' && value !== '')
     .join(' · ');
   return detail === '' ? undefined : detail;
+}
+
+/**
+ * What a support chat says of a failed turn: in the reader's language, what they can do about it, or
+ * the id the team can trace it by. Never the server's own words, which are English, nor its codes.
+ */
+export function supportFailure(
+  failure: {
+    status?: number;
+    code?: unknown;
+    retryable?: unknown;
+    reference?: unknown;
+    traceId?: string;
+  },
+  t: Translate,
+): { retryable: boolean; detail?: string } {
+  const { status, code, reference, traceId } = failure;
+  // The same words again would be refused again.
+  if (code === 'message_too_long' || status === 413) {
+    return { retryable: false, detail: t('chat.support.messageTooLong') };
+  }
+  const retryable = failure.retryable !== false;
+  if (code === 'support_rate_limited' || status === 429) {
+    return { retryable, detail: t('chat.support.tooManyMessages') };
+  }
+  const detail = failureDetail({
+    reference: typeof reference === 'string' ? reference : undefined,
+    traceId,
+  });
+  return detail === undefined ? { retryable } : { retryable, detail };
 }

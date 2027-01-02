@@ -1,5 +1,4 @@
 import { toast } from '@oxy.so/bloom/toast';
-import { useOxy } from '@oxy.so/services/ui/client';
 import { useStore, withStore } from '@oxy.so/bloom-data';
 import { useCallback, useEffect, useId, useMemo, useRef } from 'react';
 import { useGemieActivityStore } from '../lib/activity-store';
@@ -10,7 +9,7 @@ import type { GemieAttachment } from '../types';
 import { buildMessageContent } from './attachment-utils';
 import type { GemieHostTools } from './host-tools';
 import { useDocumentUpload } from './oxy-files';
-import { useGemieRuntime } from './config';
+import { useGemieRuntime, useLeadId, useNewChatDraftTarget } from './config';
 import { releaseAttachments, useComposerDraftStore } from './composer-draft-store';
 import { useConversationStore } from './conversation-store';
 import { splitTurnText } from './thread/diff-comments';
@@ -27,6 +26,7 @@ import {
   forgetConversation,
   mergeMessages,
 } from './data/conversations';
+import { useGemieSession, useInjectedSession } from './session';
 import { reportDroppedAttachments, useStartConversation } from './use-start-conversation';
 import { createRoomLedger } from './room-events';
 import { applyMessageReaction, type MessageReactionSnapshot } from './message-reactions';
@@ -104,17 +104,25 @@ export function useConversationThread({
   conversationId,
   minimized = false,
   model,
-  agentId,
+  agentId: asked,
   clientContext,
   hostTools,
 }: UseConversationThreadOptions = {}) {
   const store = useStore();
   const labels = useLabels();
-  const { host } = useGemieRuntime();
-  const { user } = useOxy();
+  const { host, support } = useGemieRuntime();
+  /** One gemie and its conversation: nothing is cleared or deleted on the server. */
+  const restricted = Boolean(support);
+  const agentId = useLeadId(asked);
+  const newChat = useNewChatDraftTarget();
+  const injected = useInjectedSession() !== null;
+  const { user } = useGemieSession();
   const bindDraftAccount = useComposerDraftStore((state) => state.bindAccount);
-  // The drafts are this account's: a different person starts with none.
-  useEffect(() => bindDraftAccount(user?.id ?? null), [bindDraftAccount, user?.id]);
+  // The drafts are this account's: a different person starts with none. A visitor's session is no
+  // account, so it leaves whose drafts they are alone (its own draft has its own name).
+  useEffect(() => {
+    if (!injected) bindDraftAccount(user?.id ?? null);
+  }, [bindDraftAccount, user?.id, injected]);
   const hasSentPendingMessage = useRef(false);
   const lastConversationId = useRef<string | null>(null);
   const wasLoadingRef = useRef(false);
@@ -137,14 +145,12 @@ export function useConversationThread({
   const { run: deleteConversation } = useDeleteConversation();
   const { run: clearMessages } = useClearConversation();
 
-  // A missing row is not a transient loading failure and the URL cannot become
-  // useful by staying open. Drop it from the account's store (its record and every
-  // list) and return to a valid composer; its read is never retried, so this happens once.
+  // A support chat shows only its own gemie's conversations: any other is left, never drawn.
+  const foreign =
+    restricted && conversation?.agentId !== undefined && conversation.agentId !== support?.agentId;
   useEffect(() => {
-    if (!(conversationQueryError instanceof ConversationNotFoundError)) return;
-    withStore(store, () => forgetConversation(conversationQueryError.conversationId));
-    host.closeConversation?.();
-  }, [conversationQueryError, store, host]);
+    if (foreign) host.closeConversation?.();
+  }, [foreign, host]);
 
   // One per open conversation: which speaking turn each message draws (the request's and the room's).
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new conversation is a new ledger
@@ -172,6 +178,7 @@ export function useConversationThread({
     failedTurn,
     usageLimitedRef,
     retryFailedTurn: retry,
+    supportLimited,
     clearFailedTurn,
     turnOptionsOf,
   } = useConversationStream({
@@ -182,6 +189,18 @@ export function useConversationThread({
     hostTools,
     room,
   });
+  // A missing row is not a transient loading failure and the URL cannot become
+  // useful by staying open. Drop it from the account's store (its record and every
+  // list) and return to a valid composer; its read is never retried, so this happens once.
+  // What a support visitor is reading stays on screen when their session ends: the next message
+  // is what moves them to a new conversation.
+  const reading = restricted && (isLoading || messages.length > 0);
+  useEffect(() => {
+    if (!(conversationQueryError instanceof ConversationNotFoundError) || reading) return;
+    withStore(store, () => forgetConversation(conversationQueryError.conversationId));
+    host.closeConversation?.();
+  }, [conversationQueryError, store, host, reading]);
+
   // A group's members keep talking after the request: their room's events join the thread.
   useRoomEvents(conversationId, room, setMessages, () => {
     // While HTTP owns the turn its typed failure supplies the error card. Later
@@ -242,7 +261,7 @@ export function useConversationThread({
   // Sync chatId and load messages when conversation changes or when
   // seeded cache data upgrades to full data (messages go from empty to populated).
   useEffect(() => {
-    if (!conversationId || conversationQueryLoading) return;
+    if (!conversationId || conversationQueryLoading || foreign) return;
 
     const incomingMessages = conversation?.messages || [];
     const isNewConversation = lastConversationId.current !== conversationId;
@@ -263,7 +282,14 @@ export function useConversationThread({
         id: msg.id || `db-${conversationId}-${index}`,
       }));
     setMessages(validMessages);
-  }, [conversationId, conversation, conversationQueryLoading, setMessages, messages.length]);
+  }, [
+    conversationId,
+    conversation,
+    conversationQueryLoading,
+    foreign,
+    setMessages,
+    messages.length,
+  ]);
 
   // What this conversation gained elsewhere — a gemie writing on its own, a group member, another
   // device — arrives as the `conversation` event: merged by id, so the copy this device drew under
@@ -290,6 +316,8 @@ export function useConversationThread({
     });
   }, [conversationId, realtime, setMessages, markRead, minimized]);
 
+  const startConversation = useStartConversation({ agentId });
+
   // Send pending initial message for new conversations
   useEffect(() => {
     if (!conversationId || !pendingInitialMessage || isLoading) return;
@@ -301,7 +329,7 @@ export function useConversationThread({
     const pending = pendingInitialMessage;
     // Taken now: a failure is handed back to the account that sent it, never
     // to one signed in while the request was out.
-    const newChatDraft = useComposerDraftStore.getState().address(null);
+    const newChatDraft = useComposerDraftStore.getState().address(newChat);
     hasSentPendingMessage.current = true;
     host.onTurnStart?.();
     useConversationStore.getState().clearPendingInitialMessage();
@@ -310,9 +338,13 @@ export function useConversationThread({
       { role: 'user', content: pending.content },
       { mcpServerId: pending.mcpServerId, skillNames: pending.skillNames },
     ).then(async (outcome) => {
+      if (outcome === 'ended' && !pending.moved) {
+        await startConversation(pending.text, { moved: true });
+        return;
+      }
       // The request carries the bytes inline now; the temporary URLs behind
       // the tiles have nothing left to show.
-      if (outcome !== 'failed') {
+      if (outcome !== 'failed' && outcome !== 'ended') {
         releaseAttachments(pending.attachments);
         return;
       }
@@ -336,7 +368,8 @@ export function useConversationThread({
       // was ever reached, and this guard ran on messages.length === 0, so the row
       // is provably empty. Undo it rather than leave a blank chat in the sidebar.
       // A failed delete still leaves the user whole — it only leaves the row.
-      await deleteConversation(conversationId).catch(() => {});
+      // A support chat cannot delete: its next opening lists the blank one.
+      if (!restricted) await deleteConversation(conversationId).catch(() => {});
       useComposerDraftStore.getState().restore(newChatDraft, {
         ...splitTurnText(pending.text),
         attachments: pending.attachments,
@@ -355,6 +388,9 @@ export function useConversationThread({
     deleteConversation,
     host,
     labels,
+    newChat,
+    restricted,
+    startConversation,
   ]);
 
   /**
@@ -385,8 +421,8 @@ export function useConversationThread({
       attachments?: GemieAttachment[],
       options?: SendOptions,
     ): Promise<boolean> => {
-      if ((!content.trim() && !attachments?.length) || isLoading) return false;
-      const draft = useComposerDraftStore.getState().address(conversationId ?? null);
+      if ((!content.trim() && !attachments?.length) || isLoading || foreign) return false;
+      const draft = useComposerDraftStore.getState().address(conversationId ?? newChat);
 
       host.onTurnStart?.();
 
@@ -401,6 +437,10 @@ export function useConversationThread({
         withPendingCut(options),
       );
       if (outcome === 'sent') pendingCut.current = null;
+      // The session this conversation belonged to is over: the words begin the new visitor's.
+      if (outcome === 'ended') {
+        return startConversation(content, { draft: conversationId ?? newChat, moved: true });
+      }
 
       // Nothing was persisted server-side (a turn without an assistant response is
       // never saved), so returning the composer to its pre-send state is the whole
@@ -421,10 +461,20 @@ export function useConversationThread({
       releaseAttachments(attachments ?? []);
       return true;
     },
-    [isLoading, append, conversationId, host, labels, upload, withPendingCut],
+    [
+      isLoading,
+      append,
+      conversationId,
+      host,
+      labels,
+      upload,
+      withPendingCut,
+      foreign,
+      newChat,
+      startConversation,
+    ],
   );
 
-  const startConversation = useStartConversation({ agentId });
   const createNewConversation = useCallback(
     (text: string, attachments?: GemieAttachment[], options?: SendOptions) =>
       startConversation(text, { attachments, options }),
@@ -470,7 +520,7 @@ export function useConversationThread({
       // Truncate to messages before the edited one, then re-send.
       // setMessages eagerly syncs messagesRef so append reads truncated history.
       const beforeEdit = messages;
-      const draft = useComposerDraftStore.getState().address(conversationId ?? null);
+      const draft = useComposerDraftStore.getState().address(conversationId ?? newChat);
       const original = messages.find((msg) => msg.id === messageId);
       if (original === undefined) return false;
       // Like a send: while a reply streams, truncating the thread under it would let the old
@@ -543,7 +593,7 @@ export function useConversationThread({
       releaseAttachments(attachments ?? []);
       return true;
     },
-    [setMessages, append, messages, conversationId, host, labels, upload, isLoading],
+    [setMessages, append, messages, conversationId, host, labels, upload, isLoading, newChat],
   );
 
   /** The user turn a reply answers: the nearest one before it, or `undefined`. */
@@ -595,11 +645,18 @@ export function useConversationThread({
   const retryFailedTurn = useCallback(async (): Promise<boolean> => {
     if (isLoading) return false;
     host.onTurnStart?.();
+    const words = messages.find((message) => message.id === failedTurn?.userMessageId)?.content;
     const outcome = await retry();
+    if (outcome === 'ended') {
+      return startConversation(getTextFromContent(words ?? ''), {
+        draft: conversationId ?? newChat,
+        moved: true,
+      });
+    }
     // The retry carries the turn's own options, an edit's cut included: stored, nothing is owed.
     if (outcome === 'sent') pendingCut.current = null;
     return outcome !== 'failed';
-  }, [isLoading, retry, host]);
+  }, [isLoading, retry, host, messages, failedTurn, startConversation, conversationId, newChat]);
 
   /**
    * Empty the thread — on the server first, then on screen.
@@ -631,6 +688,11 @@ export function useConversationThread({
    * screen's own list is all there is and the local reset is the whole job.
    */
   const clearConversation = useCallback(async (): Promise<boolean> => {
+    // A support chat cannot empty a stored conversation: clearing it is leaving it for a new one.
+    if (restricted) {
+      startOver();
+      return true;
+    }
     if (isLoading && !(await stop())) {
       toast.error(labels.conversationClearFailed);
       return false;
@@ -649,7 +711,17 @@ export function useConversationThread({
     // The message the error hung under is gone with the rest.
     clearFailedTurn();
     return true;
-  }, [isLoading, stop, conversationId, clearMessages, setMessages, clearFailedTurn, labels]);
+  }, [
+    restricted,
+    startOver,
+    isLoading,
+    stop,
+    conversationId,
+    clearMessages,
+    setMessages,
+    clearFailedTurn,
+    labels,
+  ]);
 
   // True while loading conversation messages (initial fetch or seeded→full upgrade)
   const conversationLoading =
@@ -687,6 +759,7 @@ export function useConversationThread({
     approvals,
     settleApproval,
     failedTurn,
+    supportLimited,
     retryFailedTurn,
   };
 }

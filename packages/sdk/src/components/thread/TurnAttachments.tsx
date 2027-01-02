@@ -18,10 +18,12 @@ import {
   StickerMessage,
   VoiceMessage,
 } from '@oxy.so/bloom/message-media';
-import { useFileDownloadUrl, useOxy } from '@oxy.so/services/ui/client';
+import { useFileDownloadUrl } from '@oxy.so/services/ui/client';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, View, StyleSheet } from 'react-native';
 import { useLabels } from '../../lib/labels';
+import { useGemieRuntime } from '../../runtime/config';
+import { useGemieSession } from '../../runtime/session';
 import { loadExpoAudio } from '../../lib/deferred/expo-audio';
 import {
   getAttachmentsFromContent,
@@ -49,8 +51,10 @@ export function placeholderWaveform(seed: string, bars = 32): number[] {
 }
 
 function useFileUrl(fileId: string): string | null {
-  const { oxyServices } = useOxy();
-  return useFileDownloadUrl(oxyServices, fileId).url;
+  const { oxyServices } = useGemieSession();
+  const { support } = useGemieRuntime();
+  // A support chat takes no files and reads none from Oxy Files.
+  return useFileDownloadUrl(support ? null : oxyServices, fileId).url;
 }
 
 function StoredImage({ file, tone, onColor }: { file: FileAttachment } & Paint) {

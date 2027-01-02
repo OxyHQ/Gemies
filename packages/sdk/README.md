@@ -483,6 +483,93 @@ A turn goes to `POST {apiUrl}/v1/chat/completions`; conversations to `{apiUrl}/v
 answer is a typed error that keeps the person's turn in the thread with a retry (`FailedTurn`),
 never a filler message; running out of credits or hitting a rate limit is a `UsageLimitError`.
 
+### One gemie as a support desk: `support`
+
+`GemieChatSheet` opens locked to one gemie, with nothing but the conversation, for a signed-in
+person and for a visitor with no account. Oxy's website opens Oxana, Oxy's support gemie, this way.
+The server's half is [`docs/customer-support.md`](../../docs/customer-support.md).
+
+```tsx
+import { useMemo, useRef } from 'react';
+import { GemieChatSheet, type GemieChatSheetRef, type GemieSupport } from '@gemies/sdk/text';
+
+const OXANA_GEMIE_ID = '01a2d51f-01f7-759f-9ca5-06c6d1582b0d';
+
+// Signed out, with no OxyProvider. `session` is the host's: it runs the challenge, calls
+// `POST /support/session` and keeps the token.
+function VisitorSupport({ session, onRequestHuman, onHandoff }: Props) {
+  const sheet = useRef<GemieChatSheetRef>(null);
+  const support = useMemo<GemieSupport>(
+    () => ({
+      agentId: OXANA_GEMIE_ID,
+      name: 'Oxana',
+      credential: {
+        getAccessToken: () => session.token(), // Promise<string | null>; the same one while it is valid
+        extraHeaders: { 'X-Support-Tenant': 'oxy' },
+        onSessionExpired: () => session.renew(), // settles once `token()` gives the new one
+      },
+      footer: <a href="mailto:support@oxy.so">support@oxy.so</a>,
+      onRequestHuman, // "Talk to a person": open the host's form
+      onHandoff, // Oxana opened a ticket: { ticketId, ticketToken, conversationId }
+    }),
+    [session, onRequestHuman, onHandoff],
+  );
+  return (
+    <>
+      <button onClick={() => sheet.current?.present()}>Ask Oxana</button>
+      <GemieChatSheet ref={sheet} support={support} clientContext="oxy.so/pricing" />
+    </>
+  );
+}
+
+// Signed in: the same option without `credential`, under the page's OxyProvider.
+<GemieChatSheet ref={sheet} support={{ agentId: OXANA_GEMIE_ID, name: 'Oxana', footer, onRequestHuman }} />;
+```
+
+- **What it has.** The gemie's own avatar, name, greeting and starters, its conversations with this
+  person or visitor, and a composer with words, send and stop. `agent`, `model`, `voice`,
+  `hostTools`, `onShare` and the host's other controls do nothing beside `support`. It is the option
+  that restricts the chat, so any gemie can be given one.
+- **What it asks for.** Opening: `GET /v1/agents/:id/profile` and
+  `GET /v1/conversations?limit=20&agentId=:id`. The first message: `POST /v1/conversations/new`,
+  `GET /v1/conversations/:id` and `POST /v1/chat/completions`. Each later one: only
+  `POST /v1/chat/completions`. An earlier conversation: `GET /v1/conversations/:id`, and
+  `POST …/read` when it has something unread. Stop: `POST /v1/chat/turns/:id/cancel`. A dropped
+  answer: `GET /v1/chat/turns/:id/stream`. Never `/ws`.
+- **Its language** is the host's page's: pass `labels={{ locale }}`, a BCP 47 tag (`pt-BR` reads as
+  `pt`). The whole dialog speaks it, Bloom's own words included: ar, bn, ca, de, en, es, fr, hi, id,
+  it, ja, ko, pt, ru, zh; English for any other. Without `labels.locale` it follows `BloomProvider`'s
+  `locale`. Anything else in `labels` (a `greeting`, a `placeholder`) wins over the translation, and
+  `welcomeGreeting` over both. The words are in `lib/support-locales/`; an ordinary chat ships
+  English and Spanish only. Bloom has no Korean, so its avatar's alt text stays English there.
+- **Words already written** in the host's own box go in `support.draft`. They are in the composer when
+  the dialog opens, never sent, and never over something the person left there. Clear it when the
+  dialog closes (`onDismiss`), or the next opening offers them again.
+- **The notice** under the composer names the gemie as an AI and is always there, with "Talk to a
+  person", in 15 languages (`lib/support-notice.ts`). `name` is required because that line may not
+  wait for the profile.
+- **A token is a visitor.** When one is refused (401 `support_session_required`), `onSessionExpired`
+  is called once for the requests refused together. The next token has no history: what the page was
+  reading is read again, and a message sent to the old conversation starts a new one, which replaces
+  it on screen. With no new token the message stays in the thread with Retry.
+- **Limits** (`alia.support`) read as the gemie's answer. For a spent day, a full conversation or too
+  many messages, the `footer` and "Talk to a person" stand out. A failed turn is told in the
+  dialog's language and never in the server's words.
+- **A person.** `onRequestHuman` gets `{ agentId, conversationId, locale, aiNoticeVersion, transcript }`.
+  The host sends the ticket itself, never with the visitor's token:
+
+```ts
+const onRequestHuman = ({ agentId: _agent, ...request }: GemieSupportHumanRequest) =>
+  openForm(async ({ email, reason }) => {
+    const response = await fetch('https://api.gemies.ai/support/handoff', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' }, // signed in: the person's Oxy bearer too
+      body: JSON.stringify({ tenantId: 'oxy', sessionId, email, reason, ...request }),
+    });
+    const { ticketId, ticketToken } = await response.json(); // keep both, as from `onHandoff`
+  });
+```
+
 ### Configure it once: `GemieRuntimeProvider`
 
 Providers nest and merge, so the sheet works with no provider at all and the Alia app mounts

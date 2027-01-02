@@ -1,6 +1,6 @@
-import { useOxy } from '@oxy.so/services/ui/client';
 import { useMemo } from 'react';
 import type { GemieAttachment } from '../types';
+import { useGemieSession } from './session';
 import type { UploadDocument } from './attachment-utils';
 
 /** The slice of `OxyServices` an upload needs: Oxy Files' own `assets.upload` (`POST /assets/upload`). */
@@ -32,6 +32,6 @@ export function uploadToOxyFiles(oxy: OxyFilesClient): UploadDocument {
 
 /** The signed-in person's document upload, for a turn's `file` parts. */
 export function useDocumentUpload(): UploadDocument {
-  const { oxyServices } = useOxy();
+  const { oxyServices } = useGemieSession();
   return useMemo(() => uploadToOxyFiles(oxyServices as unknown as OxyFilesClient), [oxyServices]);
 }

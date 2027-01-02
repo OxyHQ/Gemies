@@ -43,6 +43,13 @@ export type {
   SpeechPreferences,
   ThoughtOpening,
 } from './config';
+export type {
+  GemieSupport,
+  GemieSupportCredential,
+  GemieSupportHandoff,
+  GemieSupportHumanRequest,
+  GemieSupportProfile,
+} from './support';
 export type { RoomEvent } from './room-events';
 export type { MessageReactionUpdate } from './message-reactions';
 export {

@@ -8,7 +8,6 @@
  */
 
 import { useStore } from '@oxy.so/bloom-data';
-import { useOxy } from '@oxy.so/services/ui/client';
 import {
   createContext,
   type ReactNode,
@@ -18,6 +17,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { useGemieSession } from '../runtime/session';
 import { useRealtimeActivityStore } from './activity';
 import { attachRealtimeStore } from './store';
 import { acquireRealtime, type RealtimeConnection, type RealtimeListener } from './connection';
@@ -32,7 +32,7 @@ const RealtimeContext = createContext<RealtimeHold | null>(null);
 
 /** Hold the signed-in account's connection to `apiUrl`; `null` while signed out. */
 function useHeldConnection(apiUrl: string, enabled: boolean): RealtimeConnection | null {
-  const { oxyServices, user, canUsePrivateApi } = useOxy();
+  const { oxyServices, user, canUsePrivateApi } = useGemieSession();
   const account = enabled && canUsePrivateApi ? (user?.id ?? null) : null;
   const [connection, setConnection] = useState<RealtimeConnection | null>(null);
   // The connection is the account's: a new services object for the same account does not open
@@ -100,14 +100,17 @@ function attachActivity(connection: RealtimeConnection): () => void {
  */
 export function GemieRealtimeProvider({
   apiUrl,
+  enabled = true,
   children,
 }: {
   apiUrl: string;
+  /** `false` opens no connection and hides an outer one: a support chat has no realtime. */
+  enabled?: boolean;
   children: ReactNode;
 }) {
   const parent = useContext(RealtimeContext);
-  const inherited = parent !== null && parent.apiUrl === apiUrl;
-  const connection = useHeldConnection(apiUrl, !inherited);
+  const inherited = enabled && parent !== null && parent.apiUrl === apiUrl;
+  const connection = useHeldConnection(apiUrl, enabled && !inherited);
   // The store is the signed-in account's: a switch re-attaches the connection to the next one.
   const store = useStore();
   useEffect(() => {

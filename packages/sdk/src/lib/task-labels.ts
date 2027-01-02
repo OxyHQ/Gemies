@@ -6,9 +6,15 @@ function isNamed(kind: 'pill' | 'done', toolName: string): boolean {
   return englishCopy(key) !== key;
 }
 
+/** A tool of the support engine (`support_search_knowledge`). */
+export const isSupportTool = (toolName: string): boolean => toolName.startsWith('support_');
+
 /** A tool's short label, in the reader's language when a translator is given. */
 export function getToolPillLabel(toolName: string, t: Translate = englishCopy): string {
   if (isNamed('pill', toolName)) return t(`tasks.tool.pill.${toolName}`);
+
+  // A support gemie's own tool with no name here: that it is working, never its id (ADR 0054).
+  if (isSupportTool(toolName)) return t('chat.working');
 
   // Oxy service tools: oxy_serviceName__toolName → "ServiceName"
   if (toolName.startsWith('oxy_')) {
@@ -29,7 +35,6 @@ export function getToolPillLabel(toolName: string, t: Translate = englishCopy): 
  * ("Telegram", "Email") read the same either way, so they fall back to the running label.
  */
 export function getToolDoneLabel(toolName: string, t: Translate = englishCopy): string {
-  return isNamed('done', toolName)
-    ? t(`tasks.tool.done.${toolName}`)
-    : getToolPillLabel(toolName, t);
+  if (isNamed('done', toolName)) return t(`tasks.tool.done.${toolName}`);
+  return isSupportTool(toolName) ? t('thought.worked') : getToolPillLabel(toolName, t);
 }
