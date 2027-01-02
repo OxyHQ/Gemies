@@ -34,9 +34,10 @@ may stay empty, as Alia's is; the step asks again on each deploy until it knows.
 - **A signed-in person**, with their Oxy session, like any gemie.
 - **A visitor**, with a support session. `POST /support/session` takes a Cloudflare Turnstile token and
   returns an opaque token, valid for 30 minutes and bound to the tenant, the browser origin and the page's
-  session id. There is **no bypass**: without the tenant's `turnstileSiteKey` (public, in `tenants.ts`) and
-  the server's `TURNSTILE_SECRET_KEY` it answers 503, and the page offers the human inbox and
-  `support@oxy.so`.
+  session id. There is **no bypass**: without the tenant's `turnstileSiteKey` and the server's
+  `TURNSTILE_SECRET_KEY` it answers 503, and the page offers the human inbox and `support@oxy.so`.
+  The site key is public and lives in `tenants.ts`; the tenant's page renders the challenge with the same
+  key. The secret is SSM `/oxy/alia/TURNSTILE_SECRET_KEY`, bound in the API task definition.
 
 The visitor sends `Authorization: Bearer <token>` and `X-Support-Tenant: oxy`, from a page of the tenant
 (the `Origin` header is required). `middleware/support-principal.ts` is the only code that reads the

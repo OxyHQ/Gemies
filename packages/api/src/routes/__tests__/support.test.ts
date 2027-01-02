@@ -46,7 +46,7 @@ import {
   resetSupportSessions,
   SUPPORT_TOKEN_PREFIX,
 } from '../../lib/support/session.js';
-import { findSupportTenant } from '../../lib/support/tenants.js';
+import { findSupportTenant, type SupportTenant } from '../../lib/support/tenants.js';
 import { fakeStore } from '../../lib/support/__tests__/support-test-kit.js';
 import type { SupportStore } from '../../lib/support/tools.js';
 import { createSupportRouter } from '../support.js';
@@ -275,7 +275,8 @@ describe('the per-address ceiling', () => {
 });
 
 describe('POST /support/session', () => {
-  const oxy = findSupportTenant('oxy') as object;
+  const oxy = findSupportTenant('oxy') as SupportTenant;
+  const siteKey = oxy.turnstileSiteKey;
   const start = (over: Record<string, string | undefined> = {}) => {
     const sent = Object.entries({ ...headers(), ...over }).filter(
       (entry): entry is [string, string] => entry[1] !== undefined,
@@ -292,22 +293,21 @@ describe('POST /support/session', () => {
     });
   };
   const configure = () => {
-    Object.assign(oxy, { turnstileSiteKey: 'site-key' });
     vi.stubEnv('TURNSTILE_SECRET_KEY', 'for-tests');
   };
   const errorOf = async (res: Response) => ((await res.json()) as { error: string }).error;
   afterEach(() => {
-    Object.assign(oxy, { turnstileSiteKey: null });
+    Object.assign(oxy, { turnstileSiteKey: siteKey });
     vi.unstubAllEnvs();
   });
 
   it('fails closed without the site key, without the secret, and without both', async () => {
-    for (const [siteKey, secret] of [
+    for (const [key, secret] of [
       [null, ''],
-      ['site-key', ''],
+      [siteKey, ''],
       [null, 'for-tests'],
     ]) {
-      Object.assign(oxy, { turnstileSiteKey: siteKey });
+      Object.assign(oxy, { turnstileSiteKey: key });
       vi.stubEnv('TURNSTILE_SECRET_KEY', secret as string);
       const res = await start();
       expect(res.status).toBe(503);
