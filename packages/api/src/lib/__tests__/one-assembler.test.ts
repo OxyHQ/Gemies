@@ -155,8 +155,6 @@ const ALLOWED: Readonly<Record<string, string>> = {
     'POLICY: journals execution for an already assembled ToolSet. Preserves its membership and gathers no tools.',
   'packages/api/src/lib/support/tools.ts':
     "SOURCE: one origin (one tenant's support tools, for the gemie that holds its `support:<tenant>` grant). `ToolPipeline` gives that gemie this set and nothing else. Merges nothing.",
-  'packages/api/src/lib/support-legacy/tools.ts':
-    "SOURCE: one origin (the old support widget's own tools for `/support/chat`, by who is asking). TEMPORARY, until oxy.so runs the SDK's dialog. It serves no gemie's turn and merges nothing; `lib/support-legacy/runtime.ts` hands the set to its own loop.",
   'packages/api/src/lib/tool-budget.ts':
     'POLICY: fits the ONE assembled set to the per-request tool budget. Registers it whole plus the one `loadTools` tool it owns; gathers from no source.',
 };

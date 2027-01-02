@@ -110,22 +110,6 @@ the person is on.
 | `POST /support/handoff` | a person or a visitor | A ticket for a person: `{ ok, ticketId, status: 'open' }`. A visitor leaves a valid `email`; a signed-in person's is their account's. It needs no session, and must be called **without** the visitor's token. |
 | `/support/tickets`, `/support/staff`, `/support/inbound-email` | below | The ticket's two sides, and its mail. |
 
-## The old widget lane (temporary)
-
-Until oxy.so runs the Gemies SDK's dialog it still loads `GET /support/embed.js` (`packages/support`) and
-posts to `POST /support/chat`. The website switches after this API is deployed, so both keep answering as
-they did before Oxana was an ordinary gemie: the old engine and help-centre tools (`lib/support-legacy/`,
-`routes/support-legacy.ts`) with the old bounds.
-
-**A visitor on this lane passes no Turnstile check.** It is paced per address and per session (6 requests a
-minute and 60 a day, plus 120 a minute per address) on the cheapest level, as before. It counts against
-neither the daily token budget nor the scope guard, so the protections above hold for support as a whole
-only once it is gone. Build nothing on it.
-
-It came in as one commit, `chore(support): temporary transition: keep the old widget lane until oxy.so
-switches`. Once oxy.so runs the dialog, revert that commit: the revert is the whole removal, this section
-included.
-
 ## What she knows
 
 `lib/support/knowledge.ts` reads the tenant's **knowledge feed** (`SupportTenant.knowledgeApiUrl`,
