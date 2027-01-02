@@ -297,7 +297,8 @@ app.use(
 
 /**
  * Customer support (`routes/support.ts`): a visitor's verification, the human handoff and the staff
- * inbox. No inference: its gemie is talked to on `/v1` like every other. Its CORS is the tenants' own
+ * inbox. Its gemie is talked to on `/v1` like every other; the one inference here is the old widget's
+ * lane, temporary (`routes/support-legacy.ts`). Its CORS is the tenants' own
  * sites (the internal allowlist above passes `/support` through, `lib/cors-origins.ts`), and it reads
  * its own 256 KB body, so it is mounted before the 10 MB JSON parser below. It is paced by
  * `lib/support/rate-limit.ts` on top of the per-address budget above.

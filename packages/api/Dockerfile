@@ -70,6 +70,7 @@ COPY packages/sdk/package.json ./packages/sdk/
 # install outright ("Workspace not found"), whatever `--filter` says.
 COPY packages/server/package.json ./packages/server/
 COPY packages/cli/package.json ./packages/cli/
+COPY packages/support/package.json ./packages/support/
 COPY packages/integrations/package.json ./packages/integrations/
 COPY packages/gemies-os/package.json ./packages/gemies-os/
 COPY packages/gemies-os-protocol/package.json ./packages/gemies-os-protocol/
@@ -107,7 +108,37 @@ COPY packages/api/ ./packages/api/
 # (which the hoisted install populated).
 RUN cd packages/api && bun run build
 
-# --- Stage 2: Production runtime ---
+# --- Stage 2: the support widget's script ---
+# `GET /support/embed.js` serves `@oxyhq/support`'s one-file script (`routes/support.ts`). It is built
+# here, in a stage of its own that installs only that package, so its toolchain (tsup, and the
+# workspace packages its dev dependencies name) never reaches the runtime image: only the built
+# file is copied out below. `build:embed` is the IIFE alone; the package's full build also emits the
+# ES modules and types, which the API does not serve.
+FROM oven/bun:1.4.3-slim@sha256:14a223fa35747ec728bce300ef85888bc5f7958164d15bbba6a54b22b52a3288 AS support-embed
+
+WORKDIR /build
+
+COPY package.json bun.lock bunfig.toml ./
+COPY packages/api/package.json ./packages/api/
+COPY packages/app/package.json ./packages/app/
+COPY packages/sdk/package.json ./packages/sdk/
+COPY packages/server/package.json ./packages/server/
+COPY packages/cli/package.json ./packages/cli/
+COPY packages/support/package.json ./packages/support/
+COPY packages/integrations/package.json ./packages/integrations/
+COPY packages/gemies-os/package.json ./packages/gemies-os/
+COPY packages/gemies-os-protocol/package.json ./packages/gemies-os-protocol/
+
+ENV ELECTRON_SKIP_BINARY_DOWNLOAD=1 \
+    PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 \
+    PUPPETEER_SKIP_DOWNLOAD=1
+
+RUN bun install --frozen-lockfile --filter "@oxyhq/support"
+
+COPY packages/support/ ./packages/support/
+RUN cd packages/support && bun run build:embed
+
+# --- Stage 3: Production runtime ---
 # The builder's own image: the runtime is the exact Bun and libc the dependency
 # tree (ffmpeg-static's binary included) was installed against.
 FROM oven/bun:1.4.3-slim@sha256:14a223fa35747ec728bce300ef85888bc5f7958164d15bbba6a54b22b52a3288 AS runtime
@@ -144,6 +175,11 @@ COPY --from=builder --chown=bun:bun /build/packages/gemies-os-protocol/src ./pac
 
 # Built application bundle.
 COPY --from=builder --chown=bun:bun /build/packages/api/dist ./packages/api/dist
+
+# The support widget's script, where `routes/support.ts` reads it (`../../support/dist/embed.global.js`
+# from `packages/api/dist/index.js`). A file read by path, like the directories below: without it
+# `GET /support/embed.js` answers 404. `dockerfileShipsRuntimeData.test.ts` is the gate.
+COPY --from=support-embed --chown=bun:bun /build/packages/support/dist/embed.global.js ./packages/support/dist/embed.global.js
 
 # The migration SQL and its journal.
 #

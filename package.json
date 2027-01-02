@@ -14,7 +14,8 @@
     "packages/cli",
     "packages/integrations",
     "packages/gemies-os",
-    "packages/gemies-os-protocol"
+    "packages/gemies-os-protocol",
+    "packages/support"
   ],
   "packageManager": "bun@1.4.5",
   "scripts": {
@@ -35,7 +36,7 @@
     "lint:fix": "biome check --write .",
     "format": "biome format --write .",
     "typecheck": "bun run --filter @gemies/server build && bun .github/scripts/typecheck-workspaces.ts",
-    "test": "bun run --filter @gemies/server build && bun run --filter @alia/api test && bun run --filter @alia/api test:bun-runtime && bun run --filter @gemies/sdk test && bun run --filter @gemies/cli test && bun run --filter @gemies/server test && bun run --filter @gemies/os test && bun run --filter @alia/app test",
+    "test": "bun run --filter @gemies/server build && bun run --filter @alia/api test && bun run --filter @alia/api test:bun-runtime && bun run --filter @gemies/sdk test && bun run --filter @gemies/cli test && bun run --filter @gemies/server test && bun run --filter @gemies/os test && bun run --filter @alia/app test && bun run --filter @oxyhq/support test",
     "check": "bun scripts/check.mjs",
     "doctor:oxy": "oxy-doctor --ci",
     "i18n:check": "oxy-doctor-i18n --ci",

@@ -151,11 +151,8 @@ describe('CORS', () => {
 });
 
 describe('what was retired', () => {
-  it.each([
-    ['POST', '/support/chat'],
-    ['GET', '/support/embed.js'],
-    ['GET', '/support/identity'],
-  ])('%s %s is gone', async (method, path) => {
+  // `/support/chat` and `/support/embed.js` stay until oxy.so switches (`support-legacy.test.ts`).
+  it.each([['GET', '/support/identity']])('%s %s is gone', async (method, path) => {
     const res = await fetch(`${base}${path}`, { method, headers: headers() });
     expect(res.status).toBe(404);
   });
