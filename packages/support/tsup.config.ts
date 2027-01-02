@@ -1,4 +1,5 @@
 import { defineConfig } from 'tsup';
+import { embedBuild } from './tsup.embed.config';
 
 /**
  * Two builds:
@@ -20,15 +21,5 @@ export default defineConfig([
     treeshake: true,
     external: ['react'],
   },
-  {
-    entry: { embed: 'src/embed-global.ts' },
-    format: ['iife'],
-    target: 'es2020',
-    platform: 'browser',
-    minify: true,
-    sourcemap: false,
-    treeshake: true,
-    dts: false,
-    noExternal: [/.*/],
-  },
+  embedBuild,
 ]);

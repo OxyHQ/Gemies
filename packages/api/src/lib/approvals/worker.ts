@@ -19,6 +19,7 @@ import { postAgentMessage } from '../agent/agent-outreach.js';
 import { generateTextViaKaana } from '../inference/kaana-text.js';
 import { log } from '../logger.js';
 import { publishConversation } from '../realtime/conversations.js';
+import { isSupportApproval } from '../support/agent-id.js';
 import {
   APPROVAL_EXECUTION_TIMEOUT_MS,
   approvalReceipt,
@@ -108,6 +109,12 @@ async function resumeChat(approval: ActionApproval) {
 }
 
 async function resumeOrigin(approval: ActionApproval) {
+  // Customer support has no gemie or stored conversation to resume into, and no stored bearer to
+  // run an approved draft with: the approving request did that, and this only closes a stray one.
+  if (isSupportApproval(approval)) {
+    const { closeOrphanedSupportApproval } = await import('../support/approvals.js');
+    return closeOrphanedSupportApproval(getDb(), approval);
+  }
   if (approval.origin === 'chat') return resumeChat(approval);
 
   const db = getDb();

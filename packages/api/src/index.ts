@@ -89,6 +89,7 @@ import notificationsRouter from './routes/notifications.js';
 import auditRouter from './routes/audit.js';
 import oxyServiceEventsRouter from './routes/oxy-service-events.js';
 import reportsRouter from './routes/reports.js';
+import supportRouter from './routes/support.js';
 import { createCrowdSourceWebhookRoutes } from './routes/crowdsource-webhook.js';
 
 // Register hooks (side-effect import)
@@ -217,6 +218,10 @@ app.use(
       // (ADR 0045, lib/app-surface.ts). Unlisted, a browser's preflight
       // refused every SDK request that carried it.
       'X-Oxy-App-Assertion',
+      // The support widget (`@oxyhq/support`) names its product on every request, the approval
+      // reads and decisions it makes here included. Unlisted, a tenant's site could not show or
+      // confirm a draft.
+      'X-Support-Tenant',
     ],
     // A deprecation header a browser client cannot read is not a signal. Without
     // this, `Deprecation`, `Sunset` and `Link` are stripped from every
@@ -283,6 +288,15 @@ app.use(
       req.headers.authorization?.startsWith('Bearer oxy_sk_') === true,
   }),
 );
+
+/**
+ * Customer support (`routes/support.ts`): the one place a visitor with no account reaches
+ * inference. Its CORS is the tenants' own sites (the internal allowlist above passes `/support`
+ * through, `lib/cors-origins.ts`), and it reads its own 256 KB body, so it is mounted before the
+ * 10 MB JSON parser below. It is paced by `lib/support/rate-limit.ts` on top of the per-address
+ * budget above.
+ */
+app.use('/support', supportRouter);
 
 // Stripe webhook needs raw body for signature verification
 app.use('/billing/webhook', express.raw({ type: 'application/json' }));

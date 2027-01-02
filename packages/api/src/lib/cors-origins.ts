@@ -145,7 +145,7 @@ export function appOriginsFor(webUrl: string | undefined): string[] {
  * same origins Socket.IO admits (`socket.ts`, `createOxySocketCors`).
  */
 export function createInternalCors(webUrl: string | undefined): RequestHandler {
-  return createOxyCors({
+  const allowlist = createOxyCors({
     appOrigins: appOriginsFor(webUrl),
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
     allowedHeaders: [
@@ -171,4 +171,8 @@ export function createInternalCors(webUrl: string | undefined): RequestHandler {
       'X-Oxy-App-Assertion',
     ],
   });
+  // `/support` is customer support's (`routes/support.ts`): the origins that may call it are its
+  // tenants' sites, not Gemies's, and its router answers their preflights itself. This allowlist
+  // would answer them first, with headers of its own (no `X-Support-Tenant`) or none.
+  return (req, res, next) => (req.path.startsWith('/support') ? next() : allowlist(req, res, next));
 }
