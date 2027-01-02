@@ -303,6 +303,10 @@ Standard OpenAI-compatible chunks are emitted beside Alia product events. The
 inference contract. Active event families include plan previews, reasoning, tool results, delegated-agent output, agent-session state,
 titles and research progress.
 
+A support gemie's turns add two ([Customer support](./customer-support.md#the-stream)):
+`alia.support`, when a limit or the topic check answered instead of a model, and
+`alia.handoff`, when a ticket was opened for a person.
+
 When the owner enables action approvals for a gemie, a gated tool returns `awaiting_approval` and an approval ID through the
 existing `alia.tool_result` event. The tool phase ends there. The SDK reads the
 draft and its decision from the owner-only approval API and refreshes the card

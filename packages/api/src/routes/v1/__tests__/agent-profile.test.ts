@@ -56,6 +56,7 @@ const SINDI = {
   starters: [{ title: 'Lease review', prompt: 'Can you review my lease?' }],
   featureGates: { 'attachments.documents': { app: 'homiio', feature: 'files' } },
   access: 'public',
+  capabilityGrants: [],
 };
 
 let server: Server;
@@ -121,6 +122,7 @@ describe('GET /v1/agents/:id/profile', () => {
         oxyUserId: 'person-1',
         accessToken: 'PERSON-TOKEN',
         surfaceApplicationId: null,
+        guardedEntry: true,
       },
     );
   });

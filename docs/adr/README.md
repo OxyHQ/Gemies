@@ -113,3 +113,4 @@ ADR 0019 applies Oxy ADR 0043 to Alia: who owns each kind of stored bytes, how e
 - [0051 — Every turn is settled once, and a usage limit is a wait with a reset time](./0051-turn-settlement-and-usage-limit-recovery.md).
 - [0052 — A coding agent's write turns are checkpointed on hidden git refs, and can be reverted](./0052-external-agent-checkpoints.md).
 - [0053 — A person can route their gemies' browser through their own computer](./0053-route-browser-traffic-through-your-computer.md).
+- [0054 — A support gemie answers people with no account, in the ordinary engine](./0054-a-support-gemie-answers-people-with-no-account.md). Amends ADR 0004 and ADR 0020 §4.

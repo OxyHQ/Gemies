@@ -19,6 +19,7 @@ import { findConversation, unreadPerAgent } from '../../db/chat/conversationRepo
 import { listMessagesFromSeq } from '../../db/chat/messageRepository.js';
 import { toClientMessages } from '../chat/client-message.js';
 import { publicAgentId } from '../../domain/alia-gemie.js';
+import { isSupportPrincipalId } from '../../domain/support.js';
 import { summarizeConversations } from '../chat/conversation-summary.js';
 import { log } from '../logger.js';
 import { publishAccountEvent } from './publish.js';
@@ -43,6 +44,8 @@ export async function publishConversation(
   conversationId: string,
   change: ConversationChange = {},
 ): Promise<void> {
+  // A visitor has no account, no other surface and no socket: there is nobody to tell.
+  if (isSupportPrincipalId(oxyUserId)) return;
   try {
     const db = getDb();
     const row = await findConversation(db, oxyUserId, conversationId);

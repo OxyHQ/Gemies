@@ -1,4 +1,5 @@
 import type { StoredAgentIdentity } from '../domain/agent.js';
+import { supportTenantGrant } from '../domain/capability-grants.js';
 import { agentOpensOn } from './agent-availability.js';
 import { gemieOxyAccountId } from './gemie-oxy-actor.js';
 
@@ -8,6 +9,7 @@ export interface UnattendedAgent {
   readonly ownerOxyAccountId: string | null;
   readonly access: string;
   readonly status: string;
+  readonly capabilityGrants: readonly string[];
 }
 
 /**
@@ -24,13 +26,15 @@ export interface UnattendedAgent {
  * of Oxy like every other reach; `identity_unavailable` when Oxy could not answer.
  *
  * And it runs under an Oxy task whose actor is the gemie's own account, so a gemie with none (a
- * `local` one, ADR 0036) never does it: it works only when its owner talks to it.
+ * `local` one, ADR 0036) never does it: it works only when its owner talks to it. A support gemie
+ * never does it either: it answers only behind its guarded entry (`canReachAgent`).
  */
 export async function unattendedReach(
   agent: UnattendedAgent,
   personAccountId: string,
 ): Promise<'reachable' | 'out_of_reach' | 'identity_unavailable'> {
   if (gemieOxyAccountId(agent) === null) return 'out_of_reach';
+  if (supportTenantGrant(agent.capabilityGrants) !== null) return 'out_of_reach';
   const who =
     agent.ownerOxyAccountId === personAccountId ||
     (agent.access === 'public' && agent.status === 'active');

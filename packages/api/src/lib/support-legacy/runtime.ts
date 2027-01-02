@@ -1,4 +1,6 @@
 /**
+ * TEMPORARY: the old widget's engine, as it was (`routes/support-legacy.ts`).
+ *
  * One support turn: the model, the tools and the bounds they run under.
  *
  * This is NOT `handleChatCompletions` and must not become a second mount of it: that handler is
@@ -15,15 +17,10 @@ import { log } from '../logger.js';
 import { getAIModel, resolveModel, utilityOutputTokens } from '../chat-core.js';
 import type { PowerLevel } from '../models/power-levels.js';
 import { buildSupportSystemPrompt } from './prompt.js';
-import { supportApprovalGate } from './approvals.js';
+import { supportApprovalGate } from '../support/approvals.js';
 import type { SupportLimits, SupportTenant } from './tenants.js';
-import {
-  buildSupportTools,
-  SUPPORT_TOOL_NAMES,
-  type SupportActor,
-  type SupportHandoff,
-  type SupportToolContext,
-} from './tools.js';
+import type { SupportActor, SupportHandoff } from '../support/tools.js';
+import { buildSupportTools, SUPPORT_TOOL_NAMES, type SupportToolContext } from './tools.js';
 
 /** The first try and one more. */
 const MODEL_ATTEMPTS = 2;

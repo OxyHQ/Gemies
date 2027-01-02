@@ -85,6 +85,7 @@ const clarity = {
   id: 'clarity-agent',
   identity: { source: 'oxy', oxyAccountId: 'clarity-bot' },
   access: 'public',
+  capabilityGrants: [],
   status: 'active',
   isPublished: false,
   tagline: 'Clarity',
@@ -94,6 +95,7 @@ const sindi = {
   id: 'sindi-agent',
   identity: { source: 'oxy', oxyAccountId: 'sindi-bot' },
   access: 'public',
+  capabilityGrants: [],
   status: 'active',
   isPublished: true,
   tagline: 'Sindi',
@@ -103,6 +105,7 @@ const privateAgent = {
   id: 'private-agent',
   identity: { source: 'oxy', oxyAccountId: 'private-bot' },
   access: 'private',
+  capabilityGrants: [],
   status: 'active',
 } as never;
 

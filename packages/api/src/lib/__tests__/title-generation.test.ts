@@ -499,7 +499,7 @@ describe('the non-streaming path titles without clobbering (#139 ws6)', () => {
     expect(nonStreaming).toContain('export async function runNonStreaming');
     expect(nonStreaming).toContain(
       snippet(
-        'if (conversationId && req.user?.id && assistantResponse) { generateTitleAsync(req.user.id, conversationId, messages);',
+        'if (conversationId && req.user?.id && assistantResponse && !params.guarded) { generateTitleAsync(req.user.id, conversationId, messages);',
       ),
     );
 

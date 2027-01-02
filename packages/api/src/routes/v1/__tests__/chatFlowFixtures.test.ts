@@ -902,6 +902,7 @@ describe('fixture: an explicit agent id is fail-closed at the streaming route', 
       identity: { source: 'oxy', oxyAccountId: 'oxy-bot-private' },
       isPublished: true,
       access: 'private',
+      capabilityGrants: [],
       status: 'active',
       systemPrompt: 'This prompt must never run for this caller.',
     };

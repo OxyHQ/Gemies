@@ -67,6 +67,8 @@ import { listOxyAppCatalogs } from './tools/oxy-services.js';
 import type { GatedPart } from './agent-features.js';
 import { getToolResultBudget, wrapToolsWithTruncation } from './tools/result-truncation.js';
 import type { ToolSet } from 'ai';
+import { supportTenantGrant } from '../domain/capability-grants.js';
+import { buildGrantedSupportTools, type SupportToolContext } from './support/tools.js';
 import { isAliaMemoryTool } from './tools/oxy-tool-names.js';
 import {
   getCurrentDateTool,
@@ -138,6 +140,8 @@ import { primaryToolNames } from './agent-primary-tools.js';
 // ---------------------------------------------------------------------------
 
 export interface ForUserOptions {
+  /** What a support gemie's tools are built from: only a turn of the guarded entry has it (ADR 0054). */
+  support?: SupportToolContext;
   /** The signed-in person is chatting directly from their own app session. */
   pairedPhones?: boolean;
   userId: string;
@@ -522,6 +526,21 @@ export class ToolPipeline {
       inputLimits,
     } = opts;
     const personSpeaking = opts.personSpeaking ?? (personPresent && !nested && !runtime);
+
+    /**
+     * A gemie with a tenant's support grant has that tenant's support tools and nothing else, whatever
+     * other grants its row holds: strangers talk to it. Before anything is fetched for anybody.
+     */
+    const supportTenant = supportTenantGrant(agent.capabilityGrants);
+    if (supportTenant !== null) {
+      return unrouted(
+        wrapToolsWithTruncation(
+          buildGrantedSupportTools(supportTenant, opts.support),
+          getToolResultBudget(128_000),
+        ),
+        new Map(),
+      );
+    }
 
     /**
      * The other agents in this agent's SPACE (ADR 0028), or null when it is in none. A member's reach is

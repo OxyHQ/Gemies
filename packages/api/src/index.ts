@@ -90,6 +90,7 @@ import auditRouter from './routes/audit.js';
 import oxyServiceEventsRouter from './routes/oxy-service-events.js';
 import reportsRouter from './routes/reports.js';
 import supportRouter from './routes/support.js';
+import { supportPrincipalGate } from './middleware/support-principal.js';
 import { createCrowdSourceWebhookRoutes } from './routes/crowdsource-webhook.js';
 
 // Register hooks (side-effect import)
@@ -218,9 +219,8 @@ app.use(
       // (ADR 0045, lib/app-surface.ts). Unlisted, a browser's preflight
       // refused every SDK request that carried it.
       'X-Oxy-App-Assertion',
-      // The support widget (`@oxyhq/support`) names its product on every request, the approval
-      // reads and decisions it makes here included. Unlisted, a tenant's site could not show or
-      // confirm a draft.
+      // A visitor's support chat names its tenant beside its session token
+      // (`middleware/support-principal.ts`). Unlisted, a browser's preflight refused it.
       'X-Support-Tenant',
     ],
     // A deprecation header a browser client cannot read is not a signal. Without
@@ -262,6 +262,12 @@ app.use(
 app.use(noStoreByDefault);
 
 /**
+ * A visitor's support token (ADR 0054) is read, decided and removed HERE, before the limit below or
+ * any route could hand it to Oxy. Every route but the ones it lists refuses it.
+ */
+app.use(supportPrincipalGate);
+
+/**
  * Per-person (or per-service) request budget, keyed by the identity Oxy
  * verified and per hashed address for anonymous callers. Resolving the session
  * here is reused by the route's own auth, not repeated.
@@ -290,11 +296,12 @@ app.use(
 );
 
 /**
- * Customer support (`routes/support.ts`): the one place a visitor with no account reaches
- * inference. Its CORS is the tenants' own sites (the internal allowlist above passes `/support`
- * through, `lib/cors-origins.ts`), and it reads its own 256 KB body, so it is mounted before the
- * 10 MB JSON parser below. It is paced by `lib/support/rate-limit.ts` on top of the per-address
- * budget above.
+ * Customer support (`routes/support.ts`): a visitor's verification, the human handoff and the staff
+ * inbox. Its gemie is talked to on `/v1` like every other; the one inference here is the old widget's
+ * lane, temporary (`routes/support-legacy.ts`). Its CORS is the tenants' own
+ * sites (the internal allowlist above passes `/support` through, `lib/cors-origins.ts`), and it reads
+ * its own 256 KB body, so it is mounted before the 10 MB JSON parser below. It is paced by
+ * `lib/support/rate-limit.ts` on top of the per-address budget above.
  */
 app.use('/support', supportRouter);
 

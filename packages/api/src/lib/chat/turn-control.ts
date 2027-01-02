@@ -36,6 +36,8 @@ export async function turnIdentity(req: Request, id: unknown): Promise<TurnIdent
   if (req.machineCredential) {
     const p = req.machineCredential;
     tuple = ['machine', p.applicationId, p.credentialId, p.environment];
+  } else if (req.supportPrincipal) {
+    tuple = ['support_visitor', req.supportPrincipal.id];
   } else {
     const actor = getOxyActor(req);
     // A channel or delegated service's billing owner is NOT the human requester.

@@ -30,7 +30,7 @@ export function resolveTenant(
   const header = req.get('x-support-tenant');
   const tenant = findSupportTenant(header ?? bodyTenant);
   if (!tenant || (header !== undefined && header !== bodyTenant)) {
-    fail(res, 400, 'unknown_tenant', 'This support widget is not set up for that product.');
+    fail(res, 400, 'unknown_tenant', 'Support is not set up for that product.');
     return null;
   }
   const origin = req.get('origin');

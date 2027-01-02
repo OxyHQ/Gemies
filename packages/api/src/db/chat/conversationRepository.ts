@@ -25,6 +25,7 @@ import { lockMessageThread } from './messageLock.js';
 
 import { and, asc, desc, eq, exists, gte, inArray, lt, not, sql } from 'drizzle-orm';
 import type { ConversationSource } from '../../domain/conversation.js';
+import { visitorPurgeAt } from '../../domain/support.js';
 import type { ApiDatabase, Executor } from '../index';
 import { conversationMembers, conversations, gemieConversations } from '../schema/chat';
 import { conversationCollectionItems } from '../schema/collections';
@@ -89,6 +90,7 @@ export async function createConversation(
       agentId: input.agentId,
       agentThreadId: input.agentThreadId ?? null,
       originApp: input.originApp ?? null,
+      purgeAt: visitorPurgeAt(input.oxyUserId),
     })
     .returning();
   if (!row) throw new Error('conversation insert returned no row');
@@ -309,6 +311,7 @@ export async function upsertConversation(
       agentThreadId: input.agentThreadId ?? null,
       originApp: input.originApp ?? null,
       unreadCount: unread,
+      purgeAt: visitorPurgeAt(input.oxyUserId),
       ...changed,
     })
     .onConflictDoUpdate({
@@ -317,6 +320,8 @@ export async function upsertConversation(
         ...changed,
         ...(unread > 0 ? { unreadCount: sql`${conversations.unreadCount} + ${unread}` } : {}),
         updatedAt: new Date(),
+        // Counted from the last thing said, not from the first.
+        purgeAt: visitorPurgeAt(input.oxyUserId),
       },
     })
     .returning();

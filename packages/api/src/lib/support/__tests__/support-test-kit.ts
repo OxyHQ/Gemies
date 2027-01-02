@@ -29,11 +29,36 @@ export interface ScriptedCall {
   prompt: unknown;
 }
 
-/** A model that answers each step of the loop from `steps`, and remembers what it was offered. */
-export function scriptedModel(steps: readonly ScriptedStep[]) {
+export interface GuardCall {
+  prompt: unknown;
+  system: string;
+}
+
+/**
+ * A model that answers each step of the loop from `steps`, and remembers what it was offered.
+ * Its `doGenerate` is the scope guard's verdict (`topic-guard.ts`): `verdict` is given the conversation the guard was shown (JSON text) and says ON or OFF; `ON` by default.
+ */
+export function scriptedModel(
+  steps: readonly ScriptedStep[],
+  guard: { verdict: (conversation: string) => 'ON' | 'OFF' | string } = { verdict: () => 'ON' },
+) {
   const calls: ScriptedCall[] = [];
+  const guardCalls: GuardCall[] = [];
   let next = 0;
   const model = new MockLanguageModelV3({
+    doGenerate: async (options) => {
+      const prompt = options.prompt as { role: string; content: unknown }[];
+      const system = String(prompt.find((m) => m.role === 'system')?.content ?? '');
+      guardCalls.push({ prompt: options.prompt, system });
+      const user = JSON.stringify(prompt.filter((m) => m.role === 'user'));
+      const last = user;
+      return {
+        content: [{ type: 'text' as const, text: guard.verdict(last) }],
+        finishReason: { unified: 'stop' as const, raw: 'stop' },
+        usage: usage(1),
+        warnings: [],
+      };
+    },
     doStream: async (options) => {
       calls.push({
         toolNames: (options.tools ?? []).map((tool) => tool.name).sort(),
@@ -80,7 +105,7 @@ export function scriptedModel(steps: readonly ScriptedStep[]) {
       };
     },
   });
-  return { model: model as LanguageModelV3, calls };
+  return { model: model as LanguageModelV3, calls, guardCalls };
 }
 
 export interface StoredTicket {
@@ -176,7 +201,8 @@ export function parseSse(body: string) {
       if (line.startsWith('event:')) event = line.slice(6).trim();
       else if (line.startsWith('data:')) data.push(line.slice(5).replace(/^ /, ''));
     }
-    frames.push({ event, data: data.join('\n') });
+    // A comment line alone is a keep-alive, not a frame.
+    if (data.length > 0) frames.push({ event, data: data.join('\n') });
   }
   const text = frames
     .filter((frame) => frame.event === '' && frame.data !== '[DONE]')

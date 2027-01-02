@@ -411,6 +411,7 @@ const privateAgent = {
   identity: { source: 'oxy', oxyAccountId: 'oxy-bot-2' },
   isPublished: true,
   access: 'private',
+  capabilityGrants: [],
   status: 'active',
   systemPrompt: 'p',
   featureGates: {},
@@ -425,6 +426,7 @@ describe('the turn resolves the agent it NAMED', () => {
       // PUBLIC, which is what makes it reachable — being listed is a separate
       // question and stopped granting use.
       access: 'public',
+      capabilityGrants: [],
       status: 'active',
       systemPrompt: 'p',
       featureGates: {},
@@ -527,6 +529,7 @@ describe('a turn with an external agent costs nothing, so credits never refuse i
     identity: { source: 'local', name: 'Claude Code · laptop', color: 'orange' },
     isPublished: false,
     access: 'private',
+    capabilityGrants: [],
     status: 'active',
     systemPrompt: 'p',
     featureGates: {},
@@ -1189,6 +1192,7 @@ describe('the person’s own ChatGPT computer', () => {
       ownerOxyAccountId,
       isPublished: true,
       access: 'public',
+      capabilityGrants: [],
       status: 'active',
       systemPrompt: 'p',
       featureGates: {},
