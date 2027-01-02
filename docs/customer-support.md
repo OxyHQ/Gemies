@@ -1,73 +1,106 @@
 # Customer support
 
-Oxy's customer support is **Oxana**, a Gemies assistant with a person one click away. The widget is
-[`@oxyhq/support`](../packages/support/README.md) (React and a `<script>` embed); this is the backend
-it talks to, `packages/api/src/routes/support.ts`. One backend serves many products: each is a
-**tenant** in `lib/support/tenants.ts` (today `oxy`), with its knowledge feed, its support email, the
-browser origins that may embed its widget, its bounds and its gemie, all in code.
+Oxy's customer support is **Oxana**, a gemie with a person one click away. She is talked to like every
+gemie: from the Gemies SDK's dialog, on `/v1`, through the ordinary chat engine. What is particular to
+support is who may reach her without an account, and the policy her turns run under
+([ADR 0054](./adr/0054-a-support-gemie-answers-people-with-no-account.md)).
+
+One backend serves many products: each is a **tenant** in `lib/support/tenants.ts` (today `oxy`), with its
+knowledge feed, its support email, the browser origins a visitor may write from, its bounds and its gemie,
+all in code.
 
 ## Oxana
 
-She is an ordinary gemie: an `agents` row (`OXANA_GEMIE_ID`, migration 0215), seeded the way Alia's
-was (0135) with a placeholder Oxy account until Oxy mints her `bot` account from its registry
-(`officialBots`), after which a follow-up migration, like 0212, writes the account id and publishes
-her. Her **name is one constant**, `SUPPORT_GEMIE_NAME` in `tenants.ts`: the system prompt, the
-widget's header, greeting and labels (served by `GET /support/identity`), the inbox's sender label and
-the tests all read it, so a rename is that line (and her Oxy account's display name).
+She is an ordinary `agents` row (`OXANA_GEMIE_ID`, migration 0215) with one grant, `support:oxy`. That
+**operator grant** is what makes a gemie a support gemie. Only a migration can write it
+(`domain/capability-grants.ts`), and nothing decides by her id. It gives her two tools and no others:
 
-Her look is what every gemie's is: `agents.character`, picked by `avatarCharacterFor` (`@oxy.so/contracts`)
-from her id and stored by migration 0215, drawn by Bloom's `AgentAvatar` in her account's colour. No
-image is stored or served for her. The plain-DOM widget does not draw characters, so its header shows
-her name; her avatar appears where Bloom draws it (the Gemies apps and SDK).
+- `support_search_knowledge`, over the tenant's published knowledge;
+- `support_handoff_to_human`, which opens a ticket for a person.
 
-What she has: the engine's identity guard and remit rule (`lib/identity-guard.ts`, the same as every
-gemie's), the tenant's knowledge base and a human handoff, **nothing else**. What she does not have:
-account reads, billing, confirm-gated writes (`SupportTenant.accountTools` is off for Oxy), memory, the
-web, or any model choice. Support answers from the conversation it is given and remembers no visitor,
-and nothing is shared between visitors.
+She has no account reads, billing, writes (`SupportTenant.accountTools` is off for Oxy), memory, web or
+computer. Her instructions are the engine's identity guard and remit rule plus `lib/support/prompt.ts`.
+Her name, character and colour are her account's and her row's, as for every gemie;
+`SUPPORT_GEMIE_NAME` is only for where there is no account to ask (limit messages, ticket senders).
 
-## Routes
+**Her account.** The row starts with the placeholder `pending-oxy-account:oxana`. After every rollout
+`lib/support/seed.ts` asks Oxy for the handle `oxana`; once it is a `bot` account, the step writes its id
+and lists her. It changes nothing when that is already done, or while the account does not exist, and
+never fails the deploy. Oxy tells a bot's parent to the account's members only, so `owner_oxy_account_id`
+may stay empty, as Alia's is; the step asks again on each deploy until it knows.
+
+## Who may talk to her
+
+- **A signed-in person**, with their Oxy session, like any gemie.
+- **A visitor**, with a support session. `POST /support/session` takes a Cloudflare Turnstile token and
+  returns an opaque token, valid for 30 minutes and bound to the tenant, the browser origin and the page's
+  session id. There is **no bypass**: without the tenant's `turnstileSiteKey` (public, in `tenants.ts`) and
+  the server's `TURNSTILE_SECRET_KEY` it answers 503, and the page offers the human inbox and
+  `support@oxy.so`.
+
+The visitor sends `Authorization: Bearer <token>` and `X-Support-Tenant: oxy`, from a page of the tenant
+(the `Origin` header is required). `middleware/support-principal.ts` is the only code that reads the
+token. It allows these routes and answers 403 `support_route_unsupported` on every other:
+
+| Route | Why |
+| --- | --- |
+| `GET /v1/agents/:id/profile` | who she is; any other gemie is a 404 |
+| `GET /v1/agents/:id/features` | the SDK reads it when a chat opens; every feature is `locked` |
+| `POST /v1/conversations/new` | start a conversation with her |
+| `GET /v1/conversations` | list the visitor's own conversations |
+| `GET /v1/conversations/:id` | read one of them |
+| `POST /v1/conversations/:id/read` | mark it read |
+| `POST /v1/chat/completions` | talk to her |
+| `POST /v1/chat/turns/:id/cancel` | stop an answer |
+| `GET /v1/chat/turns/:id/stream` | pick a dropped answer up again |
+
+What the gate leaves on the request is `req.supportPrincipal`, never `req.user`. Its id,
+`support-visitor:<random>`, owns the visitor's conversations, so nobody else can read them and a visitor
+reads nobody else's. Verifying again makes a new principal. No socket takes the token: a visitor's page has
+no realtime.
+
+## The guarded entry
+
+Every turn of a support gemie passes `lib/support/guarded-entry.ts`, whoever is asking:
+
+1. **What may be said.** One text message, in a conversation started before with
+   `POST /v1/conversations/new`. A model, power level, tools, features, attachments or host context in the
+   body are not read. Earlier messages in the body are ignored: the history comes from the database.
+2. **How often.** Burst and daily caps per address and per session or account, Redis with an in-process
+   fallback, never fail-open (`lib/support/rate-limit.ts`).
+3. **How much.** Characters, answer tokens, tool steps and turns per conversation, all per audience, on
+   the cheapest Kaana level. The last step may only answer, and the text is cut at a fixed size.
+4. **How much in total.** A daily token budget for the tenant, counted on every model request
+   (`metered-model.ts`), including answers somebody stopped reading.
+5. **Scope.** A separate guard call (`topic-guard.ts`) reads the person's words as quoted data and refuses
+   off-topic requests in their language (`messages.ts`, 15 languages). Refusals are counted per address and
+   session or account: from the third the log and `support_audit_logs` get a flag, and from the eighth no
+   model is asked at all.
+
+The values are constants in `tenants.ts`. A turn costs the person nothing, and no memory is read or written.
+
+### The stream
+
+Her answers are the same SSE as every gemie's. Two events are hers:
+
+- `alia.support` `{ kind, conversationId }`: a limit answered instead of a model. `busy` (the day's budget),
+  `turnLimit` or `offTopic`. The words, with `support@oxy.so`, are the answer's text.
+- `alia.handoff` `{ ticketId, ticketToken, conversationId }`: a ticket was opened.
+
+Refusals before the stream opens are JSON errors: 404 `agent_unavailable` or `conversation_not_found`, 400
+`support_text_only`, `no_messages` or `conversation_required`, 413 `message_too_long`, and 429
+`support_rate_limited` with `Retry-After`.
+
+Optional body fields: `locale` (else `Accept-Language`), `aiNoticeVersion`, and `clientContext`, the page
+the person is on.
+
+## Routes beside the chat
 
 | Route | Who | What |
 | --- | --- | --- |
-| `GET /support/embed.js` | anyone | The built `packages/support/dist/embed.global.js`: `application/javascript`, `Cache-Control: public, max-age=300`, `Access-Control-Allow-Origin: *`. The API image builds it in its own stage (`packages/api/Dockerfile`, `support-embed`). |
-| `GET /support/identity?tenantId=` | a tenant's site | `{ gemie: { name, character, accentColor }, verification }`: the one source of who the assistant is, and whether a visitor can be verified. Cached 5 minutes. |
-| `POST /support/session` | a visitor, from a tenant's page | Cloudflare Turnstile token in, a 30-minute support session out (below). |
-| `POST /support/chat` | a signed-in person, or a visitor holding a session | SSE in the shape the widget reads: `choices[0].delta.content` chunks, `alia.conversation`, `alia.handoff`, `alia.error`, `[DONE]`. |
-| `POST /support/handoff` | a person or a visitor | A ticket for a person: `{ ok, ticketId, status: 'open' }`. A visitor must leave a valid `email`; a signed-in person's is their account's. Needs no session: it is the way out when verification or the assistant is unavailable. |
-
-## Signed out, and why only here
-
-A visitor has no account, so there is nothing to meter: `/alia/chat` and `/v1/chat/completions`
-refuse them and keep doing so (ADR 0004; `routes/__tests__/inference-boundary.test.ts`, and
-`support-boundary.test.ts` for this side). `/support/chat` reaches the model through
-`lib/support/runtime.ts` and stands in for credits with the bounds of `lib/support/policy.ts`:
-
-1. **Who.** A signed-in person (`Authorization: Bearer`, verified by Oxy's middleware; a bad token is a
-   401, not a downgrade), or a visitor with a **support session**: `POST /support/session` checks a
-   Cloudflare Turnstile token with `siteverify` and mints 32 random bytes, stored hashed with a 30 min
-   expiry and bound to the tenant, the browser origin and the widget session id. Nothing but the two
-   support routes reads it, and it grants nothing else. There is **no bypass**: without the tenant's
-   `turnstileSiteKey` (public, in `tenants.ts`) and the server's `TURNSTILE_SECRET_KEY`, verification is
-   unavailable, `identity.verification` is `null`, `/support/session` answers 503 and the widget offers
-   the human inbox and `support@oxy.so`.
-2. **How often.** Burst and daily caps per address **and** per session (or per account), Redis with an
-   in-process fallback, never fail-open (`lib/support/rate-limit.ts`).
-3. **How much.** Messages, characters, answer tokens, tool steps and user turns per conversation, all per
-   audience; the cheapest Kaana power level for everybody.
-4. **How much in total.** A daily token budget for the whole tenant. When it is spent the stream says so
-   (`alia.error` `support_budget_exhausted`, plus the words in the person's language with
-   `support@oxy.so`) and no model is asked; the widget opens the human inbox.
-5. **Scope.** The system prompt confines her to Oxy; a separate guard call (`topic-guard.ts`), which
-   reads the visitor's words as quoted data under its own instructions, refuses off-topic requests with
-   a fixed, translated sentence (`messages.ts`, 15 languages) and counts them per address and session:
-   `support.abuse.flag` is logged and `support_audit_logs` gets `abuse_flag` from the third, and from
-   the eighth the refusal is given with no model call at all.
-
-The values are in `tenants.ts` (`SupportLimits`, `dailyTokenBudget`, `offTopic`), as code constants;
-`tenants.test.ts` pins their shape.
-
-The actor of a signed-in person is `req.user.id`. No body field or tool input names a user.
+| `POST /support/session` | a visitor, from a tenant's page | Turnstile token in, support session out. |
+| `POST /support/handoff` | a person or a visitor | A ticket for a person: `{ ok, ticketId, status: 'open' }`. A visitor leaves a valid `email`; a signed-in person's is their account's. It needs no session, and must be called **without** the visitor's token. |
+| `/support/tickets`, `/support/staff`, `/support/inbound-email` | below | The ticket's two sides, and its mail. |
 
 ## What she knows
 
@@ -93,9 +126,11 @@ conversation attached (a visitor must give an email at that moment).
 
 ## Transparency and audit
 
-The widget says it is an AI (EU AI Act, Art. 50), names her, and sends `aiNoticeVersion`; it is recorded
-on every turn (`support_audit_logs.action = 'chat_turn'`) and on every ticket. The identity guard and the
-prompt make her say what she is, answer from the published content with the page's link, invent no
+The dialog says it is an AI (EU AI Act, Art. 50) and names her. Every turn is audited
+(`support_audit_logs.action = 'chat_turn'`) with how that was disclosed: `client_notice` with its
+`aiNoticeVersion` when the page sends one, `identity_guard` when it does not, because the engine's guard is
+in every prompt. Tickets keep the notice version too. The identity guard and the prompt make her say what
+she is, answer from the published content with the page's link, invent no
 account or billing data, and hand everything uncertain to a person.
 
 ## The human inbox
@@ -110,7 +145,7 @@ operator gate.) Everything the inbox does is in `routes/support-staff.ts`:
 | `GET /support/staff/me` | Whether the session holds the key; the only staff route that answers a non-staff person with a 200. |
 | `GET /support/staff/:tenant/tickets` | List by `status`, `category`, `channel`, `assignee` (`me`, `unassigned`, an id), `awaiting=staff`, `q`; newest activity first, cursor pages, counts. |
 | `GET …/tickets/:id` | The ticket, its whole transcript **with internal notes**, decisions and audit trail. |
-| `POST …/reply` | A staff reply: the customer sees it in the widget and by email. Sets the ticket `pending`, takes it if nobody had. |
+| `POST …/reply` | A staff reply: the customer sees it in the chat and by email. Sets the ticket `pending`, takes it if nobody had. |
 | `POST …/notes` | An internal note. Never mailed, never selected for a customer. |
 | `POST …/assign` | `"me"`, `null` or `{ username }`. |
 | `POST …/status` | `open`, `pending`, `resolved`, `closed`. |
@@ -129,7 +164,7 @@ tenant.
 **Decisions.** A refund or an account deletion is decided by a person and recorded in
 `support_decisions` with the reviewer (the session's account, never a body field) and the time
 (`now()`), append-only (a later decision supersedes, the earlier one stays). The ticket says whether
-the person is `identity: "account"` (opened in a signed-in widget session) or `"unverified"` (a
+the person is `identity: "account"` (opened in a signed-in chat) or `"unverified"` (a
 visitor's typed address, or any email), and the inbox must make that visible next to the form.
 Gemies executes nothing: the refund is made in Peable/Stripe and the deletion in Oxy, by a person.
 
@@ -141,13 +176,13 @@ Gemies executes nothing: the refund is made in Peable/Stripe and the deletion in
   `GET /support/tickets` lists their open ones, so another device finds them);
 - a **visitor** reaches the one ticket whose secret they were handed when they asked for a person
   (`ticketToken` in the handoff answer and in the chat stream's `alia.handoff` event, 32 random bytes,
-  stored only as a SHA-256). The widget's session id opens nothing: it travels in every body and audit
+  stored only as a SHA-256). The page's session id opens nothing: it travels in every body and audit
   row;
-- a ticket opened **by email** has neither and is unreachable from the widget.
+- a ticket opened **by email** has neither and is unreachable from the chat.
 
 `listCustomerMessages` never selects an internal note or a system line and the customer's view
 (`customerMessage`) carries no staff ids. A follow-up reopens a `pending`/`resolved` ticket and is
-refused (409) on a `closed` one, so the widget asks for a new conversation.
+refused (409) on a `closed` one, so the chat asks for a new conversation.
 
 ## Email in and out
 
@@ -170,7 +205,7 @@ sender MX → Cloudflare Email Routing → worker → Oxy API /email/inbound →
   (received, or minted for a staff reply). The reply joins that ticket **only if the sender is the
   ticket's requester and the ticket is not closed**; anything else opens a ticket of its own with an
   internal note naming the one it resembles. A `From` header is a claim: an email never sets
-  `user_id`, never attaches by address alone to a widget conversation, and email tickets are
+  `user_id`, never attaches by address alone to a conversation, and email tickets are
   `identity: "unverified"` for staff.
 - **Loops**: mail from our own address, `Auto-Submitted` other than `no`, `Precedence: bulk|list|junk`,
   list headers, `X-Auto-Response-Suppress`, a null return path, delivery reports, and `mailer-daemon`

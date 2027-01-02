@@ -6,9 +6,12 @@ import { CONVERSATION_SOURCES, type ConversationSource } from '../../domain/conv
  * connected account, a gemie bot's person), the channel's own account. A channel request carries
  * no `req.user` by design, and reading only that one left every channel turn unsaved: the thread
  * never grew, the app never showed it, and the model kept reading the same stale history.
+ *
+ * A support visitor (ADR 0054) owns theirs by its principal id, which is nobody's account: use this to
+ * key a conversation, never to ask who somebody is or whom to bill.
  */
 export function turnOwnerId(req: Request): string | undefined {
-  return req.user?.id ?? req.channelContext?.accountId;
+  return req.user?.id ?? req.channelContext?.accountId ?? req.supportPrincipal?.id;
 }
 
 /**

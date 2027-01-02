@@ -1,11 +1,10 @@
 /**
- * What keeps unauthenticated support inference from running unmetered.
+ * What keeps support inference from running unmetered.
  *
- * A signed-out visitor pays nothing and is nobody: `/support/chat` is the one route where that is
- * allowed (ADR 0004 keeps `/alia/chat` and `/v1/chat/completions` authenticated), so it is paced
- * here, twice, by every key the request has: the address and the widget's session id for a
- * visitor, the account for a signed-in person. Each key has a burst window (a minute) and a daily
- * cap. A request is admitted only if every key admits it.
+ * Nobody pays for a support gemie's turn: a visitor is nobody, and a person is not charged for asking
+ * for help (ADR 0054). So every turn is paced here, twice, by every key the request has: the address
+ * and the page's session id for a visitor, the account for a signed-in person. Each key has a burst
+ * window (a minute) and a daily cap. A request is admitted only if every key admits it.
  *
  * Redis when there is one, the process's own memory when there is not or it fails: a public route
  * that fails open is free inference during an outage (`sliding-window-limiter.ts`, `'local'`).
@@ -16,7 +15,7 @@ import { log } from '../logger.js';
 import { checkWindowLimit } from '../sliding-window-limiter.js';
 
 export interface SupportRateSubject {
-  kind: 'ip' | 'session' | 'user' | 'email' | 'ticket' | 'tenant';
+  kind: 'ip' | 'session' | 'user' | 'email' | 'ticket' | 'tenant' | 'conversation';
   id: string;
 }
 

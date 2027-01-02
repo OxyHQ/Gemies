@@ -1,10 +1,10 @@
 /**
- * The abuse and cost policy of the support lane, in one place.
+ * The abuse and cost policy of a support gemie's turns (`guarded-entry.ts` applies it).
  *
  * What a visitor (or anyone) can cost is bounded four ways, all server-side and all in the tenant's
  * code constants (`tenants.ts`), so no request can widen them:
  *  - who may ask: a signed-in person, or a visitor holding a Turnstile-verified session
- *    (`session.ts`); the session is bound to the tenant, the browser origin and the widget session;
+ *    (`session.ts`, read by `middleware/support-principal.ts`), bound to the tenant and the origin;
  *  - how often: burst and daily caps per address, per session and per account (`rate-limit.ts`);
  *  - how much: message, conversation and answer sizes, steps and turns per conversation;
  *  - how much in total: a daily token budget for the whole tenant. When it is spent the assistant
@@ -13,25 +13,14 @@
  * is flagged after `offTopic.flagAt` refusals in a day and answered without a model after
  * `offTopic.blockAt`.
  */
-import type { Request } from 'express';
 import { log } from '../logger.js';
 import { addSupportCounter, readSupportCounter, type SupportRateSubject } from './rate-limit.js';
-import { checkSupportSession } from './session.js';
 import type { SupportTenant } from './tenants.js';
 
 const tenantSubject = (tenant: SupportTenant): SupportRateSubject => ({
   kind: 'tenant',
   id: tenant.id,
 });
-
-/** Whether a visitor's request carries a live, matching support session. */
-export function hasVisitorSession(req: Request, tenant: SupportTenant, sessionId: string) {
-  return checkSupportSession(req.get('x-support-session') ?? undefined, {
-    tenantId: tenant.id,
-    origin: req.get('origin') ?? '',
-    sessionId,
-  });
-}
 
 export async function budgetExhausted(tenant: SupportTenant): Promise<boolean> {
   return (await readSupportCounter('tokens', tenantSubject(tenant))) >= tenant.dailyTokenBudget;

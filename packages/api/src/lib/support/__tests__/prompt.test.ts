@@ -1,17 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { buildSupportSystemPrompt } from '../prompt.js';
+import { buildSupportInstructions } from '../prompt.js';
 import { findSupportTenant, SUPPORT_GEMIE_NAME } from '../tenants.js';
 
 const tenant = findSupportTenant('oxy');
 if (!tenant) throw new Error('the oxy tenant');
 
-const build = (over: Partial<Parameters<typeof buildSupportSystemPrompt>[0]> = {}) =>
-  buildSupportSystemPrompt({
+const build = (over: Partial<Parameters<typeof buildSupportInstructions>[0]> = {}) =>
+  buildSupportInstructions({
     tenant,
     assistantName: SUPPORT_GEMIE_NAME,
     actor: null,
     locale: 'es',
-    aiNoticeVersion: '2027-01-v2',
     clientContext: null,
     coreFacts: 'Oxy is a technology company.',
     now: new Date('2027-01-02T00:00:00Z'),
@@ -21,11 +20,10 @@ const build = (over: Partial<Parameters<typeof buildSupportSystemPrompt>[0]> = {
 describe('the support gemie’s instructions', () => {
   it('say who she is, that she is an AI, and derive her name from the one value', () => {
     const prompt = build();
-    expect(prompt).toContain(`You are ${SUPPORT_GEMIE_NAME}, a gemie`);
-    expect(prompt).toContain(`# AGENT: ${SUPPORT_GEMIE_NAME}`);
+    expect(prompt).toContain(`${SUPPORT_GEMIE_NAME} is Oxy's customer support assistant`);
     expect(prompt).toContain('an AI assistant, not a person');
     const renamed = build({ assistantName: 'Lumi' });
-    expect(renamed).toContain('You are Lumi, a gemie');
+    expect(renamed).toContain("Lumi is Oxy's customer support assistant");
     expect(renamed).not.toContain('Oxana');
   });
 

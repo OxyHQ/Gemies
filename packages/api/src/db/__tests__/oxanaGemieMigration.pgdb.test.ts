@@ -5,9 +5,9 @@ import { OXANA_GEMIE_ID, SUPPORT_GEMIE_NAME } from '../../lib/support/tenants';
 import { closePostgres, connectPostgres, type ApiDatabase } from '../index';
 
 /**
- * 0215: Oxana, Oxy's support gemie, is an ordinary `agents` row seeded by id, with no grants, no
- * mailbox and no tasks, public but not yet listed (her Oxy account is minted by Oxy's registry, as
- * Alia's was, and a later migration writes it).
+ * 0215: Oxana, Oxy's support gemie, is an ordinary `agents` row seeded by id, with one grant (the Oxy
+ * tenant's support), no mailbox and no tasks, public but not yet listed (her Oxy account is minted by
+ * Oxy's registry, as Alia's was, and `lib/support/seed.ts` writes it).
  */
 
 let db: ApiDatabase;
@@ -37,12 +37,12 @@ describe('0215: Oxana is a gemie like every other', () => {
       reach: 'grants',
       mailbox: false,
       taskAuthority: 'session',
-      capabilityGrants: [],
+      capabilityGrants: ['support:oxy'],
     });
     expect(oxana?.tagline).toContain('support');
     // Her look is what every new gemie's is: picked by `avatarCharacterFor`, not drawn by hand.
     expect(oxana?.character).toEqual(avatarCharacterFor(OXANA_GEMIE_ID));
-    // Her name is one constant in code, not a column: the account she will get is named from it.
+    // Her name is her account's; this is what the service calls her where there is no account to ask.
     expect(SUPPORT_GEMIE_NAME).toBe('Oxana');
   });
 });

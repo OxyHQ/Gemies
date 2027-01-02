@@ -1,23 +1,27 @@
 /**
  * A visitor's support session: what a logged-out person gets for passing Cloudflare Turnstile, and
- * what `/support/chat` and `/support/handoff` ask them for.
+ * the only thing that lets somebody with no Oxy account talk to a support gemie (ADR 0054).
  *
  * - **Verified before the first message.** `POST /support/session` checks the Turnstile token
  *   server-side (`siteverify`) and only then mints a session. There is no bypass and no "off"
  *   switch: without the tenant's site key (`SupportTenant.turnstileSiteKey`) or the server's secret
  *   (`TURNSTILE_SECRET_KEY`, an SSM secret like every other), verification is unavailable and the
  *   visitor is sent to the human inbox instead. Signed-in people never need one.
- * - **Opaque, short-lived, stored server-side.** The token is 32 random bytes; only its hash is
- *   kept (Redis with an expiry, or this process's memory when there is no Redis). It names the
- *   tenant, the browser origin that verified and the widget's session id, and nothing else, so it
- *   opens no other endpoint: no route but the two support ones reads it, and it carries no
- *   authority, only "a browser on this origin passed the challenge `SESSION_TTL_SECONDS` ago".
- * - **Bound.** A chat or handoff from another tenant, another origin or another session id is
- *   refused as if it had no token.
+ * - **Opaque, short-lived, stored server-side.** The token is a fixed prefix and 32 random bytes; only
+ *   its hash is kept (Redis with an expiry, or this process's memory when there is no Redis). The
+ *   prefix is what keeps it apart from an Oxy token: it is not a JWT, nothing that verifies Oxy
+ *   tokens is ever handed it, and the gate that reads it (`middleware/support-principal.ts`) removes
+ *   it from the request.
+ * - **Names a principal, never a person.** The record carries `principalId`
+ *   (`support-visitor:<random>`), which owns this visitor's conversations. It is no Oxy account id
+ *   and is never put on `req.user`.
+ * - **Bound.** The record names the tenant, the browser origin that verified and the page's session id.
+ *   A request from another tenant or origin is refused as if it had no token.
  */
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { getRedisClient, withRedisTimeout } from '../redis.js';
 import { log } from '../logger.js';
+import { SUPPORT_PRINCIPAL_PREFIX } from '../../domain/support.js';
 import type { SupportTenant } from './tenants.js';
 
 export const SESSION_TTL_SECONDS = 30 * 60;
@@ -25,13 +29,21 @@ const SITEVERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverif
 const SITEVERIFY_TIMEOUT_MS = 5_000;
 const LOCAL_MAX_SESSIONS = 20_000;
 
-interface SessionRecord {
+/** What a token can only be minted with, and the one shape the gate takes for a visitor's. */
+export const SUPPORT_TOKEN_PREFIX = 'support_visitor_';
+
+export interface SupportSessionRequest {
   tenantId: string;
   origin: string;
   sessionId: string;
 }
 
-const local = new Map<string, { record: SessionRecord; expiresAt: number }>();
+export interface SupportSessionRecord extends SupportSessionRequest {
+  /** Owns this visitor's conversations, and nothing else. */
+  principalId: string;
+}
+
+const local = new Map<string, { record: SupportSessionRecord; expiresAt: number }>();
 
 /** Test seam. */
 export function resetSupportSessions(): void {
@@ -75,8 +87,14 @@ export async function verifyTurnstile(
   }
 }
 
-export async function createSupportSession(record: SessionRecord): Promise<string> {
-  const token = randomBytes(32).toString('base64url');
+export async function createSupportSession(request: SupportSessionRequest): Promise<string> {
+  const token = `${SUPPORT_TOKEN_PREFIX}${randomBytes(32).toString('base64url')}`;
+  const record: SupportSessionRecord = {
+    tenantId: request.tenantId,
+    origin: request.origin,
+    sessionId: request.sessionId,
+    principalId: `${SUPPORT_PRINCIPAL_PREFIX}${randomBytes(16).toString('base64url')}`,
+  };
   const redis = getRedisClient();
   if (redis) {
     try {
@@ -106,18 +124,18 @@ const same = (a: string, b: string): boolean => {
   return left.length === right.length && timingSafeEqual(left, right);
 };
 
-/** Whether `token` is a live session of this tenant, origin and widget session. */
-export async function checkSupportSession(
-  token: string | undefined,
-  expected: SessionRecord,
-): Promise<boolean> {
-  if (!token || token.length > 200) return false;
-  let record: SessionRecord | null = null;
+/** The live session `token` names for this tenant and browser origin, or `null`. */
+export async function readSupportSession(
+  token: string,
+  expected: { tenantId: string; origin: string },
+): Promise<SupportSessionRecord | null> {
+  if (!token.startsWith(SUPPORT_TOKEN_PREFIX) || token.length > 200) return null;
+  let record: SupportSessionRecord | null = null;
   const redis = getRedisClient();
   if (redis) {
     try {
       const raw = await withRedisTimeout(redis.get(keyOf(token)));
-      if (raw) record = JSON.parse(raw) as SessionRecord;
+      if (raw) record = JSON.parse(raw) as SupportSessionRecord;
     } catch (err) {
       log.general.error({ err }, 'Redis support session read failed; asking this process');
     }
@@ -126,10 +144,11 @@ export async function checkSupportSession(
     const entry = local.get(hashOf(token));
     if (entry && entry.expiresAt > Date.now()) record = entry.record;
   }
-  return (
-    record !== null &&
+  return record !== null &&
+    // A record written before sessions named a principal owns nothing.
+    record.principalId?.startsWith(SUPPORT_PRINCIPAL_PREFIX) &&
     same(record.tenantId, expected.tenantId) &&
-    same(record.origin, expected.origin) &&
-    same(record.sessionId, expected.sessionId)
-  );
+    same(record.origin, expected.origin)
+    ? record
+    : null;
 }

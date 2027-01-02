@@ -16,6 +16,8 @@ import { createGroupConversation } from '../db/chat/conversationMemberRepository
 import { isGemieConversation } from '../db/chat/gemieConversationRepository.js';
 import { parseGroupMembers } from '../domain/conversation-groups.js';
 import { canReachAgent } from '../lib/agent-account.js';
+import { startVisitorConversation } from '../lib/support/visitor-conversation.js';
+import { visitorOr } from '../middleware/support-principal.js';
 import { accountEventHead } from '../db/realtime/accountEventRepository.js';
 import { summarizeConversations } from '../lib/chat/conversation-summary.js';
 import { publishConversation, publishConversationDeleted } from '../lib/realtime/conversations.js';
@@ -266,10 +268,24 @@ const BETWEEN_GEMIES = {
   },
 } as const;
 
-router.post('/new', authenticateToken, async (req: Request, res: Response) => {
+router.post('/new', visitorOr(authenticateToken), async (req: Request, res: Response) => {
   try {
-    if (!req.user?.id) {
+    const visitor = req.supportPrincipal;
+    const ownerId = req.user?.id ?? visitor?.id;
+    if (!ownerId) {
       return res.status(401).json({ error: 'Unauthorized' });
+    }
+    if (visitor) {
+      // A visitor starts conversations with the one gemie it may reach and nothing else, paced.
+      const started = await startVisitorConversation(req, visitor);
+      if (!started.ok) {
+        if (started.retryAfterSeconds !== undefined) {
+          res.setHeader('Retry-After', String(started.retryAfterSeconds));
+          return res.status(429).json({ error: 'Too many requests. Try again later.' });
+        }
+        return res.status(404).json({ error: 'Agent not found' });
+      }
+      req.body = started.body;
     }
 
     const originApp = requestedApp(req.body?.app);
@@ -319,7 +335,7 @@ router.post('/new', authenticateToken, async (req: Request, res: Response) => {
           // as she stays outside spaces; a member writes to her instead (`sendMessage`, ADR 0042).
           agent.reach !== 'grants' ||
           (await canReachAgent(agent, {
-            oxyUserId: req.user.id,
+            oxyUserId: ownerId,
             accessToken: req.accessToken,
             surfaceApplicationId,
           })) !== 'reachable'
@@ -328,7 +344,7 @@ router.post('/new', authenticateToken, async (req: Request, res: Response) => {
         }
       }
       const group = await createGroupConversation(getDb(), {
-        oxyUserId: req.user.id,
+        oxyUserId: ownerId,
         conversationId,
         title:
           typeof req.body?.title === 'string' && req.body.title.trim() !== ''
@@ -338,7 +354,7 @@ router.post('/new', authenticateToken, async (req: Request, res: Response) => {
         agentIds: members.agentIds,
         ...(originApp === undefined ? {} : { originApp }),
       });
-      void publishConversation(req.user.id, group.conversation.conversationId);
+      void publishConversation(ownerId, group.conversation.conversationId);
       return res.json({
         id: group.conversation.conversationId,
         title: group.conversation.title,
@@ -352,7 +368,7 @@ router.post('/new', authenticateToken, async (req: Request, res: Response) => {
     }
 
     const thread =
-      threadId === undefined ? undefined : await findAgentThread(getDb(), req.user.id, threadId);
+      threadId === undefined ? undefined : await findAgentThread(getDb(), ownerId, threadId);
     if (
       threadId !== undefined &&
       (thread === undefined || (agentId ?? thread.agentId) !== thread.agentId)
@@ -366,9 +382,11 @@ router.post('/new', authenticateToken, async (req: Request, res: Response) => {
       if (
         agent === null ||
         (await canReachAgent(agent, {
-          oxyUserId: req.user.id,
+          oxyUserId: ownerId,
           accessToken: req.accessToken,
           surfaceApplicationId: await appSurfaceOf(req),
+          // Opens a conversation; its turns go through the guarded entry.
+          guardedEntry: true,
         })) !== 'reachable'
       ) {
         return res.status(404).json({ error: 'Agent not found' });
@@ -376,7 +394,7 @@ router.post('/new', authenticateToken, async (req: Request, res: Response) => {
     }
 
     const conversation = await createConversation(getDb(), {
-      oxyUserId: req.user.id,
+      oxyUserId: ownerId,
       conversationId,
       title: 'New chat',
       source: sourceFromBody(req.body?.source) ?? 'app',
@@ -385,7 +403,7 @@ router.post('/new', authenticateToken, async (req: Request, res: Response) => {
       ...(thread === undefined ? {} : { agentThreadId: thread.id }),
       ...(originApp === undefined ? {} : { originApp }),
     });
-    void publishConversation(req.user.id, conversation.conversationId);
+    void publishConversation(ownerId, conversation.conversationId);
 
     res.json({
       id: conversation.conversationId,
@@ -406,7 +424,7 @@ router.post('/new', authenticateToken, async (req: Request, res: Response) => {
 // Get all conversations for the authenticated user with cursor-based pagination
 router.get('/', authenticateTokenOrApiKey, async (req: Request, res: Response) => {
   try {
-    const localAccountId = req.user?.id ?? channelAccountOf(req);
+    const localAccountId = req.user?.id ?? channelAccountOf(req) ?? req.supportPrincipal?.id;
     if (!localAccountId) {
       return res.status(401).json({ error: 'Unauthorized' });
     }
@@ -489,7 +507,7 @@ router.get('/', authenticateTokenOrApiKey, async (req: Request, res: Response) =
 // Get a specific conversation by ID
 router.get('/:id', authenticateTokenOrApiKey, async (req: Request, res: Response) => {
   try {
-    const localAccountId = req.user?.id ?? channelAccountOf(req);
+    const localAccountId = req.user?.id ?? channelAccountOf(req) ?? req.supportPrincipal?.id;
     if (!localAccountId) {
       return res.status(401).json({ error: 'Unauthorized' });
     }
@@ -969,16 +987,17 @@ router.patch('/:id', authenticateToken, async (req: Request, res: Response) => {
   }
 });
 
-router.post('/:id/read', authenticateToken, async (req: Request, res: Response) => {
+router.post('/:id/read', visitorOr(authenticateToken), async (req: Request, res: Response) => {
   try {
-    if (!req.user?.id) {
+    const ownerId = req.user?.id ?? req.supportPrincipal?.id;
+    if (!ownerId) {
       return res.status(401).json({ error: 'Unauthorized' });
     }
     const conversationId = String(req.params.id);
-    if (!(await markConversationRead(getDb(), req.user.id, conversationId))) {
+    if (!(await markConversationRead(getDb(), ownerId, conversationId))) {
       return res.status(404).json({ error: 'Conversation not found' });
     }
-    void publishConversation(req.user.id, conversationId);
+    void publishConversation(ownerId, conversationId);
     res.json({ success: true });
   } catch (error: unknown) {
     log.chat.error({ err: error }, 'Error marking a conversation read');

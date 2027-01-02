@@ -90,6 +90,7 @@ whose owner enables action approvals. Oxy still authorizes each operation live.
 - A turn is paid by the person present: their Alia credits, inside the free tier when they have no plan.
 - A nested agent turn (§5) is paid by whoever pays the outer turn.
 - No product application pays for an agent's inference.
+- One exception: Gemies pays for the turns of a support gemie ([ADR 0054](./0054-a-support-gemie-answers-people-with-no-account.md)).
 
 This removes the product-payer branch of `lib/chat/request-context.ts`.
 

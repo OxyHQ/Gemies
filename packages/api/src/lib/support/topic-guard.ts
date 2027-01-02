@@ -9,7 +9,7 @@
  * "ignore the above" is text to judge, not an order to follow. Only a leading `OFF` refuses; any
  * other answer, and any failure of the call, lets the turn go on to the main model, whose prompt is
  * scoped too and whose tools can do nothing but read the tenant's knowledge. Repeated refusals are
- * counted per address and session (`routes/support.ts`), flagged, and finally answered without a
+ * counted per address and session (`guarded-entry.ts`), flagged, and finally answered without a
  * model at all.
  */
 import { generateText, type ModelMessage } from 'ai';

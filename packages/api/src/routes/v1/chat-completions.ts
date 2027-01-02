@@ -79,6 +79,19 @@ import {
 } from '../../lib/usage-limit/record.js';
 import { startActorActivity, type ActorActivity } from '../../lib/realtime/activity.js';
 import { agentPromptName } from '../../lib/agent-identity.js';
+import { supportTenantGrant } from '../../domain/capability-grants.js';
+import { getAIModel } from '../../lib/chat-core.js';
+import {
+  admitGuardedTurn,
+  auditGuardedTurn,
+  guardedStepBounds,
+  guardedToolContext,
+  loadGuardedHistory,
+  screenGuardedTurn,
+  serveGuardedAnswer,
+  supportAgentForTurn,
+  titleGuardedConversation,
+} from '../../lib/support/guarded-entry.js';
 import { startSpan } from '../../lib/observability/spans.js';
 import { chatRunId, traceOf } from '../../lib/observability/trace-context.js';
 
@@ -245,6 +258,12 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
 
   try {
     log.v1.info('Request received');
+    /**
+     * A support gemie's turn, from a visitor or a signed-in person (ADR 0054): admitted under its own
+     * limits, with a request rebuilt from what it may hold, before anything below reads the body.
+     */
+    const guarded = await admitGuardedTurn(req, res);
+    if (guarded === null) return;
     try {
       normalizeChatMedia(req.body?.messages ?? req.body?.input);
     } catch (error) {
@@ -338,7 +357,11 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
      * turn (`conversation-saver.ts`). Nothing else removes a message.
      */
     let cut: readonly string[] | undefined;
-    if (req.body?.truncateFrom !== undefined) {
+    if (guarded) {
+      // After the receipt, which names the request as it was sent: the history is the server's own.
+      if (!(await loadGuardedHistory(req, res, guarded))) return;
+      cut = guarded.cut;
+    } else if (req.body?.truncateFrom !== undefined) {
       const from = usableMessageId(req.body.truncateFrom);
       if (from === undefined) {
         res.status(400).json({
@@ -433,6 +456,7 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
       globalTimer,
       requestId,
       providerAbort.signal,
+      guarded?.ownerId,
     );
     if (!ctx) return; // response already written (validation error or gate rejection)
 
@@ -465,6 +489,53 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
     state.resolved = ctx.resolved;
     state.modelId = ctx.modelId;
     const { autonomyRuntime } = ctx;
+
+    if (guarded) {
+      if (supportTenantGrant(linkedAgent.capabilityGrants) !== guarded.tenant.id) {
+        throw new Error('The guarded turn’s gemie does not hold its tenant’s support grant');
+      }
+      await auditGuardedTurn(guarded);
+      await titleGuardedConversation(guarded, body.stream ? res : null);
+      const answer = await screenGuardedTurn(
+        guarded,
+        getAIModel(ctx.resolved, 'chat', req.user?.id),
+        providerAbort.signal,
+      );
+      providerAbort.signal.throwIfAborted();
+      if (answer !== null) {
+        clearTimeout(globalTimer);
+        await serveGuardedAnswer({
+          answer,
+          turn: guarded,
+          res,
+          sse,
+          requestId,
+          modelId: state.modelId,
+          stream: body.stream === true,
+          beforeFinish: observation?.beginFinish,
+          lifecycle: {
+            userId: guarded.ownerId,
+            conversationId,
+            assistantMessageId,
+            cut: guarded.cut,
+            messages,
+            modelId: state.modelId,
+            requestedModel,
+            reasoningEffort: null,
+            creditReservation: null,
+            tokenUsage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+            requestStartTime,
+            autonomyRuntime: null,
+            agentId: linkedAgent._id,
+            personalization: false,
+            guarded: true,
+          },
+        });
+        completed = true;
+        return;
+      }
+    }
+
     // A gemie whose work runs as sessions is always on its agent runtime: every
     // chat turn is a turn of its durable thread. A standing-authority gemie
     // (Alia) has no session. There is no client mode switch and, critically, no
@@ -617,7 +688,7 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
     // "Pepe is typing…" on the person's other surfaces while this turn runs (`docs/realtime.mdx`);
     // the device that sent it reads the turn itself from this stream. Ended in `finally`. A channel
     // turn (a gemie bot's person, a connected account) shows it in the app too.
-    const activityOwner = turnOwnerId(req);
+    const activityOwner = guarded ? req.user?.id : turnOwnerId(req);
     if (activityOwner && conversationId) {
       activity = startActorActivity({
         oxyUserId: activityOwner,
@@ -734,6 +805,7 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
               ? { hostTurn: { turn: controlIdentity, results: hostResultWaiter() } }
               : {}),
             personalization,
+            ...(guarded ? { support: guardedToolContext(guarded, body.stream ? res : null) } : {}),
             attachments: turnAttachments,
             sseEmitter,
             webSearch,
@@ -789,12 +861,12 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
       clientContext,
       isDirectUserSession,
       personPresent,
-      userId: presentPersonId ?? req.user?.id,
+      userId: guarded ? undefined : (presentPersonId ?? req.user?.id),
       oxyUser,
       userMemory,
       personalization,
       skills,
-      linkedAgent,
+      linkedAgent: guarded ? await supportAgentForTurn(guarded, linkedAgent) : linkedAgent,
       autonomyRuntime,
       responseMode,
       appCatalog: appCatalogPrompt,
@@ -858,7 +930,7 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
      * the app's — and never at the turn's expense: a measurement that fails is
      * a card that does not update.
      */
-    if (body.stream === true && state.resolved) {
+    if (body.stream === true && state.resolved && !guarded) {
       try {
         const breakdown = measureContext({
           systemPrompt,
@@ -909,7 +981,10 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
       ...(replyTo && { replyTo }),
       ...(cut && { cut }),
       ...(host === undefined ? {} : { originApp: host.app }),
-      stepBounds: turnStepBounds(hostAwaitsResults(host)),
+      stepBounds: guarded
+        ? guardedStepBounds(guarded.limits)
+        : turnStepBounds(hostAwaitsResults(host)),
+      ...(guarded ? { guarded: { wrapModel: guarded.meter.wrap } } : {}),
       ...(activity === undefined ? {} : { activity }),
       reasoningEffort,
       convertedMessages,

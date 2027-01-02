@@ -91,6 +91,8 @@ export interface NonStreamingParams {
   agentId: string;
   /** The person turned personalization off: nothing is learned about them from this turn. */
   personalization?: false;
+  /** A support gemie's turn: no generated title and no after-chat hooks. */
+  guarded?: true;
 }
 
 /** Handle one non-streaming provider attempt end to end; writes the JSON response. */
@@ -183,6 +185,7 @@ export async function runNonStreaming(params: NonStreamingParams): Promise<void>
     autonomyRuntime,
     ...(gemieMemoryTurn ? { gemieMemoryTurn: true } : {}),
     ...(personalization === false ? { personalization } : {}),
+    ...(params.guarded ? { guarded: true as const } : {}),
     ...(originApp === undefined ? {} : { originApp }),
   };
 
@@ -191,7 +194,7 @@ export async function runNonStreaming(params: NonStreamingParams): Promise<void>
   // Save conversation + generate title
   await beforeFinish?.();
   await saveConversationResult(lifecycleCtx, assistantResponse, nonStreamToolInvocations);
-  if (conversationId && req.user?.id && assistantResponse) {
+  if (conversationId && req.user?.id && assistantResponse && !params.guarded) {
     generateTitleAsync(req.user.id, conversationId, messages);
   }
 

@@ -201,7 +201,8 @@ export function parseSse(body: string) {
       if (line.startsWith('event:')) event = line.slice(6).trim();
       else if (line.startsWith('data:')) data.push(line.slice(5).replace(/^ /, ''));
     }
-    frames.push({ event, data: data.join('\n') });
+    // A comment line alone is a keep-alive, not a frame.
+    if (data.length > 0) frames.push({ event, data: data.join('\n') });
   }
   const text = frames
     .filter((frame) => frame.event === '' && frame.data !== '[DONE]')

@@ -53,7 +53,8 @@ vi.mock('../../../middleware/auth.js', () => ({
   },
 }));
 
-import { createSupportRouter, databaseSupportStore } from '../../../routes/support.js';
+import { createSupportRouter } from '../../../routes/support.js';
+import { databaseSupportStore } from '../store.js';
 import { OXY_INBOX_APPLICATION_ID } from '../../../routes/support-inbound-email.js';
 
 const ORIGIN = 'https://oxy.so';
@@ -70,9 +71,6 @@ beforeAll(async () => {
   app.use(
     '/support',
     createSupportRouter({
-      model: async () => {
-        throw new Error('no model here');
-      },
       store: databaseSupportStore(),
       staff: {
         permissions: async (req) => ({

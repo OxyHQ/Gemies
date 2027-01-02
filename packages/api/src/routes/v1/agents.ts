@@ -1,6 +1,7 @@
 /**
  * What an embedding app reads about an agent before it opens it
- * (`docs/agent-embedding.md` §1 and §5), under the person's own session.
+ * (`docs/agent-embedding.md` §1 and §5), under the person's own session, or a support visitor's for the
+ * one gemie it may reach (`middleware/support-principal.ts`).
  *
  * Both routes answer 404 for every agent the person may not use — missing,
  * private, or not confirmable because Oxy could not be asked — exactly as
@@ -12,6 +13,7 @@ import { randomUUID } from 'node:crypto';
 import { Router, type Request, type Response } from 'express';
 import { getDb } from '../../db/index.js';
 import { GATED_FEATURES } from '../../domain/agent-features.js';
+import { supportTenantGrant } from '../../domain/capability-grants.js';
 import { loadTurnAgent } from '../../lib/agent-account.js';
 import { appSurfaceOf } from '../../lib/app-surface.js';
 import type { HydratedAgent } from '../../lib/agent-identity.js';
@@ -21,12 +23,15 @@ import { log } from '../../lib/logger.js';
 const router = Router();
 
 async function reachableAgent(req: Request): Promise<HydratedAgent | null> {
-  if (!req.user?.id) return null;
+  const callerId = req.user?.id ?? req.supportPrincipal?.id;
+  if (!callerId) return null;
   const turnAgent = await loadTurnAgent(getDb(), {
     agentId: String(req.params.id),
-    oxyUserId: req.user.id,
+    oxyUserId: callerId,
     accessToken: req.accessToken,
     surfaceApplicationId: await appSurfaceOf(req),
+    // Reads who it is; the turn itself goes through the guarded entry.
+    guardedEntry: true,
   });
   return turnAgent.kind === 'agent' ? turnAgent.agent : null;
 }
@@ -72,7 +77,12 @@ router.get('/:id/profile', async (req: Request, res: Response) => {
 router.get('/:id/features', async (req: Request, res: Response) => {
   try {
     const agent = await reachableAgent(req);
-    if (agent === null || !req.user?.id) return notFound(res);
+    if (agent === null) return notFound(res);
+    // A support gemie takes words and nothing else (`lib/support/guarded-entry.ts`), whoever asks.
+    if (supportTenantGrant(agent.capabilityGrants) !== null) {
+      return res.json({ features: GATED_FEATURES.map((key) => ({ key, state: 'locked' })) });
+    }
+    if (!req.user?.id) return notFound(res);
     const features = await readAgentFeatures(agent, {
       accountId: req.user.id,
       runId: randomUUID(),

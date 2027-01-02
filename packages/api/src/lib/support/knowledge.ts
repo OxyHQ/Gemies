@@ -112,7 +112,7 @@ export function resetKnowledgeCache(): void {
   loading.clear();
 }
 
-/** The language the feed is asked for: the primary subtag of the widget's locale. */
+/** The language the feed is asked for: the primary subtag of the chat's locale. */
 function languageOf(locale: string | undefined): string {
   const primary = (locale ?? 'en').split(/[-_]/)[0]?.toLowerCase() ?? 'en';
   return /^[a-z]{2,3}$/.test(primary) ? primary : 'en';

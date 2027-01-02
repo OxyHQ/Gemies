@@ -230,6 +230,10 @@ carries exactly one account (`lib/agent/turn-funding.ts`).
   them through `PATCH /agents/:id/telegram-bot`). Otherwise the bot tells the person it is not
   available, and says whether that is a missing permission or missing credit.
 
+- **A support gemie's turns — Gemies pays**, whoever is asking
+  ([ADR 0054](./adr/0054-a-support-gemie-answers-people-with-no-account.md)). Nothing is reserved; the
+  tenant's daily token budget bounds it.
+
 An agent's account is never provisioned with the free allowance: its balance
 arrives only by an explicit transfer from its owner, so N agents never become
 300N free credits a day. No transfer path exists yet, so in practice the owner
@@ -478,6 +482,13 @@ do anything. `RETIRED_CAPABILITY_FAMILIES` names them so the wire can drop an
 echoed one instead of refusing the whole save, the reader ignores them, and
 migration 0071 (post phase) removed them from `agents.capability_grants`.
 `plan` keeps its checklist on the session row.
+
+`support:<tenant>` is an **operator grant**, outside the vocabulary: only a migration
+writes it, the wire refuses it, and an edit neither adds nor removes it. A gemie that holds
+it is that tenant's customer support. It gets the tenant's two support tools and no others,
+may be reached by a visitor with no account, and answers only through the guarded entry
+([Customer support](./customer-support.md)). Groups, threads, tasks, hires and messages from
+other gemies cannot run it.
 
 ### The agent's computer (`computer`)
 

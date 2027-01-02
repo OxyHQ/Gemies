@@ -255,6 +255,11 @@ export async function buildChatRequestContext(
   globalTimer: NodeJS.Timeout,
   aliaRequestId?: string,
   signal?: AbortSignal,
+  /**
+   * The owner of a support gemie's turn (`lib/support/guarded-entry.ts`). Nobody is present in it as
+   * far as this function is concerned: no credits, memory, profile, plan or skills are theirs to use.
+   */
+  guardedOwnerId?: string,
 ): Promise<ChatRequestContext | null> {
   const body = req.body;
   const machineTurn = admitMachineTurn(req);
@@ -472,7 +477,8 @@ export async function buildChatRequestContext(
   );
 
   // Verified channel binding supplies local identity, never a direct session.
-  const localAccountId = req.user?.id ?? req.channelContext?.accountId;
+  const localAccountId =
+    guardedOwnerId === undefined ? (req.user?.id ?? req.channelContext?.accountId) : undefined;
   let autonomyRuntime: AutonomyRuntimeContext | null = null;
   // What was learned about the person ("Priority learnings") is about them: a turn with
   // personalization off reads none of it, as it reads no memory.
@@ -488,7 +494,7 @@ export async function buildChatRequestContext(
   // is still the verified application in `req.serviceApp`. Calling it a direct
   // session would erase the application boundary and expose direct-only
   // context/tools to a machine caller.
-  const isDirectUserSession = !!req.user && !req.serviceApp;
+  const isDirectUserSession = guardedOwnerId === undefined && !!req.user && !req.serviceApp;
   const isDelegatedServiceSession =
     !!req.user?.id && !!req.serviceApp && req.serviceActingAs?.userId === req.user.id;
 
@@ -555,9 +561,10 @@ export async function buildChatRequestContext(
       return null;
     }
     if (
-      (!isDirectUserSession && !isDelegatedServiceSession && !req.channelContext) ||
-      !localAccountId ||
-      (channelGemieId !== undefined && body.agentId !== channelGemieId)
+      guardedOwnerId === undefined &&
+      ((!isDirectUserSession && !isDelegatedServiceSession && !req.channelContext) ||
+        !localAccountId ||
+        (channelGemieId !== undefined && body.agentId !== channelGemieId))
     ) {
       res.status(404).json({
         error: {
@@ -986,6 +993,7 @@ export async function buildChatRequestContext(
     requestedAgentId,
     channelGemieId,
     surfaceApplicationId,
+    ...(guardedOwnerId === undefined ? {} : { guardedOwnerId }),
     loadUserMemory: personalization,
   };
   const turnGemie = resolveTurnGemie(identity);

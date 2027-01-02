@@ -1,29 +1,27 @@
 /**
  * The tenants of Gemies customer support.
  *
- * One backend serves many products' widgets (`@oxyhq/support`, `X-Support-Tenant`). A tenant is a
- * row of this registry, in code: what is its help centre, who answers its email, which browser
- * origins may embed its widget, and how much the assistant may spend on a turn. Nothing here is
+ * One backend serves many products' support (`X-Support-Tenant`). A tenant is a row of this registry,
+ * in code: what is its help centre, who answers its email, which browser origins a visitor may write
+ * from, and how much its gemie may spend on a turn. Nothing here is
  * configured from the environment: a tenant is added by a reviewed change, and its limits are
  * code constants like every other limit in this API.
  *
  * `powerLevel` is a Kaana power level, never a model id (`docs/model-abstraction.mdx`).
  */
-import { type AvatarCharacter, avatarCharacterFor } from '@oxy.so/contracts';
 import type { PowerLevel } from '../models/power-levels.js';
 
 /**
- * The name of Oxy's support gemie. The ONE place it is written: the system prompt, the widget's
- * header, greeting and labels (served by `GET /support/identity`), the inbox's sender label and the
- * tests all read it from here, so renaming her is this line alone. Once her Oxy account exists the
- * account's own display name wins over this one (`routes/support.ts`, identity); this is what she is
- * called until then, and what a deployment that cannot reach Oxy falls back to.
+ * The name of Oxy's support gemie where there is no account to ask: the words a limit or a refusal is
+ * said in, the sender label of the staff inbox and the tickets. What a person sees on her chat, and
+ * what she calls herself, is her Oxy account's name, like every gemie's.
  */
 export const SUPPORT_GEMIE_NAME = 'Oxana';
 
 /**
  * Oxana's `agents` row (migration 0215): an ordinary gemie, seeded the way Alia's was (0135) until
- * Oxy mints her account. Matched by this id, never by her name.
+ * Oxy mints her account (`seed.ts`). What makes her a support gemie is her `support:oxy` grant, never
+ * this id: it only says which gemie a visitor's session is for.
  */
 export const OXANA_GEMIE_ID = '01a2d51f-01f7-759f-9ca5-06c6d1582b0d';
 
@@ -64,19 +62,11 @@ export interface SupportTenant {
   gemie: {
     /** Its `agents` row. */
     agentId: string;
-    /**
-     * What she looks like, picked by the same mechanism as every gemie's (`avatarCharacterFor`, of
-     * her id) and stored on her row (migration 0215). The Gemies apps draw it with Bloom's
-     * `AgentAvatar`, painted in her account's colour.
-     */
-    character: AvatarCharacter;
-    /** Her colour (an account's `User.color`, as a hex) for a surface that cannot draw the character. */
-    accentColor: string;
   };
   /**
    * The tenant's Cloudflare Turnstile site key (public), or null while none exists. With no key,
    * or without the server's secret, a visitor cannot start an anonymous chat: there is no bypass,
-   * and the widget offers the human inbox instead (`lib/support/session.ts`).
+   * and the page offers the human inbox instead (`lib/support/session.ts`).
    */
   turnstileSiteKey: string | null;
   /**
@@ -89,7 +79,7 @@ export interface SupportTenant {
   dailyTokenBudget: number;
   /** Refusals of off-topic requests per address or session per day: flagged at, blocked at. */
   offTopic: { flagAt: number; blockAt: number };
-  /** Exact origins that may embed the widget; localhost is added outside production. */
+  /** Exact origins a visitor may write from; localhost is added outside production. */
   allowedOrigins: readonly string[];
   anonymous: SupportLimits;
   signedIn: SupportLimits;
@@ -100,11 +90,7 @@ const OXY: SupportTenant = {
   name: 'Oxy',
   knowledgeApiUrl: 'https://website-api.oxy.so/api/support/knowledge',
   supportEmail: 'support@oxy.so',
-  gemie: {
-    agentId: OXANA_GEMIE_ID,
-    character: avatarCharacterFor(OXANA_GEMIE_ID),
-    accentColor: '#7c3aed',
-  },
+  gemie: { agentId: OXANA_GEMIE_ID },
   turnstileSiteKey: null,
   accountTools: false,
   dailyTokenBudget: 5_000_000,
@@ -167,7 +153,7 @@ export function isKnownSupportOrigin(origin: string): boolean {
   return false;
 }
 
-/** Whether `origin` may embed this tenant's widget. */
+/** Whether a visitor of this tenant may write from `origin`. */
 export function tenantAllowsOrigin(tenant: SupportTenant, origin: string): boolean {
   if (allowsLocalOrigins() && LOCAL_ORIGIN.test(origin)) return true;
   return tenant.allowedOrigins.includes(origin);

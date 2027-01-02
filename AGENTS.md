@@ -38,7 +38,7 @@ bun run dev:api                                       # también dev:app, dev:in
 - Índice: [`docs/index.mdx`](./docs/index.mdx). Quién actúa: [`docs/actors.mdx`](./docs/actors.mdx). Decisiones vinculantes: [`docs/adr/`](./docs/adr).
 - Reglas completas con su porqué: [`docs/agent-rules.md`](./docs/agent-rules.md).
 - Chat/SSE: [`docs/chat-runtime.mdx`](./docs/chat-runtime.mdx). Tiempo real (un socket, eventos, escribiendo…): [`docs/realtime.mdx`](./docs/realtime.mdx). Agentes: [`docs/agents.md`](./docs/agents.md). Tareas: [`docs/proactive-intelligence.md`](./docs/proactive-intelligence.md). Llamadas de un gemie (herramienta `calls`): [`docs/calls-api.md`](./docs/calls-api.md). Memoria: [`docs/memory-system.md`](./docs/memory-system.md). Despliegue: [`docs/deployment.md`](./docs/deployment.md).
-- Soporte al cliente de los productos de Oxy (widget React y `<script>` con Shadow DOM sobre un gemie): [`packages/support`](./packages/support/README.md) (`@oxyhq/support`); su backend (`/support/*`, inquilinos, visitantes sin sesión, escrituras con confirmación): [`docs/customer-support.md`](./docs/customer-support.md).
+- Soporte al cliente de los productos de Oxy: Oxana, un gemie normal con un permiso de operador (`support:<inquilino>`) que atiende por el motor de chat de siempre, también a visitantes sin cuenta (ADR 0054); `/support/*` es la sesión del visitante, el paso a una persona y la bandeja del equipo: [`docs/customer-support.md`](./docs/customer-support.md).
 - Cómo actúa Gemies por las personas en Oxy (sin permisos ni tareas): [`docs/requester-authority.md`](./docs/requester-authority.md).
 
 ## Convenciones que difieren de lo habitual

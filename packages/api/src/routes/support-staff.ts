@@ -1,5 +1,5 @@
 /**
- * The human side of support: the inbox the people behind `support@oxy.so` and the widget work in.
+ * The human side of support: the inbox the people behind `support@oxy.so` and the support chat work in.
  *
  * `/support/staff/*`, called from Oxy's admin with the staff member's own Oxy session.
  *

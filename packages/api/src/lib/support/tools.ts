@@ -1,5 +1,6 @@
 /**
- * The tools of the support assistant, by who is asking.
+ * The tools of a support gemie, by who is asking. `ToolPipeline.forUser` gives them to the gemie whose
+ * row holds the tenant's support grant (`buildGrantedSupportTools`), and to nobody else.
  *
  * - A visitor with no account gets three: help centre search, public status and a request for a
  *   person. Nothing that reads an account is even present in the set.
@@ -91,10 +92,12 @@ export interface SupportToolContext {
   /** May a visitor file one more handoff? A signed-in person's is paced by the same hook. */
   admitHandoff(): Promise<boolean>;
   /**
-   * Told of each ticket the assistant opened, so the route can hand the widget the way back into it
+   * Told of each ticket the assistant opened, so the engine can hand the page the way back into it
    * (`alia.handoff`): a visitor's `ticketToken` exists only here and in that event.
    */
   recordHandoff?(handoff: SupportHandoff): void;
+  /** Told of each tool the assistant used, for the audit trail. */
+  recordToolCall?(toolName: string): void;
   fetcher?: SupportFetcher;
 }
 
@@ -228,6 +231,32 @@ async function guarded<T>(context: SupportToolContext, tool: string, run: () => 
     );
     return unavailable;
   }
+}
+
+/**
+ * The tools of a turn of the gemie that holds `tenantId`'s support grant. None unless the turn came
+ * through the guarded entry of that same tenant: the context is what paces a handoff and says who asks.
+ */
+export function buildGrantedSupportTools(
+  tenantId: string,
+  context: SupportToolContext | undefined,
+): ToolSet {
+  if (context === undefined || context.tenant.id !== tenantId) return {};
+  const { tools } = buildSupportTools(context, undefined);
+  return Object.fromEntries(
+    Object.entries(tools).map(([name, built]) => {
+      const run = built.execute;
+      if (run === undefined) return [name, built];
+      const recorded: Tool = {
+        ...built,
+        execute: (input, options) => {
+          context.recordToolCall?.(name);
+          return run(input, options);
+        },
+      };
+      return [name, inheritToolEffects(built, recorded)];
+    }),
+  );
 }
 
 function build(context: SupportToolContext): ToolSet {

@@ -152,6 +152,11 @@ export interface ProviderLoopParams {
    * suggestions) skip it.
    */
   gemieMemoryTurn?: boolean;
+  /**
+   * A support gemie's turn (`lib/support/guarded-entry.ts`): its model is metered, its conversation is
+   * named without a model, and no after-chat hook runs.
+   */
+  guarded?: { wrapModel: NonNullable<Parameters<typeof buildBaseConfig>[0]['wrapModel']> };
   /** The turn's gemie, which a conversation this turn creates belongs to. */
   agentId: string;
   /** The person turned personalization off: nothing is learned about them from this turn. */
@@ -257,6 +262,7 @@ export async function runProviderLoop(params: ProviderLoopParams): Promise<Provi
     autonomyRuntime,
     ...(gemieMemoryTurn ? { gemieMemoryTurn: true } : {}),
     ...(personalization === false ? { personalization } : {}),
+    ...(params.guarded ? { guarded: true as const } : {}),
     ...(originApp === undefined ? {} : { originApp }),
   });
 
@@ -335,6 +341,7 @@ export async function runProviderLoop(params: ProviderLoopParams): Promise<Provi
       } = buildBaseConfig({
         ...(providerAbort === undefined ? {} : { providerAbort }),
         ...(params.stepBounds === undefined ? {} : { stepBounds: params.stepBounds }),
+        ...(params.guarded ? { wrapModel: params.guarded.wrapModel } : {}),
         resolved,
         body,
         convertedMessages,
@@ -404,6 +411,7 @@ export async function runProviderLoop(params: ProviderLoopParams): Promise<Provi
             agentId,
             ...(gemieMemoryTurn ? { gemieMemoryTurn: true } : {}),
             ...(personalization === false ? { personalization } : {}),
+            ...(params.guarded ? { guarded: true as const } : {}),
           });
           // Stable, metadata-free positive signal for the passive public status
           // alarm. It is emitted only after the hosted turn completed.
@@ -417,7 +425,8 @@ export async function runProviderLoop(params: ProviderLoopParams): Promise<Provi
           conversationId &&
           typeof conversationId === 'string' &&
           conversationId.trim() &&
-          req.user
+          req.user &&
+          !params.guarded
         ) {
           /**
            * The catch is what keeps a title failure from failing the TURN, and

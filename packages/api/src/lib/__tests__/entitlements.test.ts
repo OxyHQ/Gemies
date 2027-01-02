@@ -501,7 +501,7 @@ describe('the product runtime still runs the check (#139 ws6)', () => {
     expect(route).toContain(snippet('export const handleChatCompletions'));
     expect(route).toContain(
       snippet(
-        'const ctx = await buildChatRequestContext(req, res, sse, globalTimer, requestId, providerAbort.signal);',
+        'const ctx = await buildChatRequestContext(req, res, sse, globalTimer, requestId, providerAbort.signal, guarded?.ownerId);',
       ),
     );
     expect(route).toContain(snippet('if (!ctx) return;'));
