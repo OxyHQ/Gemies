@@ -45,6 +45,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { useWindowDimensions, View, StyleSheet } from 'react-native';
 import { errorMessage as getErrorMessage, errorCode } from '@/shared/api/error-utils';
+import { checkoutFailureKey } from '@/features/billing/model/checkout-failure';
 function buildTiers(apiPlans: SubscriptionPlan[], t: (key: string) => string): PricingTier[] {
   return apiPlans.map((plan, index) => ({
     id: plan.id,
@@ -90,6 +91,7 @@ function SubscribeContent() {
   const [country, setCountry] = useState('');
   const [loadingPlanId, setLoadingPlanId] = useState<string>();
   const [paymentReview, setPaymentReview] = useState(false);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [isMounted, setIsMounted] = useState(false);
 
   const locale = useI18nStore((s) => s.locale);
@@ -233,6 +235,7 @@ function SubscribeContent() {
       return;
     }
     setPaymentReview(false);
+    setCheckoutError(null);
     setLoadingPlanId(planId);
     try {
       const { url } = await checkoutMutation.mutateAsync({
@@ -255,11 +258,16 @@ function SubscribeContent() {
           toast.error(t('subscribe.countryUnavailable'));
           return;
         }
-        toast.error(
-          needsReview
-            ? t('subscribe.paymentReview')
-            : getErrorMessage(error) || t('subscribe.failedCheckout'),
-        );
+        // Said twice on purpose: the toast passes, and the line under the toggle stays until the
+        // next attempt, so a refused checkout is never a button that silently does nothing.
+        const key = checkoutFailureKey(error);
+        const failure = needsReview
+          ? t('subscribe.paymentReview')
+          : key === 'subscribe.failedCheckout'
+            ? getErrorMessage(error) || t(key)
+            : t(key);
+        setCheckoutError(failure);
+        toast.error(failure);
       }
     } finally {
       if (isCurrent()) setLoadingPlanId(undefined);
@@ -298,6 +306,12 @@ function SubscribeContent() {
           {tiers.length > 0 && (
             <View style={styles.oxyOneNotice}>
               <Text>{t('subscribe.oxyOneNotice')}</Text>
+            </View>
+          )}
+
+          {checkoutError !== null && (
+            <View style={styles.checkoutError} accessibilityRole="alert">
+              <Text>{checkoutError}</Text>
             </View>
           )}
 
@@ -356,7 +370,14 @@ function SubscribeContent() {
           )}
 
           <InfoBanners t={t} />
-          <PageFooter t={t} />
+          <PageFooter
+            t={t}
+            onManageBilling={
+              nativePlan
+                ? () => void Linking.openURL('https://accounts.oxy.so/payments')
+                : undefined
+            }
+          />
         </View>
       </ScreenScrollView>
     </Screen>
@@ -368,6 +389,7 @@ const styles = StyleSheet.create({
   hero: { alignItems: 'center', paddingHorizontal: 24, paddingTop: 8, paddingBottom: 32 },
   paymentReview: { alignItems: 'center', gap: 8, paddingBottom: 24 },
   nativePlan: { alignItems: 'center', paddingBottom: 24 },
+  checkoutError: { alignItems: 'center', paddingHorizontal: 24, paddingBottom: 16 },
   oxyOneNotice: { alignItems: 'center', paddingHorizontal: 24, paddingBottom: 24 },
   countryField: { alignItems: 'center', gap: 4, paddingTop: 16 },
 });
