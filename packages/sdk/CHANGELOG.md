@@ -1,5 +1,11 @@
 # @gemies/sdk
 
+## 10.24.1
+
+- `@gemies/sdk/ask`, `/ask/lean` and `/ask/text` now show the sheet as soon as its module
+  arrives, avoiding React 19's delay on first open. `preload={false}` keeps the module
+  out of startup. A failed background load can be retried on the next press.
+
 ## 10.24.0
 
 - `useAskGemie()` offers `askDraft(text)` and `canSuggestDraft` on every Ask entry, including

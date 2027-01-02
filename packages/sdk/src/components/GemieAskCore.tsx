@@ -114,7 +114,7 @@ interface Session {
   presented: boolean;
 }
 
-/** The sheet a provider mounts: `GemieAskSheet`, imported statically or behind `lazy` + `Suspense`. */
+/** The sheet a provider mounts: `GemieAskSheet`, imported statically or by a deferred entry. */
 export type AskSheetComponent = ComponentType<
   GemieAskSheetProps & RefAttributes<GemieChatSheetRef>
 >;
