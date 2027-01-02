@@ -72,3 +72,22 @@ export function hasInvisibleText(input: string): boolean {
   INVISIBLE.lastIndex = 0;
   return found;
 }
+
+/**
+ * A message body somebody wrote (a customer, a staff member, an email), kept as they wrote it
+ * line by line: invisible and control characters go, line endings become `\n`, runs of blank lines
+ * shrink to one and trailing spaces go. Unlike {@link untrustedPlainText} it neither collapses
+ * lines nor removes tag-shaped text, because it is shown as text and never read as structure.
+ * Longer than `maxLength` is cut with an ellipsis.
+ */
+export function untrustedMultilineText(input: unknown, maxLength: number): string {
+  if (typeof input !== 'string') return '';
+  const text = input
+    .replace(/\r\n?|\u2028|\u2029/g, '\n')
+    .replace(INVISIBLE, '')
+    .replace(/[ \t]+$/gm, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  if (text.length <= maxLength) return text;
+  return `${text.slice(0, Math.max(0, maxLength - 1)).trimEnd()}…`;
+}

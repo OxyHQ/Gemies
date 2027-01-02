@@ -7,7 +7,7 @@
  * lost effect, and a rollback leaves no row at all.
  */
 
-export const EFFECT_KINDS = ['credit.settle', 'notification.send'] as const;
+export const EFFECT_KINDS = ['credit.settle', 'notification.send', 'support.email.send'] as const;
 export type EffectKind = (typeof EFFECT_KINDS)[number];
 
 export const EFFECT_STATUSES = ['pending', 'processing', 'done', 'dead_letter'] as const;
@@ -59,7 +59,15 @@ export interface NotificationSendEffect {
   conversationId: string;
 }
 
+/** A staff reply to mail out: the row carries ids, never the reply's text. */
+export interface SupportEmailSendEffect {
+  tenantId: string;
+  ticketId: string;
+  messageId: string;
+}
+
 export interface EffectPayloads {
   'credit.settle': CreditSettleEffect;
   'notification.send': NotificationSendEffect;
+  'support.email.send': SupportEmailSendEffect;
 }

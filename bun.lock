@@ -317,7 +317,7 @@
     },
     "packages/support": {
       "name": "@oxyhq/support",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "devDependencies": {
         "@gemies/sdk": "workspace:*",
         "@types/node": "^26.6.12",

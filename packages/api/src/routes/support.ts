@@ -29,7 +29,6 @@ import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import cors from 'cors';
-import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 import express, {
   type NextFunction,
   type Request,
@@ -40,6 +39,10 @@ import express, {
 import { z } from 'zod';
 import { getDb } from '../db/index.js';
 import { createSupportTicket, insertSupportAuditLog } from '../db/support/supportRepository.js';
+import { createSupportInboundEmailRouter } from './support-inbound-email.js';
+import { createSupportStaffRouter, type SupportStaffDeps } from './support-staff.js';
+import { createSupportTicketsRouter } from './support-tickets.js';
+import { hashTicketToken, newTicketToken } from '../lib/support/ticket-access.js';
 import { log } from '../lib/logger.js';
 import {
   boundMessages,
@@ -49,16 +52,19 @@ import {
   type SupportModelFactory,
 } from '../lib/support/runtime.js';
 import { oxyAccountPort, type SupportAccountPort } from '../lib/support/oxy-account.js';
-import { admitSupportRequest, type SupportRateSubject } from '../lib/support/rate-limit.js';
-import {
-  findSupportTenant,
-  isKnownSupportOrigin,
-  type SupportTenant,
-  tenantAllowsOrigin,
-} from '../lib/support/tenants.js';
-import type { SupportActor, SupportStore } from '../lib/support/tools.js';
+import { admitSupportRequest } from '../lib/support/rate-limit.js';
+import { isKnownSupportOrigin } from '../lib/support/tenants.js';
+import type { SupportStore } from '../lib/support/tools.js';
 import { untrustedPlainText } from '../lib/untrusted-text.js';
-import { authenticateToken } from '../middleware/auth.js';
+import {
+  actorOf,
+  addressCeiling,
+  fail,
+  identify,
+  resolveTenant,
+  retryAfter,
+  subjectsOf,
+} from '../lib/support/http.js';
 
 /* -------------------------------------------------------------------------- */
 /*  CORS                                                                       */
@@ -74,7 +80,13 @@ export const supportCors: RequestHandler = cors({
   origin: (origin, callback) =>
     callback(null, origin === undefined || isKnownSupportOrigin(origin)),
   methods: ['GET', 'POST', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'Accept', 'X-Support-Tenant'],
+  allowedHeaders: [
+    'Content-Type',
+    'Authorization',
+    'Accept',
+    'X-Support-Tenant',
+    'X-Support-Ticket-Token',
+  ],
   maxAge: 7200,
   optionsSuccessStatus: 204,
 });
@@ -170,107 +182,6 @@ const handoffBodySchema = z.object({
   transcript: z.array(wireMessageSchema).max(30).default([]),
 });
 
-function fail(res: Response, status: number, error: string, message: string, extra = {}) {
-  res.status(status).json({ error, message, ...extra });
-}
-
-function retryAfter(res: Response, seconds: number) {
-  res.setHeader('Retry-After', String(seconds));
-  fail(res, 429, 'rate_limited', 'Too many requests. Try again later.', {
-    retryAfterSeconds: seconds,
-  });
-}
-
-/** The tenant a request names, whose origins admit the browser that sent it. */
-function resolveTenant(req: Request, res: Response, bodyTenant: string): SupportTenant | null {
-  const header = req.get('x-support-tenant');
-  const tenant = findSupportTenant(header ?? bodyTenant);
-  if (!tenant || (header !== undefined && header !== bodyTenant)) {
-    fail(res, 400, 'unknown_tenant', 'This support widget is not set up for that product.');
-    return null;
-  }
-  const origin = req.get('origin');
-  if (origin !== undefined && !tenantAllowsOrigin(tenant, origin)) {
-    fail(res, 403, 'origin_not_allowed', 'This site may not embed that product’s support.');
-    return null;
-  }
-  return tenant;
-}
-
-/**
- * The person behind the request, or `null` for a visitor. A credential that is present must be
- * valid (`authenticateToken` answers 401 itself); one that is not a person's is refused.
- */
-const identify: RequestHandler = (req, res, next) => {
-  const presented = req.headers.authorization;
-  if (presented === undefined) return next();
-  if (!/^Bearer\s+\S+$/i.test(presented) || /^Bearer\s+oxy_sk_/i.test(presented)) {
-    fail(res, 401, 'invalid_credential', 'Sign in again to continue.');
-    return;
-  }
-  authenticateToken(req, res, (error?: unknown) => {
-    if (error) return next(error);
-    if (!req.user?.id || req.serviceApp || req.channelContext) {
-      fail(res, 401, 'invalid_credential', 'Sign in again to continue.');
-      return;
-    }
-    next();
-  });
-};
-
-function nameOf(user: NonNullable<Request['user']>): string | null {
-  const name = user.name;
-  if (typeof name === 'string') return name;
-  if (name && typeof name === 'object') {
-    const { displayName, full } = name as { displayName?: unknown; full?: unknown };
-    if (typeof displayName === 'string') return displayName;
-    if (typeof full === 'string') return full;
-  }
-  return null;
-}
-
-/** The actor is the verified account and nothing a body or a model says. */
-function actorOf(req: Request): SupportActor | null {
-  const user = req.user;
-  if (!user?.id) return null;
-  return {
-    userId: user.id,
-    name: nameOf(user),
-    username: typeof user.username === 'string' ? user.username : null,
-    email: typeof user.email === 'string' ? user.email : null,
-  };
-}
-
-function subjectsOf(
-  req: Request,
-  actor: SupportActor | null,
-  sessionId: string,
-): SupportRateSubject[] {
-  if (actor) return [{ kind: 'user', id: actor.userId }];
-  return [
-    { kind: 'ip', id: req.ip ?? 'unknown' },
-    { kind: 'session', id: sessionId },
-  ];
-}
-
-/**
- * A coarse ceiling per address, before anything else is done for the request: it covers the
- * credential check (`identify`) and the body work, which the finer pacing below (per session, per
- * account, daily; `lib/support/rate-limit.ts`, shared across tasks) only reaches after. It is
- * per process and generous on purpose: a shared office address is many people, and what it must
- * stop is a flood, not a busy NAT.
- */
-function addressCeiling(limit: number) {
-  return rateLimit({
-    windowMs: 60_000,
-    limit,
-    standardHeaders: 'draft-7',
-    legacyHeaders: false,
-    keyGenerator: (req) => ipKeyGenerator(req.ip ?? ''),
-    handler: (_req, res) => retryAfter(res, 60),
-  });
-}
-
 /* -------------------------------------------------------------------------- */
 /*  The router                                                                 */
 /* -------------------------------------------------------------------------- */
@@ -283,6 +194,10 @@ export interface SupportRouterDeps {
   /** The script candidates, for a test. */
   embedCandidates?: readonly string[];
   fetcher?: Parameters<typeof runSupportTurn>[0]['fetcher'];
+  /** Staff inbox seams, for a test. */
+  staff?: SupportStaffDeps;
+  /** Oxy's service-identity check for `/support/inbound-email`, for a test. */
+  authenticateInbound?: RequestHandler;
 }
 
 export function databaseSupportStore(): SupportStore {
@@ -324,7 +239,18 @@ export function createSupportRouter(deps: SupportRouterDeps = defaultDeps()): Ro
 
   router.get('/embed.js', serveEmbed(deps.embedCandidates));
 
+  // Server to server, from Oxy's mail server: not a browser route, so no CORS, and its own body limit.
+  router.use(
+    '/inbound-email',
+    createSupportInboundEmailRouter(
+      deps.authenticateInbound ? { authenticate: deps.authenticateInbound } : {},
+    ),
+  );
+
   router.use(supportCors);
+  // The staff inbox and a customer's way back into a request (`support-staff.ts`, `support-tickets.ts`).
+  router.use('/staff', createSupportStaffRouter(deps.staff));
+  router.use('/tickets', createSupportTicketsRouter());
   router.use(express.json({ limit: '256kb' }));
 
   router.post(
@@ -440,6 +366,9 @@ export function createSupportRouter(deps: SupportRouterDeps = defaultDeps()): Ro
               ...result.approval,
             });
           }
+          for (const handoff of result.handoffs) {
+            stream.event('alia.handoff', { ...handoff, conversationId });
+          }
           for (const name of new Set(result.toolsCalled)) {
             await store
               .audit({
@@ -514,6 +443,8 @@ export function createSupportRouter(deps: SupportRouterDeps = defaultDeps()): Ro
         );
         if (!admission.allowed) return retryAfter(res, admission.retryAfterSeconds);
 
+        // A visitor's way back into the ticket: shown once, kept by the widget for the tab, stored hashed.
+        const ticketToken = actor ? null : newTicketToken();
         const transcript = body.transcript
           .filter((message) => message.content.length <= limits.maxMessageChars)
           .map((message) => ({
@@ -540,6 +471,7 @@ export function createSupportRouter(deps: SupportRouterDeps = defaultDeps()): Ro
             aiNoticeVersion: body.aiNoticeVersion,
             locale: body.locale,
             clientContext: body.clientContext ? untrustedPlainText(body.clientContext, 200) : null,
+            customerTokenHash: ticketToken ? hashTicketToken(ticketToken) : null,
           },
           transcript,
           {
@@ -554,6 +486,7 @@ export function createSupportRouter(deps: SupportRouterDeps = defaultDeps()): Ro
           ok: true,
           ticketId: ticket.id,
           status: 'open',
+          ticketToken,
           ...(body.conversationId ? { conversationId: body.conversationId } : {}),
         });
       } catch (error) {
