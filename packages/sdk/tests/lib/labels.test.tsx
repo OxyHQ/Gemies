@@ -42,6 +42,22 @@ describe('chat labels', () => {
     expect(labels.t).toBe(DEFAULT_LABELS.t);
   });
 
+  it.each([
+    ['en-US', '2 sources'],
+    ['es-ES', '2 fuentes'],
+  ])(
+    'fills missing host keys from the active %s chat catalogue with their parameters',
+    (locale, expected) => {
+      const labels = read({
+        locale,
+        t: (key, params) => (key === 'hello' ? `Welcome, ${params?.name}` : key),
+      });
+      expect(labels.t('hello', { name: 'Luna' })).toBe('Welcome, Luna');
+      expect(labels.t('chat.bloom.sourceCount', { count: 2 })).toBe(expected);
+      expect(labels.t('unknown')).toBe('unknown');
+    },
+  );
+
   it('pluralise the counts the way the defaults promise', () => {
     expect(DEFAULT_LABELS.thoughtFor(12)).toBe('Thought for 12 seconds');
   });

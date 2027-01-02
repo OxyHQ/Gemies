@@ -136,6 +136,7 @@ export type { SpeechClipErrorCode } from './lib/speech-synthesis';
 export type {
   GemieAttachment,
   GemieSuggestion,
+  GemieWelcomeCard,
   ResearchProgress,
   ResearchSource,
   MessagePlan,

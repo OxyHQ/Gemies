@@ -208,7 +208,16 @@ export function GemieChatLabelsProvider({
     const language = locale.toLowerCase().split('-')[0];
     const defaults = language === 'es' ? SPANISH_LABELS : DEFAULT_LABELS;
     const parent = inherited?.locale.toLowerCase().split('-')[0] === language ? inherited : null;
-    return { ...defaults, ...parent, ...labels };
+    const base = parent ?? defaults;
+    const translate = labels?.t;
+    if (!translate || translate === base.t) return { ...base, ...labels };
+    // Hosts can supply a partial catalogue without pulling the SDK dictionaries
+    // into their initial bundle. A missing key is resolved when the chat mounts.
+    const t: Translate = (key, params) => {
+      const text = translate(key, params);
+      return text === key ? base.t(key, params) : text;
+    };
+    return { ...base, ...labels, t };
   }, [inherited, labels]);
   return <LabelsContext.Provider value={value}>{children}</LabelsContext.Provider>;
 }

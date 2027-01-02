@@ -21,7 +21,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BREAKPOINTS } from '@oxy.so/bloom/styles';
 import { GemieChatLabelsProvider, type GemieChatLabels, useLabels } from '../lib/labels';
 import type { AskLauncher, AskLauncherOrigin } from './ask-launcher';
-import type { AskMode, AskSessionControls } from './ask-session';
+import type { AskMode, AskSession, AskSessionControls } from './ask-session';
 import type { GemieToolRenderers } from '../lib/tool-renderers';
 import type { GemieChartCards } from './charts/chart-cards';
 import { useShareHandler } from '../hooks/useShareHandler';
@@ -122,6 +122,8 @@ export interface GemieChatSheetProps {
   onDismiss?: () => void;
   /** Internal. The Ask provider supplies one account-scoped launcher for Alia. */
   launcher?: AskLauncher;
+  /** Internal. Only the main Ask sheet can substitute a scrolling welcome stack. */
+  renderWelcomeCards?: AskSession['renderWelcomeCards'];
 }
 
 export interface GemieChatSheetRef {
@@ -148,7 +150,14 @@ export const GemieChatSheet = forwardRef<GemieChatSheetRef, GemieChatSheetProps>
       <LabelsProvider labels={props.labels}>
         <GemieChatSheetBody
           {...props}
-          {...(support ? { onShare: undefined, voice: false, launcher: undefined } : {})}
+          {...(support
+            ? {
+                onShare: undefined,
+                voice: false,
+                launcher: undefined,
+                renderWelcomeCards: undefined,
+              }
+            : {})}
           ref={ref}
         />
       </LabelsProvider>
@@ -188,6 +197,7 @@ const GemieChatSheetBody = forwardRef<GemieChatSheetRef, Omit<GemieChatSheetProp
       recentConversations = true,
       onDismiss,
       launcher,
+      renderWelcomeCards,
     },
     ref,
   ) => {
@@ -496,6 +506,7 @@ const GemieChatSheetBody = forwardRef<GemieChatSheetRef, Omit<GemieChatSheetProp
         {...(origin ? { origin } : {})}
         open={mounted && !minimized}
         detached={detached}
+        sizing={renderWelcomeCards ? 'fill' : undefined}
         scrollable={false}
         manualActivation
         animatedProgress={mainProgress}
@@ -539,6 +550,7 @@ const GemieChatSheetBody = forwardRef<GemieChatSheetRef, Omit<GemieChatSheetProp
               active: !conversation,
               controls: mainControls,
               render: main,
+              renderWelcomeCards,
             }}
             isFocused={!minimized && !conversation}
             chrome={

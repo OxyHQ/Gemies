@@ -286,6 +286,20 @@ it.each([null, 68])('renders the empty state without owning its host footer (%s)
 
 const CODE = '```ts\nconst answer = compute(input);\nconsole.log(answer);\n```';
 
+it('gives a scrolling welcome the Screen viewport without a centered wrapper or thread', () => {
+  const welcome = {
+    empty: <span data-testid="deck" />,
+    emptyOwnsViewport: true,
+  };
+  const result = mount({ ...welcome, messages: [] });
+  expect(result.root.findByType('span').props['data-testid']).toBe('deck');
+  expect(result.root.findAll((node) => (node.type as unknown) === 'View')).toHaveLength(0);
+  expect(result.root.findAll((node) => (node.type as unknown) === 'Thread')).toHaveLength(0);
+  update({ ...welcome, messages: fixture(2) });
+  expect(result.root.findAllByProps({ 'data-testid': 'deck' })).toHaveLength(0);
+  expect(result.root.findAll((node) => (node.type as unknown) === 'Thread')).toHaveLength(1);
+});
+
 /**
  * A thread as people actually have them: alternating turns across forty days,
  * answers of very different lengths, a code block every fifth answer, an image

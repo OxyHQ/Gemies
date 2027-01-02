@@ -63,6 +63,8 @@ export interface GemieAskProviderProps
   preload?: boolean;
   /** The lines offered over Alia's empty composer; an agent offers its own starters. */
   welcomeSuggestions?: GemieChatSheetProps['welcomeSuggestions'];
+  /** A stack of editable proposals in place of Alia's welcome lines. Only for the main Ask sheet. */
+  welcomeCards?: GemieAskSheetProps['welcomeCards'];
   children: ReactNode;
 }
 
@@ -129,7 +131,7 @@ export function createAskProvider(Sheet: AskSheetComponent, preload?: () => Prom
    * that configures the sheet and so sits above it — a host-tool executor that closes it.
    */
   return forwardRef<GemieAsk, GemieAskProviderProps>(function GemieAskProvider(
-    { agents, welcomeSuggestions, children, labels, preload: warm = true, ...sheet },
+    { agents, welcomeSuggestions, welcomeCards, children, labels, preload: warm = true, ...sheet },
     ref,
   ) {
     const { canUsePrivateApi, isPrivateApiPending, signIn, user } = useAuth();
@@ -300,6 +302,7 @@ export function createAskProvider(Sheet: AskSheetComponent, preload?: () => Prom
             onDraftReady={setDraftReady}
             onDismiss={dismissed}
             welcomeSuggestions={agent === undefined ? welcomeSuggestions : undefined}
+            welcomeCards={agent === undefined ? welcomeCards : undefined}
             // A different agent is a new sheet: the opening waits for that one to mount.
             opening={active?.opening ?? null}
             onOpened={opened}

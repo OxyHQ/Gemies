@@ -1,5 +1,14 @@
 # @gemies/sdk
 
+## 10.27.0
+
+- Partial host translations can return a missing key unchanged to use the chat’s active locale.
+- Ask providers accept localized `welcomeCards` for Alia. Opening the stack leaves the
+  keyboard closed. Choosing a card folds it and puts its prompt in the editable composer.
+  Cards stay readable while a draft is in progress, with insertion disabled.
+- Recent conversations share the stack's scroll area. Other agents keep their own welcome.
+  The stack loads with the Ask sheet and stays out of entries without an Ask provider.
+
 ## 10.26.0
 
 ### The chat dialog as a support desk: one gemie, for a visitor too

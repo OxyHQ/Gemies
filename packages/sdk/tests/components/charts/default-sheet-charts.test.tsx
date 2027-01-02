@@ -23,6 +23,7 @@ vi.mock('../../../src/components/GemieChatSheet', () => ({
   }),
 }));
 vi.mock('react-native', async () => ({ View: await element('View')() }));
+vi.mock('@oxy.so/bloom/suggestion-stack', () => ({ SuggestionStack: () => null }));
 vi.mock('../../../src/lib/labels', () => ({
   useLabels: () => ({ t: (key: string) => key }),
 }));

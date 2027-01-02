@@ -61,6 +61,8 @@ export interface UseChatComposerOptions {
   onSuggestionPicked: ((suggestion: GemieSuggestion) => void) | undefined;
   /** The sheet this chat is in: the composer takes focus once it is up. */
   presentedProgress: SharedValue<number> | undefined;
+  /** A sheet of readable proposals only opens the keyboard for an existing text draft. */
+  focusDraftOnly?: boolean;
 }
 
 /** A photo handed over as a `data:` URL, as the composer would hold it. */
@@ -103,6 +105,7 @@ export function useChatComposer({
   onSuggestionQuery,
   onSuggestionPicked,
   presentedProgress,
+  focusDraftOnly,
 }: UseChatComposerOptions) {
   const { isAuthenticated } = useGemieSession();
   const {
@@ -290,7 +293,9 @@ export function useChatComposer({
 
   // ── The field: focus, and its keys ──
   const inputRef = useRef<TextInputHandle | null>(null);
-  useFocusWhenPresented(presentedProgress, () => inputRef.current?.focus());
+  useFocusWhenPresented(presentedProgress, () => {
+    if (!focusDraftOnly || draft.text.length > 0) inputRef.current?.focus();
+  });
   // Starting an edit puts the caret in the composer that now holds the question: the Edit press
   // left focus on the row's button, so typing went nowhere and Escape could not reach the edit.
   const editingId = editing?.messageId;

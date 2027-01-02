@@ -137,10 +137,11 @@ describe('GemieChatSheet focus', () => {
     expect(source).toMatch(/presentedProgress=\{conversationProgress\}/);
   });
 
-  it('focuses the composer field when the sheet is up, and uses no timer to wait for it', () => {
+  it('focuses the composer on presentation unless reading proposals without a draft, without a timer', () => {
     expect(composer).toMatch(
-      /useFocusWhenPresented\(presentedProgress, \(\) => inputRef\.current\?\.focus\(\)\)/,
+      /useFocusWhenPresented\(presentedProgress, \(\) => \{\s*if \(!focusDraftOnly \|\| draft\.text\.length > 0\) inputRef\.current\?\.focus\(\)/,
     );
+    expect(content).toMatch(/focusDraftOnly: !!renderWelcomeCards/);
     expect(content).toMatch(/inputRef=\{composer\.inputRef\}/);
     expect(read('../hooks/useFocusWhenPresented.ts')).not.toMatch(
       /setTimeout|requestAnimationFrame/,
