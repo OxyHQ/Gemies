@@ -26,9 +26,10 @@ describe('who answers it', () => {
     addEventListener: (_: string, listener: never) => listeners.add(listener),
     removeEventListener: (_: string, listener: never) => listeners.delete(listener),
   };
-  const press = () => {
+  const press = (mac = false) => {
     const preventDefault = vi.fn();
-    for (const listener of listeners) listener(key({ preventDefault }));
+    for (const listener of listeners)
+      listener(key({ preventDefault, ctrlKey: !mac, metaKey: mac }));
     return preventDefault;
   };
   function Chat({ open }: { open: (() => void) | undefined }) {
@@ -48,25 +49,33 @@ describe('who answers it', () => {
   afterEach(() => {
     for (const renderer of renderers) act(() => renderer.unmount());
     renderers = [];
+    vi.unstubAllGlobals();
   });
 
-  it('is the chat on top, and the one under it once that closes', () => {
-    const screen = vi.fn();
-    const sheet = vi.fn();
-    mount(screen);
-    const top = mount(sheet);
+  it.each(['Linux', 'MacIntel'])(
+    'on %s, answers in the top chat and then the one under it once that closes',
+    (platform) => {
+      vi.stubGlobal('navigator', { platform });
+      const mac = platform === 'MacIntel';
+      const screen = vi.fn();
+      const sheet = vi.fn();
+      mount(screen);
+      const top = mount(sheet);
 
-    expect(press()).toHaveBeenCalledTimes(1);
-    expect([screen.mock.calls.length, sheet.mock.calls.length]).toEqual([0, 1]);
+      expect(press(!mac)).not.toHaveBeenCalled();
+      expect(press(mac)).toHaveBeenCalledTimes(1);
+      expect([screen.mock.calls.length, sheet.mock.calls.length]).toEqual([0, 1]);
 
-    act(() => top.unmount());
-    renderers.pop();
-    press();
-    expect(screen).toHaveBeenCalledTimes(1);
-  });
+      act(() => top.unmount());
+      renderers.pop();
+      expect(press(mac)).toHaveBeenCalledTimes(1);
+      expect(screen).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it('is left to the browser while the chat offers no find', () => {
     mount(undefined);
     expect(press()).not.toHaveBeenCalled();
+    expect(press(true)).not.toHaveBeenCalled();
   });
 });
