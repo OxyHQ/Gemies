@@ -4,6 +4,8 @@
  * - `GET /mcp/registry` — the store, a page at a time: the curated entries this
  *   deployment can connect and the servers synced from the official MCP Registry
  *   (`lib/connector-catalogue/`), searched, filtered and sorted, with their logos.
+ *   PUBLIC: the listing is the same for everyone (names, icons, descriptions, badges) and holds
+ *   nothing of a person, so a visitor who is not signed in can browse it.
  * - `POST /mcp/connect` — connect an account of a store entry. Each call is a NEW
  *   account: its row is written when its OAuth completes, or once a server that
  *   needs no sign-in answered, so the connected list never holds a half-made one.
@@ -215,8 +217,15 @@ async function serverLogoId(icons: ConnectorIcon[] | undefined): Promise<string 
  * `GET /mcp/registry?q&category&trust&signIn&sort&offset&limit` — a page of the store, the total
  * under the same search and filters, the next page's offset, and each category's count. `trust` is a
  * comma-separated list of badges; `signIn=none` keeps only what connects without a sign-in.
+ *
+ * PUBLIC, and read-only: there is no `authenticateToken` here on purpose. The answer is built from
+ * the deployment's catalogue alone (`catalogueEntry`: name, description, category, badge, logo,
+ * docs link) and never reads the caller, so it holds no account, no connection state, no private
+ * or custom connector and nothing of the deployment's configuration (a curated entry is simply
+ * listed or not). Connecting stays signed-in: `POST /connect` and `POST /custom` authenticate.
+ * Anonymous callers share the per-address request budget (`createOxyRateLimit`).
  */
-router.get('/registry', authenticateToken, async (req, res) => {
+router.get('/registry', async (req, res) => {
   try {
     const db = getDb();
     const [entries, logos] = await Promise.all([

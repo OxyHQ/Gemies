@@ -190,28 +190,60 @@ const storeCalls = () =>
     .map(([, request]) => request?.params);
 
 describe('the connectors store', () => {
-  it('asks a signed-out visitor to sign in instead of saying no connector exists', async () => {
-    auth.canUsePrivateApi = false;
-    const tree = await render();
-    // The catalogue answers only a signed-in person, so it is not even asked.
-    expect(storeCalls()).toEqual([]);
-    const text = all(tree, 'Text').map(childText);
-    expect(text).toContain('Sign in to browse and connect connectors.');
-    expect(text).not.toContain('No connector is available right now.');
-    expect(all(tree, 'Search')).toEqual([]);
-    const button = all(tree, 'Button').find((node) => childText(node) === 'Sign in');
-    await act(async () => button?.props.onPress());
-    expect(auth.signIn).toHaveBeenCalledTimes(1);
+  it('reads the catalogue as a public route, with or without a session', async () => {
+    await render();
+    const [, request] = api.get.mock.calls.find(([path]) => path === '/mcp/registry') ?? [];
+    expect(request).toMatchObject({ publicRoute: true });
   });
 
-  it('shows the skeleton, not the sign-in or the empty message, while the session is restored', async () => {
+  it('lists the catalogue to a signed-out visitor, read-only, and opens no sign-in by itself', async () => {
+    auth.canUsePrivateApi = false;
+    const tree = await render();
+    // The catalogue is asked and drawn: names, descriptions and badges, not an empty state.
+    expect(storeCalls().length).toBeGreaterThan(0);
+    const text = all(tree, 'Text').map(childText);
+    expect(text).toContain('notion');
+    expect(text).toContain('weather server');
+    expect(text).not.toContain('No connector is available right now.');
+    expect(all(tree, 'Badge').map((node) => node.props.content)).toEqual([
+      'Official',
+      'Verified',
+      'No sign-in',
+    ]);
+    expect(all(tree, 'Search').length).toBe(1);
+    // Nothing asked a signed-out visitor for a session, and nothing about an account was read.
+    expect(auth.signIn).not.toHaveBeenCalled();
+    expect(api.get.mock.calls.map(([path]) => path)).not.toContain('/mcp/installed');
+    // Each action says what it needs, and none connects.
+    const actions = all(tree, 'Button').filter((node) => childText(node) === 'Sign in to connect');
+    expect(actions.length).toBe(2);
+    expect(all(tree, 'Button').map(childText)).not.toContain('Connect');
+  });
+
+  it('opens the sign-in only when the visitor chooses a "Sign in to connect" action', async () => {
+    auth.canUsePrivateApi = false;
+    const tree = await render();
+    const action = all(tree, 'Button').find((node) => childText(node) === 'Sign in to connect');
+    await act(async () => action?.props.onPress());
+    expect(auth.signIn).toHaveBeenCalledTimes(1);
+    expect(api.post).not.toHaveBeenCalled();
+    // The tile to add one's own server is an action too: it signs in, it does not open the form.
+    const tile = all(tree, 'Pressable').at(-1);
+    await act(async () => tile?.props.onPress());
+    expect(auth.signIn).toHaveBeenCalledTimes(2);
+    expect(all(tree, 'Dialog').every((node) => node.props.open !== true)).toBe(true);
+  });
+
+  it('offers no action while the session is still being restored', async () => {
     auth.canUsePrivateApi = false;
     auth.isPrivateApiPending = true;
     const tree = await render();
-    const text = all(tree, 'Text').map(childText);
-    expect(text).not.toContain('Sign in to browse and connect connectors.');
-    expect(text).not.toContain('No connector is available right now.');
-    expect(all(tree, 'Box').length).toBeGreaterThan(0);
+    expect(all(tree, 'Text').map(childText)).toContain('notion');
+    const buttons = all(tree, 'Button').filter((node) => childText(node) === 'Connect');
+    expect(buttons.length).toBe(2);
+    expect(buttons.every((node) => node.props.disabled === true)).toBe(true);
+    expect(all(tree, 'Button').map(childText)).not.toContain('Sign in to connect');
+    expect(auth.signIn).not.toHaveBeenCalled();
   });
 
   it('draws each entry with its badge, and says which connect without a sign-in', async () => {

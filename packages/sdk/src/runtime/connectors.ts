@@ -37,7 +37,10 @@ import { useBoundAction } from './use-bound-action';
  * Alia apps.
  */
 
-/** The routes, on the Gemies API (credentialed, the Gemies and Alia origins). */
+/**
+ * The routes, on the Gemies API (credentialed, the Gemies and Alia origins). The catalogue is the
+ * one public route: it answers a visitor who is not signed in, with the same listing for everyone.
+ */
 export const CONNECTOR_ROUTES = {
   catalogue: '/mcp/registry',
   connected: '/mcp/installed',
@@ -174,7 +177,11 @@ export function connectorStoreKey(query: ConnectorStoreQuery): string {
   return JSON.stringify(connectorStoreParams(query, 0));
 }
 
-/** The store, a page at a time (by offset), searched, filtered and sorted by the API. */
+/**
+ * The store, a page at a time (by offset), searched, filtered and sorted by the API. The catalogue is
+ * public (`publicRoute`): a visitor who is not signed in browses it too, and a signed-in person's
+ * session still rides the request, so the API paces them as themselves.
+ */
 export const connectorStore = source(ConnectorStoreList, {
   ...gemieRead,
   key: (_api: GemieApi, query: ConnectorStoreQuery) => connectorStoreKey(query),
@@ -182,6 +189,7 @@ export const connectorStore = source(ConnectorStoreList, {
   load: async ({ cursor, signal }, api, query) => {
     const { data } = await api.get<ConnectorStorePage>(CONNECTOR_ROUTES.catalogue, {
       signal,
+      publicRoute: true,
       params: connectorStoreParams(query, cursor === undefined ? 0 : Number(cursor)),
     });
     return {
@@ -202,11 +210,6 @@ export interface ConnectorStoreView {
   readonly categories: ConnectorStorePage['categories'];
   /** Nothing to show yet: no answer for this search, and none for an earlier one. */
   readonly isLoading: boolean;
-  /**
-   * Nobody is signed in, so the store was not read: the catalogue (`GET /mcp/registry`) answers only
-   * a signed-in person. It is `false` while the session is still being restored.
-   */
-  readonly isSignedOut: boolean;
   readonly isError: boolean;
   readonly hasMore: boolean;
   readonly isLoadingMore: boolean;
@@ -216,12 +219,12 @@ export interface ConnectorStoreView {
 
 /**
  * The store, a page at a time: hundreds of connectors are searched, filtered and sorted by the API,
- * and a new search keeps the previous results on screen until its own arrive.
+ * and a new search keeps the previous results on screen until its own arrive. It reads with or
+ * without a session: the catalogue is public.
  */
 export function useConnectorStore(query: ConnectorStoreQuery): ConnectorStoreView {
   const api = useGemieApi();
-  const { canUsePrivateApi, isPrivateApiPending } = useAuth();
-  const view = useList(connectorStore, ...(canUsePrivateApi ? [api, query] : [skip]));
+  const view = useList(connectorStore, api, query);
   // The last search that answered, shown while a new one has no answer yet.
   const [shown, setShown] = useState<string | null>(null);
   useEffect(() => {
@@ -237,14 +240,31 @@ export function useConnectorStore(query: ConnectorStoreQuery): ConnectorStoreVie
     ),
     total: held?.extra?.total ?? 0,
     categories: held?.extra?.categories ?? [],
-    isLoading: held === undefined && (view.isLoading || isPrivateApiPending),
-    isSignedOut: !canUsePrivateApi && !isPrivateApiPending,
+    isLoading: held === undefined && view.isLoading,
     isError: view.status === 'error',
     hasMore: view.hasMore,
     isLoadingMore: view.isFetching && view.list !== undefined,
     more: view.more,
     refresh: view.refresh,
   };
+}
+
+/** Whether the person can connect from the store: signed in, signed out, or not known yet. */
+export type ConnectorAccess = 'signedIn' | 'signedOut' | 'pending';
+
+/**
+ * What connecting needs. The store is public, so a visitor sees every connector; connecting is the
+ * person's own. `signIn` opens the sign-in only when called: nothing opens by itself. `pending` is
+ * the session still being restored, when the answer is not known, so nothing is offered yet.
+ */
+export function useConnectorAccess(): { access: ConnectorAccess; signIn: () => void } {
+  const { canUsePrivateApi, isPrivateApiPending, signIn } = useAuth();
+  const access: ConnectorAccess = canUsePrivateApi
+    ? 'signedIn'
+    : isPrivateApiPending
+      ? 'pending'
+      : 'signedOut';
+  return { access, signIn: () => void signIn().catch(() => undefined) };
 }
 
 /**

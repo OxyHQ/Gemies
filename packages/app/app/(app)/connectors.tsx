@@ -1,8 +1,6 @@
 import { useTranslation } from '@/shared/i18n/use-translation';
 import { GemieConnectorsStore } from '@gemies/sdk/connectors';
 import { Muted } from '@oxy.so/bloom/typography';
-import { useAuth } from '@oxy.so/services/ui/client';
-import { useEffect } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 
 /**
@@ -10,14 +8,12 @@ import { ScrollView, StyleSheet } from 'react-native';
  * Plain content on the layout's surface, which draws the page and the "Connectors" crumb. What the
  * person connected is managed in Settings › Connected; the store and that list are the SDK's
  * (`@gemies/sdk/connectors`), the same ones the Alia app draws.
+ *
+ * The catalogue is public, so a visitor who is not signed in browses it. Nothing here opens the
+ * sign-in by itself: it opens only when the visitor chooses "Sign in to connect".
  */
 export default function ConnectorsScreen() {
   const { t } = useTranslation();
-  const { isAuthenticated, signIn } = useAuth();
-
-  useEffect(() => {
-    if (!isAuthenticated) signIn().catch(() => {});
-  }, [isAuthenticated, signIn]);
 
   return (
     <ScrollView style={styles.fill} contentContainerStyle={styles.content}>

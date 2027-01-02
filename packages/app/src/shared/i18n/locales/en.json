@@ -2650,8 +2650,7 @@
         "noResults": "No connector matches “{{query}}”.",
         "retry": "Retry",
         "search": "Search connectors",
-        "signIn": "Sign in",
-        "signedOut": "Sign in to browse and connect connectors.",
+        "signInToConnect": "Sign in to connect",
         "title": "Connectors",
         "connectedCount": {
           "one": "Connected",
